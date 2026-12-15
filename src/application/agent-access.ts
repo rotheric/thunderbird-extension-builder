@@ -3,11 +3,7 @@ import type { AgentHistoryMessage, AgentRun, AgentRuntime, Logger, ToolRegistry 
 import type { ClearLatch } from "./clear-latch";
 import { toolGate, type GuardedActions } from "./guarded-actions";
 
-/**
- * `AgentAccess.start` refuses a dispatch that is not user-started (`code` is `no_authority`; nothing is sent to the model).
- * Model egress is not gated by `GuardedActions`, so until the activation gate for unattended model use exists (S12) the
- * only authority that may start a run is an explicit user action: an interactive dispatch.
- */
+/** The supplied actions do not belong to an authorized, live dispatch. */
 export class AgentRefusedError extends Error {
   readonly code = "no_authority";
   /** `context`: the actions are not an interactive dispatch's. `revoked`: they were an interactive dispatch's, whose authority has ended. */
@@ -16,7 +12,7 @@ export class AgentRefusedError extends Error {
     super(
       reason === "revoked"
         ? "no_authority: the dispatch that asked for this agent run has ended (its authority was revoked)"
-        : `no_authority: agent runs require a user-started interactive dispatch (this one is ${contextKind})`,
+        : `no_authority: agent runs require an authorized dispatch (this one is ${contextKind})`,
     );
     this.reason = reason;
     this.name = "AgentRefusedError";
@@ -31,8 +27,7 @@ export interface AgentStart {
   history?: AgentHistoryMessage[];
   /**
    * The authority of the caller's own dispatch. Every tool the model calls runs, and is gated, under these and nothing else:
-   * there is no default and no interactive fallback. Only a user-started (interactive) dispatch may start a run for now: a
-   * workflow's or other background actions are refused with `AgentRefusedError`.
+   * there is no default and no interactive fallback. A background run needs the exact actions of its authorized workflow session.
    */
   actions: GuardedActions;
   /**
@@ -46,14 +41,11 @@ export interface AgentStart {
 /**
  * Starts an agent run over the configured generative model with the registry's tools (seams `tool-registry`,
  * `guarded-actions`). A module never holds an `AgentRuntime` or the registry: it asks for a run and receives the
- * `AgentRun`. Model egress is not gated by `GuardedActions` (seam `prompt-executor`), so a caller starts a run only on an
- * explicit user action: `start` therefore refuses every non-interactive `actions` (a workflow's, a background handler's) until
- * S12 gates unattended model use, and lifting that refusal is part of S12's work.
+ * `AgentRun`. Unattended execution requires a workflow-bound instance.
  */
 export interface AgentAccess {
   /**
-   * Rejects before anything is sent when the run cannot be served: `AgentRefusedError` (`no_authority`: the actions are not
-   * an interactive dispatch's, i.e. a workflow or other background caller), `ModelNotConfiguredError` (no generative model),
+   * Rejects before anything is sent when the run cannot be served: `AgentRefusedError` (`no_authority`: the actions are not authorized for this session), `ModelNotConfiguredError` (no generative model),
    * `ModelError` `unsupported_capability` (tools offered to a model without tool calling) or `context_exceeded`, or with the
    * abort reason of `request.signal` when it fired before the model request was issued.
    */
@@ -73,12 +65,14 @@ export interface AgentBinding {
  * confirm-class tool's handler reaches its effect only through `GuardedActions`, which asks the user at that moment.
  */
 export class AgentAccessImpl implements AgentAccess {
+  readonly #accepts: (actions: GuardedActions) => boolean;
   readonly #bind: () => Promise<AgentBinding>;
   readonly #registry: ToolRegistry;
   readonly #logger: Logger | undefined;
   readonly #latch: ClearLatch | undefined;
 
-  constructor(options: { bind: () => Promise<AgentBinding>; registry: ToolRegistry; logger?: Logger; latch?: ClearLatch }) {
+  constructor(options: { bind: () => Promise<AgentBinding>; registry: ToolRegistry; logger?: Logger; latch?: ClearLatch; accepts?: (actions: GuardedActions) => boolean }) {
+    this.#accepts = options.accepts ?? ((a) => a.context.kind === "interactive");
     this.#bind = options.bind;
     this.#registry = options.registry;
     this.#logger = options.logger;
@@ -89,7 +83,7 @@ export class AgentAccessImpl implements AgentAccess {
     const { actions } = request;
     const clearSignal = this.#latch?.allSignal();
     // Checked before the model binding is read: a refused call touches nothing. Counts only in the log.
-    if (actions.context.kind !== "interactive") {
+    if (!this.#accepts(actions)) {
       this.#logger?.warn("agent run refused", { context: actions.context.kind });
       throw new AgentRefusedError(actions.context.kind);
     }

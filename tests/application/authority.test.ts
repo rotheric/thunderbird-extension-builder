@@ -264,7 +264,7 @@ describe("interactive actions are per dispatch and revoked when it ends", () => 
       });
       const finished = ctx.workflows.run("async-wf");
       await new Promise((r) => setTimeout(r, 0));
-      expect((await tagOnce(saved!)).status).toBe("ok"); // live while the workflow is still running
+      expect(saved!.isLive()).toBe(true); // live while the workflow is still running
       release();
       await finished;
       expect(await tagOnce(saved!)).toEqual(REVOKED);
@@ -396,14 +396,14 @@ describe("tools under the authority the host binds", () => {
     expect(await registry.invoke("who", {}, { actions: wf.actions })).toEqual({ ok: true, result: { text: JSON.stringify({ kind: "background", workflowId: "agent-wf" }) } });
   });
 
-  it("a workflow-driven agent's tool is guarded by the workflow's allow-list, not the user's", async () => {
+  it.each([true, false])("a workflow-driven module cannot tag without approval (allowlisted %s)", async (allowed) => {
     const { registry, build, deps, policy } = setup();
     build({
       id: "m",
       tools: [{ name: "tag", description: "d", inputSchema: { type: "object" }, handler: async (_a, { actions }) => ({ text: (await actions.mail.addTag(refs(1), "tbas_result")).status }) }],
-      workflows: [{ id: "agent-wf", allowedActions: [], run: async () => {} }],
+      workflows: [{ id: "agent-wf", allowedActions: allowed ? ["mail_tag"] : [], run: async () => {} }],
     });
-    expect(policy.decide({ action: "mail_tag", context: { kind: "background", workflowId: "agent-wf" } })).toBe("deny");
+    expect(policy.decide({ action: "mail_tag", context: { kind: "background", workflowId: "agent-wf" } })).toBe(allowed ? "allow" : "deny");
     const scope = deps.guarded.workflowScope("agent-wf");
     const [asWorkflow] = registry.toAgentTools("openai", scope.actions);
     expect(await asWorkflow!.execute({}, { signal: signal() })).toEqual({ text: "denied" });
@@ -478,7 +478,7 @@ describe("tools under the authority the host binds", () => {
       const { registry, build, deps } = setup();
       const saved: GuardedActions[] = [];
       build(savingTool(saved));
-      const parent = deps.guarded.workflowScope("agent-wf");
+      const parent = deps.guarded.workflowScope("agent-wf", { tagKey: "tbas_result", refs: refs(1), current: async () => true });
       expect(await registry.invoke("save", {}, { actions: parent.actions })).toEqual({ ok: true, result: { text: "ok" } });
       expect(deps.mail.calls).toHaveLength(1);
       expect(saved[0]).not.toBe(parent.actions);

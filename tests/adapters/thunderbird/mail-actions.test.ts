@@ -75,6 +75,32 @@ describe("MailActions adapter: move and createFolder (AC-MAIL-6, spec Decision 1
     expect(mailbox.tagsOf(uids.hello)).toEqual([]);
   });
 
+  it("checks fresh header identity and folder after its reads before a restricted update", async () => {
+    for (const change of ["folder", "identity"] as const) {
+      const { mailbox, uids } = standardMailbox();
+      const ref = (await issueRefs(mailbox)).get(uids.hello)!;
+      const get = mailbox.messages.get.bind(mailbox.messages);
+      let reads = 0;
+      mailbox.messages.get = async (id) => {
+        const header = await get(id);
+        if (++reads === 2) return change === "folder" ? { ...header, folder: { ...header.folder!, path: "/Archive" } } : { ...header, subject: "different" };
+        return header;
+      };
+      await expect(createMailActions(mailbox).addTag([ref], "tbas_result", { live: () => true, current: async () => true })).rejects.toThrow("tag authorization");
+      expect(mailbox.calls.update).toEqual([]);
+    }
+  });
+
+  it("rechecks approval before every restricted update, including after earlier writes", async () => {
+    const { mailbox, uids } = standardMailbox();
+    const refs = await issueRefs(mailbox);
+    let live = true;
+    mailbox.beforeUpdate = () => { live = false; };
+    await expect(createMailActions(mailbox).addTag([refs.get(uids.hello)!, refs.get(uids.report)!], "tbas_result", { live: () => live, current: async () => live })).rejects.toThrow("tag authorization");
+    expect(mailbox.calls.update).toHaveLength(1);
+    expect(mailbox.tagsOf(uids.report)).toEqual([]);
+  });
+
   describe("a tag the user sets between the adapter's read and its write (messages.update replaces the whole list)", () => {
     /** `onGet(n, uid)` runs after the n-th (1-based) `messages.get` returned: the moment the adapter holds a list that is about to be stale. */
     const racing = (mailbox: ReturnType<typeof standardMailbox>["mailbox"], onGet: (n: number) => void) => {
@@ -170,4 +196,18 @@ describe("MailActions adapter: move and createFolder (AC-MAIL-6, spec Decision 1
     expect(mailbox.calls.open).toEqual([{ messageId: mailbox.numericId(uids.report) }]);
     await expect(createMailOpener(mailbox).open({ ...ref, lastNumericId: Number.NaN })).rejects.toThrow(/numeric id/);
   });
+});
+
+it("preserves user tags added while workflow authorization is being checked", async () => {
+  const { mailbox, uids } = standardMailbox();
+  const ref = (await issueRefs(mailbox)).get(uids.hello)!;
+  await mailbox.messages.tags.create("tbas_result", "Result", "#ffffff");
+  await createMailActions(mailbox).addTag([ref], "tbas_result", {
+    live: () => true,
+    current: async () => {
+      mailbox.setTags(uids.hello, ["important"]);
+      return true;
+    },
+  });
+  expect(mailbox.tagsOf(uids.hello)).toEqual(["important", "tbas_result"]);
 });

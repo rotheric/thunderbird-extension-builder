@@ -19,7 +19,11 @@ import {
   type PromptRunRequest,
   type StructuredMode,
 } from "../domain";
+import type { GuardedActions } from "./guarded-actions";
 import type { ClearLatch } from "./clear-latch";
+
+type PromptClient = Pick<ModelClient, "capabilities" | "complete">;
+type PromptResolver = (...args: Parameters<ModelResolver>) => Promise<PromptClient>;
 
 export const DEFAULT_CONCURRENCY = 3;
 export const DEFAULT_ITEM_TIMEOUT_MS = 60_000;
@@ -65,18 +69,26 @@ export function outputSchemaFromJson<T = unknown>(jsonSchema: JsonSchema, valida
  * - Mail text is untrusted: each item is delimited and the instructions say it is data, not commands.
  */
 export class PromptExecutorImpl implements PromptExecutor {
-  readonly #models: ModelResolver;
+  readonly #models: PromptResolver;
   readonly #logger: Logger | undefined;
   readonly #latch: ClearLatch | undefined;
 
-  constructor(options: { models: ModelResolver; logger?: Logger; latch?: ClearLatch }) {
+  readonly #authority: GuardedActions | undefined;
+
+  constructor(options: { authority?: GuardedActions; models: PromptResolver; logger?: Logger; latch?: ClearLatch }) {
+    this.#authority = options.authority;
     this.#models = options.models;
     this.#logger = options.logger;
     this.#latch = options.latch;
   }
 
   run<TItem, TOut>(request: PromptRunRequest<TItem, TOut>): BatchRun<TOut> {
-    return new Batch<TItem, TOut>(request, this.#models, this.#logger, this.#latch?.allSignal()).start();
+    const batch = new Batch<TItem, TOut>(request, this.#models, this.#logger, this.#latch?.allSignal()).start();
+    if (this.#authority) {
+      const release = this.#authority.onRevoked(() => batch.cancel());
+      batch.result.then(release, release);
+    }
+    return batch;
   }
 
   async runOne<TOut>(request: Omit<PromptRunRequest<string, TOut>, "items" | "render"> & { input: string }): Promise<ItemResult<TOut>> {
@@ -103,7 +115,7 @@ export const MINIMAL_REASK = "Your reply was not valid. Reply again with only th
 
 class Batch<TItem, TOut> {
   readonly #request: PromptRunRequest<TItem, TOut>;
-  readonly #models: ModelResolver;
+  readonly #models: PromptResolver;
   readonly #logger: Logger | undefined;
   readonly #total: number;
   readonly #concurrency: number;
@@ -131,7 +143,7 @@ class Batch<TItem, TOut> {
   #resolveResult!: (result: BatchResult<TOut>) => void;
   #result: Promise<BatchResult<TOut>>;
 
-  constructor(request: PromptRunRequest<TItem, TOut>, models: ModelResolver, logger: Logger | undefined, clearSignal: AbortSignal | undefined) {
+  constructor(request: PromptRunRequest<TItem, TOut>, models: PromptResolver, logger: Logger | undefined, clearSignal: AbortSignal | undefined) {
     this.#request = request;
     this.#signals = [...new Set([request.options?.signal, clearSignal].filter((signal): signal is AbortSignal => signal !== undefined))];
     this.#allDispatched = new Promise((resolve) => (this.#resolveAllDispatched = resolve));
@@ -202,7 +214,7 @@ class Batch<TItem, TOut> {
   async #execute(): Promise<void> {
     if (this.#finished) return;
     if (this.#total === 0) return this.#finish();
-    let client: ModelClient;
+    let client: PromptClient;
     try {
       client = await this.#models(this.#request.role ?? "generative", this.#request.model === undefined ? undefined : { model: this.#request.model });
     } catch (error) {
@@ -220,7 +232,7 @@ class Batch<TItem, TOut> {
     this.#finish();
   }
 
-  async #worker(client: ModelClient): Promise<void> {
+  async #worker(client: PromptClient): Promise<void> {
     for (;;) {
       if (this.#cancelled || this.#finished || this.#cursor >= this.#total) return;
       const index = this.#cursor++;
@@ -272,7 +284,7 @@ class Batch<TItem, TOut> {
   }
 
   /** One item: attempts, the item's own timeout and the batch cancel, raced so that nobody has to cooperate. `abandoned` settles when a timed-out attempt's model call finally does. */
-  async #item(client: ModelClient, index: number): Promise<{ result: ItemResult<TOut>; abandoned?: Promise<void> }> {
+  async #item(client: PromptClient, index: number): Promise<{ result: ItemResult<TOut>; abandoned?: Promise<void> }> {
     const state = this.#attemptCounts[index]!;
     const itemController = new AbortController();
     const onBatchAbort = () => itemController.abort();
@@ -305,7 +317,7 @@ class Batch<TItem, TOut> {
     }
   }
 
-  async #attempts(client: ModelClient, index: number, signal: AbortSignal, state: ItemState): Promise<ItemResult<TOut>> {
+  async #attempts(client: PromptClient, index: number, signal: AbortSignal, state: ItemState): Promise<ItemResult<TOut>> {
     let refused = 0; // native requests the provider refused (HTTP 400) and that were redone: they do not use up the re-asks
     const { schema, instructions, items, render } = this.#request;
     const messages: ChatMessage[] = [{ role: "user", text: delimit(render(items[index] as TItem, index)), opening: ITEM_OPEN, closing: ITEM_CLOSE }];

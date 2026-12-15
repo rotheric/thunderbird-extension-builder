@@ -179,7 +179,7 @@ describe("GuardedActions (AC-POL-2, AC-POL-5)", () => {
 
   it("a workflow's allow-listed action runs without a prompt", async () => {
     const { host, mail, confirmation } = setup(false);
-    expect((await host.forWorkflow("classifier").mail.addTag(refs(5), "tbas_result")).status).toBe("ok");
+    expect((await host.workflowScope("classifier", { tagKey: "tbas_result", refs: refs(5), current: async () => true }).actions.mail.addTag(refs(5), "tbas_result")).status).toBe("ok");
     expect(mail.calls).toHaveLength(1);
     expect(confirmation.requests).toEqual([]);
   });
@@ -211,7 +211,7 @@ describe("GuardedActions (AC-POL-2, AC-POL-5)", () => {
     expect(mail.calls.map((c) => c.method)).toEqual(["removeTag"]);
   });
 
-  it("background removeTag of a user tag is denied even when the workflow lists mail_untag; its own key is allowed", async () => {
+  it("background removeTag requires separate authority even for extension keys", async () => {
     const policy = new DefaultExecutionPolicy();
     policy.allowWorkflow("classifier", ["mail_tag", "mail_untag"]);
     const mail = new RecordingMailActions();
@@ -219,15 +219,15 @@ describe("GuardedActions (AC-POL-2, AC-POL-5)", () => {
     const wf = host.forWorkflow("classifier");
     expect(await wf.mail.removeTag(refs(2), "$label1")).toEqual({ status: "denied", reason: "policy", action: "mail_untag" });
     expect(mail.calls).toEqual([]);
-    expect((await wf.mail.removeTag(refs(2), "tbas_result")).status).toBe("ok");
-    expect(mail.calls).toHaveLength(1);
+    expect((await wf.mail.removeTag(refs(2), "tbas_result")).status).toBe("denied");
+    expect(mail.calls).toHaveLength(0);
   });
 
   it("addTag: a background workflow adds only extension-owned keys; interactively the user confirms any key", async () => {
     const { host, mail, confirmation } = setup(true);
     expect(await host.forWorkflow("classifier").mail.addTag(refs(2), "$label1")).toEqual({ status: "denied", reason: "policy", action: "mail_tag" });
     expect(mail.calls).toEqual([]);
-    expect((await host.forWorkflow("classifier").mail.addTag(refs(2), "tbas_result")).status).toBe("ok");
+    expect((await host.workflowScope("classifier", { tagKey: "tbas_result", refs: refs(2), current: async () => true }).actions.mail.addTag(refs(2), "tbas_result")).status).toBe("ok");
     expect(confirmation.requests).toEqual([]);
     expect((await host.interactive().mail.addTag(refs(2), "work")).status).toBe("ok");
     expect(confirmation.requests).toEqual([{ kind: "tag", operation: "add", tagKey: "work", messageCount: 2 }]);

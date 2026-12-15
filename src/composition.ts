@@ -55,6 +55,10 @@ import { createBrowserAlarms } from "./adapters/thunderbird/alarms";
 import { createBrowserMailApi, createBrowserMessenger, createBrowserNewMailSource, createBrowserOriginPermissions, createBrowserPageOpener, createBrowserPermissionEvents, createBrowserPermissionGate, createBrowserWebAuthFlow, createIdentityResolver, keepAliveWhile, createMailAccess, createMailActions, createMailOpener, createMailSelection, type ThunderbirdMailApi } from "./adapters/thunderbird";
 import {
   AgentAccessImpl,
+  AgentRefusedError,
+  ModelCapacity,
+  WorkflowModels,
+  DEFAULT_CONCURRENCY,
   AlarmScheduler,
   ClearLatch,
   CompletionRolledBackError,
@@ -114,6 +118,7 @@ import {
   handleSetupRequest,
   loadSettingsModel,
   modelEndpointUrl,
+  modelFullOrigin,
   modelOrigin,
   requestReadAccess,
   unavailableAlarms,
@@ -209,6 +214,7 @@ export interface CompositionOverrides {
   webAuth?: WebAuthFlow;
   /** Messages per index-job batch (default 16); tests use a small one to get several checkpoints. */
   indexBatchSize?: number;
+  backgroundModelConcurrency?: number;
   /** Wraps the job store the composition builds (a test seam: a store whose writes can be made to fail at chosen moments). */
   wrapJobStore?: (store: JobStore) => JobStore;
   /** The backoff wait between 429 retries; tests inject one that does not sleep. */
@@ -229,6 +235,7 @@ export interface ModelServices {
 }
 
 export interface Composition {
+  workflowModels: WorkflowModels;
   records: RecordStore;
   registry: ToolRegistry;
   policy: DefaultExecutionPolicy;
@@ -397,7 +404,22 @@ export function compose(overrides: CompositionOverrides = {}): Composition | Pag
   // E1: no model client is built without `clientOptionsFor`, so every request of every one (a chat, an agent run, an embedding, the
   // dimension probe, a connection test) is asked of the host permission of its origin first, per request.
   const modelFetch: FetchFn = role === "page" ? pageFetch : (overrides.fetch ?? ((input, init) => globalThis.fetch(input, init)));
-  const clientOptionsFor = (config: Pick<ModelConfig, "provider">) => ({ logger, fetch: permittedModelFetch(modelFetch, origins, config.provider), ...(overrides.sleep ? { sleep: overrides.sleep } : {}) });
+  const capacity = new ModelCapacity(overrides.backgroundModelConcurrency ?? DEFAULT_CONCURRENCY);
+  let permissionRevision = 0;
+  const clientOptionsFor = (config: Pick<ModelConfig, "provider" | "baseUrl">, check?: () => Promise<void>) => {
+    // Recheck the workflow after the asynchronous origin lookup on every attempt.
+    const revision = permissionRevision;
+    const guardedSend: FetchFn = !check ? modelFetch : async (input, init) => {
+      const url = typeof input === "string" || input instanceof URL ? input : input.url;
+      if (new URL(url).origin !== modelFullOrigin(config)) throw new AgentRefusedError("background");
+      await check();
+      if (revision !== permissionRevision) throw new AgentRefusedError("background");
+      init?.signal?.throwIfAborted();
+      return modelFetch(input, init);
+    };
+    const send = permittedModelFetch(guardedSend, origins, config.provider);
+    return { logger, fetch: send, ...(overrides.sleep ? { sleep: overrides.sleep } : {}) };
+  };
   const settings = new ModelSettingsStore({ storage: mcpStorage, capabilitiesOf: resolveCapabilities, logger });
   const createClient = (config: ModelConfig): ModelClient => new PiModelClient(config, clientOptionsFor(config));
   const resolve = createModelResolver({ settings, create: createClient });
@@ -415,11 +437,18 @@ export function compose(overrides: CompositionOverrides = {}): Composition | Pag
     agentRuntime: async () => (await bindAgent()).runtime,
   };
   // Agent runs for modules: the configured generative model's runtime and the registry's tools, under the caller's actions.
-  const agent = new AgentAccessImpl({ latch, bind: bindAgent, registry, logger });
+  const interactive = (actions: import("./application").GuardedActions) => guarded.owns(actions) && actions.context.kind === "interactive";
+  const agent = new AgentAccessImpl({ latch, bind: bindAgent, registry, logger, accepts: interactive });
+  const permissions = overrides.permissions ?? createBrowserPermissionGate();
+  const workflowModels = new WorkflowModels({
+    guarded, permissions, latch, resolver, registry, capacity, registered: (id) => policy.hasWorkflow(id),
+    config: () => settings.get("generative"),
+    client: (config, check) => new PiModelClient(config, clientOptionsFor(config, check)),
+    agent: (config, check) => ({ runtime: new PiAgentRuntime(config, clientOptionsFor(config, check)), provider: config.provider }),
+  });
 
   // Projection: tags results natively and cleans them up (seam projection-service). Its mail effects take the caller's
   // GuardedActions; it holds no raw port. `selection` is the read-only view of the active mail tab.
-  const permissions = overrides.permissions ?? createBrowserPermissionGate();
   const projection = new ProjectionServiceImpl({ records, resolver, permissions, clock, logger, latch });
   // S1: modules search through `SearchAccess`. In the background it forwards to the search host built below (over the stores and the embedding
   // provider); a page gets the remote, which asks the background for every call, and builds no host at all.
@@ -431,7 +460,12 @@ export function compose(overrides: CompositionOverrides = {}): Composition | Pag
   };
   const context: ModuleServices = { mail: createMailAccess(mailApi, { resolver, clock, logger }), resolver, records, clock, logger, promptExecutor, selection: createMailSelection(mailApi), agent, projection, requestReadAccess: () => requestReadAccess(permissions), search: remoteSearch ?? backgroundSearch };
   const mcp = new McpService({ servers: mcpServers, credentials: mcpCredentials, connector: mcpConnector, registry, storage: mcpStorage, logger, latch, clock });
-  const modules = new ModuleHost({ latch, registry, workflows: policy, guarded, scheduler, logger, executionLog });
+  const modules = new ModuleHost({ latch, registry, workflows: policy, guarded, scheduler, logger, executionLog,
+    ...(role === "background" ? { promptFor: (actions) => {
+      if (!interactive(actions) || !actions.isLive()) throw new AgentRefusedError("inactive");
+      return new PromptExecutorImpl({ latch, models: resolve, logger, authority: actions });
+    } } : {}),
+  });
 
   // Index jobs (S9): run as the background workflow `index-job`, whose allow-list is the only thing the policy lets a job do
   // (read the scope, read messages, send text to the embedding provider). The embedding provider is the embedding role's own
@@ -477,7 +511,7 @@ export function compose(overrides: CompositionOverrides = {}): Composition | Pag
     return state.completed && state.completedAt === hold.token ? "release" : "cancel";
   };
   const jobs = new JobRunner({ store: jobStore, scheduler, clock, authority: (kind) => kind === INDEX_JOB_KIND ? guarded.workflowScope(INDEX_WORKFLOW_ID) : undefined, log: executionLog, logger, latch, indexClearAffects: (kind) => kind === INDEX_JOB_KIND, settleHold });
-  const indexing = new IndexingService({ mail: context.mail, resolver, vectors, provider: embeddingProvider, plannedSpace, futureConsent: () => onboarding.future(), permissions, jobs, records, clock, logger, latch, batchSize: indexBatchSize, keepAlive: (work) => keepAliveWhile(work), ...(overrides.sleep ? { sleep: (ms, signal) => overrides.sleep!(ms, signal) } : {}) });
+  const indexing = new IndexingService({ capacity, mail: context.mail, resolver, vectors, provider: embeddingProvider, plannedSpace, futureConsent: () => onboarding.future(), permissions, jobs, records, clock, logger, latch, batchSize: indexBatchSize, keepAlive: (work) => keepAliveWhile(work), ...(overrides.sleep ? { sleep: (ms, signal) => overrides.sleep!(ms, signal) } : {}) });
   // `space`: the active space with no request, so a search that cannot find anything sends nothing (S2).
   const search = new SearchService({ vectors, provider: embeddingProvider, space: () => plannedSpace() });
   // S2: the background search host. Each request mints its own interactive scope (revoked when it ends); a page builds none.
@@ -698,7 +732,11 @@ export function compose(overrides: CompositionOverrides = {}): Composition | Pag
     events.onAdded((added) => {
       if (added.permissions.some((p) => READ_PERMISSIONS.includes(p))) subscribe();
     });
-    events.onRemoved((removed) => void watcher.handleRemoved(removed).catch((error: unknown) => logger.warn("permission removal handling failed", { errorName: error instanceof Error ? error.name : "error" })));
+    events.onRemoved((removed) => {
+      // Invalidate held workflow clients even if a grant was withdrawn during the mail checks.
+      if (removed.origins.length || removed.permissions.some((p) => READ_PERMISSIONS.includes(p))) permissionRevision++;
+      void watcher.handleRemoved(removed).catch((error: unknown) => logger.warn("permission removal handling failed", { errorName: error instanceof Error ? error.name : "error" }));
+    });
   }
   const createOnboarding = () =>
     new OnboardingFlow({
@@ -726,5 +764,5 @@ export function compose(overrides: CompositionOverrides = {}): Composition | Pag
   const surface = { registry, policy, guarded, modules, models, mcp, storage: mcpStorage, permissions, origins, setup, onboarding, link, requestReadAccess: () => requestReadAccess(permissions), createOnboarding, loadSettings, handleSetupMessage, logger } satisfies PageComposition;
   // E3': a page gets none of the objects that hold an IndexedDB writer (records, vectors, jobs, the job runner, indexing, projection, the cleaner).
   if (role === "page") return surface;
-  return { ...surface, records, scheduler, context, projection, vectors, jobStore, executionLog, jobs, indexing, search, handleSearchMessage, indexScan, handleJobMessage, handleInstalled: (details) => launcher.handleInstalled(details), startupSweep, newMailIndexer, cleaner };
+  return { ...surface, workflowModels, records, scheduler, context, projection, vectors, jobStore, executionLog, jobs, indexing, search, handleSearchMessage, indexScan, handleJobMessage, handleInstalled: (details) => launcher.handleInstalled(details), startupSweep, newMailIndexer, cleaner };
 }

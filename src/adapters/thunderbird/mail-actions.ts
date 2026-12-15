@@ -1,6 +1,6 @@
-import { DEFAULT_RESULT_TAG_KEY, type Logger, type MailActions, type MailFolderRef, type MailOpener, type MailRef } from "../../domain";
+import { TagAuthorizationError, DEFAULT_RESULT_TAG_KEY, type Logger, type MailActions, type MailFolderRef, type MailOpener, type MailRef } from "../../domain";
 import type { ThunderbirdMailApi } from "./api";
-import { realFolders } from "./mail-model";
+import { matchesIdentity, refOf, realFolders } from "./mail-model";
 
 /** Display name and colour of the result tag when the adapter has to create it (`messages.tags.create`). */
 const TAG_COLOR = "#2b6cb0";
@@ -41,13 +41,20 @@ export function createMailActions(api: ThunderbirdMailApi, options: { logger?: L
    * the message is left untouched and the call fails (a projection keeps its ledger, so cleanup and a retry stay possible).
    * What remains is the few microseconds between that last read and the write itself.
    */
-  const rewriteTags = async (id: number, next: (current: string[]) => string[] | undefined): Promise<boolean> => {
+  const rewriteTags = async (id: number, next: (current: string[]) => string[] | undefined, restriction?: { ref: MailRef; live: () => boolean; current: () => Promise<boolean> }): Promise<boolean> => {
     let seen = (await api.messages.get(id)).tags ?? [];
     for (let attempt = 0; attempt < 2; attempt++) {
       const target = next(seen);
       if (target === undefined) return false;
-      const fresh = (await api.messages.get(id)).tags ?? [];
+      if (restriction && !(await restriction.current().catch(() => false))) throw new TagAuthorizationError();
+      const header = await api.messages.get(id);
+      const fresh = header.tags ?? [];
       if (sameTags(fresh, seen)) {
+        if (restriction) {
+          const actual = refOf(header);
+          if (!actual || actual.accountId !== restriction.ref.accountId || actual.folderPath !== restriction.ref.folderPath || !matchesIdentity(header, restriction.ref)) throw new TagAuthorizationError();
+          if (!restriction.live()) throw new TagAuthorizationError();
+        }
         await api.messages.update(id, { tags: target });
         return true;
       }
@@ -61,14 +68,17 @@ export function createMailActions(api: ThunderbirdMailApi, options: { logger?: L
     return found.id;
   };
   return {
-    async addTag(refs, tagKey) {
+    async addTag(refs, tagKey, restriction) {
       if (refs.length === 0) return;
       const known = await api.messages.tags.list();
-      if (!known.some((t) => t.key === tagKey)) await api.messages.tags.create(tagKey, tagLabel(tagKey), TAG_COLOR);
+      if (!known.some((t) => t.key === tagKey)) {
+        if (restriction && !(await restriction.current().catch(() => false))) throw new TagAuthorizationError();
+        await api.messages.tags.create(tagKey, tagLabel(tagKey), TAG_COLOR);
+      }
       let changed = 0;
       for (const ref of refs) {
         const id = assertNumericId(ref);
-        if (await rewriteTags(id, (current) => (current.includes(tagKey) ? undefined : [...current, tagKey]))) changed++;
+        if (await rewriteTags(id, (current) => (current.includes(tagKey) ? undefined : [...current, tagKey]), restriction ? { ref, ...restriction } : undefined)) changed++;
       }
       options.logger?.info("tag added", { messageCount: refs.length, changed });
     },

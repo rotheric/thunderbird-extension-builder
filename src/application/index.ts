@@ -39,3 +39,5 @@ export * from "./setup-messages";
 export * from "./tool-registry";
 export * from "./unavailable";
 export * from "./wire-names";
+export * from "./model-capacity";
+export * from "./workflow-models";

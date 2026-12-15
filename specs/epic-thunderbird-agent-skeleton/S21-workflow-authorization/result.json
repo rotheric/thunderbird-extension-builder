@@ -1,0 +1,47 @@
+{
+  "story_id": "S21",
+  "status": "done",
+  "remediation_rounds": 3,
+  "files_created": [
+    "src/application/model-capacity.ts",
+    "src/application/workflow-models.ts",
+    "tests/application/workflow-capacity.test.ts",
+    "tests/application/workflow-models.test.ts",
+    "tests/application/workflow-tag.test.ts"
+  ],
+  "files_modified": [
+    "docs/architecture.md",
+    "src/adapters/thunderbird/mail-actions.ts",
+    "src/application/agent-access.ts",
+    "src/application/guarded-actions.ts",
+    "src/application/index.ts",
+    "src/application/indexing-service.ts",
+    "src/application/module-registration.ts",
+    "src/application/prompt-executor.ts",
+    "src/composition.ts",
+    "src/domain/mail.ts",
+    "src/reference/filter/index.ts",
+    "tests/adapters/pi/agent-cancel.test.ts",
+    "tests/adapters/thunderbird/mail-actions.test.ts",
+    "tests/application/agent-access.test.ts",
+    "tests/application/authority.test.ts",
+    "tests/application/guarded-tag-folder.test.ts",
+    "tests/application/job-runner.test.ts",
+    "tests/application/module-host.test.ts",
+    "tests/application/policy.test.ts",
+    "tests/reference/chat/chat-session.test.ts"
+  ],
+  "modules_touched": [
+    "application"
+  ],
+  "mocks": [],
+  "retrospective": {
+    "skipped": true,
+    "reason": "routine"
+  },
+  "verification": "Typecheck and check:deps passed. 593 focused tests plus 4 agent cancellation tests passed. Removing the workflow send check broke retry and revocation tests. The tag race regression failed before the adapter fix.",
+  "deferred_review_findings": [],
+  "completed_at": "2026-12-15T19:37:25Z",
+  "final_outcome": "accepted",
+  "review": "Structural and adversarial checks addressed origin and folder changes, ordinary background tagging and the final tag read. A concurrent user tag survives approval."
+}

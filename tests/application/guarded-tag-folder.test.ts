@@ -56,7 +56,8 @@ describe("tag key rules (S3, exercised by S6's projection)", () => {
     const { host, mail, policy, confirmation } = setup(true);
     policy.allowWorkflow("wf", ["mail_tag", "mail_untag"]);
     const wf = host.forWorkflow("wf");
-    expect(await wf.mail.addTag(refs(2), "tbas_result")).toMatchObject({ status: "ok" });
+    const approved = host.workflowScope("wf", { tagKey: "tbas_result", refs: refs(2), current: async () => true }).actions;
+    expect(await approved.mail.addTag(refs(2), "tbas_result")).toMatchObject({ status: "ok" });
     expect(await wf.mail.addTag(refs(2), "$label1")).toMatchObject({ status: "denied", reason: "policy" });
     expect(await wf.mail.removeTag(refs(2), "$label1")).toMatchObject({ status: "denied", reason: "policy" });
     expect(await host.interactive().mail.removeTag(refs(2), "work")).toMatchObject({ status: "denied", reason: "policy" });

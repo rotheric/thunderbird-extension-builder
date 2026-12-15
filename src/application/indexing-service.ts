@@ -29,6 +29,7 @@ import { DestinationChangedError, consentKey } from "./consent";
 import { summarizeDestination } from "./destination-text";
 import { sha256Hex } from "./content-hash";
 import type { GuardedActions } from "./guarded-actions";
+import type { ModelCapacity } from "./model-capacity";
 import { JobFailureError, type JobBatchContext, type JobBatchResult, type JobHandler, type JobRunner, type JobSummary, type JobView } from "./job-runner";
 import { INDEX_EMBED, MAIL_READ, MAIL_SEARCH } from "./policy";
 import { refInFuture, type FutureIndexing } from "./onboarding-store";
@@ -412,6 +413,7 @@ export function indexCoverage(input: { space: JobSpace; activeVectors: number; a
 }
 
 export interface IndexingServiceOptions {
+  capacity?: ModelCapacity;
   mail: MailAccess;
   resolver: MailIdentityResolver;
   vectors: VectorStore;
@@ -841,11 +843,18 @@ export class IndexingService implements JobHandler {
   // ---- the job handler --------------------------------------------------------------------------------------------
 
   async runBatch(context: JobBatchContext): Promise<JobBatchResult> {
+    const generation = this.#generation;
+    const capacity = this.#o.capacity;
+    if (!capacity) return this.#runBatch(context, generation);
+    return capacity.run(this.#sendSignal({ signal: context.signal, generation }), () => this.#runBatch(context, generation));
+  }
+
+  async #runBatch(context: JobBatchContext, generation: number): Promise<JobBatchResult> {
     const { job, signal, actions } = context;
     let params = asParams(job.params);
     // E2': a new-mail job carries the consent epoch and destination it was made under (a record without an epoch is never current).
     const future: FutureOrigin | undefined = params.source === "future" ? { epoch: params.epoch ?? -1, destination: consentKey(params.space.providerId, params.space.modelId) } : undefined;
-    const gate: Gate = { actions, signal, generation: this.#generation, scope: params.scope, ...(future ? { future } : {}) };
+    const gate: Gate = { actions, signal, generation, scope: params.scope, ...(future ? { future } : {}) };
     // A job of an opt-in that was withdrawn or changed ends before it reads or sends anything (every egress checks again, right before the embed).
     if (future) this.#checkConsent(future, await this.#readConsent(), params.scope.refs);
     // The destination and the space the job was made for are compared with the configuration BEFORE a provider is built: building

@@ -15,6 +15,6 @@ export function filterModule(context: ModuleContext): ModuleRegistration {
   const { promptExecutor, mail, selection, projection, requestReadAccess, logger } = context;
   return {
     id: "filter",
-    views: [{ id: "filter", title: "Prompt filter", mount: (target, actions) => renderFilterView(target, { executor: promptExecutor, mail, selection, projection, requestReadAccess, logger }, actions) }],
+    views: [{ id: "filter", title: "Prompt filter", mount: (target, actions) => renderFilterView(target, { executor: { run: (request) => promptExecutor.run({ ...request, actions }), runOne: (request) => promptExecutor.runOne({ ...request, actions }) }, mail, selection, projection, requestReadAccess, logger }, actions) }],
   };
 }

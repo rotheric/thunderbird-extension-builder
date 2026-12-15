@@ -131,8 +131,13 @@ export interface MailFolderRef {
  * added (tests/domain/mail-actions.test.ts enumerates the method names). Modules never hold this
  * port: they receive `GuardedActions`, which puts every call behind the execution policy.
  */
+/** A restricted tag write stopped because its approval or message identity no longer applies. */
+export class TagAuthorizationError extends Error {
+  constructor() { super("tag authorization no longer applies"); this.name = "TagAuthorizationError"; }
+}
+
 export interface MailActions {
-  addTag(refs: MailRef[], tagKey: string): Promise<void>;
+  addTag(refs: MailRef[], tagKey: string, restriction?: { live: () => boolean; current: () => Promise<boolean> }): Promise<void>;
   removeTag(refs: MailRef[], tagKey: string): Promise<void>;
   move(ref: MailRef, folder: MailFolderRef): Promise<void>;
   createFolder(parent: MailFolderRef, name: string): Promise<MailFolderRef>;

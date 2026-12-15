@@ -324,11 +324,11 @@ describe("authority is bound at dispatch (AC-POL-5)", () => {
     expect(a.used).toEqual([{ status: "denied", reason: "policy", action: "mail_tag" }]);
     expect(deps.mail.calls).toEqual([]);
 
-    // B's runner reaches B's workflow, bound to wf-b, whose allow-list permits the tag.
+    // B's runner reaches B's workflow, bound to wf-b, whose allow-list alone cannot authorize a tag.
     await ctxB.workflows.run("wf-b");
     expect(b.seen[0]!.context).toEqual({ kind: "background", workflowId: "wf-b" });
-    expect(b.used[0]!.status).toBe("ok");
-    expect(deps.mail.calls).toHaveLength(1);
+    expect(b.used[0]!.status).toBe("denied");
+    expect(deps.mail.calls).toHaveLength(0);
   });
 
   it("the module context has no member that yields actions for a chosen id or an interactive context", () => {

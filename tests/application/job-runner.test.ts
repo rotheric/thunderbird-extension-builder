@@ -471,14 +471,14 @@ describe("job kinds share scheduling without sharing authority", () => {
     const alarms = new FakeAlarms(new Map(), clock);
     const policy = new DefaultExecutionPolicy();
     policy.allowWorkflow("alpha", ["mail_search"]);
-    policy.allowWorkflow("beta", ["mail_tag"]);
+    policy.allowWorkflow("beta", ["mail_read"]);
     const guarded = createGuardedActions({ ...rawExtras(), policy, confirmation: new ScriptedConfirmation(true), mail: new RecordingMailActions(), mcp: new RecordingMcpClient() });
     const seen: Array<[string, string, string]> = [];
     const swept = new Map<string, string[]>();
     const handler = (kind: string, wait: boolean): JobHandler => ({ kind,
       async sweep(list) { swept.set(kind, (await list()).map((j) => j.id).sort()); },
       async runBatch(ctx) {
-      seen.push([kind, ctx.actions.decide("mail_search"), ctx.actions.decide("mail_tag")]);
+      seen.push([kind, ctx.actions.decide("mail_search"), ctx.actions.decide("mail_read")]);
       if (wait) await new Promise<void>((_resolve, reject) => ctx.signal.addEventListener("abort", () => reject(ctx.signal.reason), { once: true }));
       return { checkpoint: null, counts: ctx.job.counts, done: true };
     } });

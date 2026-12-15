@@ -851,3 +851,20 @@ No revision means no selection: the controls are disabled.
 
 Pinned by `tests/application/mcp-selection-delta.test.ts`, `tests/application/round14-mcp-authority.test.ts`, `tests/ui/settings-live.test.ts` ("checkbox changes of
 one server are serialized") and `tests/ui/settings-stale-controls.test.ts`.
+
+## Background model execution
+
+The composition root owns `workflowModels`. A trusted job handler uses `run` with the activation
+record captured for its delivery, its exact mail references, a reader of the current persisted
+approval and a signal the owner aborts on changes or cancellation. Never use a page request as
+the approval record. The handler constructs input from the approved messages only.
+
+The callback receives a structured prompt executor, an agent bound to that dispatch and revocable
+actions limited to the approved tag and messages. A return or cancellation ends the grant. The
+model client remains bound to one generative configuration. Each retry and each agent turn
+checks the current activation, folders, message locations, revision, model signature and mail
+and origin permissions before sending. The runner limits active jobs. A separate shared capacity
+limits concurrent index batches, unattended prompt calls and agent runs, including their retries.
+
+Module views pass their live interactive actions to the prompt executor. A scheduled workflow
+cannot borrow this interactive path. Pages continue to use background messaging.

@@ -92,7 +92,7 @@ describe("cancel with a tool that ignores its abort signal (S3 carry-over, P1)",
   it("a tool awaiting a confirmation nobody answers (the real GuardedActions, a handler that does not pass its signal) does not keep a cancelled run alive", async () => {
     const registry = new ToolRegistryImpl({ validator: createJsonSchemaValidator(), constraints: PROVIDER_WIRE_CONSTRAINTS });
     const policy = new DefaultExecutionPolicy();
-    const unanswered = new ScriptedConfirmation(() => new Promise<boolean>(() => {}));
+    const unanswered = new ScriptedConfirmation(() => new Promise<boolean>(() => { asked(); }));
     const deps = hostDeps(policy, unanswered);
     const host = new ModuleHost({ registry, workflows: policy, guarded: deps.guarded, scheduler: deps.scheduler });
     let asked!: () => void;
@@ -107,7 +107,6 @@ describe("cancel with a tool that ignores its abort signal (S3 carry-over, P1)",
           // `work` is not an extension-owned key: the policy confirms it, and the answer never comes. The signal is not passed on.
           handler: async (_args, ctx) => {
             const pending = (ctx.actions as ReturnType<typeof deps.guarded.interactive>).mail.addTag(refs(1), "work");
-            asked();
             await pending;
             return { text: "tagged" };
           },
@@ -116,7 +115,7 @@ describe("cancel with a tool that ignores its abort signal (S3 carry-over, P1)",
     });
     const { fetch } = scriptedFetch([toolTurn(), finalTurn()]);
     const run = new PiAgentRuntime(config, { fetch }).run({ prompt: "tag it", tools: registry.toAgentTools("ollama", deps.guarded.interactive()) });
-    await within(prompted);
+    expect(await within(prompted)).not.toBe(HUNG);
     expect(unanswered.requests).toHaveLength(1);
     run.cancel();
     const events = await within(collect(run.events));

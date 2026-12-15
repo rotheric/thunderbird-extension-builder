@@ -16,7 +16,7 @@ import type {
   ToolResult,
   UserConfirmation,
 } from "../domain";
-import { McpError as McpErrorClass, deepFreeze, isExtensionTagKey, mcpAction, untilAborted } from "../domain";
+import { TagAuthorizationError, McpError as McpErrorClass, deepFreeze, isExtensionTagKey, mcpAction, untilAborted } from "../domain";
 import type { McpDedup, McpOutcome, McpPriorOutcome } from "./mcp-dedup";
 import type { ClearLatch } from "./clear-latch";
 import { MAIL_OPEN, MAIL_SHOW_TAG_FOLDER, MAIL_TAG, MAIL_UNTAG } from "./policy";
@@ -132,12 +132,14 @@ export interface ActionsScope {
 export interface GuardedActionsHost {
   /** A user-initiated action (chat, a button). Never revoked: for the shell and the composition root, not for modules. */
   interactive(): GuardedActions;
-  /** A background workflow; allowed actions are those of its declared allow-list. Never revoked: for the shell and the composition root, not for modules. */
+  /** A background workflow; its allow-list applies, and tagging requires a restricted scope. Never revoked: for the shell and composition root. */
   forWorkflow(workflowId: string): GuardedActions;
   /** Interactive actions for one dispatch of a module entry point; `ModuleHost` revokes them when the dispatch ends. */
   interactiveScope(): ActionsScope;
-  /** Actions bound to `workflowId` for one run; `ModuleHost` revokes them when the run settles. */
-  workflowScope(workflowId: string): ActionsScope;
+  /** Actions bound to `workflowId` for one run; unattended tagging requires the approved restriction. */
+  workflowScope(workflowId: string, restriction?: { tagKey: string; refs: readonly MailRef[]; current: () => Promise<boolean> }): ActionsScope;
+  /** Whether this host minted the given authority, including revoked authorities. */
+  owns(actions: GuardedActions): boolean;
   /**
    * A child scope of the scope `actions` came from (see `ActionsScope.child`): what a tool dispatch hands its handler, so
    * the handler's actions end when the handler settles while the caller's own actions (a running workflow's) stay live.
@@ -171,7 +173,7 @@ export function createGuardedActions(deps: GuardedActionsDeps): GuardedActionsHo
   /** Scope of every `GuardedActions` this host minted, so a dispatch can derive a child from the actions it was handed. */
   const minted = new WeakMap<GuardedActions, ActionsScope>();
 
-  const make = (given: ActionContext, parentRevoked: () => boolean = () => false, watchParent?: (listener: () => void) => () => void): ActionsScope => {
+  const make = (given: ActionContext, parentRevoked: () => boolean = () => false, watchParent?: (listener: () => void) => () => void, restriction?: { tagKey: string; refs: readonly MailRef[]; current: () => Promise<boolean> }): ActionsScope => {
     let ownRevoked = false;
     /** Revoked itself, or through the scope it was derived from. */
     const isRevoked = () => ownRevoked || parentRevoked();
@@ -204,7 +206,7 @@ export function createGuardedActions(deps: GuardedActionsDeps): GuardedActionsHo
     // a caller (cast or not) nor a module that was handed the actions can change who the actions act as.
     const context: ActionContext = deepFreeze(structuredClone(given));
     const exposed: ActionContext = deepFreeze(structuredClone(given));
-    const decide = (action: string): PolicyDecision => (isRevoked() ? "deny" : policy.decide({ action, context }));
+    const decide = (action: string): PolicyDecision => (isRevoked() || (restriction && action !== MAIL_TAG) || (context.kind === "background" && (!restriction && action === MAIL_TAG || action === MAIL_UNTAG)) ? "deny" : policy.decide({ action, context }));
     const revokedDenial = <T>(action: string): Guarded<T> => ({ status: "denied", reason: "revoked", action });
 
     /** The outcome of reconciling refs: the resolved refs (same order), or why the call must not go ahead. */
@@ -318,7 +320,7 @@ export function createGuardedActions(deps: GuardedActionsDeps): GuardedActionsHo
     const mcpRequest = (server: string, tool: string, args: Record<string, unknown>, binding: McpServerBinding | null) => ({ kind: "mcp" as const, server, tool, args, ...(binding ? { origin: binding.origin, ...(binding.address === undefined ? {} : { address: binding.address }), ...(binding.auth === undefined ? {} : { auth: binding.auth }), ...(binding.fingerprint === undefined ? {} : { fingerprint: binding.fingerprint }) } : {}) });
 
     const denyByPolicy = (action: string): Promise<Guarded<void>> => {
-      logger?.info("policy decision", { action, decision: "deny", context: context.kind, reason: "tag key outside the extension namespace" });
+      logger?.info("policy decision", { action, decision: "deny", context: context.kind, reason: "tag restriction" });
       return Promise.resolve({ status: "denied", reason: "policy", action });
     };
     const tagRequest = (operation: "add" | "remove", tagKey: string, refs: MailRef[]) => ({ kind: "tag" as const, operation, tagKey, messageCount: refs.length });
@@ -327,6 +329,9 @@ export function createGuardedActions(deps: GuardedActionsDeps): GuardedActionsHo
     // objects while a confirmation is pending changes neither what was approved nor what is executed. The request
     // handed to `confirm` is a copy too, so a confirmation implementation cannot alter the action either.
     const snapshot = <T>(value: T): T => structuredClone(value);
+    const approvedRef = (ref: MailRef): boolean => restriction?.refs.some((approved) =>
+      approved.accountId === ref.accountId && approved.folderPath === ref.folderPath &&
+      approved.messageId === ref.messageId && approved.fingerprint === ref.fingerprint) ?? false;
     const actions: GuardedActions = {
       context: exposed,
       decide,
@@ -339,15 +344,37 @@ export function createGuardedActions(deps: GuardedActionsDeps): GuardedActionsHo
           const r = snapshot(refs);
           const key = String(tagKey);
           if (isRevoked()) return revokedDenial(MAIL_TAG);
-          if (context.kind === "background" && !isExtensionTagKey(key)) return denyByPolicy(MAIL_TAG);
+          if (context.kind === "background" && (!isExtensionTagKey(key) || !restriction)) return denyByPolicy(MAIL_TAG);
+          if (restriction && (key !== restriction.tagKey || r.some((ref) => !approvedRef(ref)) || decide(MAIL_TAG) === "deny")) return denyByPolicy(MAIL_TAG);
           if (r.length === 0) return { status: "ok", value: undefined };
-          return guard(MAIL_TAG, () => tagRequest("add", key, r), (ok) => deps.mail.addTag(ok, key), options?.signal, () => reconcile(r, options?.signal));
+          if (!restriction) return guard(MAIL_TAG, () => tagRequest("add", key, r), (ok) => deps.mail.addTag(ok, key), options?.signal, () => reconcile(r, options?.signal));
+          // Reconciliation may find a moved message; approval covers the original folder only.
+          let refused = false;
+          const result = await guard(MAIL_TAG, () => tagRequest("add", key, r), async (ok) => {
+            if (ok.some((ref, i) => !approvedRef(ref) || ref.accountId !== r[i]!.accountId || ref.folderPath !== r[i]!.folderPath || ref.messageId !== r[i]!.messageId || ref.fingerprint !== r[i]!.fingerprint)) {
+              refused = true;
+              return;
+            }
+            let current = false;
+            try { current = await restriction.current(); } catch { /* Fail closed if consent cannot be checked. */ }
+            if (!current || isRevoked() || options?.signal?.aborted) { refused = true; return; }
+            try {
+              await deps.mail.addTag(ok, key, { live: () => !isRevoked() && !options?.signal?.aborted, current: async () => {
+                if (isRevoked() || options?.signal?.aborted) return false;
+                try { return await restriction.current() && !isRevoked() && !options?.signal?.aborted; } catch { return false; }
+              } });
+            } catch (error) {
+              if (!(error instanceof TagAuthorizationError)) throw error;
+              refused = true;
+            }
+          }, options?.signal, () => reconcile(r, options?.signal));
+          return refused ? { status: "denied", reason: isRevoked() ? "revoked" : options?.signal?.aborted ? "cancelled" : "policy", action: MAIL_TAG } : result;
         },
         removeTag: async (refs, tagKey, options) => {
           const r = snapshot(refs);
           const key = String(tagKey);
           if (isRevoked()) return revokedDenial(MAIL_UNTAG);
-          if (!isExtensionTagKey(key)) return denyByPolicy(MAIL_UNTAG);
+          if (context.kind === "background" || !isExtensionTagKey(key)) return denyByPolicy(MAIL_UNTAG);
           if (r.length === 0) return { status: "ok", value: undefined };
           return guard(MAIL_UNTAG, () => tagRequest("remove", key, r), (ok) => deps.mail.removeTag(ok, key), options?.signal, () => reconcile(r, options?.signal));
         },
@@ -536,7 +563,7 @@ export function createGuardedActions(deps: GuardedActionsDeps): GuardedActionsHo
         unwatchParent?.();
         notifyRevoked();
       },
-      child: () => make(context, isRevoked, onRevoked),
+      child: () => make(context, isRevoked, onRevoked, restriction),
     });
     minted.set(scope.actions, scope);
     return scope;
@@ -546,7 +573,8 @@ export function createGuardedActions(deps: GuardedActionsDeps): GuardedActionsHo
     interactive: () => make({ kind: "interactive" }).actions,
     forWorkflow: (workflowId) => make({ kind: "background", workflowId }).actions,
     interactiveScope: () => make({ kind: "interactive" }),
-    workflowScope: (workflowId) => make({ kind: "background", workflowId }),
+    workflowScope: (workflowId, restriction) => make({ kind: "background", workflowId }, undefined, undefined, restriction ? { ...restriction, refs: structuredClone(restriction.refs) } : undefined),
+    owns: (actions) => minted.has(actions),
     delegate: (actions) => {
       const scope = minted.get(actions);
       if (scope === undefined) throw new Error("no_authority: these actions were not minted by this host");

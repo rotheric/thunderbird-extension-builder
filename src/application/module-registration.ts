@@ -1,5 +1,5 @@
 import type { ClearLatch } from "./clear-latch";
-import type { Clock, ExecutionLog, Logger, MailAccess, MailIdentityResolver, MailSelection, PromptExecutor, RecordStore, Scheduler, ToolCallContext, ToolRegistry, ToolResult, ToolSpec } from "../domain";
+import type { Clock, ExecutionLog, Logger, MailAccess, MailIdentityResolver, MailSelection, PromptExecutor, PromptRunRequest, BatchRun, ItemResult, RecordStore, Scheduler, ToolCallContext, ToolRegistry, ToolResult, ToolSpec } from "../domain";
 import { cloneJson } from "../domain";
 import type { AgentAccess } from "./agent-access";
 import type { ActionsScope, GuardedActions, GuardedActionsHost } from "./guarded-actions";
@@ -149,6 +149,12 @@ export interface WorkflowRunner {
   cancel(workflowId: string): Promise<void>;
 }
 
+/** Prompts consume the current dispatch authority. They never issue it. */
+interface InteractivePrompts {
+  run<I, O>(request: PromptRunRequest<I, O> & { actions: GuardedActions }): BatchRun<O>;
+  runOne<O>(request: Omit<PromptRunRequest<string, O>, "items" | "render"> & { input: string; actions: GuardedActions }): Promise<ItemResult<O>>;
+}
+
 /**
  * What a module factory receives. Mail is read-only (`MailAccess`); there is no field of type `MailActions` or
  * `McpClient` (AC-POL-5) and none that yields `GuardedActions` for an id of the caller's choosing: mutations and MCP calls
@@ -165,7 +171,7 @@ export interface ModuleContext {
   clock: Clock;
   logger: Logger;
   /** Typed model execution over the configured generative model (AC-PROMPT-*): a module never holds a `ModelClient` or an API key. */
-  promptExecutor: PromptExecutor;
+  promptExecutor: InteractivePrompts;
   /** Read-only: what is selected and displayed in the active mail tab (scope "selected messages" / "current folder"). */
   selection: MailSelection;
   /**
@@ -192,7 +198,7 @@ export interface ModuleContext {
 }
 
 /** What the composition root supplies; `ModuleHost.instantiate` adds the per-module `workflows` runner. */
-export type ModuleServices = Omit<ModuleContext, "workflows">;
+export type ModuleServices = Omit<ModuleContext, "workflows" | "promptExecutor"> & { promptExecutor: PromptExecutor };
 
 export type ModuleFactory = (context: ModuleContext) => ModuleRegistration;
 
@@ -332,13 +338,15 @@ export class ModuleHost {
   readonly #guarded: GuardedActionsHost;
   readonly #scheduler: Scheduler;
   readonly #logger: Logger | undefined;
+  readonly #promptFor: ((actions: GuardedActions) => PromptExecutor) | undefined;
   readonly #latch: ClearLatch | undefined;
   readonly #executionLog: ExecutionLog | undefined;
   readonly #modules = new Map<string, RegisteredModule>();
   readonly #contexts = new Map<string, ModuleContext>();
 
   /** `guarded` is the privileged host: it stays in here and is never handed to a module. */
-  constructor(options: { registry: ToolRegistry; workflows: WorkflowDeclarations; guarded: GuardedActionsHost; scheduler: Scheduler; logger?: Logger; executionLog?: ExecutionLog; latch?: ClearLatch }) {
+  constructor(options: { registry: ToolRegistry; workflows: WorkflowDeclarations; guarded: GuardedActionsHost; scheduler: Scheduler; logger?: Logger; executionLog?: ExecutionLog; latch?: ClearLatch; promptFor?: (actions: GuardedActions) => PromptExecutor }) {
+    this.#promptFor = options.promptFor;
     this.#executionLog = options.executionLog;
     this.#latch = options.latch;
     this.#registry = options.registry;
@@ -418,7 +426,12 @@ export class ModuleHost {
     });
     // Field by field, not a spread: a services object that carries more than `ModuleServices` names (a raw scheduler, say)
     // must not leak that extra authority into the context a module receives.
-    const context: ModuleContext = Object.freeze({ mail: services.mail, resolver: services.resolver, records: services.records, clock: services.clock, logger: services.logger, promptExecutor: services.promptExecutor, selection: services.selection, agent: services.agent, projection: services.projection, requestReadAccess: services.requestReadAccess, search: services.search, workflows: runner });
+    const executor = (actions: GuardedActions) => this.#promptFor ? this.#promptFor(actions) : services.promptExecutor;
+    const promptExecutor: ModuleContext["promptExecutor"] = {
+      run: (request) => executor(request.actions).run(request),
+      runOne: async (request) => executor(request.actions).runOne(request),
+    };
+    const context: ModuleContext = Object.freeze({ mail: services.mail, resolver: services.resolver, records: services.records, clock: services.clock, logger: services.logger, promptExecutor, selection: services.selection, agent: services.agent, projection: services.projection, requestReadAccess: services.requestReadAccess, search: services.search, workflows: runner });
     const registration = factory(context);
     const registered = this.#register(registration);
     runs = registered.runs;

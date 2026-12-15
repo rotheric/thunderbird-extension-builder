@@ -37,7 +37,7 @@ describe("AgentAccessImpl", () => {
     for (const actions of [w.guarded.forWorkflow("digest"), w.guarded.forWorkflow("undeclared"), w.guarded.workflowScope("digest").actions]) {
       const refused = await counting.start({ prompt: "p", actions }).then(() => undefined, (e: unknown) => e);
       expect(refused).toBeInstanceOf(AgentRefusedError);
-      expect(refused).toMatchObject({ code: "no_authority", contextKind: "background", message: expect.stringMatching(/agent runs require a user-started interactive dispatch/) });
+      expect(refused).toMatchObject({ code: "no_authority", contextKind: "background", message: expect.stringMatching(/agent runs require an authorized dispatch/) });
     }
     expect(bound).toBe(0);
     expect(w.requests).toEqual([]);

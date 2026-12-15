@@ -73,8 +73,9 @@ describe("AC-CHAT-1: a chat turn over the shipping AgentRuntime and a recorded s
     const w = await chatWorld({ responses: [toolTurn("mail_search", {}), textTurn(["ok"])] });
     const real = w.c.guarded.interactive();
     // The policy answers as usual until the model has been asked once (the offer), and denies from then on (the call).
-    const flipping = { ...real, decide: (action: string) => (w.net.requests.length > 0 ? "deny" : real.decide(action)) } as typeof real;
-    const session = new ChatSession({ agent: w.c.context.agent, actions: flipping });
+    const decide = w.c.policy.decide.bind(w.c.policy);
+    w.c.policy.decide = (request) => w.net.requests.length > 0 ? "deny" : decide(request);
+    const session = new ChatSession({ agent: w.c.context.agent, actions: real });
     const updates = w.updates(session);
     await session.send("search");
     expect(w.net.requests[0]!.body.tools.map((t: any) => t.function.name)).toContain("mail_search"); // it was offered
