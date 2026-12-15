@@ -1,9 +1,9 @@
 {
   "epic_name": "thunderbird-agent-skeleton",
   "status": "in_progress",
-  "phase": "IMPLEMENTING",
+  "phase": "IN_PROGRESS",
   "created_at": "2026-12-14T08:43:56Z",
-  "updated_at": "2026-12-15T17:45:54Z",
+  "updated_at": "2026-12-15T19:13:17Z",
   "pre_existing_dirty_files": [
     ".clauded.yaml",
     "references.md",
@@ -35,6 +35,11 @@
       "phase": "PLANNED",
       "timestamp": "2026-12-14T08:56:29Z",
       "trigger": "stories_planned"
+    },
+    {
+      "phase": "IN_PROGRESS",
+      "timestamp": "2026-12-15T19:13:17Z",
+      "trigger": "Resume from IMPLEMENTING at S11 checkpoint with approved S18 split"
     }
   ],
   "plugin_sha": "unknown",

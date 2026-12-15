@@ -381,3 +381,18 @@ S11 was accepted under these rules, with one Codex P1 in S9 code: skipped messag
 and no data loss. It was routed to S18.
 
 D4, a convergence check after 4 rounds, is still open.
+
+### Amendment — sequential S18 refactoring
+
+The user approved the narrower split below in place of the earlier universal migration.
+The numeric IDs retain compatibility with the story schema. The original course correction
+remains historical evidence. Keep D2/D3 and the existing review process. D4 was not adopted.
+Use focused mutation checks on the new mechanisms and retain existing conditional writes
+and displayed-state checks. S19 follows this sequence. S12 and S13 consume it.
+
+- **S18a (S18)** Job authority and concurrency. Register job handlers with their own authority. Share the runner concurrency limit and wake alarm across kinds. Index controls, enumeration, cancellation and deletion must affect only index jobs. Global clearing still stops and removes all kinds. Test mixed jobs, including restart, paused work and isolation of permissions.
+- **S18b (S20)** Operation lifecycle. Abort affected work synchronously at clear, prevent new sends and late results, drain owned work and release registrations. Clear index affects search and indexing. Clear all also stops prompts, agents and MCP calls and prevents late log writes. Preserve timeout when an external promise ignores abort. Test cancellation during awaits and after release.
+- **S18c (S21)** Background model authorization. Check workflow activation, revision, scope, current mail permission and destination on each unattended generative send including retries, preserving host checks for all transports. Exercise both prompts and agents. Ordinary background agent requests remain refused. Bind unattended tagging to the approved tag and messages. Deny a different extension tag and out-of-scope targets.
+- **S18d (S22)** Independent new-mail subscriptions. Capture consent separately per subscriber at arrival. Check eligibility before pagination and between pages, read each page once and isolate subscriber failures and revocation. Test zero continuation without eligible consumers, overlapping scopes and a change during pagination. Keep durable enqueue before model work.
+- **S18e (S23)** Background module host. Reuse lifecycle, timeout, cancellation, request registration, trusted routing and settlement for search and a second test consumer. Keep page access read-only. Preserve search tests and truncate queries at a Unicode boundary.
+- **S18f (S24)** Indexing service decomposition. Keep the indexing facade. Separate start and batch execution, selection and recovery, scan, coverage and maintenance. Count skipped messages once across resume, deduplicate explicit references before limiting, and count other spaces from a consistent snapshot. Preserve coverage without mailbox enumeration. Verify the assembled chain and ESR smoke.

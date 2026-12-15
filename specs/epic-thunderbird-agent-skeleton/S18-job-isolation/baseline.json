@@ -1,0 +1,6 @@
+{
+  "story_id": "S18",
+  "captured_at": "2026-12-15T19:13:26Z",
+  "head": "3c2ba1ff0b51d920c63ba79657f4679b3fcd7ffc",
+  "verification": "npm run typecheck clean. 179 focused tests passed across job-runner*,agent-access,clear-local-data,new-mail-arrival,new-mail-durability,onboarding-flow,search-access,search-clear-egress. Original S18 baseline preserved in 18-platform-primitives-consolidation."
+}

@@ -634,95 +634,25 @@ Both stories MUST preserve behaviour:
 - Neither may add a feature.
 - A known gap that a primitive closes MUST be listed in `result.json` together with its own test.
 
-### S18: platform primitives consolidation
+### S18a–f platform refactoring
 
-**AC-CONS-1**: Lifecycle scope.
-- Every operation that a lifecycle event must end MUST run under a scope from the single
-  lifecycle primitive. These include at least:
-  - semantic-search requests;
-  - index batches;
-  - the index scan;
-  - new-mail deliveries;
-  - endpoint tests;
-  - MCP calls and sessions;
-  - chat agent runs;
-  - onboarding completion.
-- When an event the scope subscribes to starts, the scope's signal MUST be aborted
-  synchronously, before the event's first await. The events are clear-index, clear-all,
-  consent withdrawn, endpoint changed, and MCP server disconnected.
-- From that point on, the operation MUST NOT send any request and MUST NOT write to any store.
-- Closing a scope MUST wait until all work started under it has settled.
-- A property test MUST generate operations of every listed kind, inject each event at arbitrary
-  await points, and assert all three conditions.
+The approved split supersedes the original universal replacement inventory. Keep resource-specific
+version comparisons and transactional writes, including the existing regression suites.
+Exercise each new shared mechanism against a reverted or disabled guard and record evidence.
+All parts preserve behaviour except documented corrections. Run the full build, tests,
+dependency, packaging, reproducibility and ESR checks on the assembled sequence.
 
-**AC-CONS-2**: Egress authorization.
-- Every request to a model, embedding or MCP endpoint MUST pass through the single egress
-  gate (E1), together with an authorization captured when the user-approved operation started.
-  - The authorization always includes the destination.
-  - For mail content, it also includes the consent epoch, the folder scope and the mail permission.
-- The gate MUST re-check the authorization against the current state immediately before
-  every send, retries included.
-- If any part has changed, the gate MUST refuse without sending.
-- A property test MUST change each part between capture and send and assert that no request is made.
+**AC-CONS-3** (S18) — Register job handlers with their own authority. Share the runner concurrency limit and wake alarm across kinds. Index controls, enumeration, cancellation and deletion must affect only index jobs. Global clearing still stops and removes all kinds. Test mixed jobs, including restart, paused work and isolation of permissions.
 
-**AC-CONS-3**: Versioned command.
-- Every message by which a page changes or deletes stored state MUST carry the version of the
-  state the page displayed, obtained in the same read as that state. These messages include at
-  least:
-  - MCP tool selection;
-  - Remove server and Disconnect;
-  - Remove model;
-  - the job controls;
-  - Remove old index;
-  - onboarding completion.
-- Each such message MUST be applied as a compare-and-set.
-  - A missing version MUST be refused as `invalid_request`.
-  - A mismatched version MUST be refused as `stale`, with no partial effect.
-- The page MUST show a `stale` refusal through one shared path: a notice plus a refresh of the
-  affected section.
-- A table-driven test MUST enumerate these message types from the message registry and assert
-  both refusals for each.
-- A page message type that changes stored state and is missing from the table MUST make the
-  test fail.
-- Settings saves are not required to be versioned. Whether they are is the architect's
-  decision, documented in `result.json`.
+**AC-CONS-1** (S20) — Abort affected work synchronously at clear, prevent new sends and late results, drain owned work and release registrations. Clear index affects search and indexing. Clear all also stops prompts, agents and MCP calls and prevents late log writes. Preserve timeout when an external promise ignores abort. Test cancellation during awaits and after release.
 
-**AC-CONS-4**: Conditional transaction.
-- In the record, job and vector stores, every write that depends on a value read earlier MUST
-  check that value and write in the same store transaction, through the conditional-transaction
-  primitive.
-- When the check fails, the write MUST report a conflict and write nothing.
-- Unconditional writes MUST be limited to blind writes listed in `docs/architecture.md`, such
-  as Clear all.
-- The store contract suite MUST run every conditional operation against both store
-  implementations (in-memory and IndexedDB), with an interleaving case for each operation.
+**AC-CONS-2** (S21) — Check workflow activation, revision, scope, current mail permission and destination on each unattended generative send including retries, preserving host checks for all transports. Exercise both prompts and agents. Ordinary background agent requests remain refused. Bind unattended tagging to the approved tag and messages. Deny a different extension tag and out-of-scope targets.
 
-**AC-CONS-5**: Background module host.
-- Background work started on behalf of a module view MUST go through one reusable module host.
-- The host provides, for each request:
-  - a lifecycle scope (AC-CONS-1);
-  - egress authorization (AC-CONS-2);
-  - a timeout;
-  - settlement of all work started for the request before the request is answered.
-- Semantic search MUST run on this host, with its existing tests passing unchanged.
-- A host contract test suite MUST cover:
-  - cancellation by each lifecycle event;
-  - the timeout;
-  - settlement.
+**AC-CONS-4** (S22) — Capture consent separately per subscriber at arrival. Check eligibility before pagination and between pages, read each page once and isolate subscriber failures and revocation. Test zero continuation without eligible consumers, overlapping scopes and a change during pagination. Keep durable enqueue before model work.
 
-**AC-CONS-6**: Inventory and behaviour preservation.
-- **Inventory:**
-  - S18's `result.json` MUST list every mechanism it replaced, with file:line, family (A–D) and
-    target primitive.
-  - After S18, no listed mechanism may remain. This is checked by searching for its identifiers.
-- **Split:** `indexing-service.ts` MUST be split into units for job start and batch, scan,
-  coverage, and old-index removal, with no change in public behaviour.
-- **Tests:**
-  - Every test that existed before S18 MUST still pass.
-  - A changed assertion MUST name the listed gap closure that requires it.
-- **Mutation testing:** mutation testing over the primitive modules MUST leave no surviving
-  mutant that is not classified as equivalent.
-- **Chain:** the full chain MUST pass, and so MUST the ESR smoke.
+**AC-CONS-5** (S23) — Reuse lifecycle, timeout, cancellation, request registration, trusted routing and settlement for search and a second test consumer. Keep page access read-only. Preserve search tests and truncate queries at a Unicode boundary.
+
+**AC-CONS-6** (S24) — Keep the indexing facade. Separate start and batch execution, selection and recovery, scan, coverage and maintenance. Count skipped messages once across resume, deduplicate explicit references before limiting, and count other spaces from a consistent snapshot. Preserve coverage without mailbox enumeration. Verify the assembled chain and ESR smoke.
 
 ### S19: codebase hygiene and agent-readable architecture
 
@@ -783,7 +713,7 @@ produce zero model calls.
 
 **AC-CLS-5**: When the classifier scope includes any non-inbox folder, the background
 MUST register `onNewMailReceived` with `monitorAllFolders: true`, asserted on the double.
-With an inbox-only scope it MUST NOT.
+An inbox-only classifier MUST NOT request all folders. The shared listener uses the union of subscriber requirements, including indexing.
 
 **AC-CLS-3**: Results MUST be cached by (content hash, prompt version, model config). A
 repeated event for the same message MUST make zero model calls.

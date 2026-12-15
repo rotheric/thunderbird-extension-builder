@@ -1,0 +1,34 @@
+{
+  "module_name": "application",
+  "purpose": "Job authority and concurrency",
+  "public_api": [
+    "Register job handlers with their own authority. Share the runner concurrency limit and wake alarm across kinds. Index controls, enumeration, cancellation and deletion must affect only index jobs. Global clearing still stops and removes all kinds. Test mixed jobs, including restart, paused work and isolation of permissions."
+  ],
+  "private_files": [
+    "src/application/"
+  ],
+  "owned_data": [
+    "Relevant workflow state and registrations"
+  ],
+  "dependencies_allowed": [
+    "domain",
+    "application"
+  ],
+  "dependencies_forbidden": [
+    "browser globals in application",
+    "reference modules in application"
+  ],
+  "external_ports": [
+    "Composition supplies Thunderbird and storage adapters"
+  ],
+  "events_consumed": [
+    "workflow requests",
+    "cancellation"
+  ],
+  "events_emitted": [
+    "operation outcomes"
+  ],
+  "test_targets": [
+    "AC-CONS-3"
+  ]
+}

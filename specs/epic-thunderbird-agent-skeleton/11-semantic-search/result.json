@@ -493,42 +493,42 @@
       "source": "codex S11 r7 P1",
       "file": "src/application/indexing-service.ts:872",
       "finding": "An unlimited job that skips an unreadable or ambiguous message advances its checkpoint without a vector; on resume #missingBefore treats it as new backfill and tally re-increments processed and skipped. Counts inflate and batches are spent on the same skipped messages. Persist skipped progress. No egress, no data loss (routed under user decision D2/D3, 2026-12-15).",
-      "target_story": "S18",
+      "target_story": "S24",
       "required": true
     },
     {
       "source": "codex S11 r7 P2",
       "file": "src/adapters/thunderbird/new-mail.ts:47",
       "finding": "continueList fetches further delivery pages before NewMailIndexer checks onboarding, future-indexing consent and folder selection; gate pagination on the arrival-time consent and folder scope (egress-authorization family).",
-      "target_story": "S18",
+      "target_story": "S22",
       "required": true
     },
     {
       "source": "codex S11 r7 P2",
       "file": "src/application/indexing-service.ts:1488",
       "finding": "otherSpaceVectors reads total and active counts in separate transactions; a batch between them can make the result negative or hide an old index. Count in one transaction.",
-      "target_story": "S18",
+      "target_story": "S24",
       "required": false
     },
     {
       "source": "codex S11 r7 P3",
       "file": "src/application/search-service.ts:85",
       "finding": "Query truncation with slice can split a surrogate pair; reuse the surrogate-safe truncation of embeddingInput.",
-      "target_story": "S18",
+      "target_story": "S23",
       "required": false
     },
     {
       "source": "architect S11 r7 sweep",
       "file": "src/application/prompt-executor.ts:319; src/application/agent-access.ts:98; src/application/guarded-actions.ts:380,446",
       "finding": "Chat/agent runs and MCP tool calls are not stopped by a clear. No background caller exists today; cover them with the S18 lifecycle scope (AC-CONS-1).",
-      "target_story": "S18",
+      "target_story": "S20",
       "required": true
     },
     {
       "source": "opus S11 r7 note",
       "file": "src/application/execution-log.ts",
       "finding": "ExecutionLog.append does not check the clear latch; once background workflows exist their entries could appear right after a clear. Cover with the S18 lifecycle scope.",
-      "target_story": "S18",
+      "target_story": "S20",
       "required": false
     }
   ],
