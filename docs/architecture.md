@@ -92,7 +92,11 @@ block at the top of `job-runner.ts` is their authoritative text, and `tests/appl
   the hold it decided about, so a submit that took the job over meanwhile keeps it.
 - **(c) `IndexingService.cancelAll()` invalidates all in-flight work.** It moves the generation, aborts direct `indexMessages` calls and
   scans, cancels the registered jobs and waits for all of them. Nothing is deleted by it: the stores are emptied afterwards by
-  `deleteStores()` (`clear()` is both, for the settings' "Clear index", and holds the E4 latch for the whole of it so no job is admitted between the cancel and the last deletion; "Clear all local data" calls them in the AC-SEC-5 order, see E4).
+  `deleteStores()` for "Clear all local data" in the AC-SEC-5 order. "Clear index" holds the index latch while it
+  cancels and deletes index jobs and clears vectors, selections and the scan cursor. Other job kinds retain their records.
+- **Shared scheduling.** A registered job kind selects the workflow that supplies its revocable actions on every run,
+  including recovery. All kinds compete for the same runner slots and wake alarm. The settings job messages list,
+  read and control index jobs only. The kind and expected status are checked inside the control write.
 - **(d) Per-wake work is bounded and resumable.** What a resume needs is in the store. The backfill of an unlimited job is derived
   from the vectors (no position to persist: an interrupted backfill's successor finds only what is still missing). The stale-selection
   sweep runs only at `runtime.onStartup` (`resumeAll({ startup: true })`), lists keys only, and removes an entry with a

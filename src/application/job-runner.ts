@@ -93,7 +93,7 @@ export interface JobHandler {
   /**
    * Called at most once per runner instance, by the `resumeAll({ startup: true })` of the runtime's start-up (never by a wake
    * alarm), before anything runs and while user operations wait: drop state persisted outside the job records that belongs to no
-   * live job. `jobs` lists the stored jobs of every kind at the time it is called.
+   * live job. `jobs` lists only stored jobs of this kind at the time it is called.
    */
   sweep?(jobs: () => Promise<JobRecord[]>): Promise<void>;
   /** What a UI says about a job of this kind besides its status: where it came from and what it covers (`JobSummary`). Pure: from the stored params only. */
@@ -174,13 +174,15 @@ export interface JobRunnerOptions {
   scheduler: Scheduler;
   clock: Clock;
   /** Mints the authority one job run executes under: a fresh revocable background-workflow scope per run. */
-  authority: () => ActionsScope;
+  authority: (kind: string) => ActionsScope | undefined;
   log?: ExecutionLog;
   logger?: Logger;
   /** Jobs running at once (default 1). */
   maxConcurrent?: number;
   /** Invariant E4: while "Clear all local data" holds it, `submit`, `resume` and `rebuild` refuse and no queued job is started. */
   latch?: ClearGate;
+  /** Whether an index-only clear affects a given kind. Omitted means every kind. */
+  indexClearAffects?: (kind: string) => boolean;
   /**
    * Decides what becomes of a job that is still held (`JobRecord.hold`): `release` (the state it waited for was committed), `cancel` (it never
    * will be: the process died between the submit and the commit) or `wait` (the commit is in flight right now). Asked by `resumeAll`, which runs
@@ -234,6 +236,7 @@ const FLOW: readonly JobStatus[] = ["paused", "queued", "running"];
 
 type StopReason = "revoked" | "user" | "suspended" | { fail: JobFailure };
 interface Active {
+  kind: string;
   controller: AbortController;
   done: Promise<void>;
 }
@@ -257,12 +260,13 @@ export class JobRunner {
   readonly #store: JobStore;
   readonly #scheduler: Scheduler;
   readonly #clock: Clock;
-  readonly #authority: () => ActionsScope;
+  readonly #authority: (kind: string) => ActionsScope | undefined;
   readonly #log: ExecutionLog | undefined;
   readonly #logger: Logger | undefined;
   readonly #maxConcurrent: number;
   readonly #latch: ClearGate | undefined;
   readonly #settleHold: JobRunnerOptions["settleHold"];
+  readonly #indexClearAffects: (kind: string) => boolean;
   readonly #handlers = new Map<string, JobHandler>();
   readonly #active = new Map<string, Active>();
   readonly #stops = new Map<string, StopReason>();
@@ -288,6 +292,7 @@ export class JobRunner {
     this.#logger = options.logger;
     this.#maxConcurrent = Math.max(1, options.maxConcurrent ?? 1);
     this.#latch = options.latch;
+    this.#indexClearAffects = options.indexClearAffects ?? (() => true);
     this.#settleHold = options.settleHold;
   }
 
@@ -315,16 +320,16 @@ export class JobRunner {
    * the call changed it); one that was queued without a hold, running or done is `unchanged` and gets none.
    */
   async submitDetailed(spec: { id: string; kind: string; params: JsonValue }, options: { restartDone?: boolean; hold?: JobHold } = {}): Promise<{ job: JobView; how: "started" | "resumed" | "restarted" | "unchanged"; previous?: JobRecord }> {
-    this.#assertAccepting("starting a job");
+    this.#assertAccepting("starting a job", spec.kind);
     await this.#sweeping;
-    this.#assertAccepting("starting a job"); // (b') the start-up sweep was an await: a clear that took the latch meanwhile is seen here
+    this.#assertAccepting("starting a job", spec.kind); // (b') the start-up sweep was an await: a clear that took the latch meanwhile is seen here
     const handler = this.#handlers.get(spec.kind);
     if (!handler) throw new Error(`no handler is registered for ${spec.kind} jobs`);
     const now = this.#clock.now();
     const wanted = handler.identity ? JSON.stringify(handler.identity(spec.params)) : undefined;
     const did: { how: "started" | "resumed" | "restarted" | "unchanged"; previous?: JobRecord } = { how: "unchanged" };
     const stored = await this.#store.update(spec.id, (cur) => {
-      this.#assertAccepting("starting a job"); // the write itself: a latch taken while it was pending refuses it (nothing is stored)
+      this.#assertAccepting("starting a job", spec.kind); // the write itself: a latch taken while it was pending refuses it (nothing is stored)
       did.how = "unchanged";
       delete did.previous;
       // The same id must mean the same job: never resume (or report as running) a stored job that is something else.
@@ -387,14 +392,15 @@ export class JobRunner {
    * another stage than the page displayed, or the move does not apply to its stage: nothing changed) or `gone` (there is no such job). `job` is the stored
    * job after the call (absent when `gone`). The same compare-and-set as `pause`, `cancel`, `resume` and `rebuild`.
    */
-  async control(action: "pause" | "resume" | "cancel" | "rebuild", id: string, options: { expect?: JobStatus } = {}): Promise<{ outcome: JobControlOutcome; job?: JobView }> {
-    const guard = expectedStage(options.expect);
+  async control(action: "pause" | "resume" | "cancel" | "rebuild", id: string, options: { expect?: JobStatus; kind?: string } = {}): Promise<{ outcome: JobControlOutcome; job?: JobView }> {
+    const guard = (cur: JobRecord) => (options.kind === undefined || cur.kind === options.kind) && expectedStage(options.expect)(cur);
     const did =
       action === "pause" ? await this.#controlOutcome(id, ["queued", "running"], "paused", guard)
       : action === "cancel" ? await this.#controlOutcome(id, ["queued", "running", "paused"], "cancelled", guard)
       : action === "resume" ? await this.#resume(id, options)
       : await this.#rebuild(id, options);
-    return { outcome: did.applied ? "applied" : did.job === undefined ? "gone" : "stale", ...(did.job === undefined ? {} : { job: did.job }) };
+    const job = options.kind === undefined || did.job?.kind === options.kind ? did.job : undefined;
+    return { outcome: did.applied ? "applied" : job === undefined ? "gone" : "stale", ...(job === undefined ? {} : { job }) };
   }
 
   /** User resume of a paused job (a cancelled or failed one is resumed by starting it again, which is the same move). See `pause` for `options.expect`. */
@@ -402,14 +408,15 @@ export class JobRunner {
     return (await this.#resume(id, options)).job;
   }
 
-  async #resume(id: string, options: { expect?: JobStatus }): Promise<{ job: JobView | undefined; applied: boolean }> {
-    this.#assertAccepting("resuming a job");
+  async #resume(id: string, options: { expect?: JobStatus; kind?: string }): Promise<{ job: JobView | undefined; applied: boolean }> {
+    this.#assertLive();
     await this.#sweeping;
-    this.#assertAccepting("resuming a job");
+    this.#assertLive();
     const now = this.#clock.now();
     let applied = false;
     const stored = await this.#store.update(id, (cur) => {
-      this.#assertAccepting("resuming a job");
+      if (options.kind !== undefined && cur?.kind !== options.kind) return undefined;
+      if (cur) this.#assertAccepting("resuming a job", cur.kind);
       if (!cur || !(cur.status === "paused" || cur.status === "cancelled" || cur.status === "failed")) return undefined;
       if (!expectedStage(options.expect)(cur)) return undefined;
       applied = true;
@@ -427,14 +434,15 @@ export class JobRunner {
     return (await this.#rebuild(id, options)).job;
   }
 
-  async #rebuild(id: string, options: { expect?: JobStatus }): Promise<{ job: JobView | undefined; applied: boolean }> {
-    this.#assertAccepting("rebuilding a job");
+  async #rebuild(id: string, options: { expect?: JobStatus; kind?: string }): Promise<{ job: JobView | undefined; applied: boolean }> {
+    this.#assertLive();
     await this.#sweeping;
-    this.#assertAccepting("rebuilding a job");
+    this.#assertLive();
     const now = this.#clock.now();
     let applied = false;
     const stored = await this.#store.update(id, (cur) => {
-      this.#assertAccepting("rebuilding a job");
+      if (options.kind !== undefined && cur?.kind !== options.kind) return undefined;
+      if (cur) this.#assertAccepting("rebuilding a job", cur.kind);
       if (!cur || cur.status === "running" || cur.status === "queued") return undefined;
       if (!expectedStage(options.expect)(cur)) return undefined;
       applied = true;
@@ -544,13 +552,13 @@ export class JobRunner {
     }
   }
 
-  async get(id: string): Promise<JobView | undefined> {
+  async get(id: string, kind?: string): Promise<JobView | undefined> {
     const job = await this.#store.get(id);
-    return job ? this.#view(job) : undefined;
+    return job && (kind === undefined || job.kind === kind) ? this.#view(job) : undefined;
   }
 
-  async list(): Promise<JobView[]> {
-    return (await this.#store.list()).map((job) => this.#view(job));
+  async list(kind?: string): Promise<JobView[]> {
+    return (await this.#store.list()).filter((job) => kind === undefined || job.kind === kind).map((job) => this.#view(job));
   }
 
   /** Cancels the queued, running and paused jobs `match` selects, without waiting for their runs to end (each stops within one batch). Returns how many it cancelled. */
@@ -652,7 +660,18 @@ export class JobRunner {
     await this.idle();
   }
 
-  /** `cancelAll`, then deletes all job state (the store deletion of AC-SEC-5, and settings' "Clear index"). */
+  /** Stop and remove one kind, preserving all other job records and runs. */
+  async clearKind(kind: string): Promise<void> {
+    await this.cancelMatchingUndoable((job) => job.kind === kind);
+    // A job may already be paused or terminal while its handler is still releasing persisted state.
+    await Promise.allSettled([...this.#active.values()].filter((run) => run.kind === kind).map((run) => run.done));
+    for (const job of await this.#store.list()) {
+      if (job.kind === kind && await this.#store.delete(job.id, (cur) => cur.kind === kind)) this.#quarantine.delete(job.id);
+    }
+    await this.#syncWake();
+  }
+
+  /** `cancelAll`, then deletes all job state for a global clear. */
   async clearAll(): Promise<void> {
     await this.cancelAll();
     await this.#store.clear();
@@ -687,7 +706,7 @@ export class JobRunner {
   async #sweep(): Promise<void> {
     for (const handler of this.#handlers.values()) {
       try {
-        await handler.sweep?.(() => this.#store.list());
+        await handler.sweep?.(() => this.#store.list().then((jobs) => jobs.filter((job) => job.kind === handler.kind)));
       } catch (error) {
         this.#logger?.warn("job state sweep failed", { kind: handler.kind, error });
       }
@@ -700,8 +719,8 @@ export class JobRunner {
    * are not running are left as they are (a queued one meets the same gate when it starts). A job the user paused or cancelled
    * meanwhile keeps that status. Resolves with the number of runs it stopped, once they have ended.
    */
-  async failRunning(failure: JobFailure): Promise<number> {
-    const runs = [...this.#active.entries()];
+  async failRunning(failure: JobFailure, kind?: string): Promise<number> {
+    const runs = [...this.#active.entries()].filter(([, run]) => kind === undefined || kind === run.kind);
     for (const [id, active] of runs) {
       if (!this.#stops.has(id)) this.#stops.set(id, { fail: failure });
       active.controller.abort(new Error(failure.kind));
@@ -739,9 +758,9 @@ export class JobRunner {
   }
 
   /** The gate of every operation that creates or restarts work: alive, and not inside "Clear all local data" (E4). */
-  #assertAccepting(what: string): void {
+  #assertAccepting(what: string, kind: string): void {
     this.#assertLive();
-    refuseWhileClearing(this.#latch, what);
+    if (this.#blocked(kind)) refuseWhileClearing(this.#latch, what);
   }
 
   #requeued(cur: JobRecord, now: number): JobRecord {
@@ -836,7 +855,7 @@ export class JobRunner {
           for (const job of runnable) {
             // (b') the enumeration was an await: whatever happened meanwhile (a clear took the latch, a cancelAll ran) is seen here, per job.
             if (this.#active.size >= this.#maxConcurrent || !this.#mayStart(planned)) break;
-            this.#start(job.id);
+            if (this.#mayStart(planned, job.kind)) this.#start(job.id, job.kind);
           }
         } while (this.#pumpAgain);
       } catch (error) {
@@ -848,18 +867,24 @@ export class JobRunner {
   }
 
   /** Invariant (b'): may work start now? Synchronous; evaluated right before every start and every batch. `planned` is the clear generation the caller planned under. */
-  #mayStart(planned: number = this.#generation): boolean {
-    return !this.#disposed && this.#latch?.held() !== true && planned === this.#generation;
+  #blocked(kind?: string): boolean {
+    if (!this.#latch?.held()) return false;
+    if (this.#latch.reason?.() !== "index") return true;
+    return kind === undefined ? false : this.#indexClearAffects(kind);
   }
 
-  #start(id: string): void {
+  #mayStart(planned: number = this.#generation, kind?: string): boolean {
+    return !this.#disposed && !this.#blocked(kind) && planned === this.#generation;
+  }
+
+  #start(id: string, kind: string): void {
     const controller = new AbortController();
-    const done = this.#run(id, controller).finally(() => {
+    const done = this.#run(id, kind, controller).finally(() => {
       this.#active.delete(id);
       this.#stops.delete(id);
       this.#kick();
     });
-    this.#active.set(id, { controller, done });
+    this.#active.set(id, { kind, controller, done });
   }
 
   async #record(entry: Parameters<ExecutionLog["append"]>[0]): Promise<void> {
@@ -884,14 +909,11 @@ export class JobRunner {
     return applied ? stored : undefined;
   }
 
-  async #run(id: string, controller: AbortController): Promise<void> {
+  async #run(id: string, kind: string, controller: AbortController): Promise<void> {
     // (b') `#run` refuses under the latch even when called directly or after an await; no scope is minted for a run that will not start.
     if (!this.#mayStart()) return;
-    const scope = this.#authority();
-    const unwatch = scope.actions.onRevoked(() => {
-      if (!this.#stops.has(id)) this.#stops.set(id, "revoked");
-      controller.abort(new Error("revoked"));
-    });
+    let scope: ActionsScope | undefined;
+    let unwatch: (() => void) | undefined;
     let handler: JobHandler | undefined;
     try {
       // The start write (invariant (a)): EVERY run writes before it reads or sends anything. queued -> running; a job found
@@ -899,13 +921,16 @@ export class JobRunner {
       // runs without a checkpoint is failed here instead (`no_progress`). If the write fails the run ends without `runBatch`.
       const now = this.#clock.now();
       let started: JobRecord | undefined;
+      let admitted = false;
       try {
         started = await this.#store.update(id, (cur) => {
-          if (!cur || (cur.status !== "queued" && cur.status !== "running")) return undefined;
+          admitted = false;
+          if (!cur || cur.kind !== kind || (cur.status !== "queued" && cur.status !== "running")) return undefined;
           // (b') the last check before the start write, inside its compare-and-set: a clear that took the latch meanwhile wins.
-          if (!this.#mayStart()) return undefined;
+          if (!this.#mayStart(this.#generation, cur.kind)) return undefined;
           // Held: waiting for the state that authorises it to be committed. No write, no run, nothing read or sent (invariant (f)).
           if (cur.hold !== undefined) return undefined;
+          admitted = true;
           const runs = cur.runAttempts ?? 0;
           if (runs >= MAX_RUNS_WITHOUT_PROGRESS) {
             if (!canTransition(cur.status, "failed")) throw new InvalidJobTransitionError(cur.status, "failed");
@@ -918,6 +943,8 @@ export class JobRunner {
         this.#hold(id);
         return;
       }
+      // A declined update returns the old record, which may already be running.
+      if (!admitted) return;
       const job = started;
       if (job?.status === "failed") {
         this.#logger?.warn("job failed", { id, kind: job.kind, failure: job.failure });
@@ -926,14 +953,22 @@ export class JobRunner {
       }
       if (!job || job.status !== "running") return;
       handler = this.#handlers.get(job.kind);
+      if (handler) {
+        scope = this.#authority(job.kind);
+        unwatch = scope?.actions.onRevoked(() => {
+          if (!this.#stops.has(id)) this.#stops.set(id, "revoked");
+          controller.abort(new Error("revoked"));
+        });
+      }
       await this.#syncWake();
       await this.#record({ source: "job", event: "start", id, kind: job.kind });
-      if (!handler) {
-        await this.#fail(id, job.kind, { kind: "no_handler" });
+      if (!handler || !scope) {
+        await this.#fail(id, job.kind, { kind: handler ? "no_authority" : "no_handler" });
         return;
       }
       for (;;) {
         const current = await this.#store.get(id);
+        if (current && current.kind !== kind) return;
         if (!current || current.status !== "running") {
           // Cancelled or paused (by this runner or another page): that is the finish.
           if (current) await this.#record({ source: "job", event: "finish", id, kind: current.kind, status: current.status, counts: current.counts });
@@ -944,7 +979,7 @@ export class JobRunner {
           return;
         }
         // (b') synchronously before the batch: a clear that took the latch during the start path cancels this run instead of letting it read or embed.
-        if (!this.#mayStart()) {
+        if (!this.#mayStart(this.#generation, current.kind)) {
           if (!this.#disposed) {
             await this.#control(id, ["running"], "cancelled");
             await this.#record({ source: "job", event: "finish", id, kind: current.kind, status: "cancelled", counts: current.counts });
@@ -983,9 +1018,9 @@ export class JobRunner {
       // once would send the same batch to the provider again, and again. Hold it back for this instance instead.
       if (!recorded) this.#hold(id);
     } finally {
-      unwatch();
+      unwatch?.();
       handler?.release?.(id);
-      scope.revoke();
+      scope?.revoke();
       await this.#syncWake().catch(() => undefined);
     }
   }

@@ -1,7 +1,7 @@
 import type { JobStatus } from "../domain";
 import { ClearInProgressError } from "./clear-latch";
 import type { GuardedActions } from "./guarded-actions";
-import { OldIndexStaleError, parseIndexScope, type IndexJobParams, type IndexingService, type StartOutcome } from "./indexing-service";
+import { INDEX_JOB_KIND, OldIndexStaleError, parseIndexScope, type IndexJobParams, type IndexingService, type StartOutcome } from "./indexing-service";
 import type { JobControlOutcome, JobRunner, JobView } from "./job-runner";
 
 /** Runtime messages the background answers (AC-JOB-3: status and counts via messaging). Control messages are accepted from the extension's own pages only. */
@@ -67,9 +67,9 @@ export async function handleJobRequest(deps: { jobs: JobRunner; indexing: Indexi
   const { jobs, indexing } = deps;
   switch (request.type) {
     case "tbas.jobs.list":
-      return { ok: true, jobs: await jobs.list() };
+      return { ok: true, jobs: await jobs.list(INDEX_JOB_KIND) };
     case "tbas.jobs.get":
-      return isId(request.id) ? { ok: true, job: (await jobs.get(request.id)) ?? null } : { ok: false, error: "invalid_request" };
+      return isId(request.id) ? { ok: true, job: (await jobs.get(request.id, INDEX_JOB_KIND)) ?? null } : { ok: false, error: "invalid_request" };
     case "tbas.jobs.pause":
     case "tbas.jobs.resume":
     case "tbas.jobs.cancel":
@@ -81,7 +81,7 @@ export async function handleJobRequest(deps: { jobs: JobRunner; indexing: Indexi
       const expect = request.expect;
       if (typeof expect !== "string" || !JOB_STATUS_VALUES.includes(expect as JobStatus)) return { ok: false, error: "invalid_request", message: "expect (the job status the page showed) is required." };
       try {
-        const did = await jobs.control(action, request.id, { expect: expect as JobStatus });
+        const did = await jobs.control(action, request.id, { expect: expect as JobStatus, kind: INDEX_JOB_KIND });
         return { ok: true, job: did.job ?? null, outcome: did.outcome };
       } catch (error) {
         // E4: a resume or rebuild during "Clear all local data" is refused, not failed.

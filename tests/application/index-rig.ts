@@ -2,7 +2,7 @@
 // embedding provider, and `build()`, which makes a NEW runner and indexing service over the SAME stores (a fresh
 // background start after the event page was suspended).
 import { createIdentityResolver, createMailAccess } from "../../src/adapters/thunderbird";
-import { AlarmScheduler, DefaultExecutionPolicy, INDEX_WORKFLOW_ACTIONS, INDEX_WORKFLOW_ID, IndexingService, JobRunner, createExecutionLog, createGuardedActions, type ActionsScope } from "../../src/application";
+import { AlarmScheduler, DefaultExecutionPolicy, INDEX_JOB_KIND, INDEX_WORKFLOW_ACTIONS, INDEX_WORKFLOW_ID, IndexingService, JobRunner, createExecutionLog, createGuardedActions, type ActionsScope } from "../../src/application";
 import type { EmbeddingProvider, EmbeddingSpace, JobStore, Logger, MailRef, PermissionGate, RecordStore, VectorStore } from "../../src/domain";
 import { FakeMailbox } from "../doubles/mailbox";
 import { createInMemoryJobStore, type JobBacking } from "../doubles/job-store";
@@ -111,6 +111,7 @@ export function rig(options: RigOptions = {}) {
       log,
       ...(options.logger ? { logger: options.logger } : {}),
       ...(options.latch ? { latch: options.latch } : {}),
+      indexClearAffects: (kind) => kind === INDEX_JOB_KIND,
       authority: () => {
         const scope = guarded.workflowScope(INDEX_WORKFLOW_ID);
         scopes.push(scope);

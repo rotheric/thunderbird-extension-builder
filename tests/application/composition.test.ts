@@ -236,3 +236,13 @@ describe("background event page", () => {
     expect(onInstalled).toHaveBeenCalledTimes(1);
   });
 });
+
+it("a job named after the index workflow cannot borrow its permissions", async () => {
+  const { jobs } = app();
+  const runBatch = vi.fn();
+  jobs.register({ kind: "index-job", runBatch });
+  await jobs.submit({ id: "collision", kind: "index-job", params: null });
+  await jobs.idle();
+  expect(runBatch).not.toHaveBeenCalled();
+  expect(await jobs.get("collision")).toMatchObject({ status: "failed", failure: { kind: "no_authority" } });
+});

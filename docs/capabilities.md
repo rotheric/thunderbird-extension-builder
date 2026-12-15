@@ -294,7 +294,7 @@ The embedding side (`src/adapters/embeddings/`, `src/adapters/indexeddb/{vector-
   refs; "everything" is never a default) and a configured embedding provider: the explicit activation of spec 11.1.
 - **Wake alarm** (AC-JOB-5): while a job is running or queued there is one `browser.alarms` alarm; `jobs.resumeAll()` at background
   start (and on the alarm) restarts running and queued jobs, leaves paused jobs paused, and clears the alarm when none is waiting.
-- **Status and control by messaging** (AC-JOB-3): `tbas.jobs.list`, `tbas.jobs.get` answer status and counts to any message from this
+- **Index job status and control by messaging** (AC-JOB-3): `tbas.jobs.list`, `tbas.jobs.get` answer status and counts to any message from this
   extension; `tbas.jobs.pause|resume|cancel|rebuild` and `tbas.jobs.start-index` are honoured only from one of the extension's own pages
   (sender id and a URL under the extension's base URL); a message-display script is never trusted.
 - **The execution log** (AC-JOB-4, `RecordStore` collection `execution-log`, newest 500 kept): job start, finish (done, cancelled or

@@ -68,6 +68,7 @@ import {
   INDEX_BATCH_SIZE,
   INDEX_WORKFLOW_ACTIONS,
   INDEX_WORKFLOW_ID,
+  INDEX_JOB_KIND,
   IndexScanSchedule,
   IndexingService,
   JobRunner,
@@ -475,7 +476,7 @@ export function compose(overrides: CompositionOverrides = {}): Composition | Pag
     const state = await onboarding.state();
     return state.completed && state.completedAt === hold.token ? "release" : "cancel";
   };
-  const jobs = new JobRunner({ store: jobStore, scheduler, clock, authority: () => guarded.workflowScope(INDEX_WORKFLOW_ID), log: executionLog, logger, latch, settleHold });
+  const jobs = new JobRunner({ store: jobStore, scheduler, clock, authority: (kind) => kind === INDEX_JOB_KIND ? guarded.workflowScope(INDEX_WORKFLOW_ID) : undefined, log: executionLog, logger, latch, indexClearAffects: (kind) => kind === INDEX_JOB_KIND, settleHold });
   const indexing = new IndexingService({ mail: context.mail, resolver, vectors, provider: embeddingProvider, plannedSpace, futureConsent: () => onboarding.future(), permissions, jobs, records, clock, logger, latch, batchSize: indexBatchSize, keepAlive: (work) => keepAliveWhile(work), ...(overrides.sleep ? { sleep: (ms, signal) => overrides.sleep!(ms, signal) } : {}) });
   // `space`: the active space with no request, so a search that cannot find anything sends nothing (S2).
   const search = new SearchService({ vectors, provider: embeddingProvider, space: () => plannedSpace() });

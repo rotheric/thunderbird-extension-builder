@@ -732,6 +732,10 @@ export class IndexingService implements JobHandler {
    * vectors, the jobs and the persisted selections stay until `deleteStores`, the store-deletion step.
    */
   async cancelAll(): Promise<void> {
+    await this.#cancelWork(false);
+  }
+
+  async #cancelWork(indexOnly: boolean): Promise<void> {
     this.#generation++;
     const inflight = [...this.#direct];
     for (const run of inflight) run.controller.abort(new Error("cleared"));
@@ -741,18 +745,22 @@ export class IndexingService implements JobHandler {
     // In-flight work settles before anything is deleted: a start that passed its generation check just before the bump
     // has its submit land before the job store is emptied, which then removes it, instead of after.
     await Promise.all(inflight.map((run) => run.settled));
-    await this.#o.jobs.cancelAll();
+    if (!indexOnly) await this.#o.jobs.cancelAll();
   }
 
   /** Deletes every vector, every job, every persisted selection and the scan cursor (AC-EMB-6; the index part of AC-SEC-5's store deletion). Idempotent. */
   async deleteStores(): Promise<void> {
     await this.#o.jobs.clearAll();
+    await this.#deleteIndex();
+  }
+
+  async #deleteIndex(): Promise<void> {
     await this.#o.vectors.clear();
     await this.#o.records.clear(INDEX_SELECTION_COLLECTION);
     await this.#o.records.clear(INDEX_SCAN_COLLECTION);
   }
 
-  /** `cancelAll`, then `deleteStores`: "Clear index" in the settings. */
+  /** Clear index data without changing any other workflow. */
   async clear(): Promise<void> {
     // The whole operation is one latch hold: a job admitted between `cancelAll` and `deleteStores` would write a checkpoint that references vectors
     // about to be deleted (and a new-mail job would embed into an index that is being emptied). The hold says it is for the INDEX, so what it refuses says
@@ -760,8 +768,9 @@ export class IndexingService implements JobHandler {
     // `deleteStores` itself under its own hold), so the two never share a hold and the reason of the latch is the widest one held.
     const release = this.#o.latch?.hold?.("index");
     try {
-      await this.cancelAll();
-      await this.deleteStores();
+      await this.#cancelWork(true);
+      await this.#o.jobs.clearKind(INDEX_JOB_KIND);
+      await this.#deleteIndex();
     } finally {
       release?.();
     }

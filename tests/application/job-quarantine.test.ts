@@ -100,6 +100,11 @@ describe("a job whose record cannot be written", () => {
       await ticks();
     }
     expect(r.embedder.calls.length).toBeLessThanOrEqual(QUARANTINE_MAX_ATTEMPTS);
+    broken = false;
+    await r.indexing.clear();
+    await r.indexing.start({ scope: r.scope() }, r.interactive());
+    await r.jobs.idle();
+    expect((await r.jobs.list()).map((job) => job.status)).toEqual(["done"]);
   });
 });
 

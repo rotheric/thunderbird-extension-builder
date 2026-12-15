@@ -1,3 +1,4 @@
+import { INDEX_JOB_KIND } from "./indexing-service";
 import type { Clock, Logger, PermissionRemoval } from "../domain";
 import type { JobFailure } from "../domain";
 import type { OnboardingStore } from "./onboarding-store";
@@ -5,7 +6,7 @@ import { READ_PERMISSIONS } from "./permission-requests";
 
 export interface PermissionWatchOptions {
   store: OnboardingStore;
-  jobs: { failRunning(failure: JobFailure): Promise<number> };
+  jobs: { failRunning(failure: JobFailure, kind?: string): Promise<number> };
   /** The host-permission pattern of the embedding endpoint now configured (`undefined`: none). Read when a permission is removed. */
   embeddingOrigin: () => Promise<string | undefined>;
   /** The host-permission pattern of the generative endpoint now configured (`undefined`: none). */
@@ -88,7 +89,7 @@ export class PermissionWatcher {
     // Off first, so a new-mail event that arrives while the jobs are being stopped finds the opt-in already withdrawn.
     // No consent could be read (the store failed): there is no record to judge, so nothing is switched off from here (a delivery re-checks the permissions itself).
     outcome.futureDisabled = observed === undefined ? false : await this.#o.store.disableFuture(mailRemoved ? "mail_permission_removed" : "endpoint_permission_removed", this.#o.clock.now(), observed).catch(() => false);
-    outcome.stoppedJobs = await this.#o.jobs.failRunning({ kind: "permission_denied" }).catch((error: unknown) => {
+    outcome.stoppedJobs = await this.#o.jobs.failRunning({ kind: "permission_denied" }, mailRemoved ? undefined : INDEX_JOB_KIND).catch((error: unknown) => {
       this.#o.logger?.warn("running jobs could not be stopped after a permission was removed", { errorName: error instanceof Error ? error.name : "error" });
       return 0;
     });

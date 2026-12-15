@@ -1,0 +1,33 @@
+{
+  "story_id": "S18",
+  "status": "done",
+  "remediation_rounds": 3,
+  "files_created": [],
+  "files_modified": [
+    "docs/architecture.md",
+    "docs/capabilities.md",
+    "src/application/indexing-service.ts",
+    "src/application/job-messages.ts",
+    "src/application/job-runner.ts",
+    "src/application/permission-watch.ts",
+    "src/composition.ts",
+    "tests/application/composition.test.ts",
+    "tests/application/index-rig.ts",
+    "tests/application/job-quarantine.test.ts",
+    "tests/application/job-runner-start-gate.test.ts",
+    "tests/application/job-runner.test.ts"
+  ],
+  "modules_touched": [
+    "application"
+  ],
+  "mocks": [],
+  "retrospective": {
+    "skipped": true,
+    "reason": "routine"
+  },
+  "verification": "typecheck clean, 329 passed in 32 suites (jobs, indexing, lifecycle, composition, egress, new mail and onboarding). job-runner.test.ts mixed kinds failed with control kind comparison removed. Baseline 2837 passed, 15 skipped.",
+  "deferred_review_findings": [],
+  "completed_at": "2026-12-15T19:20:36Z",
+  "final_outcome": "accepted",
+  "review": "terra implementation, sol structural, astra adversarial. Fixed unknown authority alias, scoped permission removal, drain and quarantine, admission flag, sweep isolation. Both checks clean after follow-up."
+}

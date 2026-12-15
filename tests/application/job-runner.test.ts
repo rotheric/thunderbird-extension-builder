@@ -1,6 +1,8 @@
+import { OnboardingStore, PermissionWatcher } from "../../src/application";
+import { MemorySettingsStorage } from "../doubles/settings-storage";
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import { ALARM_PREFIX, AlarmScheduler, DefaultExecutionPolicy, JOB_WAKE_ID, JobFailureError, JobRunner, createExecutionLog, createGuardedActions, handleJobRequest, isExtensionPage, type JobBatchContext, type JobHandler } from "../../src/application";
+import { ALARM_PREFIX, AlarmScheduler, ClearLatch, DefaultExecutionPolicy, JOB_WAKE_ID, JobFailureError, JobRunner, createExecutionLog, createGuardedActions, handleJobRequest, isExtensionPage, type JobBatchContext, type JobHandler } from "../../src/application";
 import { JOB_STATUSES, JOB_TRANSITIONS, canTransition, emptyCounts, type JobRecord, type JobStatus, type JobStore } from "../../src/domain";
 import { createInMemoryJobStore, type JobBacking } from "../doubles/job-store";
 import { FakeAlarms, FakeClock, RecordingMailActions, RecordingMcpClient, ScriptedConfirmation, rawExtras } from "../doubles/ports";
@@ -459,5 +461,92 @@ describe("JobRunner details", () => {
     await t.jobs.clearAll();
     expect(await t.jobs.list()).toEqual([]);
     expect(t.alarmStore.has(WAKE_ALARM)).toBe(false);
+  });
+});
+
+describe("job kinds share scheduling without sharing authority", () => {
+  it("resolves authority by kind across restart, shares concurrency, and leaves paused work paused", async () => {
+    const clock = new FakeClock();
+    const backing: JobBacking = new Map();
+    const alarms = new FakeAlarms(new Map(), clock);
+    const policy = new DefaultExecutionPolicy();
+    policy.allowWorkflow("alpha", ["mail_search"]);
+    policy.allowWorkflow("beta", ["mail_tag"]);
+    const guarded = createGuardedActions({ ...rawExtras(), policy, confirmation: new ScriptedConfirmation(true), mail: new RecordingMailActions(), mcp: new RecordingMcpClient() });
+    const seen: Array<[string, string, string]> = [];
+    const swept = new Map<string, string[]>();
+    const handler = (kind: string, wait: boolean): JobHandler => ({ kind,
+      async sweep(list) { swept.set(kind, (await list()).map((j) => j.id).sort()); },
+      async runBatch(ctx) {
+      seen.push([kind, ctx.actions.decide("mail_search"), ctx.actions.decide("mail_tag")]);
+      if (wait) await new Promise<void>((_resolve, reject) => ctx.signal.addEventListener("abort", () => reject(ctx.signal.reason), { once: true }));
+      return { checkpoint: null, counts: ctx.job.counts, done: true };
+    } });
+    const build = (wait: boolean) => {
+      const jobs = new JobRunner({ store: createInMemoryJobStore(backing), scheduler: new AlarmScheduler({ alarms, clock }), clock, authority: (kind) => guarded.workflowScope(kind), maxConcurrent: 1 });
+      jobs.register(handler("alpha", wait));
+      jobs.register(handler("beta", wait));
+      return jobs;
+    };
+    const first = build(true);
+    await first.submit({ id: "a", kind: "alpha", params: null });
+    await tick();
+    await first.submit({ id: "b", kind: "beta", params: null });
+    await first.submit({ id: "paused", kind: "beta", params: null });
+    await first.pause("paused");
+    await tick();
+    expect(seen).toEqual([["alpha", "allow", "deny"]]);
+    expect(alarms.store.has(WAKE_ALARM)).toBe(true);
+    await first.dispose();
+    const second = build(false);
+    await second.resumeAll({ startup: true });
+    await second.idle();
+    await tick();
+    expect(swept).toEqual(new Map([["alpha", ["a"]], ["beta", ["b", "paused"]]]));
+    expect(seen).toEqual([["alpha", "allow", "deny"], ["alpha", "allow", "deny"], ["beta", "deny", "allow"]]);
+    expect((await second.get("paused"))?.status).toBe("paused");
+    await second.clearAll();
+    expect(await second.list()).toEqual([]);
+  });
+
+  it("keeps other kinds out of index controls and preserves their active and paused jobs on index clear", async () => {
+    const latch = new ClearLatch();
+    const r = rig({ latch });
+    let stopped = false;
+    r.jobs.register({ kind: "other", async runBatch(ctx) {
+      await new Promise<void>((_resolve, reject) => {
+        ctx.signal.addEventListener("abort", () => { stopped = true; reject(ctx.signal.reason); }, { once: true });
+      });
+      return { checkpoint: null, counts: ctx.job.counts, done: true };
+    } });
+    await r.jobs.submit({ id: "other-active", kind: "other", params: null });
+    await tick();
+    await r.jobs.submit({ id: "other-paused", kind: "other", params: null });
+    await r.jobs.pause("other-paused");
+    r.addMessages(1);
+    const started = await r.indexing.start({ scope: r.scope() }, r.interactive());
+    expect(started.status).toBe("started");
+    const deps = { jobs: r.jobs, indexing: r.indexing, interactive: r.interactive };
+    expect(await handleJobRequest(deps, { type: "tbas.jobs.list" }, false)).toMatchObject({ jobs: [expect.objectContaining({ kind: "index" })] });
+    expect(await handleJobRequest(deps, { type: "tbas.jobs.get", id: "other-active" }, false)).toEqual({ ok: true, job: null });
+    for (const action of ["pause", "resume", "cancel", "rebuild"]) {
+      expect(await handleJobRequest(deps, { type: `tbas.jobs.${action}`, id: "other-paused", expect: "paused" }, true)).toEqual({ ok: true, job: null, outcome: "gone" });
+    }
+    const release = latch.hold("index");
+    await r.jobs.submit({ id: "other-new", kind: "other", params: null });
+    expect((await r.jobs.get("other-new"))?.status).toBe("queued");
+    release();
+    await r.indexing.clear();
+    expect(stopped).toBe(false);
+    expect((await r.jobs.list()).map((j) => [j.id, j.status])).toEqual(expect.arrayContaining([["other-active", "running"], ["other-paused", "paused"]]));
+    expect((await r.jobs.list("index"))).toEqual([]);
+    await r.jobs.cancel("other-new");
+    const origin = "https://emb.example.test/*";
+    const watcher = new PermissionWatcher({ store: new OnboardingStore(new MemorySettingsStorage()), jobs: r.jobs, embeddingOrigin: async () => origin, clock: r.clock });
+    expect(await watcher.handleRemoved({ origins: [origin], permissions: [] })).toMatchObject({ embeddingOriginRemoved: true, stoppedJobs: 0 });
+    await r.indexing.cancelAll();
+    expect(stopped).toBe(true);
+    await r.indexing.deleteStores();
+    expect(await r.jobs.list()).toEqual([]);
   });
 });

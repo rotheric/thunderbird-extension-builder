@@ -842,7 +842,7 @@
     },
     {
       "id": "job-start-predicate",
-      "name": "#mayStart (alive, no latch, generation) re-checked after enumeration, at run entry, in the start-write CAS and before each batch; held jobs keep the wake alarm",
+      "name": "#mayStart (alive, no applicable clear for this kind, generation) re-checked after enumeration, at run entry, in the start-write CAS and before each batch; held jobs keep the wake alarm",
       "owning_module": "application",
       "owner_file": "src/application/job-runner.ts",
       "type": "invariant",
@@ -975,6 +975,13 @@
       "owner_file": "cross-cutting",
       "type": "invariant",
       "added_by_story": "S11"
+    },
+    {
+      "id": "job-isolation",
+      "name": "Job authority and concurrency",
+      "owning_module": "application",
+      "type": "public_contract",
+      "added_by_story": "S18"
     }
   ],
   "stories": [
@@ -1111,10 +1118,27 @@
         "acceptance_rule": "user decision D2/D3 2026-12-15: P1 in S9 code without harm class routed to S18"
       },
       "xpi_sha256": "79dec3d34f72109b6b084d51bc3318aa3dc1c424f98ebb6a35d54608e79d1502"
+    },
+    {
+      "story_id": "S18",
+      "surfaces_touched": [
+        "docs/architecture.md",
+        "docs/capabilities.md",
+        "src/application/indexing-service.ts",
+        "src/application/job-messages.ts",
+        "src/application/job-runner.ts",
+        "src/application/permission-watch.ts",
+        "src/composition.ts",
+        "tests/application/composition.test.ts",
+        "tests/application/index-rig.ts",
+        "tests/application/job-quarantine.test.ts",
+        "tests/application/job-runner-start-gate.test.ts",
+        "tests/application/job-runner.test.ts"
+      ]
     }
   ],
   "reviewer_state": {
-    "last_story_reviewed": "S11",
-    "round": 7
+    "last_story_reviewed": "S18",
+    "round": 3
   }
 }

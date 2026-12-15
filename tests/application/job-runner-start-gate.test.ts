@@ -72,10 +72,10 @@ describe("invariant (b'): no job starts once a clear holds the latch, at any awa
     expect(batches).toEqual(["a"]); // not vacuous: the same job runs when no clear is in progress
   });
 
-  it("the latch is taken while the start write is pending: the compare-and-set does not start the job and no batch runs", async () => {
+  it.each(["queued", "running"] as const)("%s: the latch is taken while the start write is pending: the compare-and-set does not start the job and no batch runs", async (status) => {
     const g = gate();
     const { jobs, latch, batches, inner, gates } = build({});
-    await inner.put({ id: "a", kind: "step", status: "queued", checkpoint: null, params: {}, counts: emptyCounts(), createdAt: 1, updatedAt: 1 });
+    await inner.put({ id: "a", kind: "step", status, checkpoint: null, params: {}, counts: emptyCounts(), createdAt: 1, updatedAt: 1 });
     gates.update = g.opened;
     const waking = jobs.resumeAll(); // the pump lists, starts the run, and the run's start write waits on the gate
     await tick();
@@ -84,7 +84,7 @@ describe("invariant (b'): no job starts once a clear holds the latch, at any awa
     await waking;
     await jobs.idle();
     expect(batches).toEqual([]);
-    expect((await inner.get("a"))?.status).toBe("queued");
+    expect((await inner.get("a"))?.status).toBe(status);
     release();
   });
 
