@@ -1,0 +1,37 @@
+{
+  "story_id": "S22",
+  "status": "done",
+  "remediation_rounds": 2,
+  "files_created": [
+    "src/application/new-mail-dispatcher.ts",
+    "tests/application/new-mail-dispatcher.test.ts"
+  ],
+  "files_modified": [
+    "docs/architecture.md",
+    "src/adapters/thunderbird/new-mail.ts",
+    "src/application/index.ts",
+    "src/application/new-mail-indexer.ts",
+    "src/composition.ts",
+    "src/domain/mail.ts",
+    "tests/adapters/thunderbird/new-mail-arrival.test.ts",
+    "tests/adapters/thunderbird/new-mail.test.ts",
+    "tests/application/consent-binding-r2.test.ts",
+    "tests/application/consent-invariants.test.ts",
+    "tests/application/future-epoch.test.ts",
+    "tests/application/indexing-authority.test.ts",
+    "tests/application/new-mail-durability.test.ts"
+  ],
+  "modules_touched": [
+    "application"
+  ],
+  "mocks": [],
+  "retrospective": {
+    "skipped": true,
+    "reason": "routine"
+  },
+  "verification": "217 focused tests and typecheck passed including new-mail-arrival.test.ts and new-mail-dispatcher.test.ts. Removing the continuation gate failed two consent tests. check:deps passed.",
+  "deferred_review_findings": [],
+  "completed_at": "2026-12-15T19:41:16Z",
+  "final_outcome": "accepted",
+  "review": "Structural and fresh adversarial reviews addressed stalled sibling isolation and revocation during a delayed onboarding read."
+}

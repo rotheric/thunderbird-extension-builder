@@ -2,7 +2,7 @@
 // `continueList`; pages fetched later belong to the same arrival.
 import { describe, expect, it } from "vitest";
 import { createBrowserNewMailSource } from "../../../src/adapters/thunderbird";
-import { NewMailIndexer, OnboardingStore, type JobView } from "../../../src/application";
+import { NewMailDispatcher, NewMailIndexer, OnboardingStore, type JobView } from "../../../src/application";
 import type { MailRef } from "../../../src/domain";
 import type { TbFolder, TbHeader, TbMessageList } from "../../../src/adapters/thunderbird/api";
 import { MemorySettingsStorage } from "../../doubles/settings-storage";
@@ -15,7 +15,8 @@ const tick = async () => {
   for (let i = 0; i < 20; i++) await new Promise((r) => setTimeout(r, 0));
 };
 
-function rig(options: { arrivalSeam: boolean }) {
+function rig() {
+  let pages = 0;
   const store = new OnboardingStore(new MemorySettingsStorage());
   const submitted: MailRef[][] = [];
   const indexer = new NewMailIndexer({
@@ -35,34 +36,55 @@ function rig(options: { arrivalSeam: boolean }) {
     messages: {
       onNewMailReceived: { addListener: (l: typeof fire) => (fire = l) },
       continueList: async () => {
+        pages++;
         await pageGate; // the host is slow to hand over the second page
         return { id: null, messages: [header(2)] } satisfies TbMessageList;
       },
     },
   };
   const source = createBrowserNewMailSource(api);
-  source.subscribe((event, arrival) => void indexer.handle(event, arrival), options.arrivalSeam ? { arrival: () => indexer.arrive() } : {});
+  const dispatcher = new NewMailDispatcher();
+  dispatcher.add({
+    monitorAllFolders: true,
+    arrive: () => indexer.arrive(),
+    eligible: (folder, arrival) => indexer.eligible(folder, arrival),
+    handle: (event, arrival) => indexer.handle(event, arrival),
+  });
+  dispatcher.subscribe(source);
   const consent = (on: boolean) => store.complete({ at: 1, future: on ? { enabled: true, folders: [FOLDER], enabledAt: 1, destination: "dest-1" } : { enabled: false, folders: [] } });
-  return { store, fire: () => fire(INBOX, { id: "list-1", messages: [header(1)] }), releasePage: () => releasePage(), submitted, consent };
+  return { store, pages: () => pages, fire: (folder = INBOX) => fire(folder, { id: "list-1", messages: [header(1)] }), releasePage: () => releasePage(), submitted, consent };
 }
 
 describe("a paged delivery is judged against the consent it arrived under", () => {
-  it("consent switched on while the second page is being fetched: nothing is embedded", async () => {
-    const t = rig({ arrivalSeam: true });
+  it("does not fetch another page before onboarding or outside the selected folder", async () => {
+    const t = rig();
+    t.fire();
+    await tick();
+    await t.consent(true);
+    t.fire({ ...INBOX, path: "/Archive" });
+    await tick();
+    expect(t.pages()).toBe(0);
+    expect(t.submitted).toEqual([]);
+  });
+
+  it("consent given after arrival cannot start pagination", async () => {
+    const t = rig();
     await t.consent(false);
     t.fire(); // arrives with the opt-in off
     await tick();
-    await t.consent(true); // given during the continueList await
+    expect(t.pages()).toBe(0);
+    await t.consent(true);
     t.releasePage();
     await tick();
     expect(t.submitted).toEqual([]);
   });
 
   it("consent withdrawn while the second page is being fetched: nothing is embedded either (the snapshot is the arrival's, the gate still re-checks)", async () => {
-    const t = rig({ arrivalSeam: true });
+    const t = rig();
     await t.consent(true);
     t.fire();
     await tick();
+    expect(t.pages()).toBe(1);
     await t.consent(false);
     t.releasePage();
     await tick();
@@ -70,7 +92,7 @@ describe("a paged delivery is judged against the consent it arrived under", () =
   });
 
   it("consent unchanged during the pagination: every page is embedded as one job", async () => {
-    const t = rig({ arrivalSeam: true });
+    const t = rig();
     await t.consent(true);
     t.fire();
     await tick();
@@ -98,4 +120,25 @@ describe("a paged delivery is judged against the consent it arrived under", () =
     fire({ id: "v", accountId: "acct", path: "virtual", name: "v", isVirtual: true } as unknown as TbFolder, { id: null, messages: [header(3)] });
     expect(order.filter((o) => o === "arrival")).toHaveLength(1); // a folder that is not real takes no snapshot
   });
+});
+
+it("observes withdrawal while the pre-pagination onboarding read is pending", async () => {
+  const t = rig();
+  await t.consent(true);
+  const state = t.store.state.bind(t.store);
+  let reads = 0;
+  let resume!: () => void;
+  const gate = new Promise<void>((resolve) => { resume = resolve; });
+  t.store.state = async () => {
+    if (++reads === 2) await gate;
+    return state();
+  };
+  t.fire();
+  await tick();
+  expect(reads).toBe(2);
+  await t.consent(false);
+  resume();
+  await tick();
+  expect(t.pages()).toBe(0);
+  expect(t.submitted).toEqual([]);
 });

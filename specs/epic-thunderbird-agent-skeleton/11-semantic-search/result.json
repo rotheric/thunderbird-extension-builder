@@ -501,7 +501,9 @@
       "file": "src/adapters/thunderbird/new-mail.ts:47",
       "finding": "continueList fetches further delivery pages before NewMailIndexer checks onboarding, future-indexing consent and folder selection; gate pagination on the arrival-time consent and folder scope (egress-authorization family).",
       "target_story": "S22",
-      "required": true
+      "required": true,
+      "resolved_in": "S22",
+      "evidence": "217 focused tests and typecheck passed including new-mail-arrival.test.ts and new-mail-dispatcher.test.ts. Removing the continuation gate failed two consent tests. check:deps passed."
     },
     {
       "source": "codex S11 r7 P2",

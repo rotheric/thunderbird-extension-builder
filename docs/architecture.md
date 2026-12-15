@@ -868,3 +868,11 @@ limits concurrent index batches, unattended prompt calls and agent runs, includi
 
 Module views pass their live interactive actions to the prompt executor. A scheduled workflow
 cannot borrow this interactive path. Pages continue to use background messaging.
+
+## New mail
+
+Register each consumer with the background `NewMailDispatcher` before subscribing. One listener
+requests the union of folder requirements. Each consumer captures its own approval when the
+event fires. Before each continuation the dispatcher drops consumers whose scope or approval
+no longer applies. With no remaining consumer the adapter stops reading. Recheck at delivery
+and again before effects. The indexer persists a job before any model work.

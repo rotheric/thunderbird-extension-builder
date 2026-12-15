@@ -159,13 +159,13 @@ describe("a job keeps its identity while it learns", () => {
     expect(embeds(w)).toHaveLength(0);
     const [ref] = await refsOf(w, w.uids.inbox.slice(0, 1));
     w.newMail.emit({ folder: folder("acct", "/Inbox"), refs: [ref!] });
-    await c.newMailIndexer.drain();
+    await c.newMailDispatcher.drain();
     await settle(c);
     const before = (await c.jobStore.list()).filter((j) => (j.params as { source?: string }).source === "future");
     expect(before).toHaveLength(1);
 
     w.newMail.emit({ folder: folder("acct", "/Inbox"), refs: [ref!] }); // redelivery: the endpoint's dimensions are cached by now
-    await c.newMailIndexer.drain();
+    await c.newMailDispatcher.drain();
     await settle(c);
     const after = (await c.jobStore.list()).filter((j) => (j.params as { source?: string }).source === "future");
     expect(after.map((j) => j.id)).toEqual(before.map((j) => j.id));

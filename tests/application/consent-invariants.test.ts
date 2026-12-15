@@ -81,14 +81,14 @@ describe("E2: an opt-in for future mail ends when the destination changes", () =
     const { w, c } = await optedIn();
     const [first] = await refsOf(w, [w.uids.inbox[0]!]);
     w.newMail.emit({ folder: folder("acct", "/Inbox"), refs: [first!] });
-    await c.newMailIndexer.drain();
+    await c.newMailDispatcher.drain();
     await settle(c);
     expect(embedUrls(w)).toEqual(["https://emb.example.test"]); // control: with the reviewed destination the mail is embedded
 
     w.storage.data.set(MODEL_SETTINGS_KEYS.embedding, otherEndpoint(w));
     const [second] = await refsOf(w, [w.uids.inbox[1]!]);
     w.newMail.emit({ folder: folder("acct", "/Inbox"), refs: [second!] });
-    await c.newMailIndexer.drain();
+    await c.newMailDispatcher.drain();
     await settle(c);
     expect(embedUrls(w)).toEqual(["https://emb.example.test"]);
     expect((await c.onboarding.future()).enabled).toBe(false);
@@ -100,7 +100,7 @@ describe("E2: an opt-in for future mail ends when the destination changes", () =
     // and it stays off: a third event does nothing either
     const [third] = await refsOf(w, [w.uids.inbox[2]!]);
     w.newMail.emit({ folder: folder("acct", "/Inbox"), refs: [third!] });
-    await c.newMailIndexer.drain();
+    await c.newMailDispatcher.drain();
     await settle(c);
     expect(embedUrls(w)).toEqual(["https://emb.example.test"]);
   });
@@ -110,7 +110,7 @@ describe("E2: an opt-in for future mail ends when the destination changes", () =
     w.storage.data.set(MODEL_SETTINGS_KEYS.embedding, { ...w.defaultEmbedding, model: "emb-2" });
     const [ref] = await refsOf(w, [w.uids.inbox[0]!]);
     w.newMail.emit({ folder: folder("acct", "/Inbox"), refs: [ref!] });
-    await c.newMailIndexer.drain();
+    await c.newMailDispatcher.drain();
     await settle(c);
     expect(w.fetchDouble.requests).toEqual([]);
     expect((await c.onboarding.future()).disabled?.reason).toBe("embedding_changed");
@@ -121,7 +121,7 @@ describe("E2: an opt-in for future mail ends when the destination changes", () =
     w.storage.data.set(MODEL_SETTINGS_KEYS.embedding, { ...w.defaultEmbedding });
     const [ref] = await refsOf(w, [w.uids.inbox[0]!]);
     w.newMail.emit({ folder: folder("acct", "/Inbox"), refs: [ref!] });
-    await c.newMailIndexer.drain();
+    await c.newMailDispatcher.drain();
     await settle(c);
     expect(embedUrls(w)).toEqual(["https://emb.example.test"]);
     expect((await c.onboarding.future()).enabled).toBe(true);

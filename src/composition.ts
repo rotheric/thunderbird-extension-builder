@@ -82,6 +82,7 @@ import {
   McpService,
   ModelSettingsStore,
   ModuleHost,
+  NewMailDispatcher,
   NewMailIndexer,
   OnboardingFlow,
   OnboardingLauncher,
@@ -289,6 +290,7 @@ export interface Composition {
   onboarding: OnboardingStore;
   /** New-mail indexing (AC-ONB-4); the background routes every `messages.onNewMailReceived` event here. */
   newMailIndexer: NewMailIndexer;
+  newMailDispatcher: NewMailDispatcher;
   /** Clears all local data in the order of AC-SEC-5. */
   cleaner: LocalDataCleaner;
   /** How a page reaches the background (jobs, indexing, clearing, MCP). */
@@ -556,12 +558,19 @@ export function compose(overrides: CompositionOverrides = {}): Composition | Pag
     clock,
     logger,
   });
+  const newMailDispatcher = new NewMailDispatcher(logger);
+  newMailDispatcher.add({
+    monitorAllFolders: true,
+    arrive: () => newMailIndexer.arrive(),
+    eligible: (folder, arrival) => newMailIndexer.eligible(folder, arrival),
+    handle: (event, arrival) => newMailIndexer.handle(event, arrival),
+  });
   // The wizard's completion runs under this lock, one at a time (see `completeOnboardingNow`); the clear awaits it.
   let setupLock: Promise<unknown> = Promise.resolve();
   const cleaner = new LocalDataCleaner({
     indexing,
     latch,
-    newMail: newMailIndexer,
+    newMail: { async drain() { await newMailDispatcher.drain(); await newMailIndexer.drain(); } },
     ...(ops ? { endpoint: ops } : {}),
     // E2'/E4: the clear barrier includes the wizard's completion: the store's serialized writes and the completion that holds the setup lock.
     ...(role === "background" ? { onboarding: { barrier: () => onboarding.barrier(), idle: async () => { await setupLock; await onboarding.idle(); } } } : {}),
@@ -722,9 +731,7 @@ export function compose(overrides: CompositionOverrides = {}): Composition | Pag
     let subscribed = false;
     const subscribe = () => {
       if (subscribed) return;
-      subscribed = newMail.subscribe((event, arrival) => {
-        void newMailIndexer.handle(event, arrival).catch((error: unknown) => logger.warn("new mail handling failed", { errorName: error instanceof Error ? error.name : "error" }));
-      }, { monitorAllFolders: true, arrival: () => newMailIndexer.arrive() });
+      subscribed = newMailDispatcher.subscribe(newMail);
       if (!subscribed) logger.info("messages.onNewMailReceived is not available; new mail is not indexed until the mail permissions are granted");
     };
     subscribe();
@@ -764,5 +771,5 @@ export function compose(overrides: CompositionOverrides = {}): Composition | Pag
   const surface = { registry, policy, guarded, modules, models, mcp, storage: mcpStorage, permissions, origins, setup, onboarding, link, requestReadAccess: () => requestReadAccess(permissions), createOnboarding, loadSettings, handleSetupMessage, logger } satisfies PageComposition;
   // E3': a page gets none of the objects that hold an IndexedDB writer (records, vectors, jobs, the job runner, indexing, projection, the cleaner).
   if (role === "page") return surface;
-  return { ...surface, workflowModels, records, scheduler, context, projection, vectors, jobStore, executionLog, jobs, indexing, search, handleSearchMessage, indexScan, handleJobMessage, handleInstalled: (details) => launcher.handleInstalled(details), startupSweep, newMailIndexer, cleaner };
+  return { ...surface, workflowModels, records, scheduler, context, projection, vectors, jobStore, executionLog, jobs, indexing, search, handleSearchMessage, indexScan, handleJobMessage, handleInstalled: (details) => launcher.handleInstalled(details), startupSweep, newMailIndexer, newMailDispatcher, cleaner };
 }

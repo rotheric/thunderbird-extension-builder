@@ -78,3 +78,15 @@ describe("the new-mail source reads every page of the delivered list", () => {
     expect(events).toEqual([]);
   });
 });
+
+it("a failed eligibility read discards the delivery before continuing", async () => {
+  const h = host([{ id: "list", messages: [header(1)] }]);
+  const events: NewMailEvent[] = [];
+  createBrowserNewMailSource(h.api).subscribe((event) => events.push(event), {
+    beforePage: async () => { throw new Error("storage unavailable"); },
+  });
+  h.deliver();
+  await tick();
+  expect(h.asked).toEqual([]);
+  expect(events).toEqual([]);
+});

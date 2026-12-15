@@ -32,11 +32,12 @@ export interface NewMailSourceOptions {
  */
 export function createBrowserNewMailSource(api: NewMailApi | undefined = (globalThis as unknown as { browser?: NewMailApi }).browser, options: NewMailSourceOptions = {}): NewMailSource {
   return {
-    subscribe<A>(listener: (event: NewMailEvent, arrival: A) => void, subscription: { monitorAllFolders?: boolean; arrival?: () => A } = {}) {
+    subscribe<A>(listener: (event: NewMailEvent, arrival: A) => void, subscription: { monitorAllFolders?: boolean; arrival?: () => A; beforePage?: (folder: MailFolderRef, arrival: A) => Promise<boolean> } = {}) {
       const resolved = () => api ?? (globalThis as unknown as { browser?: NewMailApi }).browser;
       const event = resolved()?.messages?.onNewMailReceived;
       if (!event) return false;
       const deliver = async (folder: TbFolder, first: TbMessageList, arrival: A): Promise<void> => {
+        const where: MailFolderRef = { accountId: folder.accountId!, path: folder.path };
         const refs: MailRef[] = [];
         const take = (list: TbMessageList | undefined) => {
           for (const header of list?.messages ?? []) {
@@ -49,6 +50,14 @@ export function createBrowserNewMailSource(api: NewMailApi | undefined = (global
           let id = first?.id;
           for (let pages = 1; id !== null && id !== undefined; pages++) {
             if (pages > MAX_PAGES) throw new Error("message list did not end");
+            if (subscription.beforePage) {
+              try {
+                if (!(await subscription.beforePage(where, arrival))) return;
+              } catch (error) {
+                options.onError?.(error);
+                return;
+              }
+            }
             const next = await resolved()!.messages!.continueList!(id);
             take(next);
             id = next.id;
@@ -57,7 +66,6 @@ export function createBrowserNewMailSource(api: NewMailApi | undefined = (global
           options.onError?.(error);
         }
         if (refs.length === 0) return;
-        const where: MailFolderRef = { accountId: folder.accountId!, path: folder.path };
         const delivered: NewMailEvent = { folder: where, refs };
         listener(delivered, arrival);
       };

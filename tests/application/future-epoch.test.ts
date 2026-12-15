@@ -145,7 +145,7 @@ describe("E2' (Codex P1): a new-mail job and a direct indexMessages are tracked,
     await held.entered; // the new-mail job's batch is reading the first message
     await withdraw(c);
     held.release();
-    await c.newMailIndexer.drain();
+    await c.newMailDispatcher.drain();
     await settle(c);
 
     expect(embedCalls(w)).toBe(0);
@@ -185,7 +185,7 @@ describe("E2' (Codex P1): a new-mail job and a direct indexMessages are tracked,
     const { c } = await optedIn(w);
     const refs = await refsOf(w, w.uids.inbox.slice(0, 2));
     w.newMail.emit({ folder: folder("acct", "/Inbox"), refs });
-    await c.newMailIndexer.drain();
+    await c.newMailDispatcher.drain();
     await settle(c);
     expect(embedCalls(w)).toBeGreaterThan(0);
     expect(await c.vectors.count()).toBe(2);

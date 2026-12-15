@@ -1,4 +1,4 @@
-import { ModelError, type Clock, type Logger, type NewMailEvent } from "../domain";
+import { ModelError, type Clock, type Logger, type MailFolderRef, type NewMailEvent } from "../domain";
 import { ClearInProgressError, observeClear, type ClearGate } from "./clear-latch";
 import type { ActionsScope } from "./guarded-actions";
 import type { FutureOrigin } from "./indexing-service";
@@ -17,7 +17,7 @@ export type NewMailOutcome =
  * The consent a delivery arrived under (E2'), read when Thunderbird fired the event, and the clear observation taken at that moment (`cleared`, class xxii:
  * true once a clear held the latch or started since the arrival). Opaque to the adapter. `undefined` once resolved: the read failed.
  */
-export type NewMailArrival = Promise<{ epoch: number; enabled: boolean; completed: boolean; cleared: () => boolean } | undefined>;
+export type NewMailArrival = Promise<{ epoch: number; folders: MailFolderRef[]; enabled: boolean; completed: boolean; cleared: () => boolean } | undefined>;
 
 /** What every operation the indexer starts carries: its authority, the destination it was told about and the consent epoch it was created under (E2'). */
 export interface NewMailContext {
@@ -82,7 +82,17 @@ export class NewMailIndexer {
     const cleared = observeClear(this.#o.latch);
     const future = this.#o.store.future();
     const state = this.#o.store.state();
-    return Promise.all([future, state]).then(([f, s]) => ({ epoch: f.epoch, enabled: f.enabled, completed: s.completed, cleared }), () => undefined);
+    return Promise.all([future, state]).then(([f, s]) => ({ epoch: f.epoch, folders: f.folders, enabled: f.enabled, completed: s.completed, cleared }), () => undefined);
+  }
+
+  /** Gate Thunderbird pagination on both the arrival snapshot and the current opt-in. */
+  async eligible(folder: MailFolderRef, arrival: NewMailArrival): Promise<boolean> {
+    const seen = await arrival;
+    const target = { accountId: folder.accountId, folderPath: folder.path };
+    if (!seen?.completed || !seen.enabled || seen.cleared() || !refInFuture(seen, target)) return false;
+    const state = await this.#o.store.state();
+    const future = await this.#o.store.future();
+    return state.completed && future.enabled && future.epoch === seen.epoch && refInFuture(future, target) && !seen.cleared();
   }
 
   /**

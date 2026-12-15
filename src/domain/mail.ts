@@ -199,8 +199,8 @@ export interface NewMailEvent {
  * `arrival` is the arrival seam (E2'): the source calls it SYNCHRONOUSLY, inside the host's raw event listener, the moment Thunderbird
  * fires the event for a real folder, i.e. before any page of a paged delivery is fetched, and hands its result to `listener` as the
  * second argument. A delivery is judged against the consent it arrived under, and a paged delivery arrives once: the pages read
- * later belong to the same arrival, however long they take.
+ * later belong to the same arrival. A false or failed `beforePage` drops the delivery before the next continuation.
  */
 export interface NewMailSource {
-  subscribe<A = undefined>(listener: (event: NewMailEvent, arrival: A) => void, options?: { monitorAllFolders?: boolean; arrival?: () => A }): boolean;
+  subscribe<A = undefined>(listener: (event: NewMailEvent, arrival: A) => void, options?: { monitorAllFolders?: boolean; arrival?: () => A; beforePage?: (folder: MailFolderRef, arrival: A) => Promise<boolean> }): boolean;
 }

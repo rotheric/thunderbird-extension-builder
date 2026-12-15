@@ -157,7 +157,7 @@ describe("Fix 6: new-mail work is made durable before any probe", () => {
 
     const refs = await refsOf(w, w.uids.inbox.slice(0, 3));
     w.newMail.emit({ folder: folder("acct", "/Inbox"), refs });
-    await c.newMailIndexer.drain();
+    await c.newMailDispatcher.drain();
     await settle(c);
 
     const [job, ...rest] = await c.jobStore.list();

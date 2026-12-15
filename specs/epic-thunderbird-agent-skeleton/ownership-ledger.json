@@ -996,6 +996,13 @@
       "owning_module": "application",
       "type": "public_contract",
       "added_by_story": "S21"
+    },
+    {
+      "id": "mail-dispatch",
+      "name": "Independent new-mail subscriptions",
+      "owning_module": "application",
+      "type": "public_contract",
+      "added_by_story": "S22"
     }
   ],
   "stories": [
@@ -1202,10 +1209,30 @@
         "tests/application/policy.test.ts",
         "tests/reference/chat/chat-session.test.ts"
       ]
+    },
+    {
+      "story_id": "S22",
+      "surfaces_touched": [
+        "src/application/new-mail-dispatcher.ts",
+        "tests/application/new-mail-dispatcher.test.ts",
+        "docs/architecture.md",
+        "src/adapters/thunderbird/new-mail.ts",
+        "src/application/index.ts",
+        "src/application/new-mail-indexer.ts",
+        "src/composition.ts",
+        "src/domain/mail.ts",
+        "tests/adapters/thunderbird/new-mail-arrival.test.ts",
+        "tests/adapters/thunderbird/new-mail.test.ts",
+        "tests/application/consent-binding-r2.test.ts",
+        "tests/application/consent-invariants.test.ts",
+        "tests/application/future-epoch.test.ts",
+        "tests/application/indexing-authority.test.ts",
+        "tests/application/new-mail-durability.test.ts"
+      ]
     }
   ],
   "reviewer_state": {
-    "last_story_reviewed": "S21",
-    "round": 3
+    "last_story_reviewed": "S22",
+    "round": 2
   }
 }

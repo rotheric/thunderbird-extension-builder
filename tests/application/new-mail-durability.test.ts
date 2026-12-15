@@ -45,7 +45,7 @@ describe("new mail: batches and durability", () => {
     const { w, c } = await optedIn(6, route);
     const [ref] = await refsOf(w, w.uids.inbox.slice(0, 1));
     w.newMail.emit({ folder: folder("acct", "/Inbox"), refs: [ref!] });
-    await c.newMailIndexer.drain();
+    await c.newMailDispatcher.drain();
     await waitFor(() => embedCalls(w) === 1); // the request is in flight
     const [job] = await c.jobStore.list();
     expect(job).toMatchObject({ kind: "index", status: "running", params: { source: "future" } }); // stored before the request left
@@ -74,7 +74,7 @@ describe("new mail: batches and durability", () => {
     const { w, c } = await optedIn(100, ok);
     const refs = await refsOf(w, w.uids.inbox);
     w.newMail.emit({ folder: folder("acct", "/Inbox"), refs });
-    await c.newMailIndexer.drain();
+    await c.newMailDispatcher.drain();
     await settle(c);
     expect(INDEX_BATCH_SIZE).toBe(16);
     expect(embedCalls(w)).toBe(Math.ceil(100 / INDEX_BATCH_SIZE));
@@ -92,7 +92,7 @@ describe("new mail: batches and durability", () => {
     flake.state.calls = 0;
     flake.state.failFrom = 2; // the first batch succeeds, the rest fail
     w.newMail.emit({ folder: folder("acct", "/Inbox"), refs: await refsOf(w, w.uids.inbox.slice(0, 40)) });
-    await c.newMailIndexer.drain();
+    await c.newMailDispatcher.drain();
     await settle(c);
     const [failed] = await c.jobStore.list();
     expect(failed).toMatchObject({ kind: "index", status: "failed" });
@@ -114,7 +114,7 @@ describe("new mail: batches and durability", () => {
     flake.state.calls = 0;
     flake.state.failFrom = 1;
     w.newMail.emit({ folder: folder("acct", "/Inbox"), refs: await refsOf(w, w.uids.inbox.slice(0, 3)) });
-    await c.newMailIndexer.drain();
+    await c.newMailDispatcher.drain();
     await settle(c);
     const jobs = await c.jobStore.list();
     expect(jobs).toHaveLength(1);
@@ -131,7 +131,7 @@ describe("new mail: batches and durability", () => {
     flake.state.calls = 0;
     flake.state.failFrom = 1;
     w.newMail.emit({ folder: folder("acct", "/Inbox"), refs: await refsOf(w, w.uids.inbox.slice(0, 3)) });
-    await c.newMailIndexer.drain();
+    await c.newMailDispatcher.drain();
     await settle(c);
     const [job] = await c.jobStore.list();
     const sent = w.fetchDouble.requests.length;
