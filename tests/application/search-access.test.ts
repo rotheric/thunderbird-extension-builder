@@ -514,3 +514,14 @@ describe("a clear that starts AND finishes during a request still answers cleari
     expect(await host.coverage()).toMatchObject({ status: "ok", space: KEY });
   });
 });
+
+it("settles a stalled coverage request on timeout and clear", async () => {
+  const latch = new ClearLatch();
+  const w = await hostWorld({ latch, timeoutMs: 25 });
+  w.vectors.count = () => new Promise(() => {});
+  expect(await w.host.coverage()).toMatchObject({ status: "failed", message: expect.stringMatching(/timed out/) });
+  const result = w.host.coverage();
+  latch.hold("index")();
+  expect(await result).toEqual({ status: "clearing" });
+  expect(w.scopes.map((scope) => scope.actions.isLive())).toEqual([false, false]);
+});

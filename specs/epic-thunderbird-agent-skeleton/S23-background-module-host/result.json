@@ -1,0 +1,32 @@
+{
+  "story_id": "S23",
+  "status": "done",
+  "remediation_rounds": 1,
+  "files_created": [
+    "src/application/background-module-host.ts",
+    "src/application/embedding-input.ts",
+    "tests/application/background-module-host.test.ts"
+  ],
+  "files_modified": [
+    "docs/architecture.md",
+    "src/application/index.ts",
+    "src/application/indexing-service.ts",
+    "src/application/search-access.ts",
+    "src/application/search-service.ts",
+    "tests/application/search-access.test.ts",
+    "tests/application/search-service.test.ts"
+  ],
+  "modules_touched": [
+    "application"
+  ],
+  "mocks": [],
+  "retrospective": {
+    "skipped": true,
+    "reason": "routine"
+  },
+  "verification": "130 tests and typecheck passed including background-module-host, search-access and search-service.test.ts Unicode boundary. Trusted-sender mutation failed. Unicode test reproduced the split pair before fix. check:deps passed.",
+  "deferred_review_findings": [],
+  "completed_at": "2026-12-15T19:44:07Z",
+  "final_outcome": "accepted",
+  "review": "Structural review led to coverage deadline and synchronous authority revocation. Fresh review found no remaining material issues."
+}

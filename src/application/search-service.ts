@@ -1,5 +1,6 @@
 import { ModelNotConfiguredError, sameSpace, untilAborted, type EmbeddingProvider, type EmbeddingSpace, type JsonValue, type MailRef, type MailScope, type VectorStore } from "../domain";
 import { consentKey, DestinationChangedError } from "./consent";
+import { truncateEmbeddingInput } from "./embedding-input";
 import type { JobSpace } from "./indexing-service";
 
 export interface SearchHit {
@@ -82,7 +83,8 @@ export class SearchService {
     if (planned !== undefined && !sameSpace(planned, provider.space)) return { status: "space_changed" };
     if (planned === undefined && (await untilAborted(this.#vectors.count(provider.space), signal)) === 0) return { status: "reindex_required" };
     beforeSend();
-    const [query] = await untilAborted(provider.embed([request.query.slice(0, provider.maxInputChars)], signal ? { signal } : {}), signal);
+    const { input } = truncateEmbeddingInput(request.query, provider.maxInputChars);
+    const [query] = await untilAborted(provider.embed([input], signal ? { signal } : {}), signal);
     // One snapshot: the score, the ref and the metadata of a hit all come from the record the store ranked, read in the ranking's own transaction.
     // Nothing is read again by id, so a re-key or a re-embedding that lands after the ranking can neither empty a valid hit (it would read as
     // `missing`) nor pair a score with another record's metadata. A hit whose message moved since is followed by the reconcile (S2), from its ref.

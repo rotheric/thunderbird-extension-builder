@@ -876,3 +876,12 @@ requests the union of folder requirements. Each consumer captures its own approv
 event fires. Before each continuation the dispatcher drops consumers whose scope or approval
 no longer applies. With no remaining consumer the adapter stops reading. Recheck at delivery
 and again before effects. The indexer persists a job before any model work.
+
+## Background module requests
+
+Use a `BackgroundRequests` instance per module for its own message prefix, trusted sender
+check, request ids and cancellation. Validate the module payload before dispatch. Run the
+operation under `BackgroundModuleHost` with a fresh authority and a deadline. Set `index`
+for consumers of index data. Race external waits against the operation signal, track
+cooperating workers through settlement and check the signal again at effects. Return only a
+read-only page client. Search uses this path and validates its displayed space separately.

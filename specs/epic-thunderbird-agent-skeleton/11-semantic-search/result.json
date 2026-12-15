@@ -517,7 +517,9 @@
       "file": "src/application/search-service.ts:85",
       "finding": "Query truncation with slice can split a surrogate pair; reuse the surrogate-safe truncation of embeddingInput.",
       "target_story": "S23",
-      "required": false
+      "required": false,
+      "resolved_in": "S23",
+      "evidence": "130 tests and typecheck passed including background-module-host, search-access and search-service.test.ts Unicode boundary. Trusted-sender mutation failed. Unicode test reproduced the split pair before fix. check:deps passed."
     },
     {
       "source": "architect S11 r7 sweep",

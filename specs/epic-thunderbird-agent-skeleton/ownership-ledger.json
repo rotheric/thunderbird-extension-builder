@@ -1003,6 +1003,13 @@
       "owning_module": "application",
       "type": "public_contract",
       "added_by_story": "S22"
+    },
+    {
+      "id": "background-module-host",
+      "name": "Background module host",
+      "owning_module": "application",
+      "type": "public_contract",
+      "added_by_story": "S23"
     }
   ],
   "stories": [
@@ -1229,10 +1236,25 @@
         "tests/application/indexing-authority.test.ts",
         "tests/application/new-mail-durability.test.ts"
       ]
+    },
+    {
+      "story_id": "S23",
+      "surfaces_touched": [
+        "src/application/background-module-host.ts",
+        "src/application/embedding-input.ts",
+        "tests/application/background-module-host.test.ts",
+        "docs/architecture.md",
+        "src/application/index.ts",
+        "src/application/indexing-service.ts",
+        "src/application/search-access.ts",
+        "src/application/search-service.ts",
+        "tests/application/search-access.test.ts",
+        "tests/application/search-service.test.ts"
+      ]
     }
   ],
   "reviewer_state": {
-    "last_story_reviewed": "S22",
-    "round": 2
+    "last_story_reviewed": "S23",
+    "round": 1
   }
 }

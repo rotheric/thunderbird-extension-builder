@@ -28,6 +28,7 @@ import { ClearInProgressError, refuseWhileClearing, type ClearGate, type ClearRe
 import { DestinationChangedError, consentKey } from "./consent";
 import { summarizeDestination } from "./destination-text";
 import { sha256Hex } from "./content-hash";
+import { truncateEmbeddingInput } from "./embedding-input";
 import type { GuardedActions } from "./guarded-actions";
 import type { ModelCapacity } from "./model-capacity";
 import { JobFailureError, type JobBatchContext, type JobBatchResult, type JobHandler, type JobRunner, type JobSummary, type JobView } from "./job-runner";
@@ -254,12 +255,7 @@ export interface FutureOrigin {
 /** The embedding input of a message (AC-EMB-1): `subject + "\n\n" + plain-text body`, cut to the provider's input limit. */
 export function embeddingInput(subject: string, text: string, maxInputChars: number): { input: string; truncated: boolean } {
   const full = `${subject}\n\n${text}`;
-  if (full.length <= maxInputChars) return { input: full, truncated: false };
-  let cut = full.slice(0, maxInputChars);
-  // Never end on half a surrogate pair.
-  const last = cut.charCodeAt(cut.length - 1);
-  if (last >= 0xd800 && last <= 0xdbff) cut = cut.slice(0, -1);
-  return { input: cut, truncated: true };
+  return truncateEmbeddingInput(full, maxInputChars);
 }
 
 /** A message's place and identity as a key: its ref without the numeric id, which does not survive a restart. A job's plan and checkpoint are ordered by it. */

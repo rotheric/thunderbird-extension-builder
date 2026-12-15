@@ -27,6 +27,17 @@ describe("SearchService (AC-EMB-2, AC-EMB-3)", () => {
     expect(p.queries).toEqual(["q".repeat(20)]); // the query is cut to the provider's limit, like an input
   });
 
+  it("keeps a complete surrogate pair at the query limit and omits a pair that straddles it", async () => {
+    const vectors = createInMemoryVectorStore();
+    await vectors.upsert([record("a1", spaceA, [1, 0])]);
+    const p = provider(spaceA, [1, 0]);
+    const service = new SearchService({ vectors, provider: async () => p });
+    const prefix = "q".repeat(p.maxInputChars - 2);
+    await service.search({ query: prefix + "📬extra" });
+    await service.search({ query: prefix + "x📬extra" });
+    expect(p.queries).toEqual([prefix + "📬", prefix + "x"]);
+  });
+
   it("answers reindex_required when the active space holds no vectors (never indexed, or the model changed), and not_configured with no provider", async () => {
     const vectors = createInMemoryVectorStore();
     const search = (p: EmbeddingProvider) => new SearchService({ vectors, provider: async () => p }).search({ query: "x" });

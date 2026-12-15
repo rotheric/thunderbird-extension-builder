@@ -1,6 +1,6 @@
 import { ModelError, ModelNotConfiguredError, untilAborted, type EmbeddingSpace, type JobRecord, type Logger, type MailAccess, type MailIdentityResolver, type MailRef, type MailUnresolvedReason, type PermissionGate, type VectorStore } from "../domain";
-import { OperationScope } from "./operation-scope";
-import { observeClear, refuseIfCleared, type ClearGate } from "./clear-latch";
+import { BackgroundModuleHost, BackgroundRequests, matchesModule } from "./background-module-host";
+import { refuseIfCleared, type ClearGate } from "./clear-latch";
 import { consentKey } from "./consent";
 import { summarizeDestination } from "./destination-text";
 import type { ActionsScope } from "./guarded-actions";
@@ -140,7 +140,9 @@ export async function mapBounded<T, R>(items: readonly T[], limit: number, fn: (
 /** The background side of `SearchAccess` (S2). */
 export class SearchHost implements SearchAccess {
   readonly #d: SearchHostDeps;
+  readonly #host: BackgroundModuleHost;
   constructor(deps: SearchHostDeps) {
+    this.#host = new BackgroundModuleHost({ authority: deps.authority, latch: deps.latch, index: true, timeoutMs: deps.timeoutMs ?? SEARCH_TIMEOUT_MS });
     this.#d = deps;
   }
 
@@ -149,24 +151,25 @@ export class SearchHost implements SearchAccess {
   }
 
   async coverage(): Promise<CoverageOutcome> {
-    // (xxii) a clear that started and finished since this call began is as good as one still running: the observation compares generations.
-    const cleared = observeClear(this.#d.latch);
-    if (cleared()) return { status: "clearing" };
-    try {
-      const space = await this.#d.plannedSpace();
-      const coverage = await this.#coverageOf(space);
-      // (viii) counts read while a clear empties the stores are not shown.
-      if (cleared()) return { status: "clearing" };
-      return { status: "ok", coverage, destination: destinationOf(space), space: searchSpaceKey(space) };
-    } catch (error) {
-      if (error instanceof ModelNotConfiguredError) return { status: "not_configured" };
-      this.#d.logger?.warn("search coverage failed", { errorName: errorName(error) });
-      return { status: "failed", message: "The index state could not be read." };
-    }
+    return this.#host.run<CoverageOutcome>(undefined,
+      (reason) => reason === "clearing" ? { status: "clearing" } : { status: "failed", message: "Reading the index state timed out." },
+      async ({ operation }) => {
+        try {
+          const space = await untilAborted(this.#d.plannedSpace(), operation.signal);
+          const coverage = await this.#coverageOf(space, operation.signal);
+          return { status: "ok", coverage, destination: destinationOf(space), space: searchSpaceKey(space) };
+        } catch (error) {
+          operation.signal.throwIfAborted();
+          if (error instanceof ModelNotConfiguredError) return { status: "not_configured" };
+          this.#d.logger?.warn("search coverage failed", { errorName: errorName(error) });
+          return { status: "failed", message: "The index state could not be read." };
+        }
+      });
   }
 
-  async #coverageOf(space: JobSpace): Promise<IndexCoverage> {
+  async #coverageOf(space: JobSpace, signal: AbortSignal): Promise<IndexCoverage> {
     const active = space.dimensions === undefined ? 0 : await this.#d.vectors.count({ providerId: space.providerId, modelId: space.modelId, dimensions: space.dimensions, ...(space.revision === undefined ? {} : { revision: space.revision }) });
+    signal.throwIfAborted();
     const [all, jobs] = await Promise.all([this.#d.vectors.count(), this.#d.jobs()]);
     return indexCoverage({ space, activeVectors: active, allVectors: all, jobs });
   }
@@ -174,75 +177,68 @@ export class SearchHost implements SearchAccess {
   async search(request: { query: string; limit?: number; space: string }, options: { signal?: AbortSignal } = {}): Promise<SearchViewOutcome> {
     const invalid = validateSearchRequest(request);
     if (invalid !== undefined) return { status: "invalid", message: invalid };
-    // (xxii) observed from the start of the request, before its first await: a clear that started and finished while the search ran still
-    // makes the answer `clearing` (the hits and counts it read may be from before the wipe).
-    const cleared = observeClear(this.#d.latch);
-    if (cleared()) return { status: "clearing" };
-    const scope = this.#d.authority();
-    const operation = new OperationScope({ latch: this.#d.latch, index: true, signal: options.signal, timeoutMs: this.#d.timeoutMs ?? SEARCH_TIMEOUT_MS });
-    const { signal } = operation;
-    const ended = (): SearchViewOutcome => (cleared() ? { status: "clearing" } : options.signal?.aborted ? { status: "cancelled" } : { status: "timeout" });
-    // The egress check of this request, called by the service immediately before the provider build and before `embed()`.
-    const guard = (): void => {
-      signal.throwIfAborted();
-      refuseIfCleared(cleared, this.#d.latch, "the search");
-    };
-    try {
-      // (vii, x) authority now, for this request: the policy of a fresh interactive scope, then the mail permission (reconciling reads headers).
-      // (vi) every await below is raced against the request's signal (the page's cancel, the timeout): a late result is dropped.
-      if (scope.actions.decide(SEARCH_SEMANTIC) !== "allow") return { status: "denied" };
-      if (!(await untilAborted(this.#d.permissions.has([...READ_PERMISSIONS]).catch(() => false), signal))) return { status: "permission_denied", what: "mail" };
-      // One space from request to answer: the one the page displayed, or nothing is sent.
-      let planned: JobSpace;
+    return this.#host.run<SearchViewOutcome>(options.signal, (status) => ({ status }), async ({ actions, operation, cleared }) => {
+      const { signal } = operation;
+      const ended = (): SearchViewOutcome => (cleared() ? { status: "clearing" } : options.signal?.aborted ? { status: "cancelled" } : { status: "timeout" });
+      // The egress check of this request, called by the service immediately before the provider build and before `embed()`.
+      const guard = (): void => {
+        signal.throwIfAborted();
+        refuseIfCleared(cleared, this.#d.latch, "the search");
+      };
       try {
-        planned = await untilAborted(this.#d.plannedSpace(), signal);
-      } catch (error) {
-        if (error instanceof ModelNotConfiguredError) return { status: "not_configured" };
-        throw error;
-      }
-      if (searchSpaceKey(planned) !== request.space) return { status: "changed" };
-      let found: SearchOutcome;
-      try {
-        found = await untilAborted(operation.track(this.#d.search.search({ query: request.query, limit: request.limit ?? SEARCH_DEFAULT_LIMIT, signal, space: planned, guard })), signal);
+        // (vii, x) authority now, for this request: the policy of a fresh interactive scope, then the mail permission (reconciling reads headers).
+        // (vi) every await below is raced against the request's signal (the page's cancel, the timeout): a late result is dropped.
+        if (actions.decide(SEARCH_SEMANTIC) !== "allow") return { status: "denied" };
+        if (!(await untilAborted(this.#d.permissions.has([...READ_PERMISSIONS]).catch(() => false), signal))) return { status: "permission_denied", what: "mail" };
+        // One space from request to answer: the one the page displayed, or nothing is sent.
+        let planned: JobSpace;
+        try {
+          planned = await untilAborted(this.#d.plannedSpace(), signal);
+        } catch (error) {
+          if (error instanceof ModelNotConfiguredError) return { status: "not_configured" };
+          throw error;
+        }
+        if (searchSpaceKey(planned) !== request.space) return { status: "changed" };
+        let found: SearchOutcome;
+        try {
+          found = await untilAborted(operation.track(this.#d.search.search({ query: request.query, limit: request.limit ?? SEARCH_DEFAULT_LIMIT, signal, space: planned, guard })), signal);
+        } catch (error) {
+          if (signal.aborted || cleared()) return ended();
+          if (error instanceof ModelError && error.kind === "permission_denied") return { status: "permission_denied", what: "embedding" };
+          if (error instanceof ModelError && error.kind === "aborted") return ended();
+          if (error instanceof ModelNotConfiguredError) return { status: "not_configured" };
+          this.#d.logger?.warn("semantic search failed", { errorName: errorName(error), ...(error instanceof ModelError ? { kind: error.kind } : {}) });
+          return { status: "failed", message: error instanceof ModelError ? `The embedding endpoint failed (${error.kind}).` : "The search failed." };
+        }
+        if (cleared()) return { status: "clearing" };
+        if (signal.aborted) return ended();
+        if (found.status === "not_configured") return { status: "not_configured" };
+        if (found.status === "space_changed") return { status: "changed" };
+        // (vii) reconciling reads headers: the mail permission is asked again after the embedding, which took a network round trip.
+        if (found.status === "ok" && !(await untilAborted(this.#d.permissions.has([...READ_PERMISSIONS]).catch(() => false), signal))) return { status: "permission_denied", what: "mail" };
+        // The answer is about the space searched: the one the service embedded in (`found.space`), or, with nothing searched, the planned one.
+        const searched = found.status === "ok" ? asJobSpace(found.space) : planned;
+        // The reconcile is awaited, not raced: it ends with the signal (each of its awaits does) and settles only when every worker has (`mapBounded`).
+        const results = found.status === "ok" ? await operation.track(mapBounded(found.results, RECONCILE_CONCURRENCY, (hit, stop) => this.#present(hit, stop), signal)) : [];
+        const coverage = await untilAborted(this.#coverageOf(searched, signal), signal);
+        // (vii) the configuration is read once more as the answer is assembled: a save since the planned space makes it `changed`.
+        const current = await untilAborted(this.#d.plannedSpace(), signal).catch((error: unknown) => {
+          if (error instanceof ModelNotConfiguredError) return undefined;
+          throw error;
+        });
+        if (signal.aborted) return ended();
+        if (cleared()) return { status: "clearing" };
+        const stillCurrent = current !== undefined && searchSpaceKey(current) === request.space && (found.status !== "ok" || fitsJobSpace(found.space, current));
+        if (!stillCurrent) return { status: "changed" };
+        if (found.status === "reindex_required") return { status: "no_index", coverage, destination: destinationOf(searched), space: request.space };
+        return { status: "ok", results, coverage, destination: destinationOf(searched), space: request.space };
       } catch (error) {
         if (signal.aborted || cleared()) return ended();
-        if (error instanceof ModelError && error.kind === "permission_denied") return { status: "permission_denied", what: "embedding" };
-        if (error instanceof ModelError && error.kind === "aborted") return ended();
         if (error instanceof ModelNotConfiguredError) return { status: "not_configured" };
-        this.#d.logger?.warn("semantic search failed", { errorName: errorName(error), ...(error instanceof ModelError ? { kind: error.kind } : {}) });
-        return { status: "failed", message: error instanceof ModelError ? `The embedding endpoint failed (${error.kind}).` : "The search failed." };
+        this.#d.logger?.warn("semantic search failed", { errorName: errorName(error) });
+        return { status: "failed", message: "The search failed." };
       }
-      if (cleared()) return { status: "clearing" };
-      if (signal.aborted) return ended();
-      if (found.status === "not_configured") return { status: "not_configured" };
-      if (found.status === "space_changed") return { status: "changed" };
-      // (vii) reconciling reads headers: the mail permission is asked again after the embedding, which took a network round trip.
-      if (found.status === "ok" && !(await untilAborted(this.#d.permissions.has([...READ_PERMISSIONS]).catch(() => false), signal))) return { status: "permission_denied", what: "mail" };
-      // The answer is about the space searched: the one the service embedded in (`found.space`), or, with nothing searched, the planned one.
-      const searched = found.status === "ok" ? asJobSpace(found.space) : planned;
-      // The reconcile is awaited, not raced: it ends with the signal (each of its awaits does) and settles only when every worker has (`mapBounded`).
-      const results = found.status === "ok" ? await operation.track(mapBounded(found.results, RECONCILE_CONCURRENCY, (hit, stop) => this.#present(hit, stop), signal)) : [];
-      const coverage = await untilAborted(this.#coverageOf(searched), signal);
-      // (vii) the configuration is read once more as the answer is assembled: a save since the planned space makes it `changed`.
-      const current = await untilAborted(this.#d.plannedSpace(), signal).catch((error: unknown) => {
-        if (error instanceof ModelNotConfiguredError) return undefined;
-        throw error;
-      });
-      if (signal.aborted) return ended();
-      if (cleared()) return { status: "clearing" };
-      const stillCurrent = current !== undefined && searchSpaceKey(current) === request.space && (found.status !== "ok" || fitsJobSpace(found.space, current));
-      if (!stillCurrent) return { status: "changed" };
-      if (found.status === "reindex_required") return { status: "no_index", coverage, destination: destinationOf(searched), space: request.space };
-      return { status: "ok", results, coverage, destination: destinationOf(searched), space: request.space };
-    } catch (error) {
-      if (signal.aborted || cleared()) return ended();
-      if (error instanceof ModelNotConfiguredError) return { status: "not_configured" };
-      this.#d.logger?.warn("semantic search failed", { errorName: errorName(error) });
-      return { status: "failed", message: "The search failed." };
-    } finally {
-      await operation.close();
-      scope.revoke();
-    }
+    });
   }
 
   /** Reconciles one hit (S2): the resolver on the stored ref, then the header of the message it resolved to. Only a resolved hit carries a ref. */
@@ -271,34 +267,15 @@ export type SearchRequest =
 
 export type SearchResponse = { ok: true; outcome: SearchViewOutcome } | { ok: true; coverage: CoverageOutcome } | { ok: true } | { ok: false; error: "forbidden" | "invalid_request"; message?: string };
 
-export const isSearchMessage = (message: unknown): boolean => typeof message === "object" && message !== null && typeof (message as { type?: unknown }).type === "string" && (message as { type: string }).type.startsWith("tbas.search.");
+const SEARCH_PREFIX = "tbas.search.";
+export const isSearchMessage = (message: unknown): boolean => matchesModule(message, SEARCH_PREFIX);
 
-/** Queries in flight, by the id the page gave them: a cancel message aborts one; an id that is in use is refused. */
-const MAX_IN_FLIGHT = 32;
-
-/** Answers `tbas.search.*` from the extension's own pages (`trusted`), and nothing else. One instance per background composition. */
-export class SearchRequests {
-  readonly #host: SearchAccess;
-  readonly #inflight = new Map<string, AbortController>();
-  constructor(host: SearchAccess) {
-    this.#host = host;
+export class SearchRequests extends BackgroundRequests<SearchResponse> {
+  constructor(private readonly host: SearchAccess) {
+    super(SEARCH_PREFIX, () => ({ ok: false, error: "forbidden" }));
   }
 
-  /** Aborts every query in flight (tests; the host's answers become `cancelled`). */
-  abortAll(): void {
-    for (const c of this.#inflight.values()) c.abort();
-  }
-
-  /** Queries in flight now: an entry is released when its answer is given, a timeout and a cancel included. */
-  get inFlight(): number {
-    return this.#inflight.size;
-  }
-
-  async handle(message: unknown, trusted: boolean): Promise<SearchResponse | undefined> {
-    if (!isSearchMessage(message)) return undefined;
-    // Every search message reads mail headers or sends a query: only the extension's own pages may ask (a message-display script runs in a mail page).
-    if (!trusted) return { ok: false, error: "forbidden" };
-    const request = message as { type: string } & Record<string, unknown>;
+  protected async route(request: { type: string } & Record<string, unknown>): Promise<SearchResponse | undefined> {
     switch (request.type) {
       case "tbas.search.query": {
         const queryId = request.queryId;
@@ -306,24 +283,19 @@ export class SearchRequests {
         if (typeof request.space !== "string" || request.space.length > MAX_SPACE_KEY_CHARS) return { ok: false, error: "invalid_request", message: "space must be the key the page displayed." };
         const invalid = validateSearchRequest({ query: request.query, limit: request.limit });
         if (invalid !== undefined) return { ok: true, outcome: { status: "invalid", message: invalid } };
-        if (this.#inflight.has(queryId) || this.#inflight.size >= MAX_IN_FLIGHT) return { ok: false, error: "invalid_request", message: "too many searches at once" };
-        const controller = new AbortController();
-        this.#inflight.set(queryId, controller);
-        try {
-          return { ok: true, outcome: await this.#host.search({ query: request.query as string, space: request.space, ...(request.limit === undefined ? {} : { limit: request.limit as number }) }, { signal: controller.signal }) };
-        } finally {
-          if (this.#inflight.get(queryId) === controller) this.#inflight.delete(queryId);
-        }
+        const input = { query: request.query as string, space: request.space, ...(request.limit === undefined ? {} : { limit: request.limit as number }) };
+        return this.dispatch(queryId, () => ({ ok: false, error: "invalid_request", message: "too many searches at once" }),
+          async (signal) => ({ ok: true, outcome: await this.host.search(input, { signal }) }));
       }
       case "tbas.search.cancel": {
         if (typeof request.queryId !== "string") return { ok: false, error: "invalid_request" };
-        this.#inflight.get(request.queryId)?.abort();
+        this.cancel(request.queryId);
         return { ok: true };
       }
       case "tbas.search.coverage":
-        return { ok: true, coverage: await this.#host.coverage() };
+        return { ok: true, coverage: await this.host.coverage() };
       case "tbas.search.open-setup":
-        await this.#host.openSetup();
+        await this.host.openSetup();
         return { ok: true };
       default:
         return undefined;
