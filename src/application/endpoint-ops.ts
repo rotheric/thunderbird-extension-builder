@@ -28,7 +28,7 @@ import { McpConfigError } from "./mcp-servers";
 import { McpStaleSelectionError, McpStaleServerError, mcpShownState, type McpService, type McpSnapshot, type McpToolDelta } from "./mcp-service";
 import { ModelSettingsError, type ModelSettingsStore } from "./model-settings";
 
-export interface EndpointOpsDeps {
+interface EndpointOpsDeps {
   models: ModelSettingsStore;
   mcp: McpService;
   /**
@@ -81,9 +81,9 @@ export async function endpointOriginsInUse(stores: { models: Pick<ModelSettingsS
 }
 
 /** How long a connection test or a discovery may take before it is given up (the model client's own request timeout is shorter; this is the operation's bound). */
-export const ENDPOINT_OPERATION_TIMEOUT_MS = 30_000;
+const ENDPOINT_OPERATION_TIMEOUT_MS = 30_000;
 /** The interactive sign-in waits for a person at a consent screen: minutes are normal, forever is not. */
-export const SIGN_IN_TIMEOUT_MS = 10 * 60_000;
+const SIGN_IN_TIMEOUT_MS = 10 * 60_000;
 
 /** Why a bounded network operation stopped waiting: `cancelled` (the clear-all aborted it) or `timeout`. */
 type StopWhy = "cancelled" | "timeout";
@@ -93,7 +93,7 @@ const TIMEOUT_REASON = "timeout";
 /** Appended to a saved embedding endpoint's message when the new-mail setting could not be re-checked against it. */
 export const RECHECK_FAILED_NOTE = " The setting for indexing new mail could not be re-checked against this endpoint; new mail is still sent only to the endpoint it was set up for. Check it in the settings.";
 /** A Remove or Disconnect from a page that displayed another state than the stored one. */
-export const STALE_REMOVE_MESSAGE = "This was changed after the page showed it (in another tab, perhaps), so nothing was removed. The page was refreshed; check it and try again.";
+const STALE_REMOVE_MESSAGE = "This was changed after the page showed it (in another tab, perhaps), so nothing was removed. The page was refreshed; check it and try again.";
 const CANCELLED_MESSAGE = "The request was cancelled because local data is being cleared. Nothing was stored.";
 const TIMEOUT_MESSAGE = "The endpoint did not answer in time. Check that it is running and reachable, then try again.";
 
@@ -137,7 +137,7 @@ export class EndpointOps implements EndpointBackend {
   readonly #aborts = new Set<AbortController>();
   #writes: Promise<unknown> = Promise.resolve();
   /**
-   * Origins a save has been asked for and has not finished with, with how many (xviii): the release that follows an UNSAVED test must not take back an origin a
+   * Origins a save has been asked for and has not finished with, with how many: the release that follows an UNSAVED test must not take back an origin a
    * concurrent save of the same endpoint has claimed (that save already holds the page's grant). Raised synchronously when the save is called, lowered when it ends.
    */
   readonly #claims = new Map<string, number>();
@@ -233,7 +233,7 @@ export class EndpointOps implements EndpointBackend {
             if (!(await this.#stillGranted(checked.origin))) return permissionNeeded(checked.origin);
             const before = await this.#d.models.get(role);
             refuseWhileClearing(this.#d.latch, "saving a model endpoint");
-            // (xx) The form is the authority for what it shows: the key it left empty and the per-model settings it does not show stay as stored.
+            // The form is the authority for what it shows: the key it left empty and the per-model settings it does not show stay as stored.
             await this.#d.models.set(role, keepStoredOverrides(before, keepStoredKey(before, config)));
             const rechecked = role === "embedding" ? await this.#embeddingChanged() : true;
             // The configuration moved to another origin: the old one is given up when nothing else uses it.
@@ -257,7 +257,7 @@ export class EndpointOps implements EndpointBackend {
 
   /**
    * Sends one request to the submitted endpoint: a one-sentence completion for the generative role, one short embedding for the embedding role. Stores nothing,
-   * so the host permission the click was granted for it is given back afterwards unless a stored configuration uses it or a save of it is in flight (xviii).
+   * so the host permission the click was granted for it is given back afterwards unless a stored configuration uses it or a save of it is in flight.
    */
   testModel(role: ModelRole, config: ModelConfig): Promise<TestOutcome> {
     return this.#track(async () => {
@@ -470,7 +470,7 @@ export class EndpointOps implements EndpointBackend {
   /** Under the exclusive lock, before a write: the endpoint's permission is still granted (when this host can be asked). */
   async #stillGranted(origin: string): Promise<boolean> {
     const origins = this.#d.origins;
-    return origins.has === undefined ? true : await origins.has(origin).then((v) => v === true, () => false);
+    return origins.has === undefined ? true : await origins.has(origin).then((candidate) => candidate === true, () => false);
   }
 
   /** A network step that stopped AFTER the server was saved: a timeout says the save stands; a cancel (the clear-all) reports nothing saved, since the clear removes it. */
@@ -574,7 +574,7 @@ export class EndpointOps implements EndpointBackend {
         return { status: "refused", outcome: { status: "failed", origin: checked.origin, kind: "save", message: failure.message } } as const;
       }
     });
-    // A save that stored nothing leaves the origin the click was granted unused (xviii): it goes back unless something else uses it. A saved server uses it, and the
+    // A save that stored nothing leaves the origin the click was granted unused: it goes back unless something else uses it. A saved server uses it, and the
     // test, discovery or sign-in that follows runs against that stored configuration.
     if (result.status !== "ok") await this.#releaseIfUnused(checked.origin);
     return result;

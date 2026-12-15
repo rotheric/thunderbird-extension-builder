@@ -55,10 +55,10 @@ export function noIndexText(coverage: IndexCoverage): string {
 }
 
 /** The coverage could not be read (a `failed` answer, or the background did not answer): nothing is shown as searchable until a Retry succeeds. */
-export const COVERAGE_FAILED_TEXT = "The index can't be read right now.";
+const COVERAGE_FAILED_TEXT = "The index can't be read right now.";
 
 /** A query asked for while the view shows no destination (not known yet, or not configured): nothing is sent. */
-export const NO_DESTINATION_TEXT = "Where a query would be sent is not shown yet, so nothing was sent. Search again once it is shown.";
+const NO_DESTINATION_TEXT = "Where a query would be sent is not shown yet, so nothing was sent. Search again once it is shown.";
 
 /** Why a result cannot be opened (AC-SRCH-3). */
 export const UNRESOLVED_RESULT_TEXT = {
@@ -125,14 +125,14 @@ export function renderSearchView(target: Element, deps: SearchViewDeps, actions:
   let controller: AbortController | undefined;
   /** The key of the space whose destination and coverage are shown: sent with every query, which the background refuses for any other space. */
   let shownSpace: string | undefined;
-  /** The last coverage read failed: the destination is unknown and Search stays disabled until a Retry reads it (ix: no optimistic state). */
+  /** The last coverage read failed: the destination is unknown and Search stays disabled until a Retry reads it (no optimistic state). */
   let coverageFailed = false;
 
   const say = (node: HTMLElement, text: string): void => {
     if (alive) node.textContent = text;
   };
   const showDestination = (text: string | undefined): void => {
-    // (xvii) where the query goes, in the words the consent surfaces use: provider, model, origin and path.
+    // where the query goes, in the words the consent surfaces use: provider, model, origin and path.
     say(destination, text === undefined ? "" : `Your query is sent to ${text}. No mail text is sent with it.`);
   };
   const showCoverage = (coverage: IndexCoverage | undefined): void => {
@@ -238,7 +238,7 @@ export function renderSearchView(target: Element, deps: SearchViewDeps, actions:
     results.replaceChildren();
     const space = shownSpace;
     if (space === undefined) {
-      // (xvii) no destination is shown, so none is bound: nothing is sent; the current one is fetched and shown instead.
+      // no destination is shown, so none is bound: nothing is sent; the current one is fetched and shown instead.
       idle();
       say(status, NO_DESTINATION_TEXT);
       refresh(at, false);
@@ -253,7 +253,7 @@ export function renderSearchView(target: Element, deps: SearchViewDeps, actions:
       deps.logger?.warn("search failed", { errorName: error instanceof Error ? error.name : "error" });
       outcome = { status: "failed", message: "The search failed." };
     }
-    // (iii, iv) a newer query, a cancel or the unmount took over: this answer is not drawn.
+    // a newer query, a cancel or the unmount took over: this answer is not drawn.
     if (!alive || at !== generation) return;
     idle();
     draw(outcome, at);
@@ -305,7 +305,7 @@ export function renderSearchView(target: Element, deps: SearchViewDeps, actions:
           // A Retry that met a clear: the index state is still unknown, so the Retry stays on offer.
           if (coverageFailed) retry.removeAttribute("hidden");
         } else {
-          // `failed`: the index state is unknown, so the view claims none (viii) and offers a Retry instead.
+          // `failed`: the index state is unknown, so the view claims none and offers a Retry instead.
           deps.logger?.warn("search coverage failed", { status: answer.status });
           showCoverageFailed();
         }

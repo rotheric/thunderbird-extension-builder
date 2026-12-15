@@ -21,12 +21,12 @@ export const TAG_PERMISSIONS: readonly string[] = Object.freeze(["accountsRead",
 
 export const PROJECTION_COLLECTION = "projection";
 export const LEDGER_KEY = "ledger";
-export const TAG_SYNC_ACK_KEY = "tag-sync-ack";
+const TAG_SYNC_ACK_KEY = "tag-sync-ack";
 
 /** Messages per `removeTag` call during cleanup (one policy decision and one reconcile pass each). */
 export const CLEANUP_CHUNK = 50;
 /** How often a projection re-reconciles and retries when a message vanishes between its check and the tag call. */
-export const PROJECT_ATTEMPTS = 3;
+const PROJECT_ATTEMPTS = 3;
 
 /** The persisted ledger: what a projection is about to tag, or has tagged. */
 interface LedgerRecord {
@@ -64,7 +64,7 @@ export type ProjectOutcome =
   /** Another `project()` of this service is still running: nothing was done. */
   | { status: "busy"; message: string };
 
-export interface ProjectRequest {
+interface ProjectRequest {
   /** The matching messages. */
   refs: MailRef[];
   /** An extension-owned key (`isExtensionTagKey`); defaults to `DEFAULT_RESULT_TAG_KEY`. */
@@ -103,14 +103,14 @@ export interface ProjectionService {
   project(actions: GuardedActions, request: ProjectRequest): Promise<ProjectOutcome>;
 }
 
-export interface ProjectionServiceDeps {
+interface ProjectionServiceDeps {
   records: RecordStore;
   resolver: MailIdentityResolver;
   permissions: PermissionGate;
   clock: Clock;
   logger?: Logger;
   /**
-   * Invariant E4 for tagging (class xviii): while "Clear all local data" holds it, a projection that was asked for earlier but has not started does not start (it would write a
+   * Invariant E4 for tagging: while "Clear all local data" holds it, a projection that was asked for earlier but has not started does not start (it would write a
    * ledger and tags into stores the clear is emptying). A run that is already tagging finishes, and the clear's cleanup, queued behind it, removes what it tagged.
    */
   latch?: ClearGate;

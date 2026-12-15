@@ -66,7 +66,7 @@ export interface AgentFailure {
   detail: string;
 }
 
-export type AgentRunStatus = "completed" | "cancelled" | "error";
+type AgentRunStatus = "completed" | "cancelled" | "error";
 
 export interface AgentRunResult {
   status: AgentRunStatus;

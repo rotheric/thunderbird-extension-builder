@@ -13,7 +13,7 @@ import { PiAgentRuntime, PiModelClient, createJsonSchemaValidator } from "../ada
 import type { ToolDefinition } from "../domain";
 import { cspViolations, type CspViolation } from "./csp-watch";
 
-export interface ProbeConfig {
+interface ProbeConfig {
   /** Mock OpenAI-compatible root, e.g. http://localhost:18080/v1 */
   modelBaseUrl: string;
   /** Mock MCP endpoint, e.g. http://localhost:18081/mcp */
@@ -37,7 +37,7 @@ export interface ProbeConfig {
  * here, e.g. a Thunderbird API outside the host, so it neither passed nor failed). A skipped step
  * has `skipped: true`; consumers must not count it as a pass.
  */
-export interface StepResult {
+interface StepResult {
   name: string;
   ok: boolean | null;
   skipped?: true;

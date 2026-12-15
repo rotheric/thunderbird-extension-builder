@@ -74,7 +74,7 @@ export class IndexScanner {
     // Every await of the part ends with `wait`: the scan's signal and, for a bounded part, its deadline. The checks still judge `signal` alone.
     const wait = bound.until === undefined ? signal : AbortSignal.any([signal, bound.until]);
     const gate: Gate & { signal: AbortSignal } = wait === signal ? outer : { ...outer, wait };
-    // (vi) the extension promises of the scan end with its signal even when they ignore it: `cancelAll` (under the clear latch) waits for the scan.
+    // the extension promises of the scan end with its signal even when they ignore it: `cancelAll` (under the clear latch) waits for the scan.
     const mailPermitted = async () => {
       if (!(await untilAborted(permissions.has([...READ_PERMISSIONS]), wait))) throw new JobFailureError("permission_denied");
     };
@@ -108,7 +108,7 @@ export class IndexScanner {
           if (!actions.isLive()) throw new JobFailureError("revoked");
           await mailPermitted();
           after = record.id;
-          // (xxiv) The scan never deletes a vector for what an aggregate suggests (another space's vectors look superseded once a count says the active index
+          // The scan never deletes a vector for what an aggregate suggests (another space's vectors look superseded once a count says the active index
           // is complete): it acts on one record's own resolution only. Vectors of other spaces go on the user's action ("Remove old index", Clear index, Clear all).
           const ref = record.metadata.ref as unknown as MailRef | undefined;
           if (rekeyed.has(record.id) || !ref || typeof ref !== "object") {
@@ -118,7 +118,7 @@ export class IndexScanner {
           report.checked++;
           let resolution: Awaited<ReturnType<typeof resolver.resolve>>;
           try {
-            // (xxiv) A ref issued with `copies: 0` (its probe did not see the message) resolves `ambiguous` and is left so: the scan never re-establishes an
+            // A ref issued with `copies: 0` (its probe did not see the message) resolves `ambiguous` and is left so: the scan never re-establishes an
             // identity from inferred evidence. "Exactly one identical message now" cannot tell a changed numeric id from "this copy was deleted and an
             // identical copy elsewhere survives" (AC-MAIL-2 row 7). A rebuild of the job issues such a ref again from a new observation.
             resolution = await untilAborted(resolver.resolve(ref, { signal: wait }), wait);
@@ -147,7 +147,7 @@ export class IndexScanner {
           }
           // The resolution took time: every mutation below goes through the gate again (permission, signal, liveness, generation).
           if (resolution.status === "missing") {
-            // (xxi) Conditional: a record rewritten since the page was read (a job indexed the message again) is newer than this verdict and stays.
+            // Conditional: a record rewritten since the page was read (a job indexed the message again) is newer than this verdict and stays.
             const [outcome] = await this.#runtime.egress(gate, () => vectors.replaceIf([{ expect: [{ id: record.id, version: vectorVersion(record) }], remove: [record.id] }]));
             if (outcome === "applied") report.deleted++;
           } else if (resolution.status === "ambiguous") {

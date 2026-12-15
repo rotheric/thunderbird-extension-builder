@@ -1,0 +1,619 @@
+{
+  "story_id": "S19",
+  "status": "done",
+  "remediation_rounds": 2,
+  "files_created": [
+    "docs/architecture-history.md",
+    "docs/extension-api.md",
+    "scripts/check-exports.mjs",
+    "src/application/job-contracts.ts",
+    "src/application/job-execution.ts",
+    "src/application/tool-gate.ts",
+    "src/ui/settings-indexing.ts",
+    "src/ui/settings-mcp.ts",
+    "src/ui/settings-model.ts",
+    "src/ui/settings-shared.ts",
+    "tests/adapters/models/provider-errors.test.ts",
+    "tests/adapters/models/provider-requests.test.ts",
+    "tests/adapters/pi/agent-payload.test.ts",
+    "tests/adapters/pi/payload-schema.test.ts",
+    "tests/application/consent-binding.test.ts",
+    "tests/application/endpoint-origin-release.test.ts",
+    "tests/application/indexing-moves.test.ts",
+    "tests/application/prompt-executor-fallback.test.ts",
+    "tests/build/check-exports.test.ts",
+    "tests/ui/settings-tool-selection.test.ts"
+  ],
+  "files_modified": [
+    "docs/architecture.md",
+    "package.json",
+    "scripts/bench/vectors.bench.ts",
+    "scripts/check-deps.mjs",
+    "src/adapters/embeddings/provider.ts",
+    "src/adapters/indexeddb/connection.ts",
+    "src/adapters/indexeddb/database.ts",
+    "src/adapters/indexeddb/vector-store.ts",
+    "src/adapters/mcp/bound-fetch.ts",
+    "src/adapters/mcp/client.ts",
+    "src/adapters/mcp/index.ts",
+    "src/adapters/mcp/mcp-client.ts",
+    "src/adapters/mcp/oauth.ts",
+    "src/adapters/models/budget.ts",
+    "src/adapters/models/capabilities.ts",
+    "src/adapters/models/embeddings.ts",
+    "src/adapters/models/errors.ts",
+    "src/adapters/models/permitted-fetch.ts",
+    "src/adapters/models/retrying-fetch.ts",
+    "src/adapters/pi/context-fit.ts",
+    "src/adapters/pi/index.ts",
+    "src/adapters/pi/models.ts",
+    "src/adapters/pi/payload.ts",
+    "src/adapters/thunderbird/html-text.ts",
+    "src/adapters/thunderbird/index.ts",
+    "src/adapters/thunderbird/mail-access.ts",
+    "src/adapters/thunderbird/mail-model.ts",
+    "src/adapters/thunderbird/new-mail.ts",
+    "src/adapters/thunderbird/web-auth-flow.ts",
+    "src/application/clear-latch.ts",
+    "src/application/clear-local-data.ts",
+    "src/application/confirmation-text.ts",
+    "src/application/destination-text.ts",
+    "src/application/endpoint-ops.ts",
+    "src/application/endpoint-setup.ts",
+    "src/application/execution-log.ts",
+    "src/application/guarded-actions.ts",
+    "src/application/index-batch.ts",
+    "src/application/index-contracts.ts",
+    "src/application/index-coverage.ts",
+    "src/application/index-maintenance.ts",
+    "src/application/index-runtime.ts",
+    "src/application/index-scan.ts",
+    "src/application/index-scanner.ts",
+    "src/application/index-selection.ts",
+    "src/application/indexing-service.ts",
+    "src/application/install-key.ts",
+    "src/application/job-messages.ts",
+    "src/application/job-runner.ts",
+    "src/application/logger.ts",
+    "src/application/mcp-dedup.ts",
+    "src/application/mcp-servers.ts",
+    "src/application/mcp-service.ts",
+    "src/application/mcp-tools.ts",
+    "src/application/mcp-transfer.ts",
+    "src/application/model-settings.ts",
+    "src/application/new-mail-indexer.ts",
+    "src/application/onboarding-store.ts",
+    "src/application/onboarding.ts",
+    "src/application/page-role.ts",
+    "src/application/permission-watch.ts",
+    "src/application/projection-service.ts",
+    "src/application/prompt-executor.ts",
+    "src/application/scheduler.ts",
+    "src/application/search-access.ts",
+    "src/application/settings-model.ts",
+    "src/application/setup-messages.ts",
+    "src/application/tool-registry.ts",
+    "src/application/unavailable.ts",
+    "src/application/wire-names.ts",
+    "src/composition.ts",
+    "src/domain/abortable.ts",
+    "src/domain/address.ts",
+    "src/domain/agent.ts",
+    "src/domain/egress.ts",
+    "src/domain/endpoint.ts",
+    "src/domain/mcp.ts",
+    "src/domain/model.ts",
+    "src/domain/policy.ts",
+    "src/domain/search.ts",
+    "src/domain/tools.ts",
+    "src/domain/vector-math.ts",
+    "src/feasibility/probe.ts",
+    "src/reference/filter/filter.ts",
+    "src/reference/filter/prompts.ts",
+    "src/reference/semantic-search/view.ts",
+    "src/ui/onboarding-view.ts",
+    "src/ui/page-actions.ts",
+    "src/ui/settings-view.ts",
+    "tests/adapters/mcp/oauth.test.ts",
+    "tests/adapters/models/remediation-r2.test.ts",
+    "tests/adapters/models/remediation-r3.test.ts",
+    "tests/adapters/models/remediation-r4.test.ts",
+    "tests/adapters/models/remediation.test.ts",
+    "tests/adapters/pi/agent-remediation-r2.test.ts",
+    "tests/adapters/pi/agent-remediation.test.ts",
+    "tests/adapters/pi/context-fit-r3.test.ts",
+    "tests/adapters/pi/context-fit.test.ts",
+    "tests/adapters/pi/payload-r3.test.ts",
+    "tests/adapters/pi/payload-r4.test.ts",
+    "tests/application/authority.test.ts",
+    "tests/application/composition.test.ts",
+    "tests/application/consent-binding-r2.test.ts",
+    "tests/application/endpoint-setup.test.ts",
+    "tests/application/future-epoch.test.ts",
+    "tests/application/job-runner.test.ts",
+    "tests/application/mcp-selection-delta.test.ts",
+    "tests/application/onboarding-transaction.test.ts",
+    "tests/application/prompt-executor-r3.test.ts",
+    "tests/application/prompt-executor-r4.test.ts",
+    "tests/application/recovery-sweep.test.ts",
+    "tests/application/round12-consent.test.ts",
+    "tests/application/round12-supersede.test.ts",
+    "tests/application/round13-endpoint-race.test.ts",
+    "tests/application/round13-indexing.test.ts",
+    "tests/application/round14-endpoint-startup.test.ts",
+    "tests/application/round14-mcp-authority.test.ts",
+    "tests/application/round9-indexing.test.ts",
+    "tests/build/check-deps.test.ts",
+    "tests/reference/filter/view.test.ts",
+    "tests/ui/round14-settings.test.ts",
+    "tests/ui/settings-live.test.ts",
+    "tests/ui/settings-round12.test.ts",
+    "tests/ui/settings-round9.test.ts",
+    "tsconfig.json"
+  ],
+  "modules_touched": [
+    "application",
+    "domain",
+    "adapters",
+    "ui",
+    "reference",
+    "build"
+  ],
+  "mocks": [],
+  "retrospective": {
+    "skipped": true,
+    "reason": "routine"
+  },
+  "verification": "Clean npm ci, typecheck, check:deps, check:exports, build, package, check:notices, check:xpi and check:bundle passed. Full Vitest 2923 passed, 15 skipped. Thunderbird ESR scripting smoke 11/11. Reproducible XPI SHA-256 62f98315b9af813768355fa3790397019644155b9700d99cdecafe0ec0bb407c. Only a source comment and backlog records changed after the build.",
+  "deferred_review_findings": [],
+  "rule_map": {
+    "source": "docs/architecture.md before S19, inclusive line ranges",
+    "destination": "docs/architecture.md headings. E1–E4 name invariant subsections. All 24 classes also map one-to-one to Defect checklist. Benchmark data from 17–58 and 105–108 moved to docs/architecture-history.md.",
+    "rules": {
+      "1-5": [
+        "Normative guide"
+      ],
+      "6-16": [
+        "Semantic search and the index scan"
+      ],
+      "17-59": [
+        "Semantic search and the index scan"
+      ],
+      "60-67": [
+        "Semantic search and the index scan",
+        "Indexing components"
+      ],
+      "68-73": [
+        "Indexing components",
+        "E4"
+      ],
+      "74-83": [
+        "Job lifecycle invariants"
+      ],
+      "84-86": [
+        "Indexing components"
+      ],
+      "87-92": [
+        "Job lifecycle invariants"
+      ],
+      "93-96": [
+        "E4",
+        "Indexing components"
+      ],
+      "97-99": [
+        "Job lifecycle invariants",
+        "Settings and job controls"
+      ],
+      "100-109": [
+        "Job lifecycle invariants",
+        "Indexing components"
+      ],
+      "110-122": [
+        "E3"
+      ],
+      "123-125": [
+        "Onboarding transaction"
+      ],
+      "126-135": [
+        "New mail",
+        "E2"
+      ],
+      "136-139": [
+        "E1"
+      ],
+      "140-142": [
+        "E4"
+      ],
+      "143-147": [
+        "Onboarding transaction"
+      ],
+      "148-150": [
+        "E3"
+      ],
+      "151-160": [
+        "Semantic search and the index scan"
+      ],
+      "161-198": [
+        "Semantic search and the index scan",
+        "E1"
+      ],
+      "199-235": [
+        "Semantic search and the index scan",
+        "Primitives and rules for module authors",
+        "E4"
+      ],
+      "236-283": [
+        "Semantic search and the index scan"
+      ],
+      "284-331": [
+        "Semantic search and the index scan"
+      ],
+      "332-340": [
+        "Identity and vector writes"
+      ],
+      "341-364": [
+        "Identity and vector writes",
+        "Semantic search and the index scan"
+      ],
+      "365-369": [
+        "Indexing components"
+      ],
+      "370-383": [
+        "Identity and vector writes"
+      ],
+      "384-390": [
+        "Indexing components"
+      ],
+      "391-409": [
+        "E4",
+        "Indexing components",
+        "Semantic search and the index scan"
+      ],
+      "410-428": [
+        "E1"
+      ],
+      "429-440": [
+        "E2",
+        "New mail"
+      ],
+      "441-445": [
+        "Onboarding transaction"
+      ],
+      "446-465": [
+        "E2",
+        "Onboarding transaction"
+      ],
+      "466-473": [
+        "New mail"
+      ],
+      "474-487": [
+        "Indexing components",
+        "Identity and vector writes"
+      ],
+      "488-493": [
+        "New mail"
+      ],
+      "494-501": [
+        "Identity and vector writes",
+        "Indexing components"
+      ],
+      "502-513": [
+        "Indexing components",
+        "E1"
+      ],
+      "514-518": [
+        "Onboarding transaction"
+      ],
+      "519-526": [
+        "E2"
+      ],
+      "527-541": [
+        "Onboarding transaction",
+        "E4"
+      ],
+      "542-543": [
+        "Settings and job controls",
+        "Onboarding transaction"
+      ],
+      "544": [
+        "Identity and vector writes",
+        "Indexing components"
+      ],
+      "545-572": [
+        "E3",
+        "Primitives and rules for module authors"
+      ],
+      "573-586": [
+        "Endpoint and display rules",
+        "E3"
+      ],
+      "587-595": [
+        "E4"
+      ],
+      "596-615": [
+        "Defect checklist"
+      ],
+      "616-632": [
+        "Endpoint and display rules"
+      ],
+      "633-642": [
+        "Onboarding transaction",
+        "MCP selection authority",
+        "Settings and job controls",
+        "Endpoint and display rules",
+        "E4"
+      ],
+      "643-652": [
+        "Endpoint and display rules",
+        "E4"
+      ],
+      "653-656": [
+        "Job lifecycle invariants"
+      ],
+      "657-664": [
+        "Identity and vector writes"
+      ],
+      "665-678": [
+        "Endpoint and display rules"
+      ],
+      "679-693": [
+        "Settings and job controls"
+      ],
+      "694-702": [
+        "Primitives and rules for module authors",
+        "Job lifecycle invariants",
+        "Identity and vector writes",
+        "MCP selection authority",
+        "Semantic search and the index scan"
+      ],
+      "703-735": [
+        "E4",
+        "New mail",
+        "Onboarding transaction",
+        "Endpoint and display rules",
+        "Indexing components",
+        "Semantic search and the index scan"
+      ],
+      "736-774": [
+        "Settings and job controls",
+        "MCP selection authority",
+        "Identity and vector writes",
+        "Semantic search and the index scan",
+        "Onboarding transaction"
+      ],
+      "775-808": [
+        "Primitives and rules for module authors",
+        "Semantic search and the index scan",
+        "Identity and vector writes",
+        "Job lifecycle invariants",
+        "Endpoint and display rules",
+        "Onboarding transaction",
+        "MCP selection authority"
+      ],
+      "809-833": [
+        "MCP selection authority"
+      ],
+      "834-837": [
+        "Settings and job controls"
+      ],
+      "838-854": [
+        "MCP selection authority"
+      ],
+      "855-871": [
+        "E2"
+      ],
+      "872-879": [
+        "New mail"
+      ],
+      "880-888": [
+        "Primitives and rules for module authors"
+      ],
+      "889-900": [
+        "Indexing components",
+        "Semantic search and the index scan"
+      ]
+    }
+  },
+  "test_merges": {
+    "tests/ui/settings-round12.test.ts": "tests/ui/settings-tool-selection.test.ts",
+    "tests/ui/round14-settings.test.ts": "tests/ui/settings-tool-selection.test.ts",
+    "tests/ui/settings-round9.test.ts": "tests/ui/settings-live.test.ts",
+    "tests/adapters/models/remediation.test.ts": "tests/adapters/models/provider-errors.test.ts",
+    "tests/adapters/models/remediation-r4.test.ts": "tests/adapters/models/provider-errors.test.ts",
+    "tests/adapters/models/remediation-r2.test.ts": "tests/adapters/models/provider-requests.test.ts",
+    "tests/adapters/models/remediation-r3.test.ts": "tests/adapters/models/provider-requests.test.ts",
+    "tests/adapters/pi/payload-r3.test.ts": "tests/adapters/pi/payload-schema.test.ts",
+    "tests/adapters/pi/payload-r4.test.ts": "tests/adapters/pi/payload-schema.test.ts",
+    "tests/adapters/pi/context-fit-r3.test.ts": "tests/adapters/pi/context-fit.test.ts",
+    "tests/adapters/pi/agent-remediation.test.ts": "tests/adapters/pi/agent-payload.test.ts",
+    "tests/adapters/pi/agent-remediation-r2.test.ts": "tests/adapters/pi/agent-payload.test.ts",
+    "tests/application/prompt-executor-r3.test.ts": "tests/application/prompt-executor-fallback.test.ts",
+    "tests/application/prompt-executor-r4.test.ts": "tests/application/prompt-executor-fallback.test.ts",
+    "tests/application/round14-mcp-authority.test.ts": "tests/application/mcp-selection-delta.test.ts",
+    "tests/application/round14-endpoint-startup.test.ts": "tests/application/endpoint-origin-release.test.ts",
+    "tests/application/round13-endpoint-race.test.ts": "tests/application/endpoint-origin-release.test.ts",
+    "tests/application/round12-consent.test.ts": "tests/application/consent-binding.test.ts",
+    "tests/application/consent-binding-r2.test.ts": "tests/application/consent-binding.test.ts",
+    "tests/application/round12-supersede.test.ts": "tests/application/onboarding-transaction.test.ts",
+    "tests/application/round13-indexing.test.ts": "tests/application/indexing-moves.test.ts",
+    "tests/application/round9-indexing.test.ts": "tests/application/indexing-moves.test.ts"
+  },
+  "tests_removed": [],
+  "backlog": [
+    {
+      "finding": "S1.0",
+      "disposition": "release",
+      "owner": "S16"
+    },
+    {
+      "finding": "S1.1",
+      "disposition": "release",
+      "owner": "S16"
+    },
+    {
+      "finding": "S1.3",
+      "disposition": "release",
+      "owner": "S16"
+    },
+    {
+      "finding": "S1.4",
+      "disposition": "release",
+      "owner": "S16"
+    },
+    {
+      "finding": "S2.1",
+      "disposition": "release",
+      "owner": "S16"
+    },
+    {
+      "finding": "S2.2",
+      "disposition": "release",
+      "owner": "S16"
+    },
+    {
+      "finding": "S3.0",
+      "disposition": "release",
+      "owner": "S16"
+    },
+    {
+      "finding": "S3.1",
+      "disposition": "release",
+      "owner": "S16"
+    },
+    {
+      "finding": "S4.2",
+      "disposition": "moved",
+      "owner": "S12"
+    },
+    {
+      "finding": "S5.0",
+      "disposition": "moved",
+      "owner": "S16",
+      "canonical": "S3.1"
+    },
+    {
+      "finding": "S5.1",
+      "disposition": "release",
+      "owner": "S16"
+    },
+    {
+      "finding": "S5.2",
+      "disposition": "moved",
+      "owner": "S16",
+      "canonical": "S2.1"
+    },
+    {
+      "finding": "S5.3",
+      "disposition": "moved",
+      "owner": "S16",
+      "canonical": "S2.2"
+    },
+    {
+      "finding": "S5.4",
+      "disposition": "moved",
+      "owner": "S16",
+      "canonical": "S3.0"
+    },
+    {
+      "finding": "S6.0",
+      "disposition": "closed",
+      "owner": "S10"
+    },
+    {
+      "finding": "S6.1",
+      "disposition": "moved",
+      "owner": "S14"
+    },
+    {
+      "finding": "S7.1",
+      "disposition": "moved",
+      "owner": "S14"
+    },
+    {
+      "finding": "S7.2",
+      "disposition": "moved",
+      "owner": "S12",
+      "canonical": "S4.2"
+    },
+    {
+      "finding": "S7.3",
+      "disposition": "closed",
+      "owner": "S10"
+    },
+    {
+      "finding": "S8.1",
+      "disposition": "moved",
+      "owner": "S14",
+      "canonical": "S7.1"
+    },
+    {
+      "finding": "S8.2",
+      "disposition": "moved",
+      "owner": "S12",
+      "canonical": "S4.2"
+    },
+    {
+      "finding": "S8.3",
+      "disposition": "closed",
+      "owner": "S19"
+    },
+    {
+      "finding": "S8.4",
+      "disposition": "moved",
+      "owner": "S15"
+    },
+    {
+      "finding": "S9.3",
+      "disposition": "moved",
+      "owner": "S14"
+    },
+    {
+      "finding": "S9.4",
+      "disposition": "closed",
+      "owner": "S10"
+    },
+    {
+      "finding": "S10.0",
+      "disposition": "closed",
+      "owner": "S11"
+    },
+    {
+      "finding": "S10.1",
+      "disposition": "moved",
+      "owner": "S14"
+    },
+    {
+      "finding": "S10.2",
+      "disposition": "closed",
+      "owner": "S11"
+    },
+    {
+      "finding": "S10.3",
+      "disposition": "moved",
+      "owner": "S14"
+    },
+    {
+      "finding": "S10.4",
+      "disposition": "closed",
+      "owner": "S11"
+    },
+    {
+      "finding": "S10.5",
+      "disposition": "closed",
+      "owner": "S11"
+    },
+    {
+      "finding": "S10.6",
+      "disposition": "moved",
+      "owner": "S14"
+    },
+    {
+      "finding": "S10.7",
+      "disposition": "moved",
+      "owner": "S12"
+    }
+  ],
+  "completed_at": "2026-12-15T20:02:30Z",
+  "final_outcome": "accepted",
+  "review": "Structural review led to coverage for unused aliases and defaults, public API documentation and more precise evidence for settings. Independent review identified duplicate dispositions and a stale architecture link. Corrected both and verified all 33 dispositions, owners and duplicate links against the source records."
+}

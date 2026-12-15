@@ -5,7 +5,7 @@ import type { RequestTrace } from "./retrying-fetch";
 /** Ollama refuses requests whose Origin is not allowed (403), and a refused or unreachable server shows up as a failed fetch. */
 export const OLLAMA_ORIGINS_HINT = "start Ollama with OLLAMA_ORIGINS=moz-extension://* so it accepts requests from this extension";
 
-export function kindForStatus(status: number): ModelErrorKind {
+function kindForStatus(status: number): ModelErrorKind {
   if (status === 401) return "unauthorized";
   if (status === 403) return "forbidden";
   if (status === 429) return "rate_limited";

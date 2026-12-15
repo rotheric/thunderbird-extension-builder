@@ -19,7 +19,7 @@ interface OAuthState {
 
 const randomHex = (bytes: number): string => [...crypto.getRandomValues(new Uint8Array(bytes))].map((b) => b.toString(16).padStart(2, "0")).join("");
 
-export interface TbasOAuthOptions {
+interface TbasOAuthOptions {
   config: McpServerConfig;
   credentials: McpCredentialStore;
   webAuth: WebAuthFlow;

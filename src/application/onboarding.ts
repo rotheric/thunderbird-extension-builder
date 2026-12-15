@@ -15,9 +15,9 @@ export const WIZARD_STEPS = ["welcome", "generative", "embedding", "mail", "inde
 export type WizardStep = (typeof WIZARD_STEPS)[number];
 
 /** The initial-indexing choice (AC-ONB-3). `n` of `recent` is what the user typed: it is validated, not trusted. */
-export type InitialChoice = { kind: "none" } | { kind: "recent"; n: string | number } | { kind: "all" };
+type InitialChoice = { kind: "none" } | { kind: "recent"; n: string | number } | { kind: "all" };
 
-export type CountParse = { ok: true; n: number } | { ok: false; message: string };
+type CountParse = { ok: true; n: number } | { ok: false; message: string };
 
 /** N is an integer from 1 to 100000 (AC-ONB-3): `"12"` and `12` pass; `""`, `"1.5"`, `"1e3"`, `"0"`, `100001`, `NaN` do not. */
 export function parseRecentCount(value: string | number): CountParse {
@@ -31,13 +31,13 @@ export function parseRecentCount(value: string | number): CountParse {
 /** What `loadMail` found. A host without the mail permissions has no `accounts` API: that is `permission_needed`, never an empty list. */
 export type MailLoad = { status: "ok"; accounts: AccountChoice[] } | { status: "permission_needed"; message: string } | { status: "failed"; message: string };
 
-export interface AccountChoice {
+interface AccountChoice {
   accountId: string;
   name: string;
   folders: MailFolderInfo[];
 }
 
-export function groupAccounts(folders: readonly MailFolderInfo[]): AccountChoice[] {
+function groupAccounts(folders: readonly MailFolderInfo[]): AccountChoice[] {
   const byAccount = new Map<string, AccountChoice>();
   for (const f of folders) {
     const entry = byAccount.get(f.accountId) ?? byAccount.set(f.accountId, { accountId: f.accountId, name: f.accountName ?? f.accountId, folders: [] }).get(f.accountId)!;
@@ -60,7 +60,7 @@ export interface ReviewModel {
     /** The full origin (scheme, host and port) of the endpoint. */
     origin?: string;
     /**
-     * Exactly what the consent key binds, credential-safe (xvii): provider (name and id), model, full origin with port, path, and the query with credential-like values redacted plus its fingerprint.
+     * Exactly what the consent key binds, credential-safe: provider (name and id), model, full origin with port, path, and the query with credential-like values redacted plus its fingerprint.
      * Two configurations with different consent keys have different lines.
      */
     destinationLines: string[];
@@ -97,7 +97,7 @@ export interface ReviewSnapshot {
 const snapshotKey = (s: ReviewSnapshot): string => JSON.stringify([s.destination ?? null, s.folders.map((f) => [f.accountId, f.path]).sort(), s.initial.kind, s.initial.limit ?? null, s.future]);
 
 /** A denial before anything was started: the host permission of the embedding endpoint, or the mail read permissions. */
-export type PermissionDenial = Extract<StartOutcome, { status: "permission_denied" }>;
+type PermissionDenial = Extract<StartOutcome, { status: "permission_denied" }>;
 
 export type ConfirmOutcome =
   | { status: "completed"; start?: StartOutcome; message: string }
@@ -111,12 +111,12 @@ export type ConfirmOutcome =
   | { status: "failed"; message: string };
 
 /** E2' folder semantics, in the review's words: the folder is where a message is when it is embedded, not where it was when it was listed. */
-export const LOCATION_NOTE = " A message is indexed only if it is still in one of these folders when it is embedded; one you move out of them in the meantime is skipped.";
+const LOCATION_NOTE = " A message is indexed only if it is still in one of these folders when it is embedded; one you move out of them in the meantime is skipped.";
 
 /** What confirming does to indexing that already exists (the choice is authoritative): said in the review, done in the commit (composition `completeOnboardingBody`, `IndexingService.cancelFutureJobs`). */
 export const STOP_EXISTING_NOTE = " If indexing of existing mail is already running or waiting (from an earlier setup), confirming stops it; what it indexed so far is kept.";
 /**
- * An initial choice with mail is authoritative for EVERY indexing job of existing mail (xviii): one that covers other folders, another limit or another embedding
+ * An initial choice with mail is authoritative for EVERY indexing job of existing mail: one that covers other folders, another limit or another embedding
  * destination is stopped by the confirmation, and given back exactly if the commit fails. One that is the same job is kept.
  */
 export const STOP_OTHER_NOTE = " If indexing of existing mail with other folders, another number of messages or another embedding endpoint is already running or waiting (from an earlier setup), confirming stops it; what it indexed so far is kept. The same choice as before is kept and continued.";
@@ -154,7 +154,7 @@ export function describePostCommitNotices(notices: readonly PostCommitNotice[]):
 }
 
 /** The words for what `IndexingService.start` answered (AC-ONB: show started, invalid, not_configured and the denials). */
-export function describeStartOutcome(outcome: StartOutcome | PermissionDenial): string {
+function describeStartOutcome(outcome: StartOutcome | PermissionDenial): string {
   switch (outcome.status) {
     case "started":
       return `Indexing started (${outcome.job.status}): ${outcome.job.counts.processed} of ${outcome.job.counts.total} messages so far.`;
@@ -177,7 +177,7 @@ export function describeStartOutcome(outcome: StartOutcome | PermissionDenial): 
   }
 }
 
-export interface OnboardingDeps {
+interface OnboardingDeps {
   mail: MailAccess;
   /**
    * Completes the wizard as ONE operation (E2'): the reviewed destination, the initial indexing to start and the future-indexing choice go
@@ -452,7 +452,7 @@ export class OnboardingFlow {
   }
 }
 
-export interface OnboardingLauncherDeps {
+interface OnboardingLauncherDeps {
   store: OnboardingStore;
   opener: PageOpener;
   logger?: Logger;

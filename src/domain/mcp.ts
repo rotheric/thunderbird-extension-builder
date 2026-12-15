@@ -20,7 +20,7 @@ export interface McpToolResult {
  * the extension does not have or could not use (HTTP 401, a failed or refused OAuth flow, a mismatched `state`).
  * `tool_error`: the server received and answered the call with a failure (a JSON-RPC error or a result with `isError`).
  */
-export type McpErrorKind = "connect_failed" | "unauthorized" | "tool_error";
+type McpErrorKind = "connect_failed" | "unauthorized" | "tool_error";
 
 /**
  * Whether a `tools/call` request may have reached the server when the call failed: `no` (nothing was handed to the
@@ -81,7 +81,7 @@ export interface McpServerBinding {
   signature: string;
   origin: string;
   /**
-   * What `signature` binds, as a confirmation shows it (xvii): the address with its port, path and query (credential-like values redacted), the authentication in words, and
+   * What `signature` binds, as a confirmation shows it: the address with its port, path and query (credential-like values redacted), the authentication in words, and
    * a fingerprint of the signature (it tells apart two configurations whose redacted values differ). Absent: a binding from a connector that does not describe it.
    */
   address?: string;

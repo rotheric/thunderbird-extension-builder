@@ -58,7 +58,7 @@ function exchanges(messages: Msg[]): Msg[][] {
   return out;
 }
 
-export interface TurnFit<M> {
+interface TurnFit<M> {
   messages: M[];
   truncated: boolean;
 }

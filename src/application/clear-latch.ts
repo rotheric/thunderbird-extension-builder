@@ -2,7 +2,7 @@
 export type ClearReason = "index" | "all";
 
 /** The words for what is being cleared, as a clause that starts a sentence once capitalised ("local data is being cleared"). */
-export const clearingPhrase = (reason: ClearReason | undefined): string => (reason === "index" ? "the index is being cleared" : "local data is being cleared");
+const clearingPhrase = (reason: ClearReason | undefined): string => (reason === "index" ? "the index is being cleared" : "local data is being cleared");
 /** `clearingPhrase` as the start of a sentence. */
 export const clearingSentence = (reason: ClearReason | undefined): string => {
   const phrase = clearingPhrase(reason);

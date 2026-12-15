@@ -199,14 +199,19 @@
       "file": "manifest.json",
       "finding": "no optional_host_permissions for configured model/MCP origins",
       "target_story": "S10",
-      "required": true
+      "required": true,
+      "status": "closed",
+      "resolved_in": "S10",
+      "evidence": "tests/build/manifest.test.ts verifies the four optional host patterns."
     },
     {
       "source": "opus S6 r2 sev4",
       "file": "src/adapters/thunderbird/selection.ts:16",
       "finding": "active-tab query finds no mail tab when the view is hosted in a Space tab",
       "target_story": "S14",
-      "required": true
+      "required": true,
+      "status": "moved",
+      "reason": "Resolve the active mail tab when the extension view owns focus."
     },
     {
       "source": "codex S6 r3 P2",

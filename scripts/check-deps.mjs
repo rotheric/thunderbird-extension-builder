@@ -329,12 +329,16 @@ export function checkDeps(root = REPO_ROOT) {
     add("SRC_MISSING", "src", 0, `${srcDir} does not exist`);
     return violations;
   }
-  const files = walk(srcDir).filter((f) => !f.endsWith(".d.ts"));
+  const files = walk(srcDir);
 
   for (const file of files) {
     const rel = relative(srcDir, file).split("\\").join("/");
     const shown = `src/${rel}`;
     const raw = readFileSync(file, "utf8");
+    // composition.ts is the one assembly point for all adapters and application modules.
+    const lines = raw.split("\n").length - Number(raw.endsWith("\n"));
+    if (rel !== "composition.ts" && lines > 600) add("SOURCE_SIZE", shown, 601, `source file has ${lines} lines (maximum 600)`);
+    if (file.endsWith(".d.ts")) continue;
 
     const topArea = areaOf(rel).split("/")[0];
     if (rel.startsWith("composition/")) add("UNKNOWN_AREA", shown, 0, "src/composition/ is not an area: the composition root is the single file src/composition.ts, and only that file may import an adapter");

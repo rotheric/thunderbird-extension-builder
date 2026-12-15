@@ -428,50 +428,70 @@
       "file": "src/ui/settings-view.ts:303",
       "finding": "Remove model, Remove server and Disconnect send only the id or role, so a stale tab destroys a newer config or credentials. Bind them to the displayed revision or model signature and refuse a mismatch as stale.",
       "target_story": "S16",
-      "required": true
+      "required": true,
+      "status": "closed",
+      "resolved_in": "S11",
+      "evidence": "tests/ui/settings-stale-controls.test.ts verifies displayed model signatures and server revisions. tests/application/mcp-selection-delta.test.ts verifies stale remove and disconnect requests."
     },
     {
       "source": "opus S10 r14 sev-2",
       "file": "src/application/endpoint-setup.ts:138",
-      "finding": "keepStoredOverrides keeps unshown model overrides (maxRetries, contextBudget, capabilities) with no UI to see or reset them. Show a 'kept: \u2026' note with a reset action, or document this.",
-      "target_story": "S16"
+      "finding": "keepStoredOverrides keeps unshown model overrides (maxRetries, contextBudget, capabilities) with no UI to see or reset them. Show a 'kept: …' note with a reset action, or document this.",
+      "target_story": "S14",
+      "status": "moved",
+      "reason": "Show retained model overrides and offer a reset in settings."
     },
     {
       "source": "codex S10 r14 P2",
       "file": "src/application/mcp-service.ts:209",
       "finding": "The revision excludes enabledTools and setEnabledTools replaces the whole set, so concurrent per-tool edits from two tabs overwrite each other. Include the selection in the revision, or apply deltas.",
       "target_story": "S16",
-      "required": true
+      "required": true,
+      "status": "closed",
+      "resolved_in": "S11",
+      "evidence": "tests/application/mcp-selection-delta.test.ts exercises concurrent per-tool edits against the stored set."
     },
     {
       "source": "codex S10 r14 P2",
       "file": "src/ui/onboarding-view.ts:162",
       "finding": "The wizard caches the folder load, so a mail permission revoked after the load hides the permission button on revisit. Recheck access on entering the mail step.",
-      "target_story": "S16"
+      "target_story": "S14",
+      "status": "moved",
+      "reason": "Recheck mail permission on returning to the wizard folder step."
     },
     {
       "source": "codex S10 r14 P2",
       "file": "src/ui/settings-view.ts:270",
       "finding": "Out-of-order tool-toggle outcomes can leave the checkboxes inconsistent with storage. Serialize toggles, or reconcile against the latest confirmed state once settled.",
-      "target_story": "S16"
+      "target_story": "S16",
+      "status": "closed",
+      "resolved_in": "S11",
+      "evidence": "tests/ui/settings-live.test.ts serializes checkbox changes and reconciles failed saves."
     },
     {
       "source": "codex S10 r14 P3",
       "file": "src/ui/settings-view.ts:289",
       "finding": "mcpAffected reads the live form id at completion. Capture the submitted id at the start.",
-      "target_story": "S16"
+      "target_story": "S16",
+      "status": "closed",
+      "resolved_in": "S11",
+      "evidence": "tests/ui/settings-stale-controls.test.ts checks the server ID captured on Save, Test connection and Discover tools."
     },
     {
       "source": "opus S10 r14 note",
       "file": "src/background/index.ts",
       "finding": "The orphan-origin sweep runs on runtime.onStartup only. Optionally also run it on onInstalled reason=update.",
-      "target_story": "S16"
+      "target_story": "S14",
+      "status": "moved",
+      "reason": "Consider the orphan-origin sweep on update when registering background listeners."
     },
     {
       "source": "architect S10 r14",
       "file": "src/application/mcp-service.ts",
       "finding": "Removing discover's enable option means the user must tick each tool after first discovery; MV-5 needs one tick first. Consider an 'Enable all' control.",
-      "target_story": "S12"
+      "target_story": "S12",
+      "status": "moved",
+      "reason": "Include explicit tool selection after discovery in MV-5."
     }
   ],
   "escalation_history": [],

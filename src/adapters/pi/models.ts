@@ -18,9 +18,8 @@ import { openAICompletionsApi } from "@earendil-works/pi-ai/api/openai-completio
 import { endpointUrlProblem, type ModelCapabilities, type ModelConfig } from "../../domain";
 import { LOCAL_DUMMY_API_KEY, OLLAMA_DEFAULT_BASE_URL } from "../models";
 
-export { LOCAL_DUMMY_API_KEY, OLLAMA_DEFAULT_BASE_URL };
 
-export interface PiBinding {
+interface PiBinding {
   models: MutableModels;
   model: Model<Api>;
   apiKey: string | undefined;

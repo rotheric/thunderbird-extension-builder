@@ -22,7 +22,7 @@ const sameJobSpace = (a: JobSpace, b: JobSpace): boolean =>
   a.providerId === b.providerId && a.modelId === b.modelId && (a.revision ?? "") === (b.revision ?? "") && (a.dimensions === undefined || b.dimensions === undefined || a.dimensions === b.dimensions);
 
 /**
- * The coverage of the active space, from what is stored and nothing else (viii: the text built from it must be true):
+ * The coverage of the active space, from what is stored and nothing else (the text built from it must be true):
  * - the deciding job is the newest queued or running index job of existing mail (not new mail) in the active space, else the newest of them;
  * - with no vector in the active space: `running` while that job is queued or running (its progress, no setup offer), else `reindex_required`
  *   when vectors or index jobs of ANOTHER space exist (the model or endpoint changed), else `empty`;

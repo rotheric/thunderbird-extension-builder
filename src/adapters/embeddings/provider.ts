@@ -56,7 +56,7 @@ export async function plannedEmbeddingSpace(config: ModelConfig, records: Pick<R
   return { providerId, modelId: config.model, ...(dimensions === undefined ? {} : { dimensions }), ...(config.dimensions === undefined ? { discovered: true as const } : {}) };
 }
 
-export interface EmbeddingProviderOptions {
+interface EmbeddingProviderOptions {
   /** The client of the embedding role: every request goes to ITS endpoint. */
   client: ModelClient;
   config: ModelConfig;
@@ -108,7 +108,7 @@ export async function createEmbeddingProvider(options: EmbeddingProviderOptions)
       if (response.vectors.length !== texts.length || response.dimensions !== space.dimensions) {
         throw new ModelError({ kind: "provider_error", provider: config.provider, message: `expected ${texts.length} vector(s) of length ${space.dimensions}, got ${response.vectors.length} of length ${response.dimensions}` });
       }
-      return response.vectors.map((v) => Float32Array.from(v));
+      return response.vectors.map((candidate) => Float32Array.from(candidate));
     },
   };
 }

@@ -14,7 +14,7 @@ export type NewMailOutcome =
   | { status: "failed"; reason: string };
 
 /**
- * The consent a delivery arrived under (E2'), read when Thunderbird fired the event, and the clear observation taken at that moment (`cleared`, class xxii:
+ * The consent a delivery arrived under (E2'), read when Thunderbird fired the event, and the clear observation taken at that moment (`cleared`:
  * true once a clear held the latch or started since the arrival). Opaque to the adapter. `undefined` once resolved: the read failed.
  */
 export type NewMailArrival = Promise<{ epoch: number; folders: MailFolderRef[]; enabled: boolean; completed: boolean; cleared: () => boolean } | undefined>;
@@ -26,7 +26,7 @@ export interface NewMailContext {
   future: FutureOrigin;
 }
 
-export interface NewMailIndexerOptions {
+interface NewMailIndexerOptions {
   store: OnboardingStore;
   /** Makes these messages a durable index job (`IndexingService.submitRefs`), under the `index-job` workflow's authority and the consent checks. Called with the actions of a scope minted per event and revoked when it ends. */
   submit: (refs: NewMailEvent["refs"], context: NewMailContext) => Promise<JobView>;
@@ -75,7 +75,7 @@ export class NewMailIndexer {
    * What the consent was when the delivery ARRIVED: whether the wizard was confirmed, whether the opt-in was on, and its epoch (E2'). The reads are
    * started here, synchronously, before the event waits behind any other (the epoch first), and the answer travels with the queue entry. A delivery
    * is judged against the consent it arrived under, never against the consent that happens to hold when its turn comes (arrival-order semantics).
-   * (xxii) The clear observation is taken here too, first: a Clear index that starts and finishes while the delivery waits (for its later pages, or
+   * The clear observation is taken here too, first: a Clear index that starts and finishes while the delivery waits (for its later pages, or
    * behind another event in the queue) is noticed at its turn and before its submit, though the latch is free again by then.
    */
   arrive(): NewMailArrival {
@@ -115,7 +115,7 @@ export class NewMailIndexer {
     // The consent epoch every judgement below was made about. A switch-off is applied only to THAT epoch (inside the store's serialized write).
     let observed: number | undefined;
     try {
-      // (xxii) observed from the ARRIVAL (`arrive()`): a clear that starts AND finishes while this delivery waits or is judged (during its pagination, behind
+      // observed from the ARRIVAL (`arrive()`): a clear that starts AND finishes while this delivery waits or is judged (during its pagination, behind
       // another event, between the consent reads and the submit) is noticed at the submit, though the latch is free again by then; the delivery is dropped,
       // never made a job in the store the user just cleared.
       // Arrival first (E2' arrival-order semantics): a delivery that arrived while the wizard was unconfirmed or the opt-in was off is never embedded,

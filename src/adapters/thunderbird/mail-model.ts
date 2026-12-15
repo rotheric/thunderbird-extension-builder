@@ -6,7 +6,7 @@ import type { TbAccount, TbFolder, TbHeader, TbMessageList, ThunderbirdMailApi, 
 /** A real, enumerable folder: not virtual (saved search), not a tag folder, not unified (AC-MAIL-4). */
 export const isRealFolder = (f: TbFolder | undefined): f is TbFolder => f !== undefined && f.isVirtual !== true && f.isTag !== true && f.isUnified !== true && f.accountId !== undefined;
 
-export interface FolderEntry {
+interface FolderEntry {
   id: string;
   accountId: string;
   accountName?: string;
@@ -24,7 +24,7 @@ export async function realFolders(api: ThunderbirdMailApi, signal?: AbortSignal)
     if (folder.isVirtual === true || folder.isTag === true || folder.isUnified === true) return;
     for (const child of folder.subFolders ?? []) walk(child, account);
   };
-  // Every host promise below is awaited through `untilAborted`: a Thunderbird call that never settles must not outlive the caller's signal (class vi).
+  // Every host promise below is awaited through `untilAborted`: a Thunderbird call that never settles must not outlive the caller's signal.
   for (const account of await untilAborted(api.accounts.list(true), signal)) if (account.rootFolder) walk(account.rootFolder, account);
   return out;
 }
@@ -54,13 +54,6 @@ export function appendAll<T>(into: T[], items: readonly T[]): void {
   for (const item of items) into.push(item);
 }
 
-/** Every header of every listed folder, appended iteratively. */
-export async function listAll(api: ThunderbirdMailApi, folders: readonly FolderEntry[], signal?: AbortSignal): Promise<TbHeader[]> {
-  const out: TbHeader[] = [];
-  for (const f of folders) appendAll(out, await listFolder(api, f.id, signal));
-  return out;
-}
-
 export const listFolder = async (api: ThunderbirdMailApi, folderId: string, signal?: AbortSignal): Promise<TbHeader[]> => {
   signal?.throwIfAborted();
   return drain(api, await untilAborted(api.messages.list(folderId), signal), signal);
@@ -70,7 +63,7 @@ export const queryAll = async (api: ThunderbirdMailApi, query: TbQuery, signal?:
   return drain(api, await untilAborted(api.messages.query(query), signal), signal);
 };
 
-export const stripAngles = (id: string): string => id.replace(/^<|>$/g, "");
+const stripAngles = (id: string): string => id.replace(/^<|>$/g, "");
 
 const toMillis = (date: TbHeader["date"]): number => (date instanceof Date ? date.getTime() : typeof date === "number" ? date : Date.parse(date));
 
@@ -78,8 +71,8 @@ const toMillis = (date: TbHeader["date"]): number => (date instanceof Date ? dat
 function hash53(text: string): string {
   let h1 = 0xdeadbeef;
   let h2 = 0x41c6ce57;
-  for (let i = 0; i < text.length; i++) {
-    const c = text.charCodeAt(i);
+  for (let index = 0; index < text.length; index++) {
+    const c = text.charCodeAt(index);
     h1 = Math.imul(h1 ^ c, 2654435761);
     h2 = Math.imul(h2 ^ c, 1597334677);
   }

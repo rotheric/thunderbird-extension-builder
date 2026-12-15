@@ -3,7 +3,7 @@
 import type { Api, Model } from "@earendil-works/pi-ai";
 import type { ModelRequest } from "../../domain";
 
-export interface StructuredStrategy {
+interface StructuredStrategy {
   kind: "response_format" | "responses_text" | "output_config";
   /** The schema as it goes on the wire (its size is reserved from the context budget). */
   sent: unknown;
@@ -190,7 +190,7 @@ export function anthropicSchema(schema: Record<string, unknown>): Record<string,
       else if (key === "items") out[key] = sanitize(value);
       else if (key === "properties" || key === "$defs" || key === "definitions") {
         if (typeof value !== "object" || value === null || Array.isArray(value)) throw new UnsupportedSchema(`${key} is not a map`);
-        out[key] = Object.fromEntries(Object.entries(value).map(([k, v]) => [k, sanitize(v)]));
+        out[key] = Object.fromEntries(Object.entries(value).map(([k, candidate]) => [k, sanitize(candidate)]));
       } else if (key === "enum") {
         if (!Array.isArray(value) || !value.every(isPrimitive)) throw new UnsupportedSchema("enum with non-primitive members"); // dropping it would widen the field to anything
         out[key] = value;

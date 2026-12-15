@@ -98,7 +98,7 @@ export const jobIdentity = (params: IndexJobParams): JsonValue => [jobSpaceKey(p
 
 export type ScopeParse = { ok: true; scope: IndexJobParams["scope"] } | { ok: false; message: string };
 
-const nonEmptyStrings = (v: unknown): v is string[] => Array.isArray(v) && v.every((s) => typeof s === "string" && s !== "");
+const nonEmptyStrings = (candidate: unknown): candidate is string[] => Array.isArray(candidate) && candidate.every((s) => typeof s === "string" && s !== "");
 const REF_FIELDS: readonly string[] = ["accountId", "folderPath", "messageId", "fingerprint", "lastNumericId", "copies"];
 
 function parseRef(value: unknown): MailRef | undefined {
@@ -130,22 +130,22 @@ export function parseIndexScope(value: unknown): ScopeParse {
   const bad = (message: string): ScopeParse => ({ ok: false, message });
   if (typeof value !== "object" || value === null || Array.isArray(value)) return bad("The scope must be an object.");
   const scope: IndexJobParams["scope"] = {};
-  for (const [name, v] of Object.entries(value)) {
-    if (v === undefined) continue;
+  for (const [name, candidate] of Object.entries(value)) {
+    if (candidate === undefined) continue;
     switch (name) {
       case "accountIds":
       case "folderPaths":
-        if (!nonEmptyStrings(v)) return bad(`scope.${name} must be a list of non-empty strings.`);
-        scope[name] = [...v];
+        if (!nonEmptyStrings(candidate)) return bad(`scope.${name} must be a list of non-empty strings.`);
+        scope[name] = [...candidate];
         break;
       case "folders": {
-        const folders = Array.isArray(v) ? v.map(parseFolderRef) : undefined;
+        const folders = Array.isArray(candidate) ? candidate.map(parseFolderRef) : undefined;
         if (folders === undefined || folders.some((f) => f === undefined)) return bad("scope.folders must be a list of {accountId, path} pairs.");
         scope.folders = folders as MailFolderRef[];
         break;
       }
       case "refs": {
-        const refs = Array.isArray(v) ? v.map(parseRef) : undefined;
+        const refs = Array.isArray(candidate) ? candidate.map(parseRef) : undefined;
         if (refs === undefined || refs.some((r) => r === undefined)) return bad("scope.refs must be a list of complete message refs.");
         scope.refs = refs as MailRef[];
         break;

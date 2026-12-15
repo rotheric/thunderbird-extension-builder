@@ -17,7 +17,7 @@ export type FetchFn = typeof globalThis.fetch;
  */
 export const OPERATION_HEADER = "x-tbas-operation";
 
-export const REDIRECT_HINT = "the server redirected; set the server URL to the final address (check http vs https, a trailing slash, or a proxy path)";
+const REDIRECT_HINT = "the server redirected; set the server URL to the final address (check http vs https, a trailing slash, or a proxy path)";
 
 const REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308]);
 const isRedirect = (response: Response): boolean => response.type === "opaqueredirect" || REDIRECT_STATUSES.has(response.status);

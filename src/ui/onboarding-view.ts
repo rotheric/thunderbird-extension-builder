@@ -124,7 +124,7 @@ function indexingStep(doc: Document, flow: OnboardingFlow, rerender: () => void,
   const future = h(doc, "input", { id: "future", attrs: { type: "checkbox" } });
   future.checked = flow.future;
   const sync = () => {
-    const kind = radios.find((x) => x.r.checked)?.kind ?? "none";
+    const kind = radios.find((item) => item.r.checked)?.kind ?? "none";
     flow.setInitial(kind === "recent" ? { kind, n: n.value } : { kind });
     flow.setFuture(future.checked);
     const problem = flow.stepProblem("indexing");
@@ -135,7 +135,7 @@ function indexingStep(doc: Document, flow: OnboardingFlow, rerender: () => void,
   n.addEventListener("input", sync);
   future.addEventListener("change", sync);
   return h(doc, "div", {},
-    h(doc, "fieldset", {}, h(doc, "legend", { text: "Existing mail" }), ...radios.map((x) => x.row), field(doc, "How many (1 to 100000)", n)),
+    h(doc, "fieldset", {}, h(doc, "legend", { text: "Existing mail" }), ...radios.map((item) => item.row), field(doc, "How many (1 to 100000)", n)),
     h(doc, "div", { class: "field check" }, future, h(doc, "label", { text: "Also index new mail that arrives in the chosen folders", attrs: { for: "future" } })),
     ui.el,
     h(doc, "div", { class: "row" }, kit.nav("Back", () => { flow.back(); rerender(); }), kit.nav("Continue", () => { if (sync() === undefined) { flow.next(); rerender(); } }, { kind: "primary" })),
@@ -201,7 +201,7 @@ export function mountWizard(doc: Document, container: HTMLElement, flow: Onboard
     const nav = (next: boolean, nextLabel = "Continue") => h(doc, "div", { class: "row" }, index > 0 ? kit.nav("Back", () => { flow.back(); rerender(); }) : null, next ? kit.nav(nextLabel, () => { flow.next(); rerender(); }, { kind: "primary" }) : null);
     switch (step) {
       case "welcome":
-        // (viii) True of every step: the content of messages waits for the confirmation, the setup actions do not (a save stores and asks for the host
+        // True of every step: the content of messages waits for the confirmation, the setup actions do not (a save stores and asks for the host
         // permission, a test sends a request, the mail step asks for the permission and lists folder names). Folder and indexing choices are kept in the wizard.
         add(body, h(doc, "p", { id: "welcome-text", text: WELCOME_TEXT }), nav(true, "Get started"));
         break;

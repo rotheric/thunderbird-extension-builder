@@ -11,7 +11,7 @@ const fromHex = (text: unknown): Uint8Array | undefined => {
   return Uint8Array.from(text.match(/../g)!, (pair) => Number.parseInt(pair, 16));
 };
 
-export interface InstallKey {
+interface InstallKey {
   /** The key: read from storage; generated and stored when absent or malformed (concurrent callers share one generation). */
   key: FingerprintKey;
 }
@@ -34,7 +34,7 @@ export function createInstallKey(storage: SettingsStorage, options: { random?: (
   const peek = async (): Promise<Uint8Array | undefined> => fromHex(await storage.get(INSTALL_KEY_STORAGE_KEY));
   const make = async (): Promise<Uint8Array> => {
     refuseWhileClearing(options.latch, "making the install key");
-    // (xxii) observed from here: a clear that starts AND finishes while storage is read is noticed at the write, though the latch is free again by then.
+    // observed from here: a clear that starts AND finishes while storage is read is noticed at the write, though the latch is free again by then.
     const cleared = observeClear(options.latch);
     // Another writer (a second event-page instance) may have stored one meanwhile: that one wins, so there is one key per install.
     const existing = await peek();

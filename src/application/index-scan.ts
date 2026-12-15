@@ -13,12 +13,12 @@ import { READ_PERMISSIONS } from "./permission-requests";
 export const INDEX_SCAN_SCHEDULE_ID = "index-scan";
 export const SCAN_PERIOD_MINUTES = 30;
 
-export type ScanRunOutcome =
+type ScanRunOutcome =
   | { status: "ran"; report: ScanChunkReport }
   | { status: "skipped"; reason: "clearing" | "no_permission" | "empty" | "busy" | "not_due" }
   | { status: "failed"; errorName: string };
 
-export interface IndexScanScheduleDeps {
+interface IndexScanScheduleDeps {
   indexing: Pick<IndexingService, "scanChunk">;
   scheduler: Scheduler;
   /** A fresh `index-job` workflow scope per run (the composition's `guarded.workflowScope(INDEX_WORKFLOW_ID)`). */

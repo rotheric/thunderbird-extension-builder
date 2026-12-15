@@ -30,7 +30,7 @@ export interface FilterMatch {
 }
 
 /** A message that could not be judged. Listed apart from the verdicts (AC-FILT-1). */
-export interface FilterError {
+interface FilterError {
   ref: MailRef;
   subject: string;
   kind: string;
@@ -58,7 +58,7 @@ export interface FilterResult {
   mode?: StructuredMode;
 }
 
-export interface FilterDeps {
+interface FilterDeps {
   executor: PromptExecutor;
   mail: MailAccess;
   selection: MailSelection;
@@ -163,7 +163,7 @@ async function readBounded(deps: FilterDeps, summaries: MailSummary[], signal: A
     }
   };
   await Promise.all(Array.from({ length: Math.min(READ_CONCURRENCY, summaries.length) }, worker));
-  return out.filter((x) => x !== undefined);
+  return out.filter((entry) => entry !== undefined);
 }
 
 /** The message the model sees for one item: header lines and body. It is untrusted data; the executor delimits it. */

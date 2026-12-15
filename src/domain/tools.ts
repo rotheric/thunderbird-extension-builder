@@ -32,9 +32,9 @@ export interface ToolSpec {
 }
 
 /** `no_authority`: the call carried no `actions`; nothing ran (no handler call, no raw port call). */
-export type ToolErrorCode = "unknown_tool" | "invalid_input" | "handler_error" | "no_authority";
+type ToolErrorCode = "unknown_tool" | "invalid_input" | "handler_error" | "no_authority";
 
-export interface ToolError {
+interface ToolError {
   code: ToolErrorCode;
   message: string;
   issues?: SchemaValidationError[];

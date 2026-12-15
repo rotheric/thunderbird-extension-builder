@@ -52,7 +52,6 @@ function mcpWorld() {
   const service = new McpService({ servers, credentials, connector, registry, storage });
   return { storage, servers, credentials, registry, service, names: () => registry.list().map((t) => t.name) };
 }
-const credentialKey = (id: string) => MCP_CREDENTIALS_PREFIX + id;
 
 describe("MCP save: the configuration and the credentials are one operation to the user", () => {
   it("a NEW server whose credentials cannot be stored is not left saved: it is removed again, and the original error is raised", async () => {

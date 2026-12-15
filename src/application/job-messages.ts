@@ -9,7 +9,7 @@ export type JobRequest =
   | { type: "tbas.jobs.list" }
   | { type: "tbas.jobs.get"; id: string }
   /**
-   * `expect` (required, xx): the status the page displayed for the job; a job in another stage by now is left alone (the click was about what the
+   * `expect` (required): the status the page displayed for the job; a job in another stage by now is left alone (the click was about what the
    * page showed). A control without it is `invalid_request`: it is never taken as "whatever stage the job is in now".
    */
   | { type: "tbas.jobs.pause" | "tbas.jobs.resume" | "tbas.jobs.cancel" | "tbas.jobs.rebuild"; id: string; expect: JobStatus }
@@ -34,7 +34,7 @@ export type JobResponse =
   | { ok: true; stale: true }
   | { ok: false; error: "forbidden" | "invalid_request" | "clearing"; message?: string };
 
-export const JOB_STATUS_VALUES: readonly JobStatus[] = ["queued", "running", "paused", "cancelled", "failed", "done"];
+const JOB_STATUS_VALUES: readonly JobStatus[] = ["queued", "running", "paused", "cancelled", "failed", "done"];
 
 /** The sender of a runtime message as `runtime.onMessage` reports it (the slice used here). */
 export interface MessageSender {
@@ -77,7 +77,7 @@ export async function handleJobRequest(deps: { jobs: JobRunner; indexing: Indexi
       if (!trusted) return { ok: false, error: "forbidden" };
       if (!isId(request.id)) return { ok: false, error: "invalid_request" };
       const action = request.type.slice("tbas.jobs.".length) as "pause" | "resume" | "cancel" | "rebuild";
-      // (xx) the control carries what the page displayed; without it nothing is done (the job is left as it is).
+      // the control carries what the page displayed; without it nothing is done (the job is left as it is).
       const expect = request.expect;
       if (typeof expect !== "string" || !JOB_STATUS_VALUES.includes(expect as JobStatus)) return { ok: false, error: "invalid_request", message: "expect (the job status the page showed) is required." };
       try {
@@ -104,7 +104,7 @@ export async function handleJobRequest(deps: { jobs: JobRunner; indexing: Indexi
       return { ok: true, stats: await indexing.indexStats() };
     case "tbas.jobs.remove-old-index":
       if (!trusted) return { ok: false, error: "forbidden" };
-      // (xxiv) A deletion on the user's click carries what the page displayed: the active-space key the old index was counted against. Without it the
+      // A deletion on the user's click carries what the page displayed: the active-space key the old index was counted against. Without it the
       // request is refused, never treated as "whatever is active now".
       if (typeof request.expect !== "string") return { ok: false, error: "invalid_request", message: "expect (the active index the page showed) is required." };
       try {

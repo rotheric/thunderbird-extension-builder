@@ -26,9 +26,9 @@ type PromptClient = Pick<ModelClient, "capabilities" | "complete">;
 type PromptResolver = (...args: Parameters<ModelResolver>) => Promise<PromptClient>;
 
 export const DEFAULT_CONCURRENCY = 3;
-export const DEFAULT_ITEM_TIMEOUT_MS = 60_000;
-export const DEFAULT_MAX_RETRIES = 2;
-export const DEFAULT_ABANDON_GRACE_MS = 30_000;
+const DEFAULT_ITEM_TIMEOUT_MS = 60_000;
+const DEFAULT_MAX_RETRIES = 2;
+const DEFAULT_ABANDON_GRACE_MS = 30_000;
 
 /** An `OutputSchema` from plain JSON Schema, validated by the CSP-safe validator port (coercion as for tool arguments). */
 export function outputSchemaFromJson<T = unknown>(jsonSchema: JsonSchema, validator: JsonSchemaValidator): OutputSchema<T> {
@@ -204,7 +204,7 @@ class Batch<TItem, TOut> {
     for (const timer of this.#timers) clearTimeout(timer);
     this.#timers.clear();
     // Items without a result were in flight or never dispatched: cancelled. (Without a cancel there are none.)
-    for (let i = 0; i < this.#total; i++) this.#results[i] ??= { status: "cancelled", index: i, mode: this.#modeOf(i), attempts: this.#attemptCounts[i]!.attempts };
+    for (let position = 0; position < this.#total; position++) this.#results[position] ??= { status: "cancelled", index: position, mode: this.#modeOf(position), attempts: this.#attemptCounts[position]!.attempts };
     const progress = this.#progress();
     const results = this.#results as ItemResult<TOut>[];
     this.#logger?.info("prompt batch finished", { total: progress.total, done: progress.done, failed: progress.failed, cancelled: progress.cancelled, mode: this.#mode, status: this.#cancelled ? "cancelled" : "completed" });
@@ -446,13 +446,13 @@ function firstBalanced(text: string, attempt: (candidate: string) => { value: un
     }
     return undefined;
   };
-  for (let i = 0; i < text.length; i++) {
-    const c = text[i]!;
+  for (let position = 0; position < text.length; position++) {
+    const c = text[position]!;
     if (inString) {
-      if (c === "\\") i++;
+      if (c === "\\") position++;
       else if (c === '"') inString = false;
     } else if (c === '"') inString = open.length > 0;
-    else if (c === "{" || c === "[") open.push(i);
+    else if (c === "{" || c === "[") open.push(position);
     else if (c === "}" || c === "]") {
       const at = open[open.length - 1];
       if (at === undefined) continue;
@@ -466,7 +466,7 @@ function firstBalanced(text: string, attempt: (candidate: string) => { value: un
       open.pop();
       let split = done.length; // the completed spans inside this one are the contiguous tail of `done`
       while (split > 0 && done[split - 1]!.at > at) split--;
-      done.push({ at, end: i, children: done.splice(split) });
+      done.push({ at, end: position, children: done.splice(split) });
       if (open.length === 0) {
         const found = tryAll(done);
         if (found) return found;

@@ -10,9 +10,9 @@ const MCP_NAMESPACE = "tbas.mcp.";
  * revision, so a Disconnect or Remove from a tab that displayed the server before that is refused as stale instead of destroying the newer credentials. It is never
  * reset (a Disconnect or Remove keeps it, so a later sign-in cannot bring an older revision back); "Clear all local data" deletes it with the `tbas.mcp.` namespace.
  */
-export const MCP_CREDENTIALED_PREFIX = "tbas.mcp.credentialed.";
+const MCP_CREDENTIALED_PREFIX = "tbas.mcp.credentialed.";
 
-/** A tool selection was made for a server as the page displayed it, and the server (its address, authentication or discovered tools) is another by now: nothing was stored (xviii). */
+/** A tool selection was made for a server as the page displayed it, and the server (its address, authentication or discovered tools) is another by now: nothing was stored. */
 export class McpStaleSelectionError extends Error {
   override readonly name = "McpStaleSelectionError";
   constructor(server: string) {
@@ -29,7 +29,7 @@ export class McpStaleServerError extends Error {
 }
 
 /**
- * What the settings form of an MCP server displays of it, plus the credentials counter it was read with: what a revision vouches for beyond the tools. Class (xxiii):
+ * What the settings form of an MCP server displays of it, plus the credentials counter it was read with: what a revision vouches for beyond the tools. Identity evidence:
  * a revision is bound to Disconnect or Remove only together with the state it was computed from, so a revision fetched later (the Retry of an unavailable tool list,
  * the reload after an unknown answer, a saved selection) is adopted only when ITS state equals the state the form displays.
  */
@@ -59,7 +59,7 @@ export interface McpSnapshot {
   revision: string;
   /**
    * The credentials counter (`MCP_CREDENTIALED_PREFIX`) the revision was computed with, read once in the same lock. A page compares it, with the configuration,
-   * against what its form displays before it binds Disconnect or Remove to `revision` (class xxiii: a revision travels with the state it vouches for).
+   * against what its form displays before it binds Disconnect or Remove to `revision` (a revision travels with the state it vouches for).
    */
   credentials: number;
 }
@@ -74,7 +74,7 @@ export interface McpToolDelta {
 }
 
 /** What a selection stored: the registry outcome, the enabled set as persisted, and the revision of the server after it (the page adopts both). */
-export interface McpSelection extends McpDiscovery {
+interface McpSelection extends McpDiscovery {
   enabled: string[];
   revision: string;
   /** The configuration and credentials counter `revision` was computed from: the page binds Disconnect and Remove to it only when they are what it displays. */
@@ -192,7 +192,7 @@ export class McpService {
         try {
           await this.#credentials.set(stored.id, secrets);
         } catch (error) {
-          // (xvi) The configuration is stored and the credentials are not: a save is one operation to the user, so the configuration goes back to what it was (a
+          // The configuration is stored and the credentials are not: a save is one operation to the user, so the configuration goes back to what it was (a
           // server that did not exist is removed). The old address's credentials were dropped above when the origin moved, so what is restored is a server that is
           // disconnected, never one that holds credentials of another address. If putting it back fails too, the caller is told the server IS saved.
           const undone = await (before === undefined ? this.#servers.remove(stored.id) : this.#servers.save(before)).then(() => true, () => false);
@@ -267,7 +267,7 @@ export class McpService {
   }
 
   /**
-   * The revision of what a page shows for a server (xviii): `<discovery>.<state>` (see `discoveryPart`): the configuration, the time of its last discovery and the
+   * The revision of what a page shows for a server: `<discovery>.<state>` (see `discoveryPart`): the configuration, the time of its last discovery and the
    * names of the tools discovered; then the enabled set and the credentials counter. A tool delta carries it and needs its discovery part to be current; a Disconnect
    * or Remove needs all of it.
    */
@@ -497,8 +497,8 @@ export class McpService {
   }
 
   async #cachedTools(id: string): Promise<McpToolInfo[]> {
-    const v = await this.#storage.get(MCP_TOOLS_PREFIX + id);
-    return Array.isArray(v) ? (v as McpToolInfo[]).filter((t) => typeof t?.name === "string" && typeof t.inputSchema === "object" && t.inputSchema !== null) : [];
+    const candidate = await this.#storage.get(MCP_TOOLS_PREFIX + id);
+    return Array.isArray(candidate) ? (candidate as McpToolInfo[]).filter((t) => typeof t?.name === "string" && typeof t.inputSchema === "object" && t.inputSchema !== null) : [];
   }
 
   /** Replaces the server's entries with the enabled ones, atomically; a tool the registry refuses is skipped alone. */

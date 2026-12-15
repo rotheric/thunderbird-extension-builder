@@ -85,7 +85,7 @@ const spec = (id = "j1") => ({ id, kind: "step", params: null });
 describe("AC-JOB-3: statuses and transitions", () => {
   it("the statuses are exactly queued, running, paused, cancelled, failed and done, and the transition table is closed over them", () => {
     expect([...JOB_STATUSES].sort()).toEqual(["cancelled", "done", "failed", "paused", "queued", "running"]);
-    for (const [from, tos] of Object.entries(JOB_TRANSITIONS)) for (const to of tos) expect(JOB_STATUSES).toContain(to);
+    for (const [, tos] of Object.entries(JOB_TRANSITIONS)) for (const to of tos) expect(JOB_STATUSES).toContain(to);
     expect(Object.keys(JOB_TRANSITIONS).sort()).toEqual([...JOB_STATUSES].sort());
     // paused is reachable only from queued and running, which is the user's pause; nothing leaves done/cancelled/failed except a restart (queued).
     expect(JOB_STATUSES.filter((s) => canTransition("running", s)).sort()).toEqual(["cancelled", "done", "failed", "paused"]);
@@ -164,7 +164,7 @@ describe("AC-JOB-3: statuses and transitions", () => {
 
 describe("AC-JOB-1: a checkpoint or finish never overwrites a user's cancel or pause", () => {
   /** A handler that ignores its abort signal and returns after the user's action, as a late batch would. */
-  const stubborn = (t: ReturnType<typeof setup>, batches: number) => {
+  const stubborn = (_t: ReturnType<typeof setup>, batches: number) => {
     let release!: () => void;
     const gate = new Promise<void>((resolve) => (release = resolve));
     const h: JobHandler = {

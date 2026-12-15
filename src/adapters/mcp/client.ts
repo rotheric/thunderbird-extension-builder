@@ -7,5 +7,5 @@
 // caller. The first statement below must stay the guard import.
 import "./zod-jitless";
 
-export { Client, ProtocolError, SdkError, SdkErrorCode, SdkHttpError, StreamableHTTPClientTransport, UnauthorizedError, extractWWWAuthenticateParams } from "@modelcontextprotocol/client";
-export type { OAuthClientProvider, StoredOAuthClientInformation, StoredOAuthTokens, FetchLike } from "@modelcontextprotocol/client";
+export { Client, ProtocolError, SdkError, SdkErrorCode, SdkHttpError, StreamableHTTPClientTransport, UnauthorizedError } from "@modelcontextprotocol/client";
+export type { OAuthClientProvider, StoredOAuthClientInformation, StoredOAuthTokens } from "@modelcontextprotocol/client";

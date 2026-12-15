@@ -8,7 +8,6 @@ import {
   type McpCredentials,
   type McpServerConfig,
   type McpServerInfo,
-  type ModelClient,
   type ModelConfig,
   type ModelRole,
   type ProviderKind,
@@ -112,7 +111,7 @@ export function modelFullOrigin(config: Pick<ModelConfig, "provider" | "baseUrl"
   }
 }
 
-export const sameEndpointOrigin = (a: Pick<ModelConfig, "provider" | "baseUrl">, b: Pick<ModelConfig, "provider" | "baseUrl">): boolean => {
+const sameEndpointOrigin = (a: Pick<ModelConfig, "provider" | "baseUrl">, b: Pick<ModelConfig, "provider" | "baseUrl">): boolean => {
   const origin = modelFullOrigin(a);
   return origin !== undefined && origin === modelFullOrigin(b);
 };
@@ -131,7 +130,7 @@ export function keepStoredKey(before: ModelConfig | undefined, config: ModelConf
 const UNSHOWN_MODEL_FIELDS = ["maxRetries", "contextBudget", "capabilities"] as const;
 
 /**
- * (xx) A form save writes what the form showed and nothing else: the stored per-model settings it does not show (`UNSHOWN_MODEL_FIELDS`) are kept when the
+ * A form save writes what the form showed and nothing else: the stored per-model settings it does not show (`UNSHOWN_MODEL_FIELDS`) are kept when the
  * submitted configuration is the same model at the same endpoint (provider, model name and endpoint URL), and left behind for another model, which they do not
  * describe. A value the submission carries itself wins.
  */
@@ -177,7 +176,7 @@ export type McpSaveOutcome = SaveOutcome;
  * `stale`: the server was changed or rediscovered (here or in another tab) after the page showed its tools; nothing was stored and the page refreshes.
  */
 export type McpToolsOutcome =
-  /** `shown`: the server state `revision` was computed from (configuration and credentials counter); the page binds Disconnect and Remove to `revision` only when it is the state its form displays (xxiii). */
+  /** `shown`: the server state `revision` was computed from (configuration and credentials counter); the page binds Disconnect and Remove to `revision` only when it is the state its form displays. */
   | { status: "saved"; message: string; enabled: string[]; revision: string; shown: McpShownState }
   | { status: "failed" | "stale"; message: string };
 
@@ -205,9 +204,9 @@ export type RemoveOutcome = { status: "removed" | "stale" | "failed"; message: s
  */
 export type McpTestOutcome = TestOutcome & { tools?: number; server?: Pick<McpServerInfo, "name" | "version" | "protocolVersion">; saved?: boolean };
 
-export const deniedMessage = (origin: string): string => `Access to ${origin} was not granted, so this endpoint cannot be used. Nothing was saved or sent. Allow the access when asked to continue.`;
+const deniedMessage = (origin: string): string => `Access to ${origin} was not granted, so this endpoint cannot be used. Nothing was saved or sent. Allow the access when asked to continue.`;
 
-export const neededMessage = (origin: string): string => `Access to ${origin} is not granted any more (it was given back while this was being saved). Nothing was saved or sent. Click Save once more and allow the access when asked.`;
+const neededMessage = (origin: string): string => `Access to ${origin} is not granted any more (it was given back while this was being saved). Nothing was saved or sent. Click Save once more and allow the access when asked.`;
 
 /** The grant a save was made under is gone when it is checked at the write: not a denial by the user, so it is not said to be one. Saving once more asks again. */
 export function permissionNeeded(origin: string): { status: "permission_needed"; origin: string; message: string } {
@@ -250,7 +249,7 @@ export interface EndpointBackend {
   removeMcp(id: string, revision: string): Promise<RemoveOutcome>;
 }
 
-export interface EndpointSetupDeps {
+interface EndpointSetupDeps {
   /** Only `request` is used: the one thing a page does itself, synchronously, inside the click. */
   origins: Pick<OriginPermissions, "request">;
   /** Everything else: the background (`EndpointOps`), or its proxy in a page composition. */

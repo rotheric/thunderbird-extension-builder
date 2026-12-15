@@ -56,7 +56,7 @@ export class IndexBatch {
       staleIds: string[];
     }
     const pending: Pending[] = [];
-    // (xxi) Every write of this batch is conditional (`VectorStore.replaceIf`): it expects each id it touches to hold what the batch OBSERVED there (`null`:
+    // Every write of this batch is conditional (`VectorStore.replaceIf`): it expects each id it touches to hold what the batch OBSERVED there (`null`:
     // nothing), so a record a newer writer (another job, the scan, new mail) put there after the observation is never clobbered. An id is observed once,
     // when the batch first learns it: the given ref's id before the message is read, the id of the place the message was found at right after the read
     // or the resolution that found it there.
@@ -209,7 +209,7 @@ export class IndexBatch {
     // Nothing is written for a run that was stopped, revoked or cleared while it embedded or reused: the gate leaves the store as it was.
     // A message that was found at another place than the one its old vector is keyed by is re-embedded under its CURRENT key, and the old key goes in the
     // same `replace` (one transaction): the vector is never left under both keys (a duplicate hit in search) and never under neither.
-    // One conditional change per message (xxi): its id and its stale ids must still hold what the batch observed. A change that finds a newer record
+    // One conditional change per message: its id and its stale ids must still hold what the batch observed. A change that finds a newer record
     // writes nothing (the newer record stands) and the message counts as skipped by this batch; the others are written in the same transaction.
     // The changes apply in order in one transaction, so an id an earlier change of this batch writes or removes (identical copies in one folder share
     // an id) is expected to hold what that change leaves, not what was observed before it.
@@ -254,7 +254,7 @@ export class IndexBatch {
         try {
           const resolution = await resolver.resolve(p.ref, signal ? { signal } : {});
           // The id of the place the message was found at is observed with its resolution (one local read, concurrent like the resolutions), for the
-          // conditional write (xxi).
+          // conditional write.
           if (resolution.status === "resolved" && resolution.moved === true) await observeAt(vectorId(space, resolution.ref));
           return resolution;
         } catch (error) {

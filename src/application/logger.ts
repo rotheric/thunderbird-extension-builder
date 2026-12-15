@@ -76,7 +76,7 @@ export function redact(value: unknown, depth = 0, seen = new WeakSet<object>()):
   if (seen.has(value)) return "[circular]";
   if (depth >= 6) return "[truncated]";
   seen.add(value);
-  if (Array.isArray(value)) return value.map((v) => redact(v, depth + 1, seen));
+  if (Array.isArray(value)) return value.map((candidate) => redact(candidate, depth + 1, seen));
   return Object.fromEntries(Object.entries(value).map(([k, v]) => [redactText(k), SENSITIVE_KEY.test(k) ? REDACTED : redact(v, depth + 1, seen)]));
 }
 

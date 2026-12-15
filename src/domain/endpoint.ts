@@ -30,7 +30,7 @@ export const isAllowedEndpointUrl = (text: string): boolean => endpointUrlProble
  * anything else are refused. `URL` itself accepts `*` and a trailing dot in a host, so the check is ours.
  */
 const LITERAL_HOST = /^(?:[a-z0-9_-]+(?:\.[a-z0-9_-]+)*|\[[0-9a-f:.]+\])$/;
-export const isLiteralHost = (hostname: string): boolean => LITERAL_HOST.test(hostname);
+const isLiteralHost = (hostname: string): boolean => LITERAL_HOST.test(hostname);
 
 const PLAIN_HTTP_HOSTS: ReadonlySet<string> = new Set(["localhost", "127.0.0.1", "[::1]"]);
 

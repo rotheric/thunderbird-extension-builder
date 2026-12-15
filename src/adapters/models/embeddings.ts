@@ -7,11 +7,11 @@ import { abortedFailure, httpFailure, networkFailure, scrub, unsupported, type F
 import { createRetryingFetch, type FetchFn, type RequestTrace } from "./retrying-fetch";
 
 export const OLLAMA_DEFAULT_BASE_URL = "http://localhost:11434/v1";
-export const OPENAI_DEFAULT_BASE_URL = "https://api.openai.com/v1";
+const OPENAI_DEFAULT_BASE_URL = "https://api.openai.com/v1";
 /** Ollama and most local servers ignore the key but the SDKs insist on a non-empty one. */
 export const LOCAL_DUMMY_API_KEY = "ollama";
 
-export interface EmbedDeps {
+interface EmbedDeps {
   config: ModelConfig;
   capabilities: ModelCapabilities;
   fetch: FetchFn;
@@ -76,7 +76,7 @@ export async function embedOverHttp(deps: EmbedDeps, request: EmbedRequest): Pro
   const bad = (message: string) => new ModelError({ kind: "provider_error", provider: config.provider, status: response.status, message: scrub(message, ctx.secrets) });
   if (!vectors || vectors.length !== input.length) throw bad(`expected ${input.length} embedding(s), got ${vectors ? vectors.length : "an unreadable reply, or indices that are not one each of 0..n-1"}`);
   const dimensions = vectors[0]?.length ?? 0;
-  if (dimensions === 0 || vectors.some((v) => v.length !== dimensions)) throw bad("the endpoint returned vectors of differing or zero length");
+  if (dimensions === 0 || vectors.some((value) => value.length !== dimensions)) throw bad("the endpoint returned vectors of differing or zero length");
   if (config.dimensions !== undefined && dimensions !== config.dimensions) throw bad(`the configured dimension is ${config.dimensions} but the endpoint returned ${dimensions}`);
   return { vectors, dimensions, truncated };
 }
@@ -85,7 +85,7 @@ export async function embedOverHttp(deps: EmbedDeps, request: EmbedRequest): Pro
 function extractVectors(payload: unknown): number[][] | undefined {
   if (typeof payload !== "object" || payload === null) return undefined;
   const p = payload as { data?: unknown; embeddings?: unknown };
-  const isVector = (v: unknown): v is number[] => Array.isArray(v) && v.every((n) => typeof n === "number" && Number.isFinite(n));
+  const isVector = (value: unknown): value is number[] => Array.isArray(value) && value.every((n) => typeof n === "number" && Number.isFinite(n));
   if (Array.isArray(p.data)) {
     // Absent indices mean positional order; an index that is present must be an integer (a numeric string is not one).
     const rows = p.data.map((d, i) => {

@@ -1,7 +1,7 @@
 import type { ClearLatch } from "./clear-latch";
 import { JOB_STATUSES, type Clock, type ExecutionLog, type ExecutionLogEntry, type JobCounts, type JobFailure, type Logger, type RecordStore } from "../domain";
 
-export const EXECUTION_LOG_COLLECTION = "execution-log";
+const EXECUTION_LOG_COLLECTION = "execution-log";
 /**
  * The log keeps about this many newest entries; older ones are pruned in batches: every `PRUNE_EVERY` appends of an instance and
  * at an instance's first append (an event page that starts, appends a few entries and is suspended would otherwise never reach
@@ -29,7 +29,7 @@ function sanitizeFailure(f: JobFailure): JobFailure {
  * credential handed in through a loosely typed caller has no field to land in (AC-JOB-4, AC-SEC-2). Ids are the names
  * the extension gave its jobs and workflows (bounded, no whitespace); a free-form string is shortened to nothing useful.
  */
-export function sanitizeEntry(entry: Omit<ExecutionLogEntry, "at">, at: number): ExecutionLogEntry {
+function sanitizeEntry(entry: Omit<ExecutionLogEntry, "at">, at: number): ExecutionLogEntry {
   if (entry.source !== "job" && entry.source !== "workflow") throw new TypeError("unknown execution log source");
   if (entry.event !== "start" && entry.event !== "finish" && entry.event !== "failure") throw new TypeError("unknown execution log event");
   const out: ExecutionLogEntry = { at, source: entry.source, event: entry.event, id: String(entry.id).replace(/\s+/g, "_").slice(0, 200) };

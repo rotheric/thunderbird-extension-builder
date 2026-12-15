@@ -44,7 +44,7 @@ export const vectorVersion = (record: Pick<VectorRecord, "space" | "contentHash"
  * exactly that version (`null`: no record) when the change is applied, else nothing of the change is applied. `remove` is deleted first, then `put`
  * is written, so an id in both ends up holding the record.
  */
-export interface VectorChange {
+interface VectorChange {
   expect: ReadonlyArray<{ id: string; version: string | null }>;
   remove?: readonly string[];
   put?: readonly VectorRecord[];

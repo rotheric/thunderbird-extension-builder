@@ -252,7 +252,7 @@ describe("interactive actions are per dispatch and revoked when it ends", () => 
     });
 
     it("run() returns a promise (or any thenable): the actions stay live until it settles, then are revoked", async () => {
-      const { build, deps } = setup();
+      const { build } = setup();
       let saved: GuardedActions | undefined;
       let release!: () => void;
       const ctx = build({

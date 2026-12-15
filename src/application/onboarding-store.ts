@@ -10,7 +10,7 @@ export const FUTURE_INDEXING_KEY = "tbas.indexing.future";
  */
 export const ONBOARDING_COMMIT_HOLD = "onboarding-commit";
 
-export interface OnboardingState {
+interface OnboardingState {
   /** The onboarding tab was opened by the install event (so a second event opens nothing). */
   opened: boolean;
   /** The user confirmed the review step: until then nothing runs on its own (AC-ONB-6). */
@@ -19,7 +19,7 @@ export interface OnboardingState {
 }
 
 /** Why a feature the user switched on was switched off again, for the label the settings page shows (AC-PERM-2). */
-export type DisabledReason = "mail_permission_removed" | "endpoint_permission_removed" | "embedding_not_configured" | "embedding_changed";
+type DisabledReason = "mail_permission_removed" | "endpoint_permission_removed" | "embedding_not_configured" | "embedding_changed";
 
 /**
  * The user's opt-in to index new mail (AC-ONB-4), stored at the review step's confirmation and nowhere else: the folders
@@ -47,7 +47,7 @@ export interface FutureIndexing {
 }
 
 /** The input of `complete`: the epoch is the store's to assign. */
-export type FutureIndexingInput = Omit<FutureIndexing, "epoch"> & { epoch?: number };
+type FutureIndexingInput = Omit<FutureIndexing, "epoch"> & { epoch?: number };
 
 const sameFolders = (a: readonly MailFolderRef[], b: readonly MailFolderRef[]): boolean => {
   const key = (f: MailFolderRef) => JSON.stringify([f.accountId, f.path]);
@@ -56,7 +56,7 @@ const sameFolders = (a: readonly MailFolderRef[], b: readonly MailFolderRef[]): 
   return left.size === right.size && [...left].every((k) => right.has(k));
 };
 
-const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
+const isRecord = (candidate: unknown): candidate is Record<string, unknown> => typeof candidate === "object" && candidate !== null && !Array.isArray(candidate);
 
 function parseFolders(value: unknown): MailFolderRef[] {
   if (!Array.isArray(value)) return [];
@@ -112,9 +112,9 @@ export class OnboardingStore {
   }
 
   async state(): Promise<OnboardingState> {
-    const v = await this.#storage.get(ONBOARDING_KEY);
-    if (!isRecord(v)) return { opened: false, completed: false };
-    return { opened: v.opened === true, completed: v.completed === true, ...(typeof v.completedAt === "number" ? { completedAt: v.completedAt } : {}) };
+    const candidate = await this.#storage.get(ONBOARDING_KEY);
+    if (!isRecord(candidate)) return { opened: false, completed: false };
+    return { opened: candidate.opened === true, completed: candidate.completed === true, ...(typeof candidate.completedAt === "number" ? { completedAt: candidate.completedAt } : {}) };
   }
 
   /** Claims the right to open the onboarding tab: true once, and only the first time (the claim is persisted before the tab opens). */
@@ -163,11 +163,11 @@ export class OnboardingStore {
   }
 
   async future(): Promise<FutureIndexing> {
-    const v = await this.#storage.get(FUTURE_INDEXING_KEY);
-    if (!isRecord(v)) return { enabled: false, folders: [], epoch: 0 };
-    const epoch = typeof v.epoch === "number" && Number.isSafeInteger(v.epoch) && v.epoch >= 0 ? v.epoch : 0;
-    const disabled = isRecord(v.disabled) && typeof v.disabled.reason === "string" && typeof v.disabled.at === "number" ? { reason: v.disabled.reason as DisabledReason, at: v.disabled.at } : undefined;
-    return { enabled: v.enabled === true, folders: parseFolders(v.folders), epoch, ...(typeof v.enabledAt === "number" ? { enabledAt: v.enabledAt } : {}), ...(typeof v.destination === "string" && v.destination !== "" ? { destination: v.destination } : {}), ...(disabled ? { disabled } : {}) };
+    const candidate = await this.#storage.get(FUTURE_INDEXING_KEY);
+    if (!isRecord(candidate)) return { enabled: false, folders: [], epoch: 0 };
+    const epoch = typeof candidate.epoch === "number" && Number.isSafeInteger(candidate.epoch) && candidate.epoch >= 0 ? candidate.epoch : 0;
+    const disabled = isRecord(candidate.disabled) && typeof candidate.disabled.reason === "string" && typeof candidate.disabled.at === "number" ? { reason: candidate.disabled.reason as DisabledReason, at: candidate.disabled.at } : undefined;
+    return { enabled: candidate.enabled === true, folders: parseFolders(candidate.folders), epoch, ...(typeof candidate.enabledAt === "number" ? { enabledAt: candidate.enabledAt } : {}), ...(typeof candidate.destination === "string" && candidate.destination !== "" ? { destination: candidate.destination } : {}), ...(disabled ? { disabled } : {}) };
   }
 
   /**

@@ -1,5 +1,5 @@
 // `npm run bench:vectors` (AC-DOC-7): the latency of exact cosine search over a synthetic index. It prints a markdown table and
-// writes nothing: the numbers in docs/architecture.md are copied from a run of this script, with its environment line.
+// writes nothing: the numbers in docs/architecture-history.md are copied from a run of this script, with its environment line.
 //
 // Two things are measured, because they answer different questions:
 // - the IndexedDB `VectorStore` over fake-indexeddb (the shipped store's code path: index cursor, per-record structured clone

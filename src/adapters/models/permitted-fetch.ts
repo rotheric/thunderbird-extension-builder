@@ -5,7 +5,7 @@ import { ModelError, hostPermitted, type OriginPermissions, type ProviderKind } 
 import type { FetchFn } from "./retrying-fetch";
 
 /** The refusal of a request whose origin is not allowed: the `permission_denied` kind, nothing was sent. */
-export const permissionDenied = (provider: ProviderKind, pattern: string | undefined): ModelError =>
+const permissionDenied = (provider: ProviderKind, pattern: string | undefined): ModelError =>
   new ModelError({
     kind: "permission_denied",
     provider,

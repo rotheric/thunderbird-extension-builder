@@ -2,11 +2,11 @@ import { originPattern } from "./endpoint";
 import type { OriginPermissions } from "./platform";
 
 /** The shape of `fetch` the extension's transports use. */
-export type EgressFetch = (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>;
+type EgressFetch = (input: RequestInfo | URL, init?: RequestInit) => Promise<Response>;
 
 const urlOf = (input: RequestInfo | URL): string => (typeof input === "string" ? input : input instanceof URL ? input.href : input.url);
 
-export interface HostPermittedOptions {
+interface HostPermittedOptions {
   /** `browser.permissions` for hosts: only `has` is used. A rejecting `has` is a refusal. */
   origins: Pick<OriginPermissions, "has">;
   /**
@@ -33,7 +33,7 @@ export function hostPermitted<F extends EgressFetch>(base: F, options: HostPermi
     const url = urlOf(input);
     const pattern = patternOf(url);
     let granted = false;
-    if (pattern !== undefined) granted = await options.origins.has(pattern).then((v) => v === true, () => false);
+    if (pattern !== undefined) granted = await options.origins.has(pattern).then((value) => value === true, () => false);
     if (!granted) throw options.denied(pattern, url);
     // The request's own signal, asked again after the permission read (an await): work that was stopped meanwhile (a cancel, a timeout, a clear
     // that aborted its controller) sends nothing, whatever the base transport does with an aborted signal.

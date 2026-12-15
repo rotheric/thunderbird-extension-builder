@@ -250,13 +250,16 @@
       "source": "codex r4 P2",
       "file": "src/adapters/pi/payload.ts:226-232",
       "finding": "allOf of object branches is closed per branch, so branches requiring different keys become unsatisfiable; fall back or merge before closing",
-      "target_story": "S16"
+      "target_story": "S12",
+      "status": "moved",
+      "reason": "Exercise structured classification with object allOf branches. Use validated fallback when closing them independently would conflict."
     },
     {
       "source": "opus r1 sev2",
       "file": "src/application/prompt-executor.ts",
       "finding": "leaked-call accumulation across batches (only with an abort-ignoring client) - accepted residual risk, documented",
-      "target_story": "accepted"
+      "target_story": "accepted",
+      "status": "accepted"
     }
   ],
   "carry_overs_resolved": [

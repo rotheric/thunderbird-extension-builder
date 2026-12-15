@@ -166,31 +166,45 @@
       "source": "codex S5 r2 P2",
       "file": "src/application/logger.ts:51",
       "finding": "URL_USERINFO misses empty-username passwords (https://:pw@host)",
-      "target_story": "S16"
+      "target_story": "S16",
+      "status": "moved",
+      "consolidated_into": "S3.1",
+      "reason": "Same work and evidence as S3.1. Verify release logs redact URL passwords with an empty user name."
     },
     {
       "source": "codex S5 r2 P2",
       "file": "src/adapters/models/errors.ts:17-20",
       "finding": "scrub skips secrets shorter than 4 chars while settings accept any length; redact every non-empty credential or enforce a minimum",
-      "target_story": "S16"
+      "target_story": "S16",
+      "status": "release",
+      "reason": "Verify short credentials cannot appear in release error reports."
     },
     {
       "source": "codex S5 r2 P2",
       "file": "scripts/smoke/run-smoke.mjs:207-211",
       "finding": "partitionCspLines treats every violation after the control marker as intentional; match the control source/directive specifically",
-      "target_story": "S16"
+      "target_story": "S16",
+      "status": "moved",
+      "consolidated_into": "S2.1",
+      "reason": "Same work and evidence as S2.1. Ensure the smoke control cannot hide an unrelated CSP failure."
     },
     {
       "source": "codex S5 r2 P3",
       "file": "scripts/smoke/run-smoke.mjs:249-252",
       "finding": "default XPI selection picks the first dist entry; require exactly one candidate or select by name+version",
-      "target_story": "S16"
+      "target_story": "S16",
+      "status": "moved",
+      "consolidated_into": "S2.2",
+      "reason": "Same work and evidence as S2.2. Remove ambiguity over which release artifact a smoke run tested."
     },
     {
       "source": "codex S5 r2 P1 (logger free-text, standing S16 deferral)",
       "file": "src/application/logger.ts:35",
       "finding": "QUOTED escaped-string branch stops at an escaped quote inside a doubly-serialized credential",
-      "target_story": "S16"
+      "target_story": "S16",
+      "status": "moved",
+      "consolidated_into": "S3.0",
+      "reason": "Same work and evidence as S3.0. Verify exported release diagnostics redact doubly serialized credential values."
     }
   ],
   "carry_overs_resolved": [],

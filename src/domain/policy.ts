@@ -10,7 +10,7 @@ export interface PolicyRequest {
 }
 
 /** Prefix of every MCP policy action; policies treat all of them alike (spec Decision 5). */
-export const MCP_ACTION_PREFIX = "mcp:";
+const MCP_ACTION_PREFIX = "mcp:";
 /**
  * `mcp:` + the JSON array `[server, tool]`. JSON string encoding is injective per component, so distinct
  * (server, tool) pairs never share an action id (a `/`-joined form would map ("a/b","c") and ("a","b/c") to one).
@@ -43,7 +43,7 @@ export interface UserConfirmation {
  * tag keys to `^[a-z0-9_]+$`, so there is no `$` form: `$`-prefixed keys (`$label1`, `$cr_*`) are Thunderbird's own. Only keys in this namespace are the extension's to
  * remove or to add unattended; every other key (`$label1`, `$cr_*`, a user's own tags) is the user's.
  */
-export const EXTENSION_TAG_PREFIX = "tbas_";
+const EXTENSION_TAG_PREFIX = "tbas_";
 export const DEFAULT_RESULT_TAG_KEY = "tbas_result";
 const EXTENSION_TAG_KEY = new RegExp(`^${EXTENSION_TAG_PREFIX}[a-z0-9_]+$`);
 export const isExtensionTagKey = (tagKey: string): boolean => EXTENSION_TAG_KEY.test(tagKey);

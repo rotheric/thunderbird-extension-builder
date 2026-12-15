@@ -11,9 +11,6 @@ import type {
   McpServerBinding,
   McpToolResult,
   PolicyDecision,
-  ToolGate,
-  ToolRegistry,
-  ToolResult,
   UserConfirmation,
 } from "../domain";
 import { TagAuthorizationError, McpError as McpErrorClass, deepFreeze, isExtensionTagKey, mcpAction, untilAborted } from "../domain";
@@ -22,8 +19,8 @@ import type { ClearLatch } from "./clear-latch";
 import { MAIL_OPEN, MAIL_SHOW_TAG_FOLDER, MAIL_TAG, MAIL_UNTAG } from "./policy";
 
 /** Policy action names of the guarded mail mutations. Move and folder creation are adapter-only (Decision 13): the default policy has no entry, so they are denied. */
-export const MAIL_MOVE = "mail_move";
-export const MAIL_CREATE_FOLDER = "mail_create_folder";
+const MAIL_MOVE = "mail_move";
+const MAIL_CREATE_FOLDER = "mail_create_folder";
 
 /**
  * `missing` / `ambiguous`: the ref no longer designates exactly one message (AC-MAIL-3). Nothing was called; `message` is
@@ -148,7 +145,7 @@ export interface GuardedActionsHost {
   delegate(actions: GuardedActions): ActionsScope;
 }
 
-export interface GuardedActionsDeps {
+interface GuardedActionsDeps {
   policy: ExecutionPolicy;
   confirmation: UserConfirmation;
   /** The raw ports: held here and nowhere else. */
@@ -583,37 +580,4 @@ export function createGuardedActions(deps: GuardedActionsDeps): GuardedActionsHo
   };
 }
 
-/**
- * The `ToolGate` for the agent loop. Decides by the tool's policy action: `deny` blocks the call;
- * `allow` and `confirm` let it run, because a confirm-class tool's handler reaches its effect only
- * through `GuardedActions`, which asks at that point with the real details (tag and count, MCP
- * server and arguments) and exactly once. A wire name that maps to no registered tool is denied.
- */
-export function toolGate(actions: GuardedActions, registry: ToolRegistry, provider: string): ToolGate {
-  return async ({ name }) => {
-    const registryName = registry.resolveWireName(name, provider);
-    const spec = registryName === undefined ? undefined : registry.get(registryName);
-    if (!spec) return { allow: false, reason: `unknown tool: ${name}` };
-    const action = spec.policyAction ?? spec.name;
-    return actions.decide(action) === "deny" ? { allow: false, reason: `not permitted by policy: ${action}` } : { allow: true };
-  };
-}
-
-/**
- * The result a tool handler returns for a denied guarded call, so the model and the user are told why nothing happened.
- * `denied (<reason>): ...`: the reason is one of `DeniedReason`, and a `missing` / `ambiguous` denial carries the
- * resolver's own explanation. Nothing was changed in any case.
- */
-export function deniedToolResult(denial: Extract<Guarded<unknown>, { status: "denied" }>): ToolResult {
-  const why: Record<DeniedReason, string> = {
-    policy: `the execution policy does not allow ${denial.action} here`,
-    declined: `the user declined ${denial.action}`,
-    cancelled: `${denial.action} was cancelled before it ran`,
-    revoked: `${denial.action} was refused because its authority had ended`,
-    missing: denial.message ?? "the message could not be found any more",
-    ambiguous: denial.message ?? "the message exists in more than one place",
-    dedup_required: `${denial.action} from a workflow needs a deduplication key`,
-    server_changed: `${denial.action} was refused because the server was changed after the call was approved`,
-  };
-  return { text: `denied (${denial.reason}): ${why[denial.reason]}. Nothing was changed.`, isError: true };
-}
+export { toolGate, deniedToolResult } from "./tool-gate";

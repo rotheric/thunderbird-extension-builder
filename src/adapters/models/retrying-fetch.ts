@@ -15,7 +15,7 @@ import { ModelError, type Logger, type ProviderKind } from "../../domain";
 export type FetchFn = typeof globalThis.fetch;
 
 /** The longest wait the client honours from `Retry-After` (or backs off to). */
-export const MAX_RETRY_DELAY_MS = 30_000;
+const MAX_RETRY_DELAY_MS = 30_000;
 export const DEFAULT_MAX_RETRIES = 2;
 const BASE_BACKOFF_MS = 500;
 
@@ -23,8 +23,8 @@ const BASE_BACKOFF_MS = 500;
 export function parseRetryAfter(headers: Headers, now: () => number = Date.now): number | undefined {
   const ms = headers.get("retry-after-ms");
   if (ms !== null && ms.trim() !== "") {
-    const v = Number(ms);
-    if (Number.isFinite(v) && v >= 0) return v;
+    const value = Number(ms);
+    if (Number.isFinite(value) && value >= 0) return value;
   }
   const raw = headers.get("retry-after");
   if (raw === null || raw.trim() === "") return undefined;
@@ -46,7 +46,7 @@ export interface RequestTrace {
   blocked?: ModelError;
 }
 
-export interface RetryingFetchOptions {
+interface RetryingFetchOptions {
   fetch: FetchFn;
   provider: ProviderKind;
   maxRetries?: number;
@@ -59,7 +59,7 @@ export interface RetryingFetchOptions {
   logger?: Logger;
 }
 
-export const abortableSleep = (ms: number, signal?: AbortSignal | null): Promise<void> =>
+const abortableSleep = (ms: number, signal?: AbortSignal | null): Promise<void> =>
   new Promise((resolve, reject) => {
     const abort = () => reject(new DOMException("The operation was aborted.", "AbortError"));
     if (signal?.aborted) return abort();

@@ -2,7 +2,7 @@ import { untilAborted, type WebAuthFlow } from "../../domain";
 import { keepAliveWhile, type KeepAliveOptions } from "./keep-alive";
 
 /** The two `browser.identity` members used (Permission table row: `identity`, required; needs no user prompt). */
-export interface IdentityApi {
+interface IdentityApi {
   getRedirectURL(path?: string): string | Promise<string>;
   launchWebAuthFlow(details: { url: string; interactive?: boolean }): Promise<string>;
 }

@@ -6,12 +6,12 @@ import { Client, ProtocolError, SdkError, SdkErrorCode, SdkHttpError, Streamable
 import { OPERATION_HEADER, createBoundFetch, createTrace, type FetchFn, type FetchTrace } from "./bound-fetch";
 import { TbasOAuthProvider } from "./oauth";
 
-export const DEFAULT_REQUEST_TIMEOUT_MS = 60_000;
+const DEFAULT_REQUEST_TIMEOUT_MS = 60_000;
 /** A tool result longer than this is cut: it goes to the model and the chat view. */
-export const MAX_RESULT_CHARS = 100_000;
+const MAX_RESULT_CHARS = 100_000;
 const MAX_ERROR_CHARS = 1_000;
 /** The longest the best-effort end of a session (DELETE) may take; the request timeout bounds it too when shorter. */
-export const SESSION_END_TIMEOUT_MS = 5_000;
+const SESSION_END_TIMEOUT_MS = 5_000;
 const CLIENT_INFO = { name: "thunderbird-agent-skeleton", version: "0.1.0" };
 
 export interface McpClientOptions {
@@ -158,10 +158,10 @@ export function createMcpClient(options: McpClientOptions): McpConnector {
     if (!c) return [];
     const out: string[] = [...Object.values(c.headers ?? {})];
     if (c.bearer) out.push(c.bearer);
-    const walk = (v: unknown, key: string): void => {
-      if (typeof v === "string") {
-        if (/token|secret|verifier|code/i.test(key)) out.push(v);
-      } else if (v && typeof v === "object") for (const [k, x] of Object.entries(v)) walk(x, k);
+    const walk = (candidate: unknown, key: string): void => {
+      if (typeof candidate === "string") {
+        if (/token|secret|verifier|code/i.test(key)) out.push(candidate);
+      } else if (candidate && typeof candidate === "object") for (const [k, x] of Object.entries(candidate)) walk(x, k);
     };
     walk(c.oauth, "");
     return out.filter((s) => s.length >= 4);

@@ -164,14 +164,18 @@
       "severity": "P2",
       "file": "scripts/check-xpi.mjs:53",
       "text": "default-src 'unsafe-eval' not checked when elem/attr/worker directives all present (eval policy chain)",
-      "target_story": "S16"
+      "target_story": "S16",
+      "status": "release",
+      "reason": "Audit effective default-src eval policy in the shipping XPI."
     },
     {
       "source": "codex",
       "severity": "P2",
       "file": "scripts/check-xpi.mjs:209",
       "text": "remote dynamic import with intervening comment, e.g. import(/* @vite-ignore */ \"https://...\") not detected",
-      "target_story": "S16"
+      "target_story": "S16",
+      "status": "release",
+      "reason": "Detect commented dynamic remote imports in packaged code."
     },
     {
       "source": "codex",
@@ -186,14 +190,18 @@
       "severity": "P2",
       "file": "scripts/check-xpi.mjs:202",
       "text": "sentinel strings in archive entry names not scanned (AC-SEC-1 hardening)",
-      "target_story": "S16"
+      "target_story": "S16",
+      "status": "release",
+      "reason": "Check archive entry names for credential sentinels before distribution."
     },
     {
       "source": "codex",
       "severity": "P3",
       "file": "scripts/verify-reproducible.mjs:23",
       "text": "npm.cmd fallback with shell:false cannot launch on Windows without npm_execpath",
-      "target_story": "S16"
+      "target_story": "S16",
+      "status": "release",
+      "reason": "Verify clean reproducibility on Windows without npm_execpath."
     }
   ],
   "review": {

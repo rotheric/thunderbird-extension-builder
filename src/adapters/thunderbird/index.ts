@@ -4,7 +4,7 @@ export * from "./mail-access";
 export * from "./mail-actions";
 export * from "./permissions";
 export * from "./selection";
-export { UNOBSERVED_COPIES, fingerprintOf } from "./mail-model";
+export { UNOBSERVED_COPIES } from "./mail-model";
 export * from "./web-auth-flow";
 export * from "./keep-alive";
 export * from "./new-mail";

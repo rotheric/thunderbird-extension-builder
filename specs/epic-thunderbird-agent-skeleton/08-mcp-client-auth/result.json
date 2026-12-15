@@ -233,24 +233,35 @@
       "source": "codex S8 r3 P2 (repeat)",
       "file": "src/adapters/pi/agent-runtime.ts:173-178",
       "finding": "stopReason length reported as completed (already REQUIRED in S16 via S7)",
-      "target_story": "S16"
+      "target_story": "S14",
+      "status": "moved",
+      "consolidated_into": "S7.1",
+      "reason": "Same work and evidence as S7.1. Report a length-limited agent answer as incomplete when integrating chat."
     },
     {
       "source": "codex S8 r3 P2 (repeat)",
       "file": "src/adapters/pi/payload.ts:229-233",
       "finding": "allOf object branch closure (already deferred from S4)",
-      "target_story": "S16"
+      "target_story": "S12",
+      "status": "moved",
+      "consolidated_into": "S4.2",
+      "reason": "Same work and evidence as S4.2. Exercise structured classification with object allOf branches. Use validated fallback when closing them independently would conflict."
     },
     {
       "source": "architect S8",
       "finding": "S10 must request optional host permission on MCP save/test and clear tbas.credentials.mcp.* / tbas.mcp.* in clear-all; settings UI must surface McpConfigError for dropped discovery",
       "target_story": "S10",
-      "required": true
+      "required": true,
+      "status": "closed",
+      "resolved_in": "S19",
+      "evidence": "tests/application/endpoint-setup.test.ts verifies both MCP origin requests. tests/application/mcp-clear-all.test.ts verifies removal of configured and orphaned credentials. tests/application/endpoint-setup.test.ts checks dropped discovery and tests/ui/settings-refresh.test.ts checks that the failure stays visible."
     },
     {
       "source": "architect S8",
       "finding": "identity.launchWebAuthFlow on MV3 ESR 153 unconfirmed against a real AS",
-      "target_story": "S15"
+      "target_story": "S15",
+      "status": "moved",
+      "reason": "Record a real authorization-server check on MV3 ESR in the compatibility guide."
     }
   ],
   "carry_overs_for_S10": [

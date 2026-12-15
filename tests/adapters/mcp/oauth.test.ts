@@ -2,7 +2,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { McpError, type Logger } from "../../../src/domain";
 import { capturingLogger } from "../../doubles/projection";
-import { startMockMcp, type MockMcp } from "../../mock-mcp-server";
+import { startMockMcp } from "../../mock-mcp-server";
 import { browserFlow, startMockAs, type MockAs } from "../../mock-mcp-server/oauth";
 import { harness, type Harness } from "./harness";
 

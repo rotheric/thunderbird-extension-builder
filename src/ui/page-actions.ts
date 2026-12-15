@@ -64,7 +64,7 @@ export function createSettingsActions(app: PageComposition, options: { openOnboa
     },
     disconnectMcp: (id, revision) => app.setup.disconnectMcp(id, revision),
     removeMcp: (id, revision) => app.setup.removeMcp(id, revision),
-    // (xx) Each control carries the status the page displayed for the job: the background leaves a job that another tab moved to another stage meanwhile.
+    // Each control carries the status the page displayed for the job: the background leaves a job that another tab moved to another stage meanwhile.
     // Each resolves with what the background did (`applied`, `stale`, `gone`): the page says "Done." only for `applied`.
     pauseJob: async (id, expect) => (await app.link.jobAction("pause", id, expect as JobStatus)).outcome,
     resumeJob: async (id, expect) => (await app.link.jobAction("resume", id, expect as JobStatus)).outcome,

@@ -1,0 +1,39 @@
+{
+  "module_name": "application",
+  "purpose": "Codebase hygiene and agent-readable architecture",
+  "public_api": [
+    "Course correction (2026-12-15). Behaviour-preserving: tests named by behaviour (no round-named files), docs/architecture.md restructured into a normative part (<=300 lines) plus a defect-class checklist and a history document, comments name primitives instead of class numerals, file-size budget (600 lines) with a check, unused-code check, re-triage of all deferred review findings so S16 keeps only release items."
+  ],
+  "private_files": [
+    "src/application/"
+  ],
+  "owned_data": [
+    "Relevant workflow state and registrations"
+  ],
+  "dependencies_allowed": [
+    "domain",
+    "application"
+  ],
+  "dependencies_forbidden": [
+    "browser globals in application",
+    "reference modules in application"
+  ],
+  "external_ports": [
+    "Composition supplies Thunderbird and storage adapters"
+  ],
+  "events_consumed": [
+    "workflow requests",
+    "cancellation"
+  ],
+  "events_emitted": [
+    "operation outcomes"
+  ],
+  "test_targets": [
+    "AC-CONS-7",
+    "AC-CONS-8",
+    "AC-CONS-9",
+    "AC-CONS-10",
+    "AC-CONS-11",
+    "AC-CONS-12"
+  ]
+}

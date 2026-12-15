@@ -14,7 +14,7 @@ export const MCP_DEDUP_COLLECTION = "mcp-dedup";
 export type McpOutcome = "success" | "tool_error" | "unknown" | "not_sent";
 
 /** What one dedup key records. No tool inputs, outputs, mail text or credentials: only what the call was and how it ended. */
-export interface McpDedupRecord {
+interface McpDedupRecord {
   server: string;
   tool: string;
   state: "pending" | "done";
@@ -37,7 +37,7 @@ export interface McpPriorOutcome {
   interrupted: boolean;
 }
 
-export type McpDedupClaim = { claimed: true; attempt: string } | { claimed: false; prior: McpPriorOutcome };
+type McpDedupClaim = { claimed: true; attempt: string } | { claimed: false; prior: McpPriorOutcome };
 
 /**
  * At-most-once bookkeeping for MCP calls a workflow makes. `begin` persists the key BEFORE the call (the write is durable

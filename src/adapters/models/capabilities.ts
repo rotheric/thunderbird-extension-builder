@@ -28,8 +28,8 @@ export function resolveCapabilities(config: Pick<ModelConfig, "provider" | "capa
   if (overrides) {
     for (const field of BOOLEAN_FIELDS) if (typeof overrides[field] === "boolean") resolved[field] = overrides[field];
     for (const field of NUMBER_FIELDS) {
-      const v = overrides[field];
-      if (typeof v === "number" && Number.isFinite(v) && v >= 1) resolved[field] = Math.floor(v);
+      const value = overrides[field];
+      if (typeof value === "number" && Number.isFinite(value) && value >= 1) resolved[field] = Math.floor(value);
     }
   }
   if (typeof config.contextBudget === "number" && Number.isFinite(config.contextBudget) && config.contextBudget >= 1) resolved.contextBudget = Math.floor(config.contextBudget);

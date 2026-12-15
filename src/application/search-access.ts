@@ -20,18 +20,18 @@ import type { SearchHit, SearchOutcome, SearchService } from "./search-service";
 //      A search is bound to ONE space from request to answer: the page sends the space key it displayed (`space`), the host answers `changed`
 //      with nothing sent when the planned space is another, the service returns the space it embedded in, the answer's destination and coverage
 //      are derived from that space, and the answer is `changed` when the configuration no longer matches it when the answer is assembled.
-//      Structural rule (S11 round 7): every in-flight search is registered with the clear lifecycle (`ClearGate.onHold`), so a clear (index or
+//      OperationScope: every in-flight search is registered with the clear lifecycle (`ClearGate.onHold`), so a clear (index or
 //      all) aborts its controller synchronously when the hold is taken; every egress inside it (the provider build, `embed()`) checks the
 //      signal and the clear observation immediately before sending; every asynchronous unit it starts (the ranking cursor, the reconcile
 //      workers) observes the same signal and has settled before the search releases its scope and its timer.
 // Pinned by tests/application/search-access.test.ts, tests/application/search-clear-egress.test.ts and
 // tests/reference/semantic-search/binding.test.ts.
 
-export const SEARCH_MAX_QUERY_CHARS = 2_000;
-export const SEARCH_MAX_LIMIT = 50;
-export const SEARCH_DEFAULT_LIMIT = 10;
+const SEARCH_MAX_QUERY_CHARS = 2_000;
+const SEARCH_MAX_LIMIT = 50;
+const SEARCH_DEFAULT_LIMIT = 10;
 /** The longest a query's embedding and vector search may take before the answer is `timeout`. */
-export const SEARCH_TIMEOUT_MS = 30_000;
+const SEARCH_TIMEOUT_MS = 30_000;
 /** Hits reconciled at once. */
 const RECONCILE_CONCURRENCY = 4;
 
@@ -41,7 +41,7 @@ export type SearchResultItem =
   | { id: string; score: number; status: MailUnresolvedReason; date?: string };
 
 export type SearchViewOutcome =
-  /** `destination`: where the query was sent, in words (xvii). `space`: the key of the space searched, to send with the next query. */
+  /** `destination`: where the query was sent, in words. `space`: the key of the space searched, to send with the next query. */
   | { status: "ok"; results: SearchResultItem[]; coverage: IndexCoverage; destination: string; space: string }
   /** Nothing can be found (AC-SRCH-2): no results; the view offers indexing setup unless an index job is running. */
   | { status: "no_index"; coverage: IndexCoverage; destination?: string; space?: string }
@@ -100,7 +100,7 @@ const MAX_SPACE_KEY_CHARS = 4_000;
 const errorName = (error: unknown): string => (error instanceof Error ? error.name : "error");
 
 /** Validates a query at the boundary; `undefined` when it is fine. */
-export function validateSearchRequest(request: { query?: unknown; limit?: unknown }): string | undefined {
+function validateSearchRequest(request: { query?: unknown; limit?: unknown }): string | undefined {
   if (typeof request.query !== "string" || request.query.trim() === "") return "Enter something to search for.";
   if (request.query.length > SEARCH_MAX_QUERY_CHARS) return `A query can be at most ${SEARCH_MAX_QUERY_CHARS} characters long.`;
   if (request.limit !== undefined && (typeof request.limit !== "number" || !Number.isInteger(request.limit) || request.limit < 1 || request.limit > SEARCH_MAX_LIMIT)) return `The number of results must be a whole number from 1 to ${SEARCH_MAX_LIMIT}.`;
@@ -186,8 +186,8 @@ export class SearchHost implements SearchAccess {
         refuseIfCleared(cleared, this.#d.latch, "the search");
       };
       try {
-        // (vii, x) authority now, for this request: the policy of a fresh interactive scope, then the mail permission (reconciling reads headers).
-        // (vi) every await below is raced against the request's signal (the page's cancel, the timeout): a late result is dropped.
+        // authority now, for this request: the policy of a fresh interactive scope, then the mail permission (reconciling reads headers).
+        // every await below is raced against the request's signal (the page's cancel, the timeout): a late result is dropped.
         if (actions.decide(SEARCH_SEMANTIC) !== "allow") return { status: "denied" };
         if (!(await untilAborted(this.#d.permissions.has([...READ_PERMISSIONS]).catch(() => false), signal))) return { status: "permission_denied", what: "mail" };
         // One space from request to answer: the one the page displayed, or nothing is sent.
@@ -214,14 +214,14 @@ export class SearchHost implements SearchAccess {
         if (signal.aborted) return ended();
         if (found.status === "not_configured") return { status: "not_configured" };
         if (found.status === "space_changed") return { status: "changed" };
-        // (vii) reconciling reads headers: the mail permission is asked again after the embedding, which took a network round trip.
+        // reconciling reads headers: the mail permission is asked again after the embedding, which took a network round trip.
         if (found.status === "ok" && !(await untilAborted(this.#d.permissions.has([...READ_PERMISSIONS]).catch(() => false), signal))) return { status: "permission_denied", what: "mail" };
         // The answer is about the space searched: the one the service embedded in (`found.space`), or, with nothing searched, the planned one.
         const searched = found.status === "ok" ? asJobSpace(found.space) : planned;
         // The reconcile is awaited, not raced: it ends with the signal (each of its awaits does) and settles only when every worker has (`mapBounded`).
         const results = found.status === "ok" ? await operation.track(mapBounded(found.results, RECONCILE_CONCURRENCY, (hit, stop) => this.#present(hit, stop), signal)) : [];
         const coverage = await untilAborted(this.#coverageOf(searched, signal), signal);
-        // (vii) the configuration is read once more as the answer is assembled: a save since the planned space makes it `changed`.
+        // the configuration is read once more as the answer is assembled: a save since the planned space makes it `changed`.
         const current = await untilAborted(this.#d.plannedSpace(), signal).catch((error: unknown) => {
           if (error instanceof ModelNotConfiguredError) return undefined;
           throw error;
@@ -245,7 +245,7 @@ export class SearchHost implements SearchAccess {
   async #present(hit: SearchHit, signal: AbortSignal): Promise<SearchResultItem> {
     const storedDate = typeof hit.metadata?.date === "string" ? { date: hit.metadata.date } : {};
     if (hit.ref === undefined) return { id: hit.id, score: hit.score, status: "missing", ...storedDate };
-    // (vi) each await ends with the signal even when the port ignores it, so a worker settles promptly once the reconcile is stopped.
+    // each await ends with the signal even when the port ignores it, so a worker settles promptly once the reconcile is stopped.
     const resolution = await untilAborted(this.#d.resolver.resolve(hit.ref, { signal }), signal);
     if (resolution.status !== "resolved") return { id: hit.id, score: hit.score, status: resolution.status, ...storedDate };
     let unresolved: MailUnresolvedReason | undefined;

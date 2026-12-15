@@ -11,7 +11,7 @@ export interface IndexedDbOptions {
  * holds its own: the browser closes or upgrades a connection independently of the others). It reopens after the browser
  * closes the connection or another tab upgrades the database.
  */
-export interface Connection {
+interface Connection {
   database(): Promise<IDBDatabase>;
   /** Forgets the handle (it was found closed); the next call reopens. */
   invalidate(): void;

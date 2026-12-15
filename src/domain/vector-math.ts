@@ -21,13 +21,13 @@ export function cosineScore(query: Float32Array, queryNorm: number, values: Floa
   return score > 1 ? 1 : score < -1 ? -1 : score;
 }
 
-export interface Scored {
+interface Scored {
   id: string;
   score: number;
 }
 
 /** Higher score first, then smaller id first: a total order, so equal scores rank the same in every implementation. */
-export const byScoreThenId = (a: Scored, b: Scored): number => b.score - a.score || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
+const byScoreThenId = (a: Scored, b: Scored): number => b.score - a.score || (a.id < b.id ? -1 : a.id > b.id ? 1 : 0);
 
 /** Keeps the best `limit` of a stream of scored ids in O(n log limit)-ish time without holding all of them. */
 export function topK<T extends Scored = Scored>(limit: number): { add(item: T): void; result(): T[] } {

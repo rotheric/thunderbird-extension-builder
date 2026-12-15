@@ -4,7 +4,7 @@ import type { DeniedReason, Guarded } from "./guarded-actions";
 import type { ProjectOutcome } from "./projection-service";
 
 /** A confirmation as it is shown: a title, the facts the user decides on, and the labels of the two buttons. Plain text only. */
-export interface ConfirmationText {
+interface ConfirmationText {
   title: string;
   lines: string[];
   approve: string;
@@ -38,13 +38,13 @@ export function describeConfirmation(request: ConfirmationRequest): Confirmation
         title: "Call an MCP tool",
         lines: [
           `Server: ${request.server}`,
-          // (xvii) The approval is bound to the whole configuration (address with path and query, and authentication), so that is what is shown, not only the origin.
+          // The approval is bound to the whole configuration (address with path and query, and authentication), so that is what is shown, not only the origin.
           request.origin === undefined ? "Address: not configured" : `Address: ${request.address ?? request.origin}`,
           ...(request.auth === undefined ? [] : [`Authentication: ${request.auth}`]),
           ...(request.fingerprint === undefined ? [] : [`Configuration fingerprint: ${request.fingerprint}`]),
           `Tool: ${request.tool}`,
           `Arguments: ${JSON.stringify(request.args, null, 2)}`,
-          // The sentence must be true for the address shown: a server on this computer is not "leaving" it (class viii).
+          // The sentence must be true for the address shown: a server on this computer is not "leaving" it.
           request.origin !== undefined && isLoopbackUrl(request.origin.replace(/\/\*$/, "/")) ? "The call goes to the address above, which is on this computer." : "The call leaves this computer for the address above.",
         ],
         approve: "Call the tool",

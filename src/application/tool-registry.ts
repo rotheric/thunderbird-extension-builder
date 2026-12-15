@@ -69,7 +69,7 @@ export class ToolRegistryImpl implements ToolRegistry {
       // Structure first: compiling accepts `required: "query"` (it is coerced, or ignored), so a malformed schema is
       // rejected here against the meta-schema, before anything is committed, not by a surprise at the first call.
       const malformed = this.#validator.checkSchema(inputSchema);
-      if (malformed.length > 0) throw new Error(`tool ${name}: inputSchema is not a well-formed JSON Schema: ${malformed.map((i) => `${i.path || "/"} ${i.message}`).join("; ")}`);
+      if (malformed.length > 0) throw new Error(`tool ${name}: inputSchema is not a well-formed JSON Schema: ${malformed.map((index) => `${index.path || "/"} ${index.message}`).join("; ")}`);
       // Compile with the real validator now: a schema it cannot compile is rejected here, before anything is committed,
       // not on the first call. (An empty object is a probe; the verdict on it is irrelevant, only that compiling works.)
       try {
@@ -121,7 +121,7 @@ export class ToolRegistryImpl implements ToolRegistry {
     }
     if (!checked.ok) {
       const issues = checked.errors;
-      return { ok: false, error: { code: "invalid_input", message: `${name}: invalid input: ${issues.map((i) => `${i.path || "/"} ${i.message}`).join("; ")}`, issues } };
+      return { ok: false, error: { code: "invalid_input", message: `${name}: invalid input: ${issues.map((index) => `${index.path || "/"} ${index.message}`).join("; ")}`, issues } };
     }
     if (typeof checked.value !== "object" || checked.value === null || Array.isArray(checked.value)) return { ok: false, error: { code: "invalid_input", message: `${name}: input must be an object` } };
     try {

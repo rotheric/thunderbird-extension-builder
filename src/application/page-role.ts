@@ -42,19 +42,19 @@ export function pageWebAuth(redirectUrl: WebAuthFlow["redirectUrl"]): WebAuthFlo
 // model or agent call rejects `PageForbiddenError`.
 
 /** The record store as a page's modules see it: `get`, `list` and `listKeys` read; every write rejects. */
-export function readOnlyRecordStore(base: RecordStore): RecordStore {
+function readOnlyRecordStore(base: RecordStore): RecordStore {
   const refuse = (): Promise<never> => Promise.reject(new PageForbiddenError("writing records"));
   return { get: (c, k) => base.get(c, k), list: (c, o) => base.list(c, o), listKeys: (c, o) => base.listKeys(c, o), put: refuse, putIfAbsent: refuse, update: refuse, delete: refuse, deleteIf: refuse, clear: refuse };
 }
 
 /** The projection service as a page's modules see it: reading its state and the tag permission request (a click's `permissions.request`) work; everything that writes the ledger or the mailbox rejects. */
-export function readOnlyProjection(base: ProjectionService): ProjectionService {
+function readOnlyProjection(base: ProjectionService): ProjectionService {
   const refuse = (): Promise<never> => Promise.reject(new PageForbiddenError("a projection or cleanup"));
   return { isEnabled: () => base.isEnabled(), enable: () => base.enable(), tagSyncAcknowledged: () => base.tagSyncAcknowledged(), ledger: () => base.ledger(), acknowledgeTagSync: refuse, cleanup: refuse, project: refuse };
 }
 
 /** A prompt executor that refuses every run: a page sends no mail text to a model. */
-export const refusingPromptExecutor: PromptExecutor = {
+const refusingPromptExecutor: PromptExecutor = {
   run: () => {
     throw new PageForbiddenError("a model call");
   },
@@ -62,7 +62,7 @@ export const refusingPromptExecutor: PromptExecutor = {
 };
 
 /** An agent that refuses every run. */
-export const refusingAgent: AgentAccess = { start: () => Promise.reject(new PageForbiddenError("an agent run")) };
+const refusingAgent: AgentAccess = { start: () => Promise.reject(new PageForbiddenError("an agent run")) };
 
 /**
  * What a page instantiates modules over: `services` with records and projection read-only and the model paths refused. `remote` is REQUIRED:

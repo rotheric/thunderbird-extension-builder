@@ -82,7 +82,7 @@ export type SetupResponse =
 /** True for a message in the `tbas.setup.*` namespace: the only other messages the background answers (and may return a Promise for). */
 export const isSetupMessage = (message: unknown): boolean => typeof message === "object" && message !== null && typeof (message as { type?: unknown }).type === "string" && (message as { type: string }).type.startsWith("tbas.setup.");
 
-export interface SetupHandlerDeps {
+interface SetupHandlerDeps {
   indexing: { clear(): Promise<void> };
   cleaner: Pick<LocalDataCleaner, "run">;
   /** The endpoint operations (`EndpointOps`). */
@@ -103,7 +103,7 @@ export interface SetupHandlerDeps {
 /** `clearing`, and when only the index is being cleared, `message: "index"` (the page words it: the wording must not say local data is cleared when it is not). */
 const clearingReply = (reason: ClearReason | undefined): SetupResponse => ({ ok: false, error: "clearing", ...(reason === "index" ? { message: "index" } : {}) });
 
-const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
+const isRecord = (candidate: unknown): candidate is Record<string, unknown> => typeof candidate === "object" && candidate !== null && !Array.isArray(candidate);
 const isId = (v: unknown): v is string => typeof v === "string" && v !== "";
 const isRole = (v: unknown): v is ModelRole => v === "generative" || v === "embedding";
 
@@ -115,10 +115,10 @@ function parseSignature(value: unknown): ModelSignature | undefined {
   if (value.endpoint !== null && typeof value.endpoint !== "string") return undefined;
   return { provider: value.provider as ModelSignature["provider"], model: value.model, endpoint: value.endpoint as string | null };
 }
-const isNames = (v: unknown): v is string[] => Array.isArray(v) && v.every((n) => typeof n === "string");
+const isNames = (candidate: unknown): candidate is string[] => Array.isArray(candidate) && candidate.every((n) => typeof n === "string");
 
 /** A model configuration from a message: only the known fields, each of the right type; anything else is refused. (`ModelSettingsStore` validates the values themselves when it stores them.) */
-export function parseModelConfig(value: unknown): ModelConfig | undefined {
+function parseModelConfig(value: unknown): ModelConfig | undefined {
   if (!isRecord(value) || typeof value.provider !== "string" || !PROVIDERS.includes(value.provider) || typeof value.model !== "string") return undefined;
   const out: ModelConfig = { provider: value.provider as ModelConfig["provider"], model: value.model };
   if (value.baseUrl !== undefined) {
@@ -148,7 +148,7 @@ function parseSecrets(value: unknown): McpCredentials | undefined | "invalid" {
   if (!isRecord(value)) return "invalid";
   const out: McpCredentials = {};
   if (value.headers !== undefined) {
-    if (!isRecord(value.headers) || !Object.values(value.headers).every((v) => typeof v === "string")) return "invalid";
+    if (!isRecord(value.headers) || !Object.values(value.headers).every((candidate) => typeof candidate === "string")) return "invalid";
     out.headers = { ...(value.headers as Record<string, string>) };
   }
   if (value.bearer !== undefined) {
@@ -173,10 +173,10 @@ function parseCompletion(request: Record<string, unknown>): OnboardingCompletion
   if (request.destination !== undefined && typeof request.destination !== "string") return undefined;
   const out: OnboardingCompletion = request.destination === undefined ? {} : { destination: request.destination };
   if (request.initial !== undefined) {
-    const i = request.initial;
-    const folders = isRecord(i) ? parseFolders(i.folders) : undefined;
-    if (!isRecord(i) || folders === undefined || folders.length === 0 || (i.limit !== undefined && typeof i.limit !== "number")) return undefined;
-    out.initial = { folders, ...(i.limit === undefined ? {} : { limit: i.limit as number }) };
+    const initial = request.initial;
+    const folders = isRecord(initial) ? parseFolders(initial.folders) : undefined;
+    if (!isRecord(initial) || folders === undefined || folders.length === 0 || (initial.limit !== undefined && typeof initial.limit !== "number")) return undefined;
+    out.initial = { folders, ...(initial.limit === undefined ? {} : { limit: initial.limit as number }) };
   }
   if (request.future !== undefined) {
     const f = request.future;

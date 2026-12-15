@@ -19,7 +19,7 @@ export class IndexRuntime {
   /**
    * Fires when the generation moves (`cancelAll`, a clear's first synchronous step), then is replaced: every egress of the generation it belongs to
    * sends with it (`#sendSignal`), so a request still on its way when a clear begins (the transport's permission read) is not sent, although the
-   * job runner aborts its jobs only later in the clear (S11 round 7 sweep).
+   * job runner aborts its jobs only later in the clear.
    */
   #epoch = new AbortController();
   /** Direct `indexMessages` calls and scans in flight: `clear()` aborts them and waits for them. */
@@ -106,7 +106,7 @@ export class IndexRuntime {
    * can change between the last check and the call. A revoked permission fails with `permission_denied` and `effect` is never called.
    */
   async egress<T>(gate: Gate, effect: () => Promise<T>, refs?: readonly MailRef[]): Promise<T> {
-    // (vi) the permission read ends with the work's signal even when the extension promise never settles.
+    // the permission read ends with the work's signal even when the extension promise never settles.
     if (!(await untilAborted(this.#o.permissions.has([...READ_PERMISSIONS]), gate.wait ?? gate.signal))) throw new JobFailureError("permission_denied");
     // E2': work sourced from the opt-in re-reads the consent record here, next to the permission, and checks it in the same synchronous step as the rest.
     const consent = gate.future ? await this.readConsent() : undefined;
@@ -166,7 +166,7 @@ export class IndexRuntime {
    * suspension can never leave the vector under both keys (a duplicate hit in search) or under neither. A vector the destination already has (the moved
    * copy was indexed on its own) is left as it is and the old one is simply dropped.
    *
-   * (xxi) The change expects, in its own transaction, that the source is still the record that was read (`from`: space, content hash, metadata with
+   * The change expects, in its own transaction, that the source is still the record that was read (`from`: space, content hash, metadata with
    * its `indexedAt`) and that the destination is still what this call read (absent, or the record it found). When either changed meanwhile (a job wrote
    * a fresh vector at the destination, or re-embedded the source) the change is a no-op, and the decision is taken once more from fresh reads: a source
    * that changed is left to its newer writer, a destination that appeared keeps its record and only the source is dropped. Returns the id written,

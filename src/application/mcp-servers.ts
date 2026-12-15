@@ -1,7 +1,7 @@
 import { MCP_SERVER_ID, endpointUrlProblem, type McpAuthConfig, type McpCredentialStore, type McpCredentials, type McpServerConfig, type McpServerDirectory, type SettingsStorage } from "../domain";
 
 /** `storage.local` keys. Credentials share ONE namespace prefix (Decision 9); configuration holds no secret. */
-export const MCP_SERVERS_KEY = "tbas.mcp.servers";
+const MCP_SERVERS_KEY = "tbas.mcp.servers";
 export const MCP_CREDENTIALS_PREFIX = "tbas.credentials.mcp.";
 export const MCP_TOOLS_PREFIX = "tbas.mcp.tools.";
 /** When the tools of a server were last discovered (epoch ms): part of the revision a tool selection is bound to. */
@@ -143,8 +143,8 @@ export function createMcpCredentialStore(storage: SettingsStorage): McpCredentia
     return run;
   };
   const read = async (k: string): Promise<McpCredentials | undefined> => {
-    const v = await storage.get(k);
-    return typeof v === "object" && v !== null && !Array.isArray(v) ? (structuredClone(v) as McpCredentials) : undefined;
+    const value = await storage.get(k);
+    return typeof value === "object" && value !== null && !Array.isArray(value) ? (structuredClone(value) as McpCredentials) : undefined;
   };
   return {
     get: async (server) => read(key(server)),

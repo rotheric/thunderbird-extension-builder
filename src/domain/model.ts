@@ -64,7 +64,7 @@ export interface ChatMessage {
 }
 
 /** A tool declared to the model. `name` is the provider-facing wire name. */
-export interface ModelToolSpec {
+interface ModelToolSpec {
   name: string;
   description: string;
   inputSchema: JsonSchema;
@@ -88,7 +88,7 @@ export interface ModelToolCall {
   argumentsError?: string;
 }
 
-export interface ModelUsage {
+interface ModelUsage {
   inputTokens: number;
   outputTokens: number;
 }

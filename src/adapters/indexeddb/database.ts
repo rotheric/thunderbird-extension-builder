@@ -19,26 +19,19 @@
 export const DB_NAME = "tbas";
 export const DB_VERSION = 3;
 /** The first version whose vector ids carry the space: vectors stored by an older version are cleared by the upgrade. */
-export const SPACE_QUALIFIED_VECTOR_IDS_VERSION = 3;
+const SPACE_QUALIFIED_VECTOR_IDS_VERSION = 3;
 export const RECORDS_STORE = "records";
 export const JOBS_STORE = "jobs";
 export const VECTORS_STORE = "vectors";
 /** The `kind` of an index job (`INDEX_JOB_KIND`) and the records collection of its persisted selections (`INDEX_SELECTION_COLLECTION`): the upgrade may not import the application layer. */
 const INDEX_JOB_KIND = "index";
 const INDEX_SELECTION_COLLECTION = "index-selection";
-export const STORE_NAMES: readonly string[] = [RECORDS_STORE, JOBS_STORE, VECTORS_STORE];
+const STORE_NAMES: readonly string[] = [RECORDS_STORE, JOBS_STORE, VECTORS_STORE];
 /** `vectors` indexes: every record of a space, and one space's records by content hash. */
 export const VECTORS_BY_SPACE = "bySpace";
 export const VECTORS_BY_HASH = "byHash";
 /** `jobs` index: the jobs of one status. */
 export const JOBS_BY_STATUS = "byStatus";
-
-export function requestToPromise<T>(request: IDBRequest<T>): Promise<T> {
-  return new Promise((resolve, reject) => {
-    request.onsuccess = () => resolve(request.result);
-    request.onerror = () => reject(request.error ?? new Error("IndexedDB request failed"));
-  });
-}
 
 /** Resets every index job in the upgrade transaction (see the header): no progress, a new epoch, the same status. */
 function resetIndexJobs(jobs: IDBObjectStore): void {

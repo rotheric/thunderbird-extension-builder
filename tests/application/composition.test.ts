@@ -8,7 +8,6 @@ import { FakeAlarms, FakeClock, ScriptedConfirmation } from "../doubles/ports";
 import { FakeMailbox, standardMailbox } from "../doubles/mailbox";
 import { MemorySettingsStorage } from "../doubles/settings-storage";
 
-const UUID = "123e4567-e89b-12d3-a456-426614174000";
 
 function app(extra: { confirmation?: ScriptedConfirmation; alarms?: FakeAlarms; mailbox?: FakeMailbox } = {}) {
   const clock = new FakeClock();

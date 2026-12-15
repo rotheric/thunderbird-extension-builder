@@ -4,7 +4,7 @@ import type { TbHeader, TbPart, ThunderbirdMailApi } from "./api";
 import { htmlToText } from "./html-text";
 import { UNOBSERVED_COPIES, appendAll, folderInfo, listFolder, queryAll, realFolders, refOf } from "./mail-model";
 
-export interface MailAccessOptions {
+interface MailAccessOptions {
   /** Used to find a message by ref; the same resolver the actions are guarded by. */
   resolver: MailIdentityResolver;
   clock?: Clock;
@@ -76,7 +76,7 @@ export function createMailAccess(api: ThunderbirdMailApi, options: MailAccessOpt
    * user's chosen folders (AC-ONB-7); its ref carries no `copies` and a later move resolves `ambiguous`. Only the headers
    * given are probed, so callers pass the messages they return, after `limit`. Probes run `COPY_PROBE_CONCURRENCY` at a time.
    *
-   * The same-session observation rule (class xxiii): a count is recorded for a message only when the probe saw THAT message,
+   * The same-session observation rule: a count is recorded for a message only when the probe saw THAT message,
    * its numeric id in its folder, among the copies; the numeric id is stable within the session the listing and the probe
    * share. If it was deleted or moved between the listing (or the resolution) and the probe, the probe describes other copies
    * only, and a count taken from them would vouch for a message it never saw: the stale ref would later resolve to an

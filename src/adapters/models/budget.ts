@@ -11,7 +11,7 @@ export const MIN_CONTENT_CHARS = 16;
 
 export const estimateTokens = (text: string): number => Math.ceil(text.length / CHARS_PER_TOKEN);
 
-export interface FitResult {
+interface FitResult {
   systemPrompt: string | undefined;
   messages: ChatMessage[];
   truncated: boolean;
@@ -48,11 +48,11 @@ export function fitToBudget(
   const dropped = new Set<number>();
   let used = 0;
   let newest = true;
-  for (let i = input.messages.length - 1; i >= 0; i--) {
-    const message = input.messages[i]!;
+  for (let index = input.messages.length - 1; index >= 0; index--) {
+    const message = input.messages[index]!;
     if (message.pinned) continue;
     if (dropped.size > 0) {
-      dropped.add(i); // history stays contiguous: nothing older than a dropped message is kept
+      dropped.add(index); // history stays contiguous: nothing older than a dropped message is kept
       continue;
     }
     const tokens = estimateTokens(message.text);
@@ -62,14 +62,14 @@ export function fitToBudget(
       continue;
     }
     if (!newest) {
-      dropped.add(i);
+      dropped.add(index);
       continue; // older than a kept message: dropped whole
     }
     newest = false;
     if (message.short !== undefined) {
       const shortTokens = estimateTokens(message.short);
       if (used + shortTokens > room) return { tooLarge: true };
-      replaced.set(i, { ...message, text: message.short });
+      replaced.set(index, { ...message, text: message.short });
       used += shortTokens;
       continue;
     }
@@ -85,10 +85,10 @@ export function fitToBudget(
     const content = withoutClosing.slice(opening.length);
     const contentChars = Math.max(0, Math.floor((room - tailTokens) * CHARS_PER_TOKEN) - 1) - opening.length;
     if (contentChars < Math.min(MIN_CONTENT_CHARS, content.length)) return { tooLarge: true };
-    replaced.set(i, { ...message, text: opening + content.slice(0, contentChars) + tail });
+    replaced.set(index, { ...message, text: opening + content.slice(0, contentChars) + tail });
     used = room;
   }
-  const messages = input.messages.flatMap((m, i) => (dropped.has(i) ? [] : [replaced.get(i) ?? m]));
+  const messages = input.messages.flatMap((m, index) => (dropped.has(index) ? [] : [replaced.get(index) ?? m]));
   return { systemPrompt: system, messages, truncated: true };
 }
 

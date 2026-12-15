@@ -8,7 +8,7 @@ import { LEDGER_KEY, PROJECTION_COLLECTION } from "./projection-service";
 export const STORAGE_NAMESPACE = "tbas.";
 
 /** The steps of "Clear all local data", in the order they run (AC-SEC-5). `cancel_jobs` is `IndexingService.cancelAll`: it stops work and deletes nothing; the job and vector stores go with the others in `delete_stores`. */
-export type ClearStep = "cancel_jobs" | "projection_cleanup" | "delete_ledger" | "delete_stores" | "delete_storage" | "release_permissions";
+type ClearStep = "cancel_jobs" | "projection_cleanup" | "delete_ledger" | "delete_stores" | "delete_storage" | "release_permissions";
 
 export type ClearOutcome =
   | { status: "cleared"; steps: ClearStep[]; cleanup: CleanupReport; /** Result tags the cleanup could not remove (kept on those messages). */ tagsLeft: number }
@@ -16,7 +16,7 @@ export type ClearOutcome =
   | { status: "cleanup_incomplete"; steps: ClearStep[]; cleanup: CleanupReport; message: string }
   | { status: "failed"; steps: ClearStep[]; failedStep: ClearStep; message: string };
 
-export interface ClearLocalDataDeps {
+interface ClearLocalDataDeps {
   /**
    * `cancelAll` (step 1) cancels and awaits every job and in-flight indexing operation and deletes nothing; `deleteStores` (the store
    * deletion) deletes jobs, vectors and persisted selections. Both are idempotent.
@@ -47,7 +47,7 @@ export interface ClearLocalDataDeps {
   mcp: { clearAll(): Promise<void> };
   storage: SettingsStorage;
   /** The host-permission origins the stored configurations use, read before they are deleted, and the permissions API that gives them up afterwards (nothing is configured any more, so none is still needed). */
-  origins?: { used(): Promise<Iterable<string>>; remove(origin: string): Promise<boolean>; /** The endpoint origins granted now (`permissions.getAll()`): one that was granted for a connection test or a save that never completed is used by nothing and goes too (xviii). */ grantedOrigins?(): Promise<Iterable<string>> };
+  origins?: { used(): Promise<Iterable<string>>; remove(origin: string): Promise<boolean>; /** The endpoint origins granted now (`permissions.getAll()`): one that was granted for a connection test or a save that never completed is used by nothing and goes too. */ grantedOrigins?(): Promise<Iterable<string>> };
   logger?: Logger;
 }
 

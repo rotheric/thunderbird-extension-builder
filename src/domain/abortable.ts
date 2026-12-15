@@ -32,7 +32,7 @@ export function untilAborted<T>(work: Promise<T> | (() => Promise<T>), signal: A
 export const abortError = (signal: AbortSignal): Error => Object.assign(new DOMException("The operation was aborted.", "AbortError"), { cause: signal.reason as unknown });
 
 /** The longest the background waits for one extension-API housekeeping call (`permissions.remove`, ...) while it holds a lock or a latch. */
-export const EXTENSION_CALL_TIMEOUT_MS = 10_000;
+const EXTENSION_CALL_TIMEOUT_MS = 10_000;
 
 /** Rejects with a `TimeoutError` when `work` has not settled after `ms`; the work is left behind and its late result is discarded. */
 export function withTimeout<T>(work: () => Promise<T>, ms: number = EXTENSION_CALL_TIMEOUT_MS): Promise<T> {

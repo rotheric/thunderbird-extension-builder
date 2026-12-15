@@ -57,7 +57,7 @@ export function createIndexedDbVectorStore(options: IndexedDbOptions = {}): Vect
       const queryNorm = vectorNorm(query);
       const wanted: MailScope | undefined = scope;
       // The hits carry the records they were ranked from, read by this one cursor: nothing about a hit is read again later (search-snapshot rule).
-      // (vi) The cursor observes `signal`: once it fires the read transaction is aborted at once (no further record is read or scored) and the
+      // The cursor observes `signal`: once it fires the read transaction is aborted at once (no further record is read or scored) and the
       // search rejects with an AbortError, also while the connection is still being opened (the wait for it ends with the signal; a transaction
       // that opens after the abort stops before its first read).
       let stop: (() => void) | undefined;

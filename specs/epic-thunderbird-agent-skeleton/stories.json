@@ -570,7 +570,7 @@
         "S10",
         "S24"
       ],
-      "notes": "Use the dispatcher, dedicated job authority and workflow authorization from S18a–f. Keep agent calls without explicit authorization refused. Use structured prompts for classification. Use the background module host for page requests. Handle busy projection. MV-5 needs explicit tool selection after discovery."
+      "notes": "Use the dispatcher, dedicated job authority and workflow authorization from S18a–f. Keep agent calls without explicit authorization refused. Use structured prompts for classification. Use the background module host for page requests. Handle busy projection. MV-5 needs explicit tool selection after discovery. S19 follow-ups by source story and zero-based finding index. S4.2 Exercise structured classification with object allOf branches. Use validated fallback when closing them independently would conflict. S10.7 Include explicit tool selection after discovery in MV-5."
     },
     {
       "id": "S13",
@@ -659,7 +659,7 @@
         "S12",
         "S13"
       ],
-      "notes": "Depends on: S6, S7, S11, S12, S13. REQUIRED (from S6 review): the filter's 'Selected messages' / 'Current folder' scopes use mailTabs.query({active:true,currentWindow:true}); if the filter view is hosted in a Space/content tab, the active tab is the view itself and the scopes find no mail tab. Pick the host and, if it is a tab, select the window's most recently active mail tab (or first) and tell the user which tab the scope came from; cover with MV-2. S7 note: the chat view (renderChatView) needs a host; mail_selected reads the ACTIVE mail tab selection, which a Space-tab page does not have, so S14 must decide how the selection reaches the chat. REQUIRED (E3'): module views mounted in a page must reach records/projection/model via a background module host over trusted messages (E3'). A page composition instantiates modules over read-only records and projection and refused model/agent paths (pageModuleServices); do not widen that, build the host."
+      "notes": "Depends on: S6, S7, S11, S12, S13. REQUIRED (from S6 review): the filter's 'Selected messages' / 'Current folder' scopes use mailTabs.query({active:true,currentWindow:true}); if the filter view is hosted in a Space/content tab, the active tab is the view itself and the scopes find no mail tab. Pick the host and, if it is a tab, select the window's most recently active mail tab (or first) and tell the user which tab the scope came from; cover with MV-2. S7 note: the chat view (renderChatView) needs a host; mail_selected reads the ACTIVE mail tab selection, which a Space-tab page does not have, so S14 must decide how the selection reaches the chat. REQUIRED (E3'): module views mounted in a page must reach records/projection/model via a background module host over trusted messages (E3'). A page composition instantiates modules over read-only records and projection and refused model/agent paths (pageModuleServices); do not widen that, build the host. S19 follow-ups by source story and zero-based finding index. S6.1 Resolve the active mail tab when the extension view owns focus. S7.1 Report a length-limited agent answer as incomplete when integrating chat. S9.3 Check account roots as folder parents at the mail action boundary. S10.1 Show retained model overrides and offer a reset in settings. S10.3 Recheck mail permission on returning to the wizard folder step. S10.6 Consider the orphan-origin sweep on update when registering background listeners."
     },
     {
       "id": "S15",
@@ -700,7 +700,7 @@
       "dependencies": [
         "S14"
       ],
-      "notes": "Includes a check:docs script, so not lighter_path. Depends on: S14. S8: confirm identity.launchWebAuthFlow on MV3 ESR 153 with a real AS."
+      "notes": "Includes a check:docs script, so not lighter_path. Depends on: S14. S8: confirm identity.launchWebAuthFlow on MV3 ESR 153 with a real AS. S19 follow-ups by source story and zero-based finding index. S8.4 Record a real authorization-server check on MV3 ESR in the compatibility guide."
     },
     {
       "id": "S16",
@@ -739,7 +739,7 @@
       "dependencies": [
         "S15"
       ],
-      "notes": "owning_module build shared with S1 by fixed story order. Depends on: S15. Carry S1 deferred check-xpi review findings (01-build-manifest-packaging-skeleton/result.json#deferred_review_findings). Also carry S2 deferred smoke findings (02-feasibility-gate/result.json#deferred_review_findings). S4 carry-overs (Codex r4 P2): prompt-executor late failure from an abandoned call must not mutate batch fallback state; #holdSlot must release once all items are done; anthropicSchema allOf-of-objects closure conflict must fall back. S5 carry-overs (Codex): logger QUOTED escaped-quote in doubly-serialized credentials; URL_USERINFO empty username; errors.scrub short secrets; run-smoke partitionCspLines specificity; run-smoke default XPI selection. S6 carry-overs: REQUIRED bind projection to the initiating filter result (view.ts rerun race); selected-scope ambiguous refs as per-item errors; copy-probe pool stop-on-failure; test that #projecting clears on rejection; boundary same-folder copy error text. S7 carry-overs: REQUIRED agent-runtime stopReason \"length\" must surface an incomplete answer (not \"Done\"); MailSelection.selectedRefs must accept and honour an abort signal. S8 carry-over: REQUIRED projection reconcile must honour cancellation (between refs, signal into resolver, cancelled before ledger persist). S9 carry-overs: REQUIRED no_progress vs slow providers (keep-alive or shrinking batch); REQUIRED identity-resolver move needs copies===1 and boundary rejection of non-positive copies; dedupe refs before limit; createFolder under account root. S10 carry-overs (REQUIRED): stale-tab Remove model/Remove server/Disconnect must bind to the displayed revision or signature; MCP tool selection must survive concurrent per-tool edits (revision includes enabledTools, or deltas). Other S10 items: unshown model overrides need a visible note and reset; the wizard rechecks mail access on the mail step; tool-toggle out-of-order reconcile; mcpAffected captures the submitted id; orphan sweep also on onInstalled update. Course correction 2026-12-15: S19 re-triages the deferred findings that target S16; S16 should start with at most 10 release-related items (AC-CONS-12)."
+      "notes": "Release verification follows S15. Nine distinct release findings remain. References use the source story and zero-based finding index. S1.0 Audit effective default-src eval policy in the shipping XPI. S1.1 Detect commented dynamic remote imports in packaged code. S1.3 Check archive entry names for credential sentinels before distribution. S1.4 Verify clean reproducibility on Windows without npm_execpath. S2.1 Ensure the smoke control cannot hide an unrelated CSP failure. S2.2 Remove ambiguity over which release artifact a smoke run tested. S3.0 Verify exported release diagnostics redact doubly serialized credential values. S3.1 Verify release logs redact URL passwords with an empty user name. S5.1 Verify short credentials cannot appear in release error reports."
     },
     {
       "id": "S17",
@@ -1038,7 +1038,7 @@
       "complexity": "medium",
       "mock_dependencies": [],
       "introduces_mocks": [],
-      "status": "pending",
+      "status": "done",
       "owning_module": "application",
       "creates_seam": false,
       "lighter_path": false,
@@ -1478,5 +1478,5 @@
       ]
     }
   ],
-  "updated_at": "2026-12-15T19:51:05Z"
+  "updated_at": "2026-12-15T20:02:30Z"
 }

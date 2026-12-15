@@ -335,12 +335,14 @@
     {
       "finding": "logger: escaped-quote credentials in doubly-serialized JSON (Codex P1, repeated in round 7) - already deferred (logger.ts:35)",
       "target_story": "S16",
-      "reason": "free-text redaction is best-effort; structured fields are the primary guard"
+      "reason": "Verify exported release diagnostics redact doubly serialized credential values.",
+      "status": "release"
     },
     {
       "finding": "logger: URL userinfo with empty username (https://:pw@host) not redacted (logger.ts:43)",
       "target_story": "S16",
-      "reason": "free-text redaction is best-effort; structured fields are the primary guard"
+      "reason": "Verify release logs redact URL passwords with an empty user name.",
+      "status": "release"
     },
     {
       "source": "codex",

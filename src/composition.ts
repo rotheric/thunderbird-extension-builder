@@ -142,7 +142,7 @@ import {
   type SetupResponse,
   type StartOutcome,
 } from "./application";
-import { ModelNotConfiguredError, type FingerprintKey, isLoopbackUrl, originPattern, type McpCredentials, type McpServerConfig, type AgentRuntime, type AlarmsPort, type Clock, type EmbeddingProvider, type ExecutionLog, type JobHold, type JobRecord, type JobStore, type Logger, type MailIdentityResolver, type McpClient, type ModelCapabilities, type ModelClient, type ModelConfig, type ModelResolver, type NewMailSource, type OriginPermissions, type PageOpener, type PermissionEvents, type PermissionGate, type ProviderKind, type RecordStore, type WebAuthFlow, type SettingsStorage, type ToolRegistry, type UserConfirmation, type VectorStore } from "./domain";
+import { ModelNotConfiguredError, type FingerprintKey, isLoopbackUrl, originPattern, type AgentRuntime, type AlarmsPort, type Clock, type EmbeddingProvider, type ExecutionLog, type JobHold, type JobRecord, type JobStore, type Logger, type McpClient, type ModelCapabilities, type ModelClient, type ModelConfig, type ModelResolver, type NewMailSource, type OriginPermissions, type PageOpener, type PermissionEvents, type PermissionGate, type ProviderKind, type RecordStore, type WebAuthFlow, type SettingsStorage, type ToolRegistry, type UserConfirmation, type VectorStore } from "./domain";
 
 const moduleFactories: ModuleFactory[] = [];
 
@@ -602,7 +602,7 @@ export function compose(overrides: CompositionOverrides = {}): Composition | Pag
   };
   const completeOnboardingBody = async (completion: OnboardingCompletion, actions: GuardedActions): Promise<OnboardingCompletionOutcome> => {
     refuseWhileClearing(latch, "completing the setup");
-    // (xxii) observed from here: a "Clear index" that starts AND finishes during the checks and the start below (it deletes the held job) is noticed before the
+    // observed from here: a "Clear index" that starts AND finishes during the checks and the start below (it deletes the held job) is noticed before the
     // commit, though the latch is free again by then; the completion then rolls back instead of recording a start whose job is gone.
     const cleared = observeClear(latch);
     const indexingChosen = completion.initial !== undefined || completion.future !== undefined;
@@ -613,7 +613,7 @@ export function compose(overrides: CompositionOverrides = {}): Composition | Pag
       if (!(await permissions.has([...READ_PERMISSIONS]).catch(() => false))) return { status: "start_failed", start: { status: "permission_denied", what: "mail" } };
     }
     // The commit's identity: the completion record carries `completedAt === at`, and the job's hold carries the same number.
-    // It is strictly greater than the completion already stored (xi: identity from a value that can repeat): an attempt that started in the same millisecond as the
+    // It is strictly greater than the completion already stored (identity from a value that can repeat): an attempt that started in the same millisecond as the
     // earlier completion, or after the clock went back, must not carry a token the earlier record already has, or `settleHold` would take the earlier commit for its own.
     const at = Math.max(clock.now(), ((await onboarding.state()).completedAt ?? 0) + 1);
     const hold = { requires: ONBOARDING_COMMIT_HOLD, token: at };
@@ -634,7 +634,7 @@ export function compose(overrides: CompositionOverrides = {}): Composition | Pag
       // The choice is authoritative (the review said so): the indexing of existing mail that is already running or waiting and is not what was chosen is stopped
       // as part of this commit, and given back exactly if the commit fails. (Future indexing needs no such step: the store's `complete` cancels the new-mail jobs
       // of the superseded epoch when the opt-in is off or changed, after its write.)
-      // With an initial choice the same rule holds for every OTHER job of existing mail (other folders, another limit or another destination, xviii): the
+      // With an initial choice the same rule holds for every OTHER job of existing mail (other folders, another limit or another destination): the
       // wizard's choice is authoritative, so it is stopped here, in the same transaction (all or nothing, restored exactly on a failed commit). The job this
       // completion started or kept (an identical scope) is excluded: it continues.
       stopped = await indexing.cancelInitialJobs(start?.status === "started" ? start.job.id : undefined);
@@ -644,7 +644,7 @@ export function compose(overrides: CompositionOverrides = {}): Composition | Pag
       // ONE storage write (the store's `complete`): the flag and the consent record land together or not at all.
       await onboarding.complete({ at, ...(future ? { future: { enabled: true, folders: [...future.folders], enabledAt: at, ...(completion.destination === undefined ? {} : { destination: completion.destination }) } } : {}) });
     } catch (error) {
-      // (xvi) Rollback undoes exactly what THIS transaction did to the job store, and each step of it can fail on its own: every step runs whatever the others did, and
+      // Rollback undoes exactly what THIS transaction did to the job store, and each step of it can fail on its own: every step runs whatever the others did, and
       // what could not be undone is REPORTED (`CompletionRolledBackError`), never swallowed, because the wizard's words depend on it.
       //  - jobs it cancelled (no initial indexing chosen): `stopped.restore()` writes each back by compare-and-set; one that fails stays cancelled, visible and
       //    startable in the settings;

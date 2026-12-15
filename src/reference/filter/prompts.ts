@@ -27,13 +27,13 @@ export const filterSchema: OutputSchema<FilterVerdict> = {
   jsonSchema: FILTER_JSON_SCHEMA as unknown as Record<string, unknown>,
   parse(value: unknown): OutputParse<FilterVerdict> {
     if (typeof value !== "object" || value === null || Array.isArray(value)) return { ok: false, issues: ["/ must be an object"] };
-    const v = value as Record<string, unknown>;
+    const candidate = value as Record<string, unknown>;
     const issues: string[] = [];
-    if (typeof v.matches !== "boolean") issues.push("/matches must be a boolean");
-    if (typeof v.reason !== "string") issues.push("/reason must be a string");
-    for (const key of Object.keys(v)) if (key !== "matches" && key !== "reason") issues.push(`/${key} is not allowed`);
+    if (typeof candidate.matches !== "boolean") issues.push("/matches must be a boolean");
+    if (typeof candidate.reason !== "string") issues.push("/reason must be a string");
+    for (const key of Object.keys(candidate)) if (key !== "matches" && key !== "reason") issues.push(`/${key} is not allowed`);
     if (issues.length > 0) return { ok: false, issues };
-    return { ok: true, value: { matches: v.matches as boolean, reason: (v.reason as string).slice(0, MAX_REASON_CHARS) } };
+    return { ok: true, value: { matches: candidate.matches as boolean, reason: (candidate.reason as string).slice(0, MAX_REASON_CHARS) } };
   },
 };
 

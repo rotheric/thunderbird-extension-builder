@@ -9,7 +9,7 @@ import { type FutureIndexing, type OnboardingStore } from "./onboarding-store";
 import { READ_PERMISSIONS } from "./permission-requests";
 import { TAG_PERMISSIONS } from "./projection-service";
 
-export const PROVIDER_KINDS: readonly ProviderKind[] = ["ollama", "openai-compatible", "openai", "anthropic"];
+const PROVIDER_KINDS: readonly ProviderKind[] = ["ollama", "openai-compatible", "openai", "anthropic"];
 
 /** The providers offered for a role: every provider for the generative model, only those with an embedding API for the embedding model (AC-SET-1). */
 export function providersFor(role: ModelRole, capabilitiesOf: (provider: ProviderKind) => ModelCapabilities): ProviderKind[] {
@@ -17,7 +17,7 @@ export function providersFor(role: ModelRole, capabilitiesOf: (provider: Provide
 }
 
 /** A stored model configuration as the page shows it: the API key is never part of it (only whether one is set). */
-export interface ModelConfigView {
+interface ModelConfigView {
   provider: ProviderKind;
   model: string;
   baseUrl?: string;
@@ -31,7 +31,7 @@ export interface ModelSectionModel {
   config?: ModelConfigView;
   /** The host-permission pattern of the configured endpoint. */
   origin?: string;
-  /** The whole address requests go to, as shown (scheme, host, port, path, and the query with credential-like values redacted): what the permission pattern alone does not say (xvii). */
+  /** The whole address requests go to, as shown (scheme, host, port, path, and the query with credential-like values redacted): what the permission pattern alone does not say. */
   address?: string;
   /** Whether that permission is granted now (`undefined` when nothing is configured). */
   originGranted?: boolean;
@@ -69,7 +69,7 @@ export interface McpServerModel {
   auth: McpAuthConfig;
   /**
    * The revision of the snapshot the tools below were read from (`McpService.snapshot`): a tool selection carries it, and the background refuses one made for another
-   * (xviii). Absent: there is no selection (the controls are disabled).
+   *. Absent: there is no selection (the controls are disabled).
    */
   revision?: string;
   /**
@@ -95,7 +95,7 @@ export interface IndexingSectionModel {
   mailGranted: boolean;
   /** Vectors of a space other than the active one (a model the user left), when the background said; the section offers "Remove old index" for them. */
   otherSpaceVectors?: number;
-  /** From the same answer: the active space they were counted against, which "Remove old index" carries (xxiii). */
+  /** From the same answer: the active space they were counted against, which "Remove old index" carries. */
   oldIndexActive?: string;
 }
 
@@ -147,7 +147,7 @@ export function describeFutureIndexing(future: FutureIndexing, mailGranted: bool
   if (destinationChanged) return "Disabled: new mail is not being indexed: the embedding endpoint or model is not the one you reviewed. Review the setup.";
   if (!mailGranted) return "Disabled: reading mail is not allowed, so new mail is not indexed. Allow reading mail.";
   if (!embeddingConfigured) return "Disabled: no embedding endpoint is configured, so new mail is not indexed.";
-  // (xvii) The destination the opt-in is bound to is part of the label: provider, model, full origin with port, path and the query fingerprint.
+  // The destination the opt-in is bound to is part of the label: provider, model, full origin with port, path and the query fingerprint.
   return `On: new mail in ${future.folders.length} chosen folder(s) is embedded by ${future.destination === undefined ? "the endpoint you reviewed" : summarizeDestination(future.destination)}.`;
 }
 
@@ -173,7 +173,7 @@ export async function loadSettingsModel(deps: SettingsDeps): Promise<SettingsMod
     let server = snap?.config ?? listed;
     let shown = snap === undefined ? undefined : mcpShownState(snap.config, snap.credentials);
     if (snap === undefined && deps.mcp.credentials !== undefined) {
-      // (xxiii) No snapshot: the counter is read FIRST, then the configuration the form shows. A counter raised in between (another tab gave credentials) is newer
+      // No snapshot: the counter is read FIRST, then the configuration the form shows. A counter raised in between (another tab gave credentials) is newer
       // than what is shown here, so a snapshot fetched later differs and Disconnect and Remove stay unbound; the reverse order could vouch for credentials not shown.
       const credentials = await deps.mcp.credentials(listed.id).catch(() => undefined);
       const fresh = credentials === undefined ? undefined : (await deps.mcp.list().catch(() => [])).find((s) => s.id === listed.id);
@@ -215,7 +215,6 @@ export async function loadSettingsModel(deps: SettingsDeps): Promise<SettingsMod
   }
   // Not knowing is not "none": an unanswered count shows nothing rather than a number.
   const stats = deps.link.indexStats ? await deps.link.indexStats().catch(() => undefined) : undefined;
-  const otherSpaceVectors = stats?.otherSpaceVectors;
   const embeddingUsable = embedding.config !== undefined && embedding.originGranted === true;
   const disabled = !mailGranted ? "Disabled: reading mail is not allowed. Allow reading mail to index." : embedding.config === undefined ? "Disabled: no embedding endpoint is configured." : !embeddingUsable ? (embedding.disabled ?? "Disabled: the embedding endpoint is not allowed.") : undefined;
   return {

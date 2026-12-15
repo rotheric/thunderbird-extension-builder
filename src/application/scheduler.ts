@@ -2,7 +2,7 @@ import type { AlarmsPort, Clock, Logger, Scheduler } from "../domain";
 
 export const ALARM_PREFIX = "tbas:schedule:";
 /** Alarms may fire marginally early; a firing within this much of a full period still counts as one. */
-export const EARLY_TOLERANCE_MS = 1_000;
+const EARLY_TOLERANCE_MS = 1_000;
 
 interface Entry {
   fn: () => void | Promise<void>;

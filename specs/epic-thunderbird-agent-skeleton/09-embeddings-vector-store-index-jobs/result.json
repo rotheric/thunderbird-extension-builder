@@ -244,13 +244,18 @@
       "source": "codex S9 r4 P2",
       "file": "src/adapters/thunderbird/mail-actions.ts:88-91",
       "finding": "createFolder cannot use an account root as parent (realFolders excludes roots)",
-      "target_story": "S16"
+      "target_story": "S14",
+      "status": "moved",
+      "reason": "Check account roots as folder parents at the mail action boundary."
     },
     {
       "source": "architect S9",
       "finding": "S10 must start index jobs via IndexingService.start with interactive actions captured at opt-in; surface start outcomes (invalid, not_configured, denied revoked/cleared)",
       "target_story": "S10",
-      "required": true
+      "required": true,
+      "status": "closed",
+      "resolved_in": "S10",
+      "evidence": "tests/application/onboarding-flow.test.ts covers confirmation and refused starts. tests/application/onboarding-transaction.test.ts verifies the confirmed snapshot and rollback."
     }
   ],
   "xpi_sha256": "4cbf005b4f1e446c87486d105eefff63119584eb2c5ffda3d7eaab8a136a9486",

@@ -306,7 +306,7 @@ describe("a missing mail API shows the permission hint, not an empty selection",
 });
 
 describe("AC-TAG-2 and AC-TAG-5 through the view", () => {
-  async function runWithMatches(w: ReturnType<typeof world>, target: Element) {
+  async function runWithMatches(_w: ReturnType<typeof world>, target: Element) {
     setValue(target, "filter-condition", "invoice");
     setValue(target, "filter-scope", "lastDays");
     setValue(target, "filter-days", "30");
@@ -438,7 +438,7 @@ const wrapProjection = (p: ProjectionService, over: Partial<ProjectionService>):
 });
 
 describe("overlapping projections through the view", () => {
-  async function withMatches(w: ReturnType<typeof world>, target: Element) {
+  async function withMatches(_w: ReturnType<typeof world>, target: Element) {
     setValue(target, "filter-condition", "invoice");
     setValue(target, "filter-scope", "lastDays");
     setValue(target, "filter-days", "30");

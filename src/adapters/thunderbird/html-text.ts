@@ -11,7 +11,7 @@
  * cells of a table row are separated (`CELL_SEPARATOR`), so "Name | Value" never runs together as "NameValue".
  *
  * The text is the embedding input of an HTML-only message, so changing this layout changes its content hash: such messages are
- * embedded once more by the next indexing run (the cell separation of S11 round 4 is such a change; accepted, docs/architecture.md S11).
+ * embedded once more by the next indexing run when table cell separators change. See docs/architecture.md#indexing-components.
  */
 
 const ENTITIES: Record<string, string> = {
@@ -53,16 +53,16 @@ class TextBuilder {
   }
   /** A table cell starts: when the line already has visible text, the next visible text is separated from it. */
   cell(): void {
-    if (this.#lines[this.#lines.length - 1]!.some((i) => i.s.trim() !== "")) this.#separate = true;
+    if (this.#lines[this.#lines.length - 1]!.some((part) => part.s.trim() !== "")) this.#separate = true;
   }
   finish(): string {
     const lines = this.#lines.map((items) => {
-      const parts = items.map((i) => ({ ...i }));
+      const parts = items.map((part) => ({ ...part }));
       while (parts.length > 0 && !parts[0]!.pre && /^ *$/.test(parts[0]!.s)) parts.shift();
       while (parts.length > 0 && !parts[parts.length - 1]!.pre && /^ *$/.test(parts[parts.length - 1]!.s)) parts.pop();
       if (parts.length > 0 && !parts[0]!.pre) parts[0]!.s = parts[0]!.s.replace(/^ +/, "");
       if (parts.length > 0 && !parts[parts.length - 1]!.pre) parts[parts.length - 1]!.s = parts[parts.length - 1]!.s.replace(/ +$/, "");
-      return parts.map((i) => i.s).join("");
+      return parts.map((part) => part.s).join("");
     });
     return lines.join("\n").replace(/\n{3,}/g, "\n\n").trim();
   }
@@ -84,7 +84,7 @@ export interface DomNodeLike {
   readonly textContent: string | null;
   readonly childNodes: ArrayLike<DomNodeLike>;
 }
-export interface DomParserLike {
+interface DomParserLike {
   parseFromString(source: string, type: "text/html"): { readonly body: DomNodeLike | null };
 }
 
@@ -118,7 +118,7 @@ const isAlpha = (c: string | undefined): boolean => c !== undefined && /[a-z]/i.
 export function htmlToTextTokenized(html: string): string {
   const out = new TextBuilder();
   const n = html.length;
-  let i = 0;
+  let position = 0;
   let pre = 0;
   let text = "";
   const noCloseFrom = new Map<string, number>(); // tag name -> earliest position from which no close tag exists
@@ -126,27 +126,27 @@ export function htmlToTextTokenized(html: string): string {
     if (text !== "") out.text(decodeEntities(text), pre > 0);
     text = "";
   };
-  while (i < n) {
-    const lt = html.indexOf("<", i);
+  while (position < n) {
+    const lt = html.indexOf("<", position);
     if (lt === -1) {
-      text += html.slice(i);
+      text += html.slice(position);
       break;
     }
-    text += html.slice(i, lt);
+    text += html.slice(position, lt);
     const next = html[lt + 1];
     if (html.startsWith("<!--", lt)) {
       const end = html.indexOf("-->", lt + 4);
-      i = end === -1 ? n : end + 3;
+      position = end === -1 ? n : end + 3;
       continue;
     }
     if (next === "!" || next === "?" || (next === "/" && !isAlpha(html[lt + 2]) && html[lt + 2] !== undefined && html[lt + 2] !== ">")) {
       const end = html.indexOf(">", lt + 2); // doctype, CDATA-ish and other bogus comments end at the first `>`
-      i = end === -1 ? n : end + 1;
+      position = end === -1 ? n : end + 1;
       continue;
     }
     if (!isAlpha(next) && !(next === "/" && isAlpha(html[lt + 2]))) {
       text += "<"; // `2 < 3`: not a tag
-      i = lt + 1;
+      position = lt + 1;
       continue;
     }
     // A tag: read the name, then skip attributes honouring quotes until the closing `>`.
@@ -164,10 +164,10 @@ export function htmlToTextTokenized(html: string): string {
       else if (c === ">") break;
     }
     if (j >= n) {
-      i = n; // EOF inside a tag: the tag is dropped
+      position = n; // EOF inside a tag: the tag is dropped
       break;
     }
-    i = j + 1;
+    position = j + 1;
     flush();
     if (closing) {
       if (name === "pre") pre = Math.max(0, pre - 1);
@@ -183,18 +183,18 @@ export function htmlToTextTokenized(html: string): string {
       // otherwise N unclosed tags would rescan to the end N times.
       const unclosed = noCloseFrom.get(name);
       let end = -1;
-      if (unclosed === undefined || i < unclosed) {
+      if (unclosed === undefined || position < unclosed) {
         const closeTag = new RegExp(`</${name}`, "gi");
-        closeTag.lastIndex = i;
+        closeTag.lastIndex = position;
         end = closeTag.exec(html)?.index ?? -1;
-        if (end === -1) noCloseFrom.set(name, i);
+        if (end === -1) noCloseFrom.set(name, position);
       }
       if (end === -1) {
         if (name === "head" || name === "template" || name === "noscript") continue; // unclosed container: keep reading its siblings
         break; // unclosed script/style/title is raw text to the end of input, as in HTML
       }
       const close = html.indexOf(">", end);
-      i = close === -1 ? n : close + 1;
+      position = close === -1 ? n : close + 1;
       continue;
     }
     if (CELLS.has(name)) out.cell();

@@ -1,7 +1,7 @@
 import type { McpAuthConfig } from "./mcp";
 
 /**
- * Display rule for the address a consent surface shows (invariant (xvii): what is shown is at least what the authorisation binds, and never a credential).
+ * Display rule for the address a consent surface shows (what is shown is at least what the authorisation binds, and never a credential).
  * A query parameter whose NAME contains a credential-like fragment, or whose VALUE looks like an opaque token (20 or more URL-safe characters with no
  * space), is shown as `[redacted]`; so is a PATH SEGMENT that looks like an opaque token or has a known token shape (`bot<token>`, `sk-...`, `xoxb-...`,
  * `ghp_...`, ...): some APIs carry the credential in the path (`/bot123:ABC.../sendMessage`). Every other value is shown; in particular a SHORT value (under 20

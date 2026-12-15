@@ -4,7 +4,7 @@ import type { JobFailure } from "../domain";
 import type { OnboardingStore } from "./onboarding-store";
 import { READ_PERMISSIONS } from "./permission-requests";
 
-export interface PermissionWatchOptions {
+interface PermissionWatchOptions {
   store: OnboardingStore;
   jobs: { failRunning(failure: JobFailure, kind?: string): Promise<number> };
   /** The host-permission pattern of the embedding endpoint now configured (`undefined`: none). Read when a permission is removed. */
@@ -19,7 +19,7 @@ export interface PermissionWatchOptions {
   logger?: Logger;
 }
 
-export interface PermissionWatchOutcome {
+interface PermissionWatchOutcome {
   mailRemoved: boolean;
   embeddingOriginRemoved: boolean;
   /** The generative endpoint's origin was removed: the model and the agent refuse (`permission_denied`) until it is allowed again. */
@@ -33,7 +33,7 @@ export interface PermissionWatchOutcome {
 }
 
 /** Whether a removed pattern covers `pattern`: the same pattern, every site, or every host of the same scheme. */
-export function patternCovers(removed: string, pattern: string): boolean {
+function patternCovers(removed: string, pattern: string): boolean {
   if (removed === pattern || removed === "<all_urls>" || removed === "*://*/*") return true;
   const scheme = /^(https?):\/\/\*\/\*$/.exec(removed)?.[1];
   return scheme !== undefined && pattern.startsWith(`${scheme}://`);

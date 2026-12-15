@@ -214,3 +214,14 @@ describe("ProjectionService busy", () => {
     expect(describeProjectOutcome({ status: "notice_required", message: "read the notice" })).toEqual({ text: "read the notice", kind: "info" });
   });
 });
+
+it.each(["saveMcp", "saveAndTestMcp"] as const)("%s requests the configured origin before storage or transport", async (action) => {
+  const w = world();
+  w.origins.allow = false;
+  const c = w.startPage();
+  const result = c.setup[action]({ id: "srv", name: "S", url: "https://mcp.example.test/mcp", auth: { kind: "none" }, enabledTools: [] });
+  expect(w.origins.requests).toEqual([{ origin: "https://mcp.example.test/*", inGesture: true }]);
+  expect(await result).toMatchObject({ status: "permission_denied" });
+  expect(w.storage.data.size).toBe(0);
+  expect(w.fetchDouble.requests).toHaveLength(0);
+});

@@ -238,7 +238,7 @@ export class IndexingService implements JobHandler {
    * for them. Resolves how many it stopped, `settled` (their runs ended) and `restore`, which gives exactly those records back when the completion's commit fails.
    */
   cancelInitialJobs(except?: string): ReturnType<JobRunner["cancelMatchingUndoable"]> {
-    // `except`: the job the same completion started or kept (an identical scope is that same job: it continues). Every other job of existing mail is superseded (xviii).
+    // `except`: the job the same completion started or kept (an identical scope is that same job: it continues). Every other job of existing mail is superseded.
     return this.#o.jobs.cancelMatchingUndoable((job) => job.kind === INDEX_JOB_KIND && job.id !== except && asParams(job.params).source !== "future");
   }
 

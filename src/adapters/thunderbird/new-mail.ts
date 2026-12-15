@@ -12,7 +12,7 @@ interface NewMailApi {
 
 const MAX_PAGES = 100_000;
 
-export interface NewMailSourceOptions {
+interface NewMailSourceOptions {
   /** Told about a page that could not be read: the refs of the pages before it are still delivered. */
   onError?: (error: unknown) => void;
 }

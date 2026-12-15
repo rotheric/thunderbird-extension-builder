@@ -4,13 +4,10 @@
 import { describe, expect, it } from "vitest";
 import { INDEX_WORKFLOW_ID } from "../../src/application";
 import type { ThunderbirdMailApi } from "../../src/adapters/thunderbird";
-import { fakeVector } from "./index-rig";
 import { EMB_KEY, folder, refsOf, settle, world, type World } from "./onboarding-rig";
 
 const EMB = "https://emb.example.test/*";
 const embedCalls = (w: World): number => w.fetchDouble.requests.filter((r) => new URL(r.url).pathname.endsWith("/embeddings")).length;
-const embedReply = (request: { body: any }) =>
-  new Response(JSON.stringify({ object: "list", data: (request.body.input as string[]).map((t, i) => ({ object: "embedding", index: i, embedding: fakeVector(t) })) }), { status: 200, headers: { "content-type": "application/json" } });
 const hangUntilAborted = (_r: unknown, signal: AbortSignal | undefined) => new Promise<Response>((_, reject) => signal?.addEventListener("abort", () => reject(new DOMException("aborted", "AbortError")), { once: true }));
 const waitFor = async (check: () => boolean | Promise<boolean>): Promise<void> => {
   for (let i = 0; i < 300 && !(await check()); i++) await new Promise((r) => setTimeout(r, 10));

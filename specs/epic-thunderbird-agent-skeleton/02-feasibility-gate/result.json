@@ -259,14 +259,18 @@
       "severity": "P2",
       "file": "scripts/smoke/run-smoke.mjs:204",
       "text": "partitionCspLines treats all post-control CSP violations as intentional; exempt only the control's source/directive",
-      "target_story": "S16"
+      "target_story": "S16",
+      "status": "release",
+      "reason": "Ensure the smoke control cannot hide an unrelated CSP failure."
     },
     {
       "source": "codex",
       "severity": "P3",
       "file": "scripts/smoke/run-smoke.mjs:229",
       "text": "default XPI selection picks first of several; require exactly one or --xpi",
-      "target_story": "S16"
+      "target_story": "S16",
+      "status": "release",
+      "reason": "Remove ambiguity over which release artifact a smoke run tested."
     }
   ],
   "review": {

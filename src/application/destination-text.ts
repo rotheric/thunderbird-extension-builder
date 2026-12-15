@@ -9,7 +9,7 @@ export const PROVIDER_LABELS: Readonly<Record<ProviderKind, string>> = Object.fr
 });
 
 /** What a `consentKey` names, taken from the key alone (it carries no credential: the query is only a digest). `undefined` fields: the key is not of the usual shape. */
-export interface DestinationParts {
+interface DestinationParts {
   provider?: string;
   model: string;
   /** Scheme, host and port. */
@@ -22,7 +22,7 @@ export interface DestinationParts {
 
 const QUERY_MARK = "#query-sha256=";
 
-export function parseDestinationKey(key: string): DestinationParts {
+function parseDestinationKey(key: string): DestinationParts {
   const nul = key.indexOf("\u0000");
   const providerId = nul < 0 ? key : key.slice(0, nul);
   const model = nul < 0 ? "" : key.slice(nul + 1);

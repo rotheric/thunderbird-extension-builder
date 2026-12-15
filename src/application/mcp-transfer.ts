@@ -22,7 +22,7 @@ export interface TransferPolicy {
   maxBytes: number;
 }
 
-export interface TransferRequest {
+interface TransferRequest {
   ref: MailRef;
   partName: string;
   server: string;
@@ -35,9 +35,9 @@ export interface TransferRequest {
   arguments?: Record<string, JsonValue>;
 }
 
-export type TransferRejection = "server_not_allowed" | "message_unresolved" | "attachment_missing" | "mime_not_allowed" | "size_exceeded" | "invalid_request";
+type TransferRejection = "server_not_allowed" | "message_unresolved" | "attachment_missing" | "mime_not_allowed" | "size_exceeded" | "invalid_request";
 
-export type TransferOutcome =
+type TransferOutcome =
   | { status: "sent"; result: McpToolResult }
   /** The key had been used: nothing was called; `prior` is how the earlier call ended. */
   | { status: "duplicate"; prior: McpPriorOutcome }
@@ -48,7 +48,7 @@ export type TransferOutcome =
   /** The call failed; `error.kind` and `error.delivery` say how (an ambiguous failure is recorded and never re-sent). */
   | { status: "failed"; error: McpError };
 
-export interface TransferDeps {
+interface TransferDeps {
   mail: MailAccess;
   resolver: MailIdentityResolver;
   logger?: Logger;
@@ -103,7 +103,7 @@ const defaultExtract = (m: MailMessage): Record<string, JsonValue> => ({ subject
 /**
  * The default key: stable for the same message identity (not its folder), part, server and tool. The identity is the Message-ID (or its absence) AND the
  * fingerprint, both: a message that shares a Message-ID with another but differs in date, sender, subject or size is another message and must not be taken for
- * a transfer that already happened (class xix: no match on partial evidence when stronger evidence on either side disagrees). Copies of one message in
+ * a transfer that already happened (no match on partial evidence when stronger evidence on either side disagrees). Copies of one message in
  * different folders agree on both and share the key.
  */
 export const defaultTransferKey = (ref: MailRef, request: Pick<TransferRequest, "partName" | "server" | "tool">): string =>

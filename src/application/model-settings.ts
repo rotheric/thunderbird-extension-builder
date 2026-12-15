@@ -67,10 +67,10 @@ export class ModelSettingsStore {
       out.apiKey = c.apiKey;
     }
     for (const field of ["maxRetries", "contextBudget", "dimensions"] as const) {
-      const v = c[field];
-      if (v === undefined) continue;
-      if (typeof v !== "number" || !Number.isInteger(v) || v < (field === "maxRetries" ? 0 : 1)) throw new ModelSettingsError(`${field} must be a ${field === "maxRetries" ? "non-negative" : "positive"} integer`);
-      out[field] = v;
+      const value = c[field];
+      if (value === undefined) continue;
+      if (typeof value !== "number" || !Number.isInteger(value) || value < (field === "maxRetries" ? 0 : 1)) throw new ModelSettingsError(`${field} must be a ${field === "maxRetries" ? "non-negative" : "positive"} integer`);
+      out[field] = value;
     }
     if (c.capabilities !== undefined) {
       if (typeof c.capabilities !== "object" || c.capabilities === null || Array.isArray(c.capabilities)) throw new ModelSettingsError("capabilities must be an object");

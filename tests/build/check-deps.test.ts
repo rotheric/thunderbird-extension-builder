@@ -17,6 +17,7 @@ interface Seed {
 }
 const SEEDS = join(REPO, "tests/seeded/deps");
 const seeds = readdirSync(SEEDS).filter((f) => f.endsWith(".json")).map((f) => [f.replace(/\.json$/, ""), JSON.parse(readFileSync(join(SEEDS, f), "utf8")) as Seed] as const);
+seeds.push(["oversize-source", { description: "a source file exceeds the 600-line budget", expect: "SOURCE_SIZE", files: { "src/domain/oversize.ts": "// line\n".repeat(601) } }]);
 
 /** Materializes a seed. A tree without src/composition.ts gets an empty one, unless the seed sets it to null (absent). */
 function materialize(seed: Seed): string {
@@ -184,4 +185,16 @@ describe("exportedValueNames (AC-PROMPT-5 scanner)", () => {
       fc.property(ident, (name) => exportedValueNames(`export type ${name} = string;\nexport interface ${name}2 { a: 1 }\nexport type { ${name}3 } from "./x";\nexport { type ${name}4 };`).length === 0),
     );
   });
+});
+
+it("enforces the 600-line budget outside the composition root", () => {
+  const sized = (lines: number) => "// comment\n".repeat(lines);
+  const root = materialize({ description: "source budget", expect: "SOURCE_SIZE", files: {
+    "src/composition.ts": sized(601),
+    "src/application/boundary.ts": sized(600),
+    "src/domain/oversize.ts": sized(601),
+  } });
+  expect(checkDeps(root).filter((problem) => problem.code === "SOURCE_SIZE")).toEqual([
+    expect.objectContaining({ file: "src/domain/oversize.ts", line: 601 }),
+  ]);
 });

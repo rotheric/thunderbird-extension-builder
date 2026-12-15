@@ -135,7 +135,7 @@ export class IndexSelection {
     const distinct = scope.refs ? [...new Map(summaries.map((s) => [messageKey(s.ref), s])).values()].slice(0, params.limit) : summaries;
     const items = distinct.map((s): PlanItem => ({ key: messageKey(s.ref), date: s.date, ref: s.ref })).sort(order);
     if (limited) {
-      // (xxi) The absence read above and this write are two transactions: the write is a conditional read-modify-write. A selection of this
+      // The absence read above and this write are two transactions: the write is a conditional read-modify-write. A selection of this
       // generation that landed in between is the one (a generation selects ONCE, first writer wins) and is used; one of a NEWER generation is never
       // overwritten, and this run, which belongs to an older one, ends.
       const mine: StoredSelection = { epoch, items: items.map(encodeItem) };

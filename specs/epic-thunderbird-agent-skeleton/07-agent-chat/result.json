@@ -179,21 +179,29 @@
       "source": "codex S7 r3 P2",
       "file": "src/adapters/pi/agent-runtime.ts:173-178",
       "finding": "stopReason \"length\" is treated as a completed run; surface an incomplete answer instead of \"Done\"",
-      "target_story": "S16",
-      "required": true
+      "target_story": "S14",
+      "required": true,
+      "status": "moved",
+      "reason": "Report a length-limited agent answer as incomplete when integrating chat."
     },
     {
       "source": "codex S7 r3 P2 (repeat of S4 r4 deferral)",
       "file": "src/adapters/pi/payload.ts:225-233",
       "finding": "allOf object branches closed independently -> unsatisfiable schema",
-      "target_story": "S16"
+      "target_story": "S12",
+      "status": "moved",
+      "consolidated_into": "S4.2",
+      "reason": "Same work and evidence as S4.2. Exercise structured classification with object allOf branches. Use validated fallback when closing them independently would conflict."
     },
     {
       "source": "codex S6/S7 P1 (repeat)",
       "file": "manifest.json",
       "finding": "optional_host_permissions not declared",
       "target_story": "S10",
-      "required": true
+      "required": true,
+      "status": "closed",
+      "resolved_in": "S10",
+      "evidence": "tests/build/manifest.test.ts verifies the four optional host patterns."
     }
   ],
   "carry_overs_resolved": [
