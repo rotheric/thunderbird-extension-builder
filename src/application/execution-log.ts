@@ -1,3 +1,4 @@
+import type { ClearLatch } from "./clear-latch";
 import { JOB_STATUSES, type Clock, type ExecutionLog, type ExecutionLogEntry, type JobCounts, type JobFailure, type Logger, type RecordStore } from "../domain";
 
 export const EXECUTION_LOG_COLLECTION = "execution-log";
@@ -40,25 +41,34 @@ export function sanitizeEntry(entry: Omit<ExecutionLogEntry, "at">, at: number):
 }
 
 /** The execution log over the `RecordStore` (collection `execution-log`, keyed by time then a sequence, so keys sort in log order). */
-export function createExecutionLog(options: { records: RecordStore; clock: Clock; logger?: Logger; limit?: number }): ExecutionLog {
-  const { records, clock, logger } = options;
+export function createExecutionLog(options: { records: RecordStore; clock: Clock; latch?: ClearLatch; logger?: Logger; limit?: number }): ExecutionLog {
+  const { records, clock, logger, latch } = options;
   const limit = options.limit ?? EXECUTION_LOG_LIMIT;
   let seq = 0;
   let appended = 0;
   const keyOf = (at: number, n: number) => `${String(at).padStart(16, "0")}-${String(n).padStart(8, "0")}`;
 
-  const prune = async (): Promise<void> => {
+  const prune = async (signal?: AbortSignal): Promise<void> => {
     const keys = (await records.list(EXECUTION_LOG_COLLECTION)).map((e) => e.key);
-    for (const key of keys.slice(0, Math.max(0, keys.length - limit))) await records.delete(EXECUTION_LOG_COLLECTION, key);
+    for (const key of keys.slice(0, Math.max(0, keys.length - limit))) {
+      if (signal?.aborted) return;
+      await records.delete(EXECUTION_LOG_COLLECTION, key);
+    }
   };
 
   return {
     async append(entry) {
-      try {
+      const signal = latch?.allSignal();
+      if (signal?.aborted) return;
+      const write = async () => {
         const stored = sanitizeEntry(entry, clock.now());
-        // putIfAbsent: another runner instance over the same store may write in the same millisecond with the same sequence.
-        while (!(await records.putIfAbsent(EXECUTION_LOG_COLLECTION, keyOf(stored.at, seq++), stored as never))) continue;
-        if (appended++ % PRUNE_EVERY === 0) await prune();
+        while (!signal?.aborted) {
+          if (await records.putIfAbsent(EXECUTION_LOG_COLLECTION, keyOf(stored.at, seq++), stored as never)) break;
+        }
+        if (!signal?.aborted && appended++ % PRUNE_EVERY === 0) await prune(signal);
+      };
+      try {
+        await (latch ? latch.write(write) : write());
       } catch (error) {
         // A failing log never fails the work it records.
         logger?.warn("execution log write failed", { error });

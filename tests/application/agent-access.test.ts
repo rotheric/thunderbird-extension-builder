@@ -1,7 +1,7 @@
 // AgentAccess: a module asks for a run and gets the registry's tools under ITS OWN dispatch's actions, never more.
 import { describe, expect, it } from "vitest";
 import { createJsonSchemaValidator } from "../../src/adapters/pi";
-import { AgentAccessImpl, AgentRefusedError, DefaultExecutionPolicy, PROVIDER_WIRE_CONSTRAINTS, ToolRegistryImpl, createGuardedActions } from "../../src/application";
+import { AgentAccessImpl, AgentRefusedError, ClearLatch, DefaultExecutionPolicy, PROVIDER_WIRE_CONSTRAINTS, ToolRegistryImpl, createGuardedActions } from "../../src/application";
 import { ModelNotConfiguredError, type AgentRun, type AgentRunRequest, type AgentRuntime, type Logger } from "../../src/domain";
 import { RecordingMailActions, RecordingMcpClient, ScriptedConfirmation, rawExtras } from "../doubles/ports";
 
@@ -190,5 +190,52 @@ describe("AgentAccessImpl", () => {
       const scope = w.guarded.interactiveScope();
       expect(await w.access.start({ prompt: "p", actions: scope.actions })).toBe(w.run);
     });
+  });
+});
+
+describe("agent access during clear", () => {
+  it("blocks during a global clear and after one during binding, but permits an index clear", async () => {
+    const w = setup();
+    const latch = new ClearLatch();
+    let release!: () => void;
+    const wait = new Promise<void>((resolve) => { release = resolve; });
+    let bound = 0;
+    const access = new AgentAccessImpl({ registry: w.registry, latch, bind: async () => { bound++; await wait; return { runtime: { run: () => w.run }, provider: "ollama" }; } });
+    const index = latch.hold("index");
+    const pending = access.start({ prompt: "p", actions: w.guarded.interactive() });
+    index();
+    const clear = latch.hold("all");
+    await expect(access.start({ prompt: "p", actions: w.guarded.interactive() })).rejects.toMatchObject({ name: "ClearInProgressError" });
+    await expect(pending).rejects.toMatchObject({ name: "ClearInProgressError" });
+    clear(); release();
+    expect(bound).toBe(1);
+  });
+
+  it("cancels a live run on global clear and removes the listener after settlement", async () => {
+    const w = setup();
+    const latch = new ClearLatch();
+    let cancels = 0;
+    let finish!: (value: { status: "completed"; text: string }) => void;
+    const result = new Promise<{ status: "completed"; text: string }>((resolve) => { finish = resolve; });
+    const run = { events: (async function* () {})(), cancel: () => { cancels++; }, result } as AgentRun;
+    const access = new AgentAccessImpl({ registry: w.registry, latch, bind: async () => ({ runtime: { run: () => run }, provider: "ollama" }) });
+    await access.start({ prompt: "p", actions: w.guarded.interactive() });
+    const index = latch.hold("index"); index();
+    expect(cancels).toBe(0);
+    const clear = latch.hold("all"); clear();
+    expect(cancels).toBe(1);
+    finish({ status: "completed", text: "" }); await result;
+    const other = latch.hold("all"); other();
+    expect(cancels).toBe(1);
+
+    let lateCancels = 0;
+    const completed = { events: (async function* () {})(), cancel: () => { lateCancels++; }, result: Promise.resolve({ status: "completed", text: "" }) } as AgentRun;
+    const finished = new AgentAccessImpl({ registry: w.registry, latch, bind: async () => ({ runtime: { run: () => completed }, provider: "ollama" }) });
+    const controller = new AbortController();
+    await finished.start({ prompt: "p", actions: w.guarded.interactive(), signal: controller.signal });
+    controller.abort();
+    await completed.result;
+    const after = latch.hold("all"); after();
+    expect(lateCancels).toBe(0);
   });
 });

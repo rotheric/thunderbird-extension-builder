@@ -522,14 +522,18 @@
       "file": "src/application/prompt-executor.ts:319; src/application/agent-access.ts:98; src/application/guarded-actions.ts:380,446",
       "finding": "Chat/agent runs and MCP tool calls are not stopped by a clear. No background caller exists today; cover them with the S18 lifecycle scope (AC-CONS-1).",
       "target_story": "S20",
-      "required": true
+      "required": true,
+      "resolved_in": "S20",
+      "evidence": "Typecheck and 459 tests in 34 suites passed. operation-lifecycle.test.ts, agent-access, mcp-dedup-stop, prompt-executor, projection-service and search-clear-egress. Removing the workflow completion guard failed both late-log tests."
     },
     {
       "source": "opus S11 r7 note",
       "file": "src/application/execution-log.ts",
       "finding": "ExecutionLog.append does not check the clear latch; once background workflows exist their entries could appear right after a clear. Cover with the S18 lifecycle scope.",
       "target_story": "S20",
-      "required": false
+      "required": false,
+      "resolved_in": "S20",
+      "evidence": "Typecheck and 459 tests in 34 suites passed. operation-lifecycle.test.ts, agent-access, mcp-dedup-stop, prompt-executor, projection-service and search-clear-egress. Removing the workflow completion guard failed both late-log tests."
     }
   ],
   "open_questions": [

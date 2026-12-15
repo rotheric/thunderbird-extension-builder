@@ -837,7 +837,7 @@
       "complexity": "high",
       "mock_dependencies": [],
       "introduces_mocks": [],
-      "status": "pending",
+      "status": "done",
       "owning_module": "application",
       "creates_seam": true,
       "lighter_path": false,
@@ -1478,5 +1478,5 @@
       ]
     }
   ],
-  "updated_at": "2026-12-15T19:20:36Z"
+  "updated_at": "2026-12-15T19:27:42Z"
 }

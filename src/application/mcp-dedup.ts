@@ -49,8 +49,8 @@ export type McpDedupClaim = { claimed: true; attempt: string } | { claimed: fals
 export interface McpDedup {
   /** The prior outcome when `key` blocks a call; undefined when it is free. Reads only. */
   peek(key: string): Promise<McpPriorOutcome | undefined>;
-  begin(key: string, call: { server: string; tool: string }): Promise<McpDedupClaim>;
-  finish(key: string, attempt: string, outcome: McpOutcome, errorKind?: string): Promise<void>;
+  begin(key: string, call: { server: string; tool: string }, signal?: AbortSignal): Promise<McpDedupClaim>;
+  finish(key: string, attempt: string, outcome: McpOutcome, errorKind?: string, signal?: AbortSignal): Promise<void>;
 }
 
 const prior = (r: McpDedupRecord): McpPriorOutcome => ({
@@ -84,19 +84,31 @@ export class McpDedupStore implements McpDedup {
     return current === undefined || isFree(current) ? undefined : prior(current);
   }
 
-  async begin(key: string, call: { server: string; tool: string }): Promise<McpDedupClaim> {
+  async begin(key: string, call: { server: string; tool: string }, signal?: AbortSignal): Promise<McpDedupClaim> {
     assertKey(key);
     const attempt = this.#newId();
     const fresh: McpDedupRecord = { server: call.server, tool: call.tool, state: "pending", attempt, startedAt: this.#clock.now() };
     // One atomic read-modify-write: of concurrent runs exactly one writes `fresh`, the rest read the winner's record.
-    const stored = asRecord(await this.#records.update(MCP_DEDUP_COLLECTION, key, (cur) => (isFree(asRecord(cur)) ? asJson(fresh) : cur!)))!;
+    signal?.throwIfAborted();
+    const stored = asRecord(await this.#records.update(MCP_DEDUP_COLLECTION, key, (cur) => {
+      signal?.throwIfAborted();
+      return isFree(asRecord(cur)) ? asJson(fresh) : cur!;
+    }))!;
     return stored.attempt === attempt ? { claimed: true, attempt } : { claimed: false, prior: prior(stored) };
   }
 
-  async finish(key: string, attempt: string, outcome: McpOutcome, errorKind?: string): Promise<void> {
+  async finish(key: string, attempt: string, outcome: McpOutcome, errorKind?: string, signal?: AbortSignal): Promise<void> {
     assertKey(key);
+    if (outcome === "not_sent" && signal?.aborted) {
+      // Conditional deletion can neither recreate a cleared record nor remove a later attempt.
+      await this.#records.deleteIf(MCP_DEDUP_COLLECTION, key, (cur) => asRecord(cur)?.attempt !== attempt);
+      return;
+    }
+    signal?.throwIfAborted();
     if ((await this.#records.get(MCP_DEDUP_COLLECTION, key)) === undefined) return; // cleared meanwhile: nothing to complete
+    if (outcome !== "not_sent") signal?.throwIfAborted();
     await this.#records.update(MCP_DEDUP_COLLECTION, key, (cur) => {
+      if (outcome !== "not_sent") signal?.throwIfAborted();
       const record = asRecord(cur);
       if (record === undefined || record.attempt !== attempt) return cur as JsonValue;
       const done: McpDedupRecord = { ...record, state: "done", outcome, finishedAt: this.#clock.now() };

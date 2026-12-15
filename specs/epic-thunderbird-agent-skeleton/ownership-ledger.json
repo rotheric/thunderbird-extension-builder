@@ -982,6 +982,13 @@
       "owning_module": "application",
       "type": "public_contract",
       "added_by_story": "S18"
+    },
+    {
+      "id": "operation-lifecycle",
+      "name": "Operation lifecycle",
+      "owning_module": "application",
+      "type": "public_contract",
+      "added_by_story": "S20"
     }
   ],
   "stories": [
@@ -1135,10 +1142,33 @@
         "tests/application/job-runner-start-gate.test.ts",
         "tests/application/job-runner.test.ts"
       ]
+    },
+    {
+      "story_id": "S20",
+      "surfaces_touched": [
+        "src/application/operation-scope.ts",
+        "tests/application/operation-lifecycle.test.ts",
+        "docs/architecture.md",
+        "src/application/agent-access.ts",
+        "src/application/clear-latch.ts",
+        "src/application/clear-local-data.ts",
+        "src/application/execution-log.ts",
+        "src/application/guarded-actions.ts",
+        "src/application/mcp-dedup.ts",
+        "src/application/module-registration.ts",
+        "src/application/projection-service.ts",
+        "src/application/prompt-executor.ts",
+        "src/application/search-access.ts",
+        "src/composition.ts",
+        "tests/application/agent-access.test.ts",
+        "tests/application/mcp-dedup-stop.test.ts",
+        "tests/application/projection-service.test.ts",
+        "tests/application/prompt-executor.test.ts"
+      ]
     }
   ],
   "reviewer_state": {
-    "last_story_reviewed": "S18",
-    "round": 3
+    "last_story_reviewed": "S20",
+    "round": 1
   }
 }

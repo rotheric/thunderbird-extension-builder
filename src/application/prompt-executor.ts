@@ -19,6 +19,7 @@ import {
   type PromptRunRequest,
   type StructuredMode,
 } from "../domain";
+import type { ClearLatch } from "./clear-latch";
 
 export const DEFAULT_CONCURRENCY = 3;
 export const DEFAULT_ITEM_TIMEOUT_MS = 60_000;
@@ -66,14 +67,16 @@ export function outputSchemaFromJson<T = unknown>(jsonSchema: JsonSchema, valida
 export class PromptExecutorImpl implements PromptExecutor {
   readonly #models: ModelResolver;
   readonly #logger: Logger | undefined;
+  readonly #latch: ClearLatch | undefined;
 
-  constructor(options: { models: ModelResolver; logger?: Logger }) {
+  constructor(options: { models: ModelResolver; logger?: Logger; latch?: ClearLatch }) {
     this.#models = options.models;
     this.#logger = options.logger;
+    this.#latch = options.latch;
   }
 
   run<TItem, TOut>(request: PromptRunRequest<TItem, TOut>): BatchRun<TOut> {
-    return new Batch<TItem, TOut>(request, this.#models, this.#logger).start();
+    return new Batch<TItem, TOut>(request, this.#models, this.#logger, this.#latch?.allSignal()).start();
   }
 
   async runOne<TOut>(request: Omit<PromptRunRequest<string, TOut>, "items" | "render"> & { input: string }): Promise<ItemResult<TOut>> {
@@ -119,15 +122,19 @@ class Batch<TItem, TOut> {
   #inFlight = 0;
   #cancelled = false;
   #finished = false;
-  #externalSignal: AbortSignal | undefined;
-  #onExternalAbort: (() => void) | undefined;
+  #signals: AbortSignal[] = [];
+  readonly #onExternalAbort = () => this.#cancel();
+  readonly #allDispatched: Promise<void>;
+  #resolveAllDispatched!: () => void;
   #cancelSignalled!: Promise<"cancelled">;
   #resolveCancel!: () => void;
   #resolveResult!: (result: BatchResult<TOut>) => void;
   #result: Promise<BatchResult<TOut>>;
 
-  constructor(request: PromptRunRequest<TItem, TOut>, models: ModelResolver, logger: Logger | undefined) {
+  constructor(request: PromptRunRequest<TItem, TOut>, models: ModelResolver, logger: Logger | undefined, clearSignal: AbortSignal | undefined) {
     this.#request = request;
+    this.#signals = [...new Set([request.options?.signal, clearSignal].filter((signal): signal is AbortSignal => signal !== undefined))];
+    this.#allDispatched = new Promise((resolve) => (this.#resolveAllDispatched = resolve));
     this.#models = models;
     this.#logger = logger;
     this.#total = request.items.length;
@@ -143,14 +150,9 @@ class Batch<TItem, TOut> {
   }
 
   start(): BatchRun<TOut> {
-    const external = this.#request.options?.signal;
-    if (external) {
-      if (external.aborted) this.#cancel();
-      else {
-        this.#externalSignal = external;
-        this.#onExternalAbort = () => this.#cancel();
-        external.addEventListener("abort", this.#onExternalAbort, { once: true });
-      }
+    for (const signal of this.#signals) {
+      if (signal.aborted) { this.#cancel(); break; }
+      signal.addEventListener("abort", this.#onExternalAbort, { once: true });
     }
     void this.#execute();
     return {
@@ -185,8 +187,8 @@ class Batch<TItem, TOut> {
   #finish(): void {
     if (this.#finished) return;
     this.#finished = true;
-    if (this.#externalSignal && this.#onExternalAbort) this.#externalSignal.removeEventListener("abort", this.#onExternalAbort);
-    this.#externalSignal = this.#onExternalAbort = undefined;
+    for (const signal of this.#signals) signal.removeEventListener("abort", this.#onExternalAbort);
+    this.#signals = [];
     for (const timer of this.#timers) clearTimeout(timer);
     this.#timers.clear();
     // Items without a result were in flight or never dispatched: cancelled. (Without a cancel there are none.)
@@ -198,11 +200,13 @@ class Batch<TItem, TOut> {
   }
 
   async #execute(): Promise<void> {
+    if (this.#finished) return;
     if (this.#total === 0) return this.#finish();
     let client: ModelClient;
     try {
       client = await this.#models(this.#request.role ?? "generative", this.#request.model === undefined ? undefined : { model: this.#request.model });
     } catch (error) {
+      if (this.#finished) return;
       // Nothing can run: every item fails with the same reason (done + failed = total still holds).
       const failure: ItemFailure = error instanceof ModelNotConfiguredError ? { kind: "not_configured", message: error.message } : describe(error);
       for (let i = 0; i < this.#total; i++) this.#results[i] ??= { status: "error", index: i, mode: this.#mode, error: failure, attempts: 0 };
@@ -220,6 +224,7 @@ class Batch<TItem, TOut> {
     for (;;) {
       if (this.#cancelled || this.#finished || this.#cursor >= this.#total) return;
       const index = this.#cursor++;
+      if (this.#cursor >= this.#total) this.#resolveAllDispatched();
       this.#inFlight++;
       let outcome: ItemResult<TOut>;
       let abandoned: Promise<void> | undefined;
@@ -258,7 +263,7 @@ class Batch<TItem, TOut> {
       timer = setTimeout(() => resolve("leaked"), this.#abandonGraceMs);
       this.#timers.add(timer);
     });
-    const outcome = await Promise.race([abandoned.then(() => "settled" as const), this.#cancelSignalled, grace]);
+    const outcome = await Promise.race([abandoned.then(() => "settled" as const), this.#cancelSignalled, this.#allDispatched, grace]);
     if (timer !== undefined) {
       clearTimeout(timer);
       this.#timers.delete(timer);
@@ -318,6 +323,7 @@ class Batch<TItem, TOut> {
       try {
         reply = await client.complete({ systemPrompt: system, messages: [...messages], signal, ...(mode === "native" ? { responseSchema: { name: "result", schema: schema.jsonSchema } } : {}) });
       } catch (error) {
+        if (signal.aborted) return { status: "cancelled", index, mode, attempts: state.attempts };
         if (mode === "native" && error instanceof ModelError && error.kind === "unsupported_capability") {
           // Nothing was sent: the model has no native form for this request (e.g. a non-object schema). Redo it as prompt+validate.
           this.#mode = "prompt+validate";
@@ -341,6 +347,7 @@ class Batch<TItem, TOut> {
         }
         return { status: "error", index, mode, error: describe(error), attempts: state.attempts };
       }
+      if (signal.aborted) return { status: "cancelled", index, mode, attempts: state.attempts };
       truncated ||= reply.truncated;
       raw = reply.text;
       const parsed = parseReply(raw, schema);

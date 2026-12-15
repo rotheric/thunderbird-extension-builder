@@ -234,13 +234,17 @@
       "source": "codex r4 P2",
       "file": "src/application/prompt-executor.ts:319-323",
       "finding": "a late failure from an abandoned (timed-out) call can still update the batch-wide fallback state; check signal.aborted before mutating shared state",
-      "target_story": "S16"
+      "target_story": "S20",
+      "resolved_in": "S20",
+      "evidence": "prompt-executor.test.ts late native refusal cannot change batch fallback after timeout"
     },
     {
       "source": "codex r4 P2",
       "file": "src/application/prompt-executor.ts:241-244",
       "finding": "#holdSlot waits for the abandoned call or the 30 s grace period even after every item has finished, delaying batch completion; end slot waits once no further dispatch needs protecting",
-      "target_story": "S16"
+      "target_story": "S20",
+      "resolved_in": "S20",
+      "evidence": "prompt-executor.test.ts releases held worker at last dispatch"
     },
     {
       "source": "codex r4 P2",

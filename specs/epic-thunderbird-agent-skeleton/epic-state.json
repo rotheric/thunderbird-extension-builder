@@ -3,7 +3,7 @@
   "status": "in_progress",
   "phase": "IN_PROGRESS",
   "created_at": "2026-12-14T08:43:56Z",
-  "updated_at": "2026-12-15T19:20:36Z",
+  "updated_at": "2026-12-15T19:27:42Z",
   "pre_existing_dirty_files": [
     ".clauded.yaml",
     "references.md",
@@ -23,7 +23,8 @@
     "S9",
     "S10",
     "S11",
-    "S18"
+    "S18",
+    "S20"
   ],
   "escalated_stories": [],
   "phase_history": [

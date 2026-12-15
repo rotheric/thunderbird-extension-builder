@@ -1,0 +1,40 @@
+{
+  "story_id": "S20",
+  "status": "done",
+  "remediation_rounds": 1,
+  "files_created": [
+    "src/application/operation-scope.ts",
+    "tests/application/operation-lifecycle.test.ts"
+  ],
+  "files_modified": [
+    "docs/architecture.md",
+    "src/application/agent-access.ts",
+    "src/application/clear-latch.ts",
+    "src/application/clear-local-data.ts",
+    "src/application/execution-log.ts",
+    "src/application/guarded-actions.ts",
+    "src/application/mcp-dedup.ts",
+    "src/application/module-registration.ts",
+    "src/application/projection-service.ts",
+    "src/application/prompt-executor.ts",
+    "src/application/search-access.ts",
+    "src/composition.ts",
+    "tests/application/agent-access.test.ts",
+    "tests/application/mcp-dedup-stop.test.ts",
+    "tests/application/projection-service.test.ts",
+    "tests/application/prompt-executor.test.ts"
+  ],
+  "modules_touched": [
+    "application"
+  ],
+  "mocks": [],
+  "retrospective": {
+    "skipped": true,
+    "reason": "routine"
+  },
+  "verification": "Typecheck and 459 tests in 34 suites passed. operation-lifecycle.test.ts, agent-access, mcp-dedup-stop, prompt-executor, projection-service and search-clear-egress. Removing the workflow completion guard failed both late-log tests.",
+  "deferred_review_findings": [],
+  "completed_at": "2026-12-15T19:27:42Z",
+  "final_outcome": "accepted",
+  "review": "terra prompt and MCP changes, sol then astra checks. Interrupted clears release unsent claims by attempt. Cancelled preflight, projection and outcome waits discard late results. Retained callback admission belongs to S21."
+}

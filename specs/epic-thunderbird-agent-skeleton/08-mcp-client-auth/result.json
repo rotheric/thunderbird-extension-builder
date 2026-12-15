@@ -224,8 +224,10 @@
       "source": "codex S8 r3 P2",
       "file": "src/application/projection-service.ts:305-310",
       "finding": "reconcile ignores cancellation between refs and does not pass the signal to resolver.resolve; an empty-after-cancel run returns projected instead of cancelled",
-      "target_story": "S16",
-      "required": true
+      "target_story": "S20",
+      "required": true,
+      "resolved_in": "S20",
+      "evidence": "projection-service.test.ts stops reconciliation at caller cancellation and passes the signal to the resolver"
     },
     {
       "source": "codex S8 r3 P2 (repeat)",

@@ -1,4 +1,6 @@
+import { untilAborted } from "../domain";
 import type { AgentHistoryMessage, AgentRun, AgentRuntime, Logger, ToolRegistry } from "../domain";
+import type { ClearLatch } from "./clear-latch";
 import { toolGate, type GuardedActions } from "./guarded-actions";
 
 /**
@@ -74,15 +76,18 @@ export class AgentAccessImpl implements AgentAccess {
   readonly #bind: () => Promise<AgentBinding>;
   readonly #registry: ToolRegistry;
   readonly #logger: Logger | undefined;
+  readonly #latch: ClearLatch | undefined;
 
-  constructor(options: { bind: () => Promise<AgentBinding>; registry: ToolRegistry; logger?: Logger }) {
+  constructor(options: { bind: () => Promise<AgentBinding>; registry: ToolRegistry; logger?: Logger; latch?: ClearLatch }) {
     this.#bind = options.bind;
     this.#registry = options.registry;
     this.#logger = options.logger;
+    this.#latch = options.latch;
   }
 
   async start(request: AgentStart): Promise<AgentRun> {
     const { actions } = request;
+    const clearSignal = this.#latch?.allSignal();
     // Checked before the model binding is read: a refused call touches nothing. Counts only in the log.
     if (actions.context.kind !== "interactive") {
       this.#logger?.warn("agent run refused", { context: actions.context.kind });
@@ -91,17 +96,20 @@ export class AgentAccessImpl implements AgentAccess {
     // The dispatch may already be over (a reference kept past it): no authority, so no model fetch, not even a binding.
     this.#requireLive(actions);
     request.signal?.throwIfAborted();
-    const { runtime, provider } = await this.#bind();
+    clearSignal?.throwIfAborted();
+    const { runtime, provider } = await untilAborted(this.#bind(), clearSignal);
     // Binding is asynchronous (settings, model resolution): the authority may have been revoked, or the caller may have
     // stopped, while it ran. Either way the model is never asked.
     this.#requireLive(actions);
     request.signal?.throwIfAborted();
+    clearSignal?.throwIfAborted();
     const registry = this.#registry;
     const tools = registry.toAgentTools(provider, actions).filter((tool) => {
       const name = registry.resolveWireName(tool.name, provider);
       const spec = name === undefined ? undefined : registry.get(name);
       return spec !== undefined && actions.decide(spec.policyAction ?? spec.name) !== "deny";
     });
+    clearSignal?.throwIfAborted();
     // Counts only: the prompt, the history and the answer are mail-derived text and never reach the log.
     this.#logger?.info("agent run started", { provider, tools: tools.length, historyMessages: request.history?.length ?? 0 });
     const run = runtime.run({
@@ -117,7 +125,14 @@ export class AgentAccessImpl implements AgentAccess {
       this.#logger?.info("agent run cancelled: authority revoked", {});
       run.cancel();
     });
-    run.result.then(withdraw, withdraw);
+    const cancelOnClear = () => run.cancel();
+    if (clearSignal?.aborted) cancelOnClear();
+    else clearSignal?.addEventListener("abort", cancelOnClear, { once: true });
+    const cleanup = () => {
+      withdraw();
+      clearSignal?.removeEventListener("abort", cancelOnClear);
+    };
+    run.result.then(cleanup, cleanup);
     return run;
   }
 

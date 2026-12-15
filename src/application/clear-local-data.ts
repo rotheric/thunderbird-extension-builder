@@ -161,6 +161,7 @@ export class LocalDataCleaner {
     const orphans = await (this.#d.origins?.grantedOrigins ? withTimeout(() => this.#d.origins!.grantedOrigins!()).then((o) => [...o], () => [] as string[]) : Promise.resolve([] as string[]));
     try {
       await this.#d.indexing.deleteStores();
+      await this.#d.latch.drainWrites();
       await this.#d.records.clear();
       await this.#d.mcp.clearAll();
       steps.push("delete_stores");

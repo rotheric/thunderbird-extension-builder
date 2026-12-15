@@ -401,11 +401,10 @@ Three invariants. `src/application/search-access.ts` and `src/application/index-
   - **connection test, model discovery, MCP sign-in** (`EndpointOps.#bounded`, S10): prevented for "Clear all local data": `abortAll()` runs
     synchronously right after its hold, and the permitted transport's signal check stops a request in its permission read. "Clear index" deletes
     nothing these use and does not stop them (by design).
-  - **chat and agent runs** (`PromptExecutorImpl` `src/application/prompt-executor.ts:319`, `AgentAccessImpl.start` `src/application/agent-access.ts:98`):
-    NOT stopped by a clear. No surface runs them today (page modules get the refused paths, E3'; no background host mounts the chat). Left to
-    S12 (background model egress) and S16, which must register these runs with the clear lifecycle (`ClearGate.onHold`) as search does.
-  - **MCP tool calls** (`GuardedMcp.callTool` / `callToolOnce`, `src/application/guarded-actions.ts:380` and `:446`): NOT stopped by a clear.
-    Left to S12 / S16 with the same rule; MCP `restore` / `sync` already refuse while the latch is held (E4).
+  - **Prompts, agents and MCP tools** capture the global clear signal at entry. Clearing all data aborts this
+    signal synchronously. An index-only clear leaves it live. A completed clear issues a fresh signal for new work.
+    Workflows revoke their actions on abort and suppress late completion logs. The cleaner drains pending log and
+    deduplication writes before clearing records. Search uses an OperationScope with index cancellation enabled.
   - **classification and briefing**: not present yet (S12).
 
 ## Egress and consent invariants

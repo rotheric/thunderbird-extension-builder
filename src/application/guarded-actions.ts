@@ -16,8 +16,9 @@ import type {
   ToolResult,
   UserConfirmation,
 } from "../domain";
-import { McpError as McpErrorClass, deepFreeze, isExtensionTagKey, mcpAction } from "../domain";
+import { McpError as McpErrorClass, deepFreeze, isExtensionTagKey, mcpAction, untilAborted } from "../domain";
 import type { McpDedup, McpOutcome, McpPriorOutcome } from "./mcp-dedup";
+import type { ClearLatch } from "./clear-latch";
 import { MAIL_OPEN, MAIL_SHOW_TAG_FOLDER, MAIL_TAG, MAIL_UNTAG } from "./policy";
 
 /** Policy action names of the guarded mail mutations. Move and folder creation are adapter-only (Decision 13): the default policy has no entry, so they are denied. */
@@ -160,6 +161,7 @@ export interface GuardedActionsDeps {
   resolver: MailIdentityResolver;
   /** Where `callToolOnce` persists its keys (AC-MCP-8). Without it a background workflow cannot call MCP at all. */
   dedup?: McpDedup;
+  latch?: ClearLatch;
   logger?: Logger;
 }
 
@@ -212,10 +214,15 @@ export function createGuardedActions(deps: GuardedActionsDeps): GuardedActionsHo
      * Reconciles `refs` with the resolver. Every ref must resolve; the first that does not decides the reason. A resolver
      * failure propagates (the call rejects, no raw port is touched).
      */
-    const reconcile = async (refs: MailRef[]): Promise<Prepared<MailRef[]>> => {
+    const reconcile = async (refs: MailRef[], signal?: AbortSignal): Promise<Prepared<MailRef[]>> => {
       const resolved: MailRef[] = [];
       for (const r of refs) {
-        const outcome = await deps.resolver.resolve(structuredClone(r));
+        if (signal?.aborted) break;
+        const outcome = await untilAborted(deps.resolver.resolve(structuredClone(r), signal ? { signal } : undefined), signal).catch((error: unknown) => {
+          if (!signal?.aborted) throw error;
+          return undefined;
+        });
+        if (!outcome) break;
         if (outcome.status !== "resolved") return { ok: false, reason: outcome.status };
         resolved.push(structuredClone(outcome.ref));
       }
@@ -249,16 +256,17 @@ export function createGuardedActions(deps: GuardedActionsDeps): GuardedActionsHo
       };
       const none = { ok: true, value: undefined as P } as const;
       let prepared = prepare ? await prepare() : none;
-      if (!prepared.ok) return unresolved(prepared.reason, "pre_confirm");
       if (signal?.aborted) return cancelled();
+      if (!prepared.ok) return unresolved(prepared.reason, "pre_confirm");
       if (isRevoked()) return revokedDenial(action);
       if (decision === "confirm") {
         let approved = false;
         try {
-          approved = (await confirmation.confirm(structuredClone(ask(prepared.value)), signal ? { signal } : undefined)) === true;
+          approved = (await untilAborted(confirmation.confirm(structuredClone(ask(prepared.value)), signal ? { signal } : undefined), signal)) === true;
         } catch (error) {
           logger?.warn("confirmation failed; treated as declined", { action, error });
         }
+        if (signal?.aborted) return cancelled();
         if (!approved) return { status: "denied", reason: "declined", action };
       }
       if (signal?.aborted) return cancelled();
@@ -267,8 +275,8 @@ export function createGuardedActions(deps: GuardedActionsDeps): GuardedActionsHo
       // The mailbox may have changed while the user decided: reconcile once more, right before the effect.
       if (prepare && decision === "confirm") {
         prepared = await prepare();
-        if (!prepared.ok) return unresolved(prepared.reason, "post_confirm");
         if (signal?.aborted) return cancelled();
+        if (!prepared.ok) return unresolved(prepared.reason, "post_confirm");
         if (isRevoked()) return revokedDenial(action);
       }
       return { status: "ok", value: await effect(prepared.value) };
@@ -280,12 +288,13 @@ export function createGuardedActions(deps: GuardedActionsDeps): GuardedActionsHo
      * unchanged, so an approval is never applied to an edited server, or to one removed and created again under the same id.
      * The captured binding goes to the connector too, which checks it again when it picks the connection.
      */
-    const mcpBinding = (server: string) => {
+    const mcpBinding = (server: string, signal?: AbortSignal) => {
       let first: McpServerBinding | null | undefined;
       const now = async (): Promise<McpServerBinding | null> => {
         try {
-          return await deps.mcp.bind(server);
+          return await untilAborted(deps.mcp.bind(server), signal);
         } catch (error) {
+          if (signal?.aborted) return null;
           if (error instanceof McpErrorClass) return null; // unknown or unusable: the call itself reports it
           throw error;
         }
@@ -332,7 +341,7 @@ export function createGuardedActions(deps: GuardedActionsDeps): GuardedActionsHo
           if (isRevoked()) return revokedDenial(MAIL_TAG);
           if (context.kind === "background" && !isExtensionTagKey(key)) return denyByPolicy(MAIL_TAG);
           if (r.length === 0) return { status: "ok", value: undefined };
-          return guard(MAIL_TAG, () => tagRequest("add", key, r), (ok) => deps.mail.addTag(ok, key), options?.signal, () => reconcile(r));
+          return guard(MAIL_TAG, () => tagRequest("add", key, r), (ok) => deps.mail.addTag(ok, key), options?.signal, () => reconcile(r, options?.signal));
         },
         removeTag: async (refs, tagKey, options) => {
           const r = snapshot(refs);
@@ -340,12 +349,12 @@ export function createGuardedActions(deps: GuardedActionsDeps): GuardedActionsHo
           if (isRevoked()) return revokedDenial(MAIL_UNTAG);
           if (!isExtensionTagKey(key)) return denyByPolicy(MAIL_UNTAG);
           if (r.length === 0) return { status: "ok", value: undefined };
-          return guard(MAIL_UNTAG, () => tagRequest("remove", key, r), (ok) => deps.mail.removeTag(ok, key), options?.signal, () => reconcile(r));
+          return guard(MAIL_UNTAG, () => tagRequest("remove", key, r), (ok) => deps.mail.removeTag(ok, key), options?.signal, () => reconcile(r, options?.signal));
         },
         move: async (ref, folder, options) => {
           const m = snapshot(ref);
           const f = snapshot(folder);
-          return guard(MAIL_MOVE, () => ({ kind: "move" as const, accountId: f.accountId, folderPath: f.path, messageCount: 1 }), ([ok]) => deps.mail.move(ok!, f), options?.signal, () => reconcile([m]));
+          return guard(MAIL_MOVE, () => ({ kind: "move" as const, accountId: f.accountId, folderPath: f.path, messageCount: 1 }), ([ok]) => deps.mail.move(ok!, f), options?.signal, () => reconcile([m], options?.signal));
         },
         createFolder: async (parent, name, options) => {
           const p = snapshot(parent);
@@ -354,7 +363,7 @@ export function createGuardedActions(deps: GuardedActionsDeps): GuardedActionsHo
         },
         open: async (ref, options) => {
           const m = snapshot(ref);
-          return guard(MAIL_OPEN, () => ({ kind: "open" as const, messageCount: 1 }), ([ok]) => deps.opener.open(ok!), options?.signal, () => reconcile([m]));
+          return guard(MAIL_OPEN, () => ({ kind: "open" as const, messageCount: 1 }), ([ok]) => deps.opener.open(ok!), options?.signal, () => reconcile([m], options?.signal));
         },
         showTagFolder: async (tagKey, options) => {
           const key = String(tagKey);
@@ -367,7 +376,8 @@ export function createGuardedActions(deps: GuardedActionsDeps): GuardedActionsHo
       mcp: {
         callTool: async (server, tool, args, options) => {
           const a = snapshot(args);
-          const signal = options?.signal;
+          const clearSignal = deps.latch?.allSignal();
+          const signal = clearSignal && options?.signal ? AbortSignal.any([clearSignal, options.signal]) : clearSignal ?? options?.signal;
           const action = mcpAction(server, tool);
           // A workflow's MCP call must persist a deduplication key first (AC-MCP-8): the plain call is not available to it.
           if (context.kind === "background" && !isRevoked() && decide(action) !== "deny") return { status: "denied", reason: "dedup_required", action };
@@ -377,8 +387,9 @@ export function createGuardedActions(deps: GuardedActionsDeps): GuardedActionsHo
             (binding) => mcpRequest(server, tool, a, binding),
             async (binding) => {
               try {
-                return await deps.mcp.callTool({ server, tool, args: a, ...(binding ? { expected: binding } : {}), ...(signal ? { signal } : {}) });
+                return await untilAborted(deps.mcp.callTool({ server, tool, args: a, ...(binding ? { expected: binding } : {}), ...(signal ? { signal } : {}) }), clearSignal);
               } catch (error) {
+                if (clearSignal?.aborted) return { text: "" };
                 // The connector refused a configuration other than the approved one: nothing was sent.
                 if (!isServerChanged(error)) throw error;
                 changed = true;
@@ -386,13 +397,15 @@ export function createGuardedActions(deps: GuardedActionsDeps): GuardedActionsHo
               }
             },
             signal,
-            mcpBinding(server),
+            mcpBinding(server, signal),
           );
+          if (clearSignal?.aborted) return { status: "denied", reason: "cancelled", action };
           return guarded.status === "ok" && changed ? serverChanged(action) : guarded;
         },
         callToolOnce: async (server, tool, args, options): Promise<GuardedOnce> => {
           const a = snapshot(args);
-          const signal = options?.signal;
+          const clearSignal = deps.latch?.allSignal();
+          const signal = clearSignal && options?.signal ? AbortSignal.any([clearSignal, options.signal]) : clearSignal ?? options?.signal;
           const key = String(options?.dedupKey ?? "");
           const action = mcpAction(server, tool);
           const dedup = deps.dedup;
@@ -402,8 +415,16 @@ export function createGuardedActions(deps: GuardedActionsDeps): GuardedActionsHo
             return { status: "denied", reason: "dedup_required", action };
           }
           if (decide(action) === "deny") return { status: "denied", reason: "policy", action };
+          if (signal?.aborted) return { status: "denied", reason: "cancelled", action };
           // A key that already blocks answers before anybody is asked: zero calls, the prior outcome.
-          const known = await dedup.peek(key);
+          let known: McpPriorOutcome | undefined;
+          try {
+            known = await untilAborted(dedup.peek(key), signal);
+          } catch (error) {
+            if (signal?.aborted) return { status: "denied", reason: "cancelled", action };
+            throw error;
+          }
+          if (signal?.aborted) return { status: "denied", reason: "cancelled", action };
           if (known !== undefined) {
             logger?.info("mcp call skipped: key already used", { action, outcome: known.outcome, interrupted: known.interrupted });
             return { status: "duplicate", action, prior: known };
@@ -413,19 +434,36 @@ export function createGuardedActions(deps: GuardedActionsDeps): GuardedActionsHo
           // Set when the authority ended or the caller cancelled while `begin` was persisting the key, or the server changed
           // after the approval: nothing was sent.
           const stopped: { reason?: "revoked" | "cancelled" | "server_changed" } = {};
-          const binder = mcpBinding(server);
+          const binder = mcpBinding(server, signal);
           const guarded = await guard(
             action,
             (binding) => mcpRequest(server, tool, a, binding),
             async (binding) => {
               // Persisted BEFORE the call: durable once `begin` resolves.
-              const claim = await dedup.begin(key, { server, tool });
+              let claim: Awaited<ReturnType<McpDedup["begin"]>>;
+              try {
+                const begin = () => dedup.begin(key, { server, tool }, clearSignal);
+                claim = await (deps.latch ? deps.latch.write(begin) : begin());
+              } catch (error) {
+                if (!clearSignal?.aborted) throw error;
+                stopped.reason = "cancelled";
+                return undefined;
+              }
               if (!claim.claimed) {
                 lost.prior = claim.prior;
                 return undefined;
               }
               const attempt = claim.attempt;
-              const settle = (outcome: McpOutcome, errorKind?: string) => dedup.finish(key, attempt, outcome, errorKind).catch((error) => logger?.warn("mcp dedup outcome not recorded", { action, error }));
+              const settle = async (outcome: McpOutcome, errorKind?: string) => {
+                const finish = () => dedup.finish(key, attempt, outcome, errorKind, clearSignal);
+                try {
+                  // Even an interrupted wipe must release a claim known never to have left the device.
+                  if (outcome === "not_sent") await finish();
+                  else if (!clearSignal?.aborted) await (deps.latch ? deps.latch.write(finish) : finish());
+                } catch (error) {
+                  if (!clearSignal?.aborted) logger?.warn("mcp dedup outcome not recorded", { action, error });
+                }
+              };
               // `begin` may have taken a while: the approval is moot once the authority ended or the caller cancelled, and the
               // raw port must not be reached. Nothing left, so the claim is settled `not_sent` and the key is free again.
               // From the call below on this check is over: what happens after dispatch follows the outcome rules alone.
@@ -437,16 +475,29 @@ export function createGuardedActions(deps: GuardedActionsDeps): GuardedActionsHo
               // `begin` took time too: the server may have been edited, removed or replaced meanwhile. Checked against what the
               // user approved, right before the call; the connector checks it once more when it picks the connection.
               const still = await binder();
+              if (isRevoked() || signal?.aborted) {
+                stopped.reason = isRevoked() ? "revoked" : "cancelled";
+                await settle("not_sent");
+                return undefined;
+              }
               if (!still.ok) {
                 stopped.reason = "server_changed";
                 await settle("not_sent");
                 return undefined;
               }
               try {
-                const result = await deps.mcp.callTool({ server, tool, args: a, ...(binding ? { expected: binding } : {}), ...(signal ? { signal } : {}) });
+                const result = await untilAborted(deps.mcp.callTool({ server, tool, args: a, ...(binding ? { expected: binding } : {}), ...(signal ? { signal } : {}) }), clearSignal);
                 await settle("success");
+                if (clearSignal?.aborted) {
+                  stopped.reason = "cancelled";
+                  return undefined;
+                }
                 return result;
               } catch (error) {
+                if (clearSignal?.aborted) {
+                  stopped.reason = "cancelled";
+                  return undefined;
+                }
                 if (isServerChanged(error)) {
                   stopped.reason = "server_changed";
                   await settle("not_sent", error instanceof McpErrorClass ? error.kind : undefined);
@@ -460,7 +511,11 @@ export function createGuardedActions(deps: GuardedActionsDeps): GuardedActionsHo
             },
             signal,
             binder,
-          );
+          ).catch((error: unknown) => {
+            if (clearSignal?.aborted) return { status: "denied", reason: "cancelled", action } as const;
+            throw error;
+          });
+          if (clearSignal?.aborted) return { status: "denied", reason: "cancelled", action };
           if (guarded.status === "ok") {
             if (lost.prior) return { status: "duplicate", action, prior: lost.prior };
             if (stopped.reason === "server_changed") return serverChanged(action);

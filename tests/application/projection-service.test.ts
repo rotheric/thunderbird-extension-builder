@@ -385,6 +385,27 @@ describe("missing and ambiguous counts accumulate over every reconcile pass", ()
 });
 
 describe("cancellation: a cancelled projection makes zero mailbox mutations and keeps the previous ledger", () => {
+  it("stops reconciliation at the first in-flight ref when cancelled", async () => {
+    const { mailbox, uids } = messageBox(3);
+    const h = projectionHarness({ mailbox });
+    const refs = await refsFor(h, uids);
+    const original = h.resolver.resolve.bind(h.resolver);
+    let release!: () => void;
+    let reached!: () => void;
+    const gate = new Promise<void>((resolve) => { release = resolve; });
+    const started = new Promise<void>((resolve) => { reached = resolve; });
+    let calls = 0;
+    const controller = new AbortController();
+    h.resolver.resolve = async (ref, options) => { expect(options?.signal).toBe(controller.signal); calls++; reached(); await gate; return original(ref); };
+    const run = h.projection.project(h.actions, { refs, signal: controller.signal });
+    await started;
+    controller.abort();
+    release();
+    expect(await run).toMatchObject({ status: "denied", reason: "cancelled" });
+    expect(calls).toBe(1);
+    expect(mailbox.effectCount).toBe(0);
+    expect(await h.projection.ledger()).toEqual([]);
+  });
   it("a signal that has fired before project() starts calls neither removeTag nor addTag, and leaves the ledger and the tags as they were", async () => {
     const { mailbox, uids } = messageBox(6);
     const h = projectionHarness({ mailbox });

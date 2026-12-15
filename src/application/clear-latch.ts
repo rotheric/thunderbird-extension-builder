@@ -20,6 +20,29 @@ export class ClearLatch {
   readonly #holds: ClearReason[] = [];
   readonly #listeners = new Set<(reason: ClearReason) => void>();
   #generation = 0;
+  #all = new AbortController();
+  readonly #writes = new Set<Promise<unknown>>();
+
+  /** Capture at dispatch. A completed clear never revives a signal held by an earlier operation. */
+  allSignal(): AbortSignal {
+    return this.#all.signal;
+  }
+
+  /** A write already handed to storage cannot be aborted. Drain it before deleting local records. */
+  async write<T>(commit: () => Promise<T>): Promise<T> {
+    this.#all.signal.throwIfAborted();
+    const pending = commit();
+    this.#writes.add(pending);
+    try {
+      return await pending;
+    } finally {
+      this.#writes.delete(pending);
+    }
+  }
+
+  async drainWrites(): Promise<void> {
+    await Promise.allSettled(this.#writes);
+  }
 
   /**
    * How many clears have started (every `hold` counts, released or not). It only grows, so "a clear started since I looked" is a comparison
@@ -43,6 +66,7 @@ export class ClearLatch {
   hold(reason: ClearReason = "all"): () => void {
     this.#generation++;
     this.#holds.push(reason);
+    if (reason === "all") this.#all.abort(new ClearInProgressError("background work"));
     // Synchronously, before the clear's first await: work registered with `onHold` (an in-flight search) is aborted while the hold is taken, so
     // it cannot send anything once a clear has begun. A listener that throws does not keep the others from running, nor the clear from starting.
     for (const listener of [...this.#listeners]) {
@@ -57,6 +81,7 @@ export class ClearLatch {
       if (released) return;
       released = true;
       this.#holds.splice(this.#holds.indexOf(reason), 1);
+      if (reason === "all" && !this.#holds.includes("all")) this.#all = new AbortController();
     };
   }
 
@@ -69,6 +94,7 @@ export class ClearLatch {
 
 /** What a gate sees of the latch: whether it is set, and (when the gate says) what is being cleared. */
 export interface ClearGate {
+  allSignal?(): AbortSignal;
   held(): boolean;
   reason?(): ClearReason | undefined;
   /** The count of clears started so far (`ClearLatch.generation`); see `observeClear`. */

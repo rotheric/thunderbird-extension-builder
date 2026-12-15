@@ -1,5 +1,6 @@
 import { ModelError, ModelNotConfiguredError, untilAborted, type EmbeddingSpace, type JobRecord, type Logger, type MailAccess, type MailIdentityResolver, type MailRef, type MailUnresolvedReason, type PermissionGate, type VectorStore } from "../domain";
-import { ClearInProgressError, observeClear, refuseIfCleared, type ClearGate } from "./clear-latch";
+import { OperationScope } from "./operation-scope";
+import { observeClear, refuseIfCleared, type ClearGate } from "./clear-latch";
 import { consentKey } from "./consent";
 import { summarizeDestination } from "./destination-text";
 import type { ActionsScope } from "./guarded-actions";
@@ -178,23 +179,13 @@ export class SearchHost implements SearchAccess {
     const cleared = observeClear(this.#d.latch);
     if (cleared()) return { status: "clearing" };
     const scope = this.#d.authority();
-    const controller = new AbortController();
-    // Registered with the clear lifecycle before the first await: a clear (index or all) aborts this request synchronously when it takes the
-    // latch, so the query cannot be sent once a clear has begun (not only its answer dropped).
-    const unregister = this.#d.latch?.onHold?.((reason) => controller.abort(new ClearInProgressError("the search", reason)));
-    const timer = setTimeout(() => controller.abort(Object.assign(new Error("search timed out"), { name: "TimeoutError" })), this.#d.timeoutMs ?? SEARCH_TIMEOUT_MS);
-    const signal = options.signal ? AbortSignal.any([options.signal, controller.signal]) : controller.signal;
+    const operation = new OperationScope({ latch: this.#d.latch, index: true, signal: options.signal, timeoutMs: this.#d.timeoutMs ?? SEARCH_TIMEOUT_MS });
+    const { signal } = operation;
     const ended = (): SearchViewOutcome => (cleared() ? { status: "clearing" } : options.signal?.aborted ? { status: "cancelled" } : { status: "timeout" });
     // The egress check of this request, called by the service immediately before the provider build and before `embed()`.
     const guard = (): void => {
       signal.throwIfAborted();
       refuseIfCleared(cleared, this.#d.latch, "the search");
-    };
-    /** Units this search starts that observe its signal (the service's search with its ranking cursor, the reconcile): settled before the scope goes. */
-    const units: Array<Promise<unknown>> = [];
-    const unit = <T>(work: Promise<T>): Promise<T> => {
-      units.push(work.catch(() => undefined));
-      return work;
     };
     try {
       // (vii, x) authority now, for this request: the policy of a fresh interactive scope, then the mail permission (reconciling reads headers).
@@ -212,7 +203,7 @@ export class SearchHost implements SearchAccess {
       if (searchSpaceKey(planned) !== request.space) return { status: "changed" };
       let found: SearchOutcome;
       try {
-        found = await untilAborted(unit(this.#d.search.search({ query: request.query, limit: request.limit ?? SEARCH_DEFAULT_LIMIT, signal, space: planned, guard })), signal);
+        found = await untilAborted(operation.track(this.#d.search.search({ query: request.query, limit: request.limit ?? SEARCH_DEFAULT_LIMIT, signal, space: planned, guard })), signal);
       } catch (error) {
         if (signal.aborted || cleared()) return ended();
         if (error instanceof ModelError && error.kind === "permission_denied") return { status: "permission_denied", what: "embedding" };
@@ -230,7 +221,7 @@ export class SearchHost implements SearchAccess {
       // The answer is about the space searched: the one the service embedded in (`found.space`), or, with nothing searched, the planned one.
       const searched = found.status === "ok" ? asJobSpace(found.space) : planned;
       // The reconcile is awaited, not raced: it ends with the signal (each of its awaits does) and settles only when every worker has (`mapBounded`).
-      const results = found.status === "ok" ? await unit(mapBounded(found.results, RECONCILE_CONCURRENCY, (hit, stop) => this.#present(hit, stop), signal)) : [];
+      const results = found.status === "ok" ? await operation.track(mapBounded(found.results, RECONCILE_CONCURRENCY, (hit, stop) => this.#present(hit, stop), signal)) : [];
       const coverage = await untilAborted(this.#coverageOf(searched), signal);
       // (vii) the configuration is read once more as the answer is assembled: a save since the planned space makes it `changed`.
       const current = await untilAborted(this.#d.plannedSpace(), signal).catch((error: unknown) => {
@@ -249,11 +240,7 @@ export class SearchHost implements SearchAccess {
       this.#d.logger?.warn("semantic search failed", { errorName: errorName(error) });
       return { status: "failed", message: "The search failed." };
     } finally {
-      // Whatever the answer, the units this search started are stopped and have settled before its scope and timer go (they end with the signal).
-      controller.abort(Object.assign(new Error("the search has ended"), { name: "AbortError" }));
-      await Promise.allSettled(units);
-      unregister?.();
-      clearTimeout(timer);
+      await operation.close();
       scope.revoke();
     }
   }

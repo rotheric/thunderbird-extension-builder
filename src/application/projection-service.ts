@@ -1,5 +1,5 @@
 import type { Clock, JsonValue, Logger, MailIdentityResolver, MailRef, PermissionGate, RecordStore } from "../domain";
-import { DEFAULT_RESULT_TAG_KEY, isExtensionTagKey } from "../domain";
+import { DEFAULT_RESULT_TAG_KEY, isExtensionTagKey, untilAborted } from "../domain";
 import type { ClearGate } from "./clear-latch";
 import type { DeniedReason, GuardedActions } from "./guarded-actions";
 
@@ -183,7 +183,9 @@ export class ProjectionServiceImpl implements ProjectionService {
     if (this.#deps.latch?.held()) return Promise.resolve(CLEARING_OUTCOME);
     if (this.#projecting) return Promise.resolve({ status: "busy", message: "A projection is already running." });
     this.#projecting = true;
-    return this.#serial(() => this.#project(actions, request)).finally(() => {
+    const clear = this.#deps.latch?.allSignal?.();
+    const scoped = clear ? { ...request, signal: request.signal ? AbortSignal.any([request.signal, clear]) : clear } : request;
+    return this.#serial(() => this.#project(actions, scoped)).finally(() => {
       this.#projecting = false;
     });
   }
@@ -329,7 +331,15 @@ export class ProjectionServiceImpl implements ProjectionService {
       const out: MailRef[] = [];
       const seen = new Set<string>();
       for (const ref of refs) {
-        const r = await resolver.resolve(structuredClone(ref));
+        if (request.signal?.aborted) break;
+        let r: Awaited<ReturnType<typeof resolver.resolve>>;
+        try {
+          r = await untilAborted(resolver.resolve(structuredClone(ref), request.signal ? { signal: request.signal } : undefined), request.signal);
+        } catch (error) {
+          if (request.signal?.aborted) break;
+          throw error;
+        }
+        if (request.signal?.aborted) break;
         if (r.status === "missing") missing++;
         else if (r.status === "ambiguous") ambiguous++;
         else if (!seen.has(refKey(r.ref))) {
@@ -341,6 +351,7 @@ export class ProjectionServiceImpl implements ProjectionService {
     };
     const nothing = (): ProjectOutcome => ({ status: "projected", tagKey, tagged: 0, missing, ambiguous, cleanup, shown: false, message: "No message to tag." });
     let targets = await reconcile(request.refs);
+    if (request.signal?.aborted) return cancelledOutcome();
     if (targets.length === 0) return nothing();
 
     // AC-TAG-3: the ledger is durable BEFORE the first tag is applied.
@@ -361,6 +372,10 @@ export class ProjectionServiceImpl implements ProjectionService {
           // second time for one user action (AC-POL-2). It falls through to the report below: nothing is tagged, the user
           // is told a message changed while they decided, and running the filter again gives a fresh set.
           targets = await reconcile(targets);
+          if (request.signal?.aborted) {
+            await this.#settleLedger(left);
+            return cancelledOutcome();
+          }
           if (targets.length === 0) {
             await this.#settleLedger(left);
             return nothing();

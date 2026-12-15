@@ -343,7 +343,7 @@ export function compose(overrides: CompositionOverrides = {}): Composition | Pag
   const records = createIndexedDbRecordStore(idb);
   const vectors = createIndexedDbVectorStore(idb);
   const jobStore = (overrides.wrapJobStore ?? ((store: JobStore) => store))(createIndexedDbJobStore(idb));
-  const executionLog = createExecutionLog({ records, clock, logger });
+  const executionLog = createExecutionLog({ records, clock, logger, latch });
   const registry = new ToolRegistryImpl({ validator: createJsonSchemaValidator(), constraints: PROVIDER_WIRE_CONSTRAINTS });
   const policy = new DefaultExecutionPolicy();
 
@@ -386,7 +386,7 @@ export function compose(overrides: CompositionOverrides = {}): Composition | Pag
   const rawMailActions = createMailActions(mailApi, { logger });
   const rawMailOpener = createMailOpener(mailApi);
   const rawMcpClient: McpClient = { listTools: (server, options) => mcpConnector.listTools(server, options), callTool: (request) => mcpConnector.callTool(request), bind: (server) => mcpConnector.bind(server) };
-  const guarded = createGuardedActions({ policy, confirmation: overrides.confirmation ?? declineAllConfirmation, mail: rawMailActions, opener: rawMailOpener, resolver, mcp: rawMcpClient, dedup: new McpDedupStore({ records, clock }), logger });
+  const guarded = createGuardedActions({ latch, policy, confirmation: overrides.confirmation ?? declineAllConfirmation, mail: rawMailActions, opener: rawMailOpener, resolver, mcp: rawMcpClient, dedup: new McpDedupStore({ records, clock }), logger });
 
   // Registers the single alarm listener now, synchronously, as an event page must. Off by default:
   // nothing is scheduled until a module asks.
@@ -401,7 +401,7 @@ export function compose(overrides: CompositionOverrides = {}): Composition | Pag
   const settings = new ModelSettingsStore({ storage: mcpStorage, capabilitiesOf: resolveCapabilities, logger });
   const createClient = (config: ModelConfig): ModelClient => new PiModelClient(config, clientOptionsFor(config));
   const resolve = createModelResolver({ settings, create: createClient });
-  const promptExecutor = new PromptExecutorImpl({ models: resolve, logger });
+  const promptExecutor = new PromptExecutorImpl({ latch, models: resolve, logger });
   const bindAgent = async () => {
     const config = await settings.get("generative");
     if (!config) throw new ModelNotConfiguredError("generative");
@@ -415,7 +415,7 @@ export function compose(overrides: CompositionOverrides = {}): Composition | Pag
     agentRuntime: async () => (await bindAgent()).runtime,
   };
   // Agent runs for modules: the configured generative model's runtime and the registry's tools, under the caller's actions.
-  const agent = new AgentAccessImpl({ bind: bindAgent, registry, logger });
+  const agent = new AgentAccessImpl({ latch, bind: bindAgent, registry, logger });
 
   // Projection: tags results natively and cleans them up (seam projection-service). Its mail effects take the caller's
   // GuardedActions; it holds no raw port. `selection` is the read-only view of the active mail tab.
@@ -431,7 +431,7 @@ export function compose(overrides: CompositionOverrides = {}): Composition | Pag
   };
   const context: ModuleServices = { mail: createMailAccess(mailApi, { resolver, clock, logger }), resolver, records, clock, logger, promptExecutor, selection: createMailSelection(mailApi), agent, projection, requestReadAccess: () => requestReadAccess(permissions), search: remoteSearch ?? backgroundSearch };
   const mcp = new McpService({ servers: mcpServers, credentials: mcpCredentials, connector: mcpConnector, registry, storage: mcpStorage, logger, latch, clock });
-  const modules = new ModuleHost({ registry, workflows: policy, guarded, scheduler, logger, executionLog });
+  const modules = new ModuleHost({ latch, registry, workflows: policy, guarded, scheduler, logger, executionLog });
 
   // Index jobs (S9): run as the background workflow `index-job`, whose allow-list is the only thing the policy lets a job do
   // (read the scope, read messages, send text to the embedding provider). The embedding provider is the embedding role's own

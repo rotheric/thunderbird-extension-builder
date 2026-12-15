@@ -1,9 +1,9 @@
 // AC-PROMPT-1..4: typed model execution with validation, bounded parallelism, cancellation and per-item timeout,
 // driven through a ModelClient double (the provider wire formats are covered in tests/adapters/models).
 import fc from "fast-check";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { createJsonSchemaValidator } from "../../src/adapters/pi";
-import { PromptExecutorImpl, extractJson, outputSchemaFromJson } from "../../src/application";
+import { ClearLatch, PromptExecutorImpl, extractJson, outputSchemaFromJson } from "../../src/application";
 import { ModelError, type BatchOptions, type BatchProgress, ModelNotConfiguredError, type ModelCapabilities, type ModelClient, type ModelRequest, type ModelResponse } from "../../src/domain";
 
 const verdictSchema = { type: "object", properties: { label: { type: "string", enum: ["spam", "ham"] } }, required: ["label"], additionalProperties: false };
@@ -430,5 +430,59 @@ describe("gate remediation: native fallback, no dispatch after abort, slot accou
     expect(extractJson('see {oops {"a":1}} ok')).toEqual({ value: { a: 1 } });
     expect(extractJson('{ {"a":1}')).toEqual({ value: { a: 1 } });
     expect(extractJson('x ] y {"a":"}"} z')).toEqual({ value: { a: "}" } });
+  });
+});
+
+describe("clear and abandoned work", () => {
+  it("cancels on a global clear, including during binding, and ignores index clears", async () => {
+    const latch = new ClearLatch();
+    const model = modelDouble(ignoresSignal);
+    let release!: () => void;
+    const binding = new Promise<void>((resolve) => { release = resolve; });
+    const exec = new PromptExecutorImpl({ models: async () => { await binding; return model; }, latch });
+    const request = { instructions: "x", schema, items: ["a"], render: (s: string) => s };
+    const pending = exec.run(request);
+    const endIndex = latch.hold("index"); endIndex();
+    expect(pending.progress().cancelled).toBe(0);
+    const end = latch.hold("all"); end();
+    expect((await pending.result).status).toBe("cancelled");
+    release(); await sleep(0);
+    expect(model.requests).toHaveLength(0);
+    const active = exec.run(request);
+    await sleep(0);
+    expect(model.requests).toHaveLength(1);
+    const endAgain = latch.hold("all");
+    expect(model.requests[0]!.signal!.aborted).toBe(true);
+    expect((await active.result).status).toBe("cancelled");
+    const blocked = exec.run(request);
+    expect((await blocked.result).status).toBe("cancelled");
+    endAgain();
+  });
+
+  it("a late native refusal after timeout cannot change the batch mode", async () => {
+    vi.useFakeTimers();
+    try {
+      let reject!: (error: unknown) => void;
+      let finish!: (response: ModelResponse) => void;
+      const model = modelDouble(async (_r, call) => { if (call === 1) return new Promise((_resolve, r) => { reject = r; }); if (call === 2) { await sleep(20); return reply('{"label":"ham"}'); } return new Promise((resolve) => { finish = resolve; }); }, true);
+      const batch = run(model, ["a", "b", "c"], { concurrency: 2, itemTimeoutMs: 40, abandonGraceMs: 0 });
+      await vi.advanceTimersByTimeAsync(45);
+      reject(new ModelError({ kind: "unsupported_capability", provider: "anthropic", message: "unsupported" }));
+      finish(reply('{"label":"ham"}'));
+      const result = await batch.result;
+      expect(result.mode).toBe("native");
+      expect(model.requests).toHaveLength(3);
+    } finally { vi.useRealTimers(); }
+  });
+
+  it("releases a held worker when another worker dispatches the last item", async () => {
+    vi.useFakeTimers();
+    try {
+      const model = modelDouble(async (_r, call) => { if (call === 1) return ignoresSignal(); if (call === 2 || call === 3) await sleep(12); return reply('{"label":"ham"}'); });
+      const batch = run(model, ["a", "b", "c", "d"], { concurrency: 2, itemTimeoutMs: 20, abandonGraceMs: 1000 });
+      const outcome = Promise.race([batch.result, sleep(150).then(() => undefined)]);
+      await vi.advanceTimersByTimeAsync(150);
+      expect((await outcome)?.results.map((r) => r.status)).toEqual(["timeout", "ok", "ok", "ok"]);
+    } finally { vi.useRealTimers(); }
   });
 });

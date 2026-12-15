@@ -1,3 +1,4 @@
+import type { ClearLatch } from "./clear-latch";
 import type { Clock, ExecutionLog, Logger, MailAccess, MailIdentityResolver, MailSelection, PromptExecutor, RecordStore, Scheduler, ToolCallContext, ToolRegistry, ToolResult, ToolSpec } from "../domain";
 import { cloneJson } from "../domain";
 import type { AgentAccess } from "./agent-access";
@@ -331,13 +332,15 @@ export class ModuleHost {
   readonly #guarded: GuardedActionsHost;
   readonly #scheduler: Scheduler;
   readonly #logger: Logger | undefined;
+  readonly #latch: ClearLatch | undefined;
   readonly #executionLog: ExecutionLog | undefined;
   readonly #modules = new Map<string, RegisteredModule>();
   readonly #contexts = new Map<string, ModuleContext>();
 
   /** `guarded` is the privileged host: it stays in here and is never handed to a module. */
-  constructor(options: { registry: ToolRegistry; workflows: WorkflowDeclarations; guarded: GuardedActionsHost; scheduler: Scheduler; logger?: Logger; executionLog?: ExecutionLog }) {
+  constructor(options: { registry: ToolRegistry; workflows: WorkflowDeclarations; guarded: GuardedActionsHost; scheduler: Scheduler; logger?: Logger; executionLog?: ExecutionLog; latch?: ClearLatch }) {
     this.#executionLog = options.executionLog;
+    this.#latch = options.latch;
     this.#registry = options.registry;
     this.#workflows = options.workflows;
     this.#guarded = options.guarded;
@@ -346,9 +349,10 @@ export class ModuleHost {
   }
 
   /** Records a workflow's finish, or its failure by the error's name only (never its message). A failing log never fails the workflow. */
-  async #logWorkflow(started: Promise<void> | undefined, workflowId: string, error?: unknown): Promise<void> {
+  async #logWorkflow(started: Promise<void> | undefined, workflowId: string, signal: AbortSignal | undefined, error?: unknown): Promise<void> {
     if (!this.#executionLog) return;
     await started;
+    if (signal?.aborted) return;
     if (error === undefined) await this.#executionLog.append({ source: "workflow", event: "finish", id: workflowId });
     else await this.#executionLog.append({ source: "workflow", event: "failure", id: workflowId, failure: { kind: error instanceof Error ? error.name : "error" } });
   }
@@ -371,7 +375,14 @@ export class ModuleHost {
         const run = own(workflowId);
         // The workflow gets its own validated JSON copy: later mutation by the caller reaches nothing that runs.
         const given = input === undefined ? undefined : cloneJson(input);
+        const signal = this.#latch?.allSignal();
+        signal?.throwIfAborted();
         const scope = this.#guarded.workflowScope(workflowId);
+        signal?.addEventListener("abort", scope.revoke, { once: true });
+        const end = () => {
+          signal?.removeEventListener("abort", scope.revoke);
+          scope.revoke();
+        };
         // The start is logged without delaying the run (it must begin in this very turn, with its authority); the entries keep their order.
         const started = this.#executionLog?.append({ source: "workflow", event: "start", id: workflowId });
         // As `dispatchSettling`: a workflow that returns synchronously (or throws) loses its authority before this async
@@ -381,20 +392,20 @@ export class ModuleHost {
         let settled: Promise<unknown> | undefined;
         try {
           const outcome = run(scope.actions, given);
-          if (isThenable(outcome)) settled = Promise.resolve(outcome).finally(scope.revoke);
+          if (isThenable(outcome)) settled = Promise.resolve(outcome).finally(end);
         } catch (error) {
-          scope.revoke();
-          await this.#logWorkflow(started, workflowId, error);
+          end();
+          await this.#logWorkflow(started, workflowId, signal, error);
           throw error;
         }
         try {
           if (settled) await settled;
-          else scope.revoke();
+          else end();
         } catch (error) {
-          await this.#logWorkflow(started, workflowId, error);
+          await this.#logWorkflow(started, workflowId, signal, error);
           throw error;
         }
-        await this.#logWorkflow(started, workflowId);
+        await this.#logWorkflow(started, workflowId, signal);
       },
       schedule: async (workflowId: string, everyMinutes: number) => {
         own(workflowId);
