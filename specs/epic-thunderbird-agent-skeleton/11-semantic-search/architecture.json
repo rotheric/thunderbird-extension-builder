@@ -1,0 +1,13 @@
+{
+  "module_name": "reference/semantic-search",
+  "purpose": "Reconstructed from the accepted S11 checkpoint 3c2ba1f and its result. Rank mail in the active embedding space and reconcile identities in the background.",
+  "public_api": ["SearchAccess.search", "SearchAccess.coverage", "SearchAccess.openSetup"],
+  "private_files": ["src/reference/semantic-search/view.ts", "src/application/search-access.ts", "src/application/search-service.ts"],
+  "owned_data": ["In-flight query registrations"],
+  "dependencies_allowed": ["ModuleContext.search", "mail identity resolver", "vector store", "embedding provider"],
+  "dependencies_forbidden": ["Direct page writes", "direct model transport in a page"],
+  "external_ports": ["SearchAccess", "VectorStore", "MailIdentityResolver"],
+  "events_consumed": ["query", "cancel", "clear"],
+  "events_emitted": ["ranked results", "coverage"],
+  "test_targets": ["AC-SRCH-1", "AC-SRCH-2", "AC-SRCH-3", "AC-ARCH-4"]
+}
