@@ -1,0 +1,8 @@
+{
+  "description": "application globs the adapters directory: an import the layer rules cannot see",
+  "expect": "SOURCE_IMPORT_META_GLOB",
+  "files": {
+    "src/application/x.ts": "export const adapters = import.meta.glob(\"../adapters/*.ts\", { eager: true });\n",
+    "src/adapters/a.ts": "export const a = 1;\n"
+  }
+}

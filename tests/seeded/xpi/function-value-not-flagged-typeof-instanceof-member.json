@@ -1,0 +1,7 @@
+{
+  "description": "typeof Function, instanceof Function, Function.prototype, isFunction and a `Function:` key are not constructor uses",
+  "expect": null,
+  "set": {
+    "background.js": "const isFunction = (x) => typeof x === \"function\";\nif (typeof Function === \"function\" && isFunction(1) && ({}) instanceof Function) console.log(Function.prototype.toString, { Function: 1 }, typeof(Function));\n"
+  }
+}

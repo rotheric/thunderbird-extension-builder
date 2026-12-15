@@ -1,0 +1,7 @@
+{
+  "description": "indirect eval",
+  "expect": "SOURCE_EVAL",
+  "files": {
+    "src/ui/e.ts": "export const r = (0, eval)(\"1\");\n"
+  }
+}

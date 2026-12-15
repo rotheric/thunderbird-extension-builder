@@ -1,0 +1,9 @@
+{
+  "description": "a reference module imports the S2 feasibility probe",
+  "expect": "REFERENCE_FORBIDDEN_IMPORT",
+  "files": {
+    "src/feasibility/probe.ts": "export const probe = 1;\n",
+    "src/reference/chat/index.ts": "import { probe } from \"../../feasibility/probe\";\nexport const f = probe;\n",
+    "src/composition.ts": "// <module:chat>\n// </module:chat>\n"
+  }
+}

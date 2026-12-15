@@ -1,0 +1,9 @@
+{
+  "description": "'wasm-unsafe-eval' is explicitly rejected (no dependency needs WebAssembly)",
+  "expect": "CSP_WASM_UNSAFE_EVAL",
+  "manifestPatch": {
+    "content_security_policy": {
+      "extension_pages": "script-src 'self' 'wasm-unsafe-eval';"
+    }
+  }
+}

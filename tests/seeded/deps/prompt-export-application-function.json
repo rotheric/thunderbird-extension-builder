@@ -1,0 +1,7 @@
+{
+  "description": "application exports a function named build...Prompt",
+  "expect": "PROMPT_NAMED_EXPORT",
+  "files": {
+    "src/application/p.ts": "export function buildFilterPrompt(text: string): string {\n  return text;\n}\n"
+  }
+}

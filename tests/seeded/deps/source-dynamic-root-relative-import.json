@@ -1,0 +1,7 @@
+{
+  "description": "dynamic import() of a root-relative specifier",
+  "expect": "SOURCE_ROOT_RELATIVE_IMPORT",
+  "files": {
+    "src/ui/r.ts": "export const load = () => import(\"/adapters/pi/schema-validator.ts\");\n"
+  }
+}

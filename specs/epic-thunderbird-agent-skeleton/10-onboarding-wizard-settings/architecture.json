@@ -1,0 +1,156 @@
+{
+  "module_name": "ui (onboarding wizard, settings, confirmation dialog) + application (endpoint-setup, onboarding, onboarding-store, new-mail-indexer, permission-watch, clear-local-data, settings-model, setup-messages, confirmation-text) + adapters/thunderbird (permissions origins and events, new-mail, tabs, messaging)",
+  "purpose": "First-run onboarding and the settings page: configure and test the generative, embedding and MCP endpoints with the host-permission request as the first synchronous act of the click; choose accounts, folders and what to index; review before any job starts; index new mail by opt-in; react to permission removal; clear all local data in order.",
+  "public_api": [
+    {
+      "name": "EndpointSetup",
+      "signature": "saveModel/testModel(role, config): Promise<SaveOutcome|TestOutcome>; saveMcp/saveAndTestMcp/testMcp/discoverMcp/authorizeMcp(config, secrets?); setMcpTools; removeModel/removeMcp/disconnectMcp; originsInUse()",
+      "description": "src/application/endpoint-setup.ts. Each save/test/discover/authorize method is a plain function that calls OriginPermissions.request(originPattern(url)) before its first await; a denial stores and sends nothing (permission_denied). A test sends one request (maxRetries 0). Errors pass scrubForDisplay; failed Ollama tests carry the OLLAMA_ORIGINS=moz-extension://* hint; McpConfigError and server_changed have their own text. Removing an endpoint releases its origin when nothing else uses it."
+    },
+    {
+      "name": "OnboardingFlow / OnboardingLauncher",
+      "signature": "createOnboarding(): OnboardingFlow; handleInstalled({reason}): opened|ignored|failed",
+      "description": "src/application/onboarding.ts. loadMail/allowMail/selectFolders/setInitial/setFuture/review/confirm(actions). confirm is the only start of a job and stores completion plus the future opt-in only after the start succeeded. parseRecentCount: integer 1..100000. The launcher opens the tab for reason install once (claim persisted before opening)."
+    },
+    {
+      "name": "OnboardingStore",
+      "signature": "state/claimOpen/releaseOpen/complete/future/disableFuture",
+      "description": "src/application/onboarding-store.ts; keys tbas.onboarding and tbas.indexing.future; serialised writes."
+    },
+    {
+      "name": "NewMailIndexer",
+      "signature": "handle(NewMailEvent): ignored|indexed|queued|failed; drain()",
+      "description": "src/application/new-mail-indexer.ts. Gates: completed, opt-in, chosen folder, embedding endpoint permission; embeds with IndexingService.indexMessages under a per-event index-job workflow scope revoked afterwards. Serialised. Round 1: events above one batch, and small events that fail retryably, become index jobs (IndexingService.submitRefs); the opt-in is bound to the reviewed destination (embedding_changed); ignored while the clear latch is held."
+    },
+    {
+      "name": "PermissionWatcher",
+      "signature": "handleRemoved({permissions, origins})",
+      "description": "src/application/permission-watch.ts; mail permissions or the embedding origin removed: future indexing off with a reason, JobRunner.failRunning(permission_denied)."
+    },
+    {
+      "name": "LocalDataCleaner",
+      "signature": "run({force?}): cleared|cleanup_incomplete|failed",
+      "description": "src/application/clear-local-data.ts; latch, IndexingService.cancelAll, ProjectionService.cleanup, delete the ledger, deleteStores (jobs, vectors, selections) + RecordStore.clear + McpService.clearAll + every tbas.* storage key, release host permissions; stores deleted once more and new-mail drained before the latch is released."
+    },
+    {
+      "name": "settings model and view",
+      "signature": "loadSettingsModel(deps): SettingsModel; renderSettings/renderModelSection/renderMcpSection/renderIndexingSection/renderOnboardingSection/renderClearAllSection(doc, model, actions)",
+      "description": "src/application/settings-model.ts and src/ui/settings-view.ts; pure render functions (no globals), labelled sections; embedding options are the providers with embeddings:true."
+    },
+    {
+      "name": "mountWizard / renderReview / createDialogConfirmation / describeConfirmation",
+      "signature": "src/ui/onboarding-view.ts, src/ui/confirm-dialog.ts, src/application/confirmation-text.ts",
+      "description": "Wizard view over OnboardingFlow; review text; modal confirmation that shows the MCP origin; pure confirmation text."
+    },
+    {
+      "name": "setup messages",
+      "signature": "handleSetupRequest(deps, message, trusted); createBackgroundLink(send): BackgroundLink",
+      "description": "src/application/setup-messages.ts; tbas.setup.clear-index|clear-all|mcp-changed, extension pages only; BackgroundLink wraps tbas.jobs.* and tbas.setup.* for pages. Round 1: tbas.setup.mcp-disconnect|mcp-remove|mcp-save (E3); setup and job messages answer 'clearing' during a clear (E4)."
+    },
+    {
+      "name": "McpService.clearAll / sync / tools",
+      "signature": "clearAll(): Promise<void>; sync(): Promise<void>; tools(id)",
+      "description": "clearAll removes every server and everything under tbas.credentials.mcp.* and tbas.mcp.*; sync re-reads storage after a page changed a server."
+    },
+    {
+      "name": "JobRunner.failRunning",
+      "signature": "(failure: JobFailure): Promise<number>",
+      "description": "Aborts running jobs and records the given failure."
+    },
+    {
+      "name": "OriginPermissions / PermissionEvents / NewMailSource / PageOpener / SettingsStorage.keys",
+      "signature": "src/domain/platform.ts, src/domain/mail.ts",
+      "description": "New ports; adapters in src/adapters/thunderbird/{permissions,new-mail,tabs,messaging}.ts."
+    },
+    {
+      "name": "originPattern / isLoopbackUrl / PROVIDER_DEFAULT_ENDPOINTS",
+      "signature": "src/domain/endpoint.ts",
+      "description": "scheme://hostname/* (no port: match patterns carry none); loopback test for the egress warning."
+    },
+    {
+      "name": "compose({role})",
+      "signature": "role: background (default) | page; Composition gains setup, onboarding, newMailIndexer, cleaner, link, origins, permissions, storage, createOnboarding, loadSettings, handleSetupMessage, handleInstalled",
+      "description": "A page composition registers no listener and never runs a job."
+    }
+  ],
+  "private_files": [
+    "src/ui/dom.ts",
+    "src/ui/page-actions.ts",
+    "src/ui/pages/pages.css"
+  ],
+  "owned_data": [
+    "storage.local keys tbas.onboarding and tbas.indexing.future",
+    "the clear-all sequence over every store the extension owns (it deletes, it does not own the data of other modules)"
+  ],
+  "dependencies_allowed": [
+    "ui -> application, domain, composition (page entries only)",
+    "application -> domain ports only",
+    "adapters/thunderbird -> domain",
+    "composition -> everything"
+  ],
+  "dependencies_forbidden": [
+    "application -> adapters/browser",
+    "ui -> adapters",
+    "reference -> ui",
+    "index-job authority used for anything but embedding indexed mail",
+    "permissions.request after an await in a click handler"
+  ],
+  "external_ports": [
+    "browser.permissions (request/has/remove with origins; onRemoved, onAdded)",
+    "browser.messages.onNewMailReceived (needs accountsRead + messagesRead)",
+    "browser.tabs.create, browser.runtime.openOptionsPage / getURL / sendMessage, runtime.onInstalled",
+    "browser.storage.local (get null for keys)"
+  ],
+  "events_emitted": [
+    "runtime messages tbas.setup.clear-index|clear-all|mcp-changed (page to background)"
+  ],
+  "events_consumed": [
+    "runtime.onInstalled",
+    "messages.onNewMailReceived",
+    "permissions.onRemoved",
+    "permissions.onAdded",
+    "runtime.onMessage tbas.setup.* and tbas.jobs.*"
+  ],
+  "test_targets": [
+    "tests/application/{onboarding-flow,endpoint-setup,clear-local-data,mcp-clear-all}.test.ts (onboarding-rig.ts is a helper)",
+    "tests/ui/{settings-view,onboarding-view}.test.ts (ui-rig.ts is a helper)",
+    "tests/build/{manifest,startup-permissions}.test.ts, tests/seeded/xpi/optional-host-permission-*.json"
+  ],
+  "seams": [
+    {
+      "name": "index-jobs",
+      "cross_story": true,
+      "consumed_by": [
+        "S11",
+        "S12"
+      ]
+    },
+    {
+      "name": "projection-service",
+      "cross_story": true,
+      "consumed_by": [
+        "S12"
+      ]
+    },
+    {
+      "name": "module-registration",
+      "cross_story": true,
+      "consumed_by": [
+        "S11",
+        "S12",
+        "S13",
+        "S14"
+      ]
+    },
+    {
+      "name": "ports",
+      "cross_story": true,
+      "consumed_by": [
+        "S11",
+        "S12",
+        "S13",
+        "S14"
+      ]
+    }
+  ]
+}

@@ -1,0 +1,7 @@
+{
+  "description": "the ...Prompt value is the third declarator of one export const",
+  "expect": "PROMPT_NAMED_EXPORT",
+  "files": {
+    "src/application/p.ts": "export const a = 1, b = [1, 2], tmpPrompt = 3;\n"
+  }
+}

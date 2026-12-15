@@ -1,0 +1,15 @@
+THIRD-PARTY NOTICES
+
+========================================================================
+Package: alpha
+Version: 1.0.0
+License: MIT
+
+license text
+
+========================================================================
+Package: beta
+Version: 2.1.0
+License: Apache-2.0
+
+license text

@@ -1,0 +1,8 @@
+{
+  "description": "bundled relative and bare imports, literal dynamic import",
+  "expect": null,
+  "files": {
+    "src/ui/r.ts": "import { a } from \"./a\";\nimport z from \"zod\";\nexport const l = () => import(\"./a\");\nexport { a, z };\n",
+    "src/ui/a.ts": "export const a = 1;\n"
+  }
+}

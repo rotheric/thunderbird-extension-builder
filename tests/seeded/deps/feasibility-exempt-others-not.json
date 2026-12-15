@@ -1,0 +1,8 @@
+{
+  "description": "only src/feasibility is exempt; src/ui is not",
+  "expect": "ADAPTER_IMPORT_OUTSIDE_COMPOSITION",
+  "files": {
+    "src/feasibility/probe.ts": "import { x } from \"../adapters/pi\";\nexport { x };\n",
+    "src/ui/p.ts": "import { x } from \"../adapters/pi\";\nexport { x };\n"
+  }
+}

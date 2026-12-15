@@ -1,0 +1,7 @@
+{
+  "description": "globalThis/self/window inside comments, strings and member accesses are not bare tokens",
+  "expect": null,
+  "files": {
+    "src/application/x.ts": "// globalThis, self and window are prose here\nexport const s = \"window self globalThis\";\nexport const o = { k: s, m: 1 };\nexport const t = o.m;\nexport const u = o.self;\n"
+  }
+}

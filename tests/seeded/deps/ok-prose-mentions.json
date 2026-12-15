@@ -1,0 +1,7 @@
+{
+  "description": "prose that mentions browser., eval, adapters and module markers is not code",
+  "expect": null,
+  "files": {
+    "src/domain/x.ts": "// uses browser.tabs and eval(\"x\") and import \"../adapters/pi\"\n/* messenger.x; new Function(\"\") */\nexport const note = \"browser.tabs.query, eval(1), new Function, ../adapters/pi, https://x\";\nexport const t = `eval(2) ${1 + 1} browser.x`;\n"
+  }
+}

@@ -1,0 +1,136 @@
+{
+  "module_name": "domain jobs/search + application job-runner/indexing/search + adapters indexeddb vector-store/job-store + embeddings",
+  "purpose": "Embedding provider over the embedding role's own endpoint; IndexedDB VectorStore (exact cosine, space-isolated) and JobStore (database tbas v2, strict durability); a resumable JobRunner with a checkpoint after every batch and a wake alarm; IndexingService (index, scan, clear) running under the background workflow scope `index-job`; SearchService; an execution log; job status and control by runtime messaging.",
+  "public_api": [
+    {
+      "name": "createEmbeddingProvider / embeddingProviderId",
+      "signature": "({client, config, records}) => Promise<EmbeddingProvider>; (config) => string",
+      "description": "src/adapters/embeddings: space {providerId, modelId, dimensions}; dimensions from config, else a cache in RecordStore, else one probe request; maxInputChars from the capability table; unsupported_capability before any request for a provider without embeddings."
+    },
+    {
+      "name": "createIndexedDbVectorStore",
+      "signature": "(options?: IndexedDbOptions) => VectorStore",
+      "description": "upsert/get/search/delete/findByContentHash/list/count/clear; exact cosine over the bySpace index; norms stored; ties by id; wrong length is a RangeError."
+    },
+    {
+      "name": "createIndexedDbJobStore",
+      "signature": "(options?: IndexedDbOptions) => JobStore",
+      "description": "put/get/list(status?)/update(atomic)/delete/clear."
+    },
+    {
+      "name": "createConnection / runTransaction",
+      "signature": "src/adapters/indexeddb/connection.ts",
+      "description": "Shared lazy self-healing connection and a transaction helper; every readwrite transaction asks for durability strict."
+    },
+    {
+      "name": "JOB_TRANSITIONS / canTransition / JobRecord / JobStore / ExecutionLog",
+      "signature": "src/domain/jobs.ts",
+      "description": "queued, running, paused, cancelled, failed, done; paused is entered only by the user."
+    },
+    {
+      "name": "spaceKey / sameSpace / VectorStore / EmbeddingProvider",
+      "signature": "src/domain/search.ts",
+      "description": "Ports grew additively (findByContentHash, list, count, clear, maxInputChars)."
+    },
+    {
+      "name": "cosineScore / topK / vectorNorm / assertSearchRequest / inScope",
+      "signature": "src/domain/vector-math.ts",
+      "description": "One scoring kernel shared by the store and the bench; unreadOnly and lastDays are rejected."
+    },
+    {
+      "name": "JobRunner",
+      "signature": "submit, pause, cancel, resume, rebuild, get, list, clearAll, resumeAll, idle, dispose, register(handler)",
+      "description": "src/application/job-runner.ts; checkpoint after each batch with compare-and-set; wake alarm schedule jobs:wake (1 min) while a job runs or waits; control methods return the current view even when a transition was not applied."
+    },
+    {
+      "name": "IndexingService",
+      "signature": "start(request, actions) => StartOutcome; runBatch(ctx); scan({actions, signal}) => ScanReport; clear()",
+      "description": "src/application/indexing-service.ts; start needs live interactive actions, a defined scope and a configured embedding provider; batches run under guarded.workflowScope('index-job') with allow-list mail_search, mail_read, index_embed."
+    },
+    {
+      "name": "SearchService",
+      "signature": "search({query, limit?, scope?, signal?}) => ok | reindex_required | not_configured",
+      "description": "src/application/search-service.ts."
+    },
+    {
+      "name": "createExecutionLog",
+      "signature": "({records, clock, logger?, limit?}) => ExecutionLog",
+      "description": "RecordStore collection execution-log, whitelisted fields only, newest 500 kept; ModuleHost logs workflow start/finish/failure."
+    },
+    {
+      "name": "handleJobRequest / isExtensionPage",
+      "signature": "src/application/job-messages.ts",
+      "description": "tbas.jobs.list|get answer any extension sender; pause|resume|cancel|rebuild|start-index only extension pages."
+    },
+    {
+      "name": "INDEX_EMBED",
+      "signature": "policy action 'index_embed'",
+      "description": "Background embedding egress gate; no interactive entry; only the index-job workflow allow-list names it."
+    }
+  ],
+  "private_files": [
+    "src/application/content-hash.ts"
+  ],
+  "owned_data": [
+    "IndexedDB stores vectors and jobs (database tbas v2)",
+    "RecordStore collections execution-log and embedding-dimensions",
+    "alarm schedule jobs:wake"
+  ],
+  "dependencies_allowed": [
+    "domain",
+    "application -> domain ports only",
+    "adapters/embeddings -> adapters/models",
+    "adapters/indexeddb -> domain",
+    "composition -> everything"
+  ],
+  "dependencies_forbidden": [
+    "application -> adapters",
+    "application -> browser/globalThis/window",
+    "adapters/embeddings -> generative role",
+    "exported *Prompt names"
+  ],
+  "external_ports": [
+    "IndexedDB",
+    "browser.alarms (through AlarmScheduler)",
+    "browser.runtime.onMessage (background/index.ts, trusted flag computed there)",
+    "embedding provider HTTP endpoint (through ModelClient.embed)"
+  ],
+  "events_emitted": [],
+  "events_consumed": [
+    "browser.alarms.onAlarm (the single existing listener)",
+    "browser.runtime.onMessage tbas.jobs.*"
+  ],
+  "test_targets": [
+    "tests/application/{indexing,job-runner,index-composition,search-service,vector-job-stores}.test.ts",
+    "tests/adapters/embeddings/provider.test.ts",
+    "tests/contracts/{vector-store,job-store}.contract.ts",
+    "tests/adapters/thunderbird/mail-access.test.ts (countCopies)"
+  ],
+  "seams": [
+    {
+      "name": "index-jobs",
+      "cross_story": true,
+      "consumed_by": [
+        "S10",
+        "S11",
+        "S12"
+      ]
+    },
+    {
+      "name": "guarded-actions",
+      "cross_story": true,
+      "consumed_by": [
+        "S12"
+      ]
+    },
+    {
+      "name": "mail-adapters",
+      "cross_story": true,
+      "consumed_by": [
+        "S11",
+        "S12",
+        "S13"
+      ]
+    }
+  ]
+}

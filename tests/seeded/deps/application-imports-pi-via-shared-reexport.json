@@ -1,0 +1,11 @@
+{
+  "description": "application imports Pi through an unknown src/shared/ re-export",
+  "expect": "UNKNOWN_AREA",
+  "also": [
+    "FORBIDDEN_LAYER_IMPORT"
+  ],
+  "files": {
+    "src/shared/pi.ts": "export { Agent } from \"@earendil-works/pi-agent-core\";\n",
+    "src/application/x.ts": "import { Agent } from \"../shared/pi\";\nexport { Agent };\n"
+  }
+}

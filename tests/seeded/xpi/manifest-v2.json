@@ -1,0 +1,7 @@
+{
+  "description": "manifest_version is 2",
+  "expect": "MANIFEST_VERSION",
+  "manifestPatch": {
+    "manifest_version": 2
+  }
+}

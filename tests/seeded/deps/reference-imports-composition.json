@@ -1,0 +1,8 @@
+{
+  "description": "a reference module imports the composition root (inside a well-formed module block)",
+  "expect": "REFERENCE_FORBIDDEN_IMPORT",
+  "files": {
+    "src/reference/chat/index.ts": "import { compose } from \"../../composition\";\nexport const chatModule = () => compose;\n",
+    "src/composition.ts": "// <module:chat>\nimport { chatModule } from \"./reference/chat\";\nconsole.log(chatModule);\n// </module:chat>\n"
+  }
+}

@@ -1,0 +1,11 @@
+{
+  "description": "a re-export of a value named ...Prompt",
+  "expect": "PROMPT_NAMED_EXPORT",
+  "files": {
+    "src/application/p.ts": "export { somePrompt } from \"./q\";\n",
+    "src/application/q.ts": "export const somePrompt = 1;\n"
+  },
+  "also": [
+    "PROMPT_NAMED_EXPORT"
+  ]
+}

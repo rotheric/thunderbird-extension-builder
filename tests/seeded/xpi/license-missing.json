@@ -1,0 +1,7 @@
+{
+  "description": "LICENSE not in the XPI",
+  "expect": "LICENSE_MISSING",
+  "remove": [
+    "LICENSE"
+  ]
+}

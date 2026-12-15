@@ -1,0 +1,7 @@
+{
+  "description": "a ...Prompt after a multi-line initializer",
+  "expect": "PROMPT_NAMED_EXPORT",
+  "files": {
+    "src/application/p.ts": "export const config = {\n  a: 1,\n  b: [1, 2],\n},\n  rolePrompt = \"x\";\n"
+  }
+}

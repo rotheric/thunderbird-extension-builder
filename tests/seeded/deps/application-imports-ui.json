@@ -1,0 +1,7 @@
+{
+  "description": "application imports the UI",
+  "expect": "FORBIDDEN_LAYER_IMPORT",
+  "files": {
+    "src/application/s.ts": "import \"../ui/pages/space\";\n"
+  }
+}

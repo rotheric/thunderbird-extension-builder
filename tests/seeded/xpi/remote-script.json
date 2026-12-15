@@ -1,0 +1,7 @@
+{
+  "description": "HTML page loads a remote script",
+  "expect": "REMOTE_SCRIPT",
+  "set": {
+    "ui/pages/space.html": "<html><body><script src=\"https://cdn.example.com/x.js\"></script></body></html>"
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "description": "optional_permissions names a permission with no row",
+  "expect": "PERMISSION_NOT_IN_TABLE",
+  "manifestPatch": {
+    "optional_permissions": [
+      "messagesRead",
+      "downloads"
+    ]
+  }
+}

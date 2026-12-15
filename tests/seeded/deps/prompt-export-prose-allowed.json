@@ -1,0 +1,7 @@
+{
+  "description": "a comment or string that spells the pattern is not an export",
+  "expect": null,
+  "files": {
+    "src/application/p.ts": "// export const systemPrompt = 1;\nexport const note = \"export const userPrompt = 2\";\n"
+  }
+}

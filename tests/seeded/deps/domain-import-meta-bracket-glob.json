@@ -1,0 +1,7 @@
+{
+  "description": "bracket access to import.meta",
+  "expect": "SOURCE_IMPORT_META_GLOB",
+  "files": {
+    "src/domain/g.ts": "export const m = import.meta[\"glob\"](\"../adapters/*.ts\");\n"
+  }
+}

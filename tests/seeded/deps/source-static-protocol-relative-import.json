@@ -1,0 +1,7 @@
+{
+  "description": "static import of a protocol-relative URL",
+  "expect": "SOURCE_REMOTE_IMPORT",
+  "files": {
+    "src/ui/r.ts": "import \"//cdn.example/x.js\";\n"
+  }
+}

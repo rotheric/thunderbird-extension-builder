@@ -1,0 +1,7 @@
+{
+  "description": "application require()s a Pi package",
+  "expect": "FORBIDDEN_PACKAGE_IMPORT",
+  "files": {
+    "src/application/s.ts": "const pi = require(\"@earendil-works/pi-ai\");\nexport { pi };\n"
+  }
+}

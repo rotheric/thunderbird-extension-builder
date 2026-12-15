@@ -1,0 +1,28 @@
+{
+  "description": "a non-Pi dependency imports a pi-ai module that is not an allowed entry",
+  "expect": "PI_IMPORT_EDGE_FORBIDDEN",
+  "modules": [
+    "node_modules/@earendil-works/pi-ai/dist/models.js",
+    "node_modules/@earendil-works/pi-ai/dist/providers/openai.js",
+    "node_modules/@earendil-works/pi-ai/dist/providers/openai.models.js",
+    "node_modules/@earendil-works/pi-ai/dist/providers/anthropic.js",
+    "node_modules/@earendil-works/pi-ai/dist/api/openai-completions.lazy.js",
+    "node_modules/@earendil-works/pi-ai/dist/api/openai-completions.js",
+    "node_modules/@earendil-works/pi-ai/dist/auth/oauth/load.js",
+    "node_modules/@earendil-works/pi-ai/dist/providers/faux.js",
+    "node_modules/@earendil-works/pi-ai/dist/index.js",
+    "src/adapters/mcp/zod-jitless.ts",
+    "src/adapters/mcp/client.ts",
+    "node_modules/@modelcontextprotocol/client/dist/index.mjs",
+    "node_modules/@modelcontextprotocol/client/dist/shimsBrowser.mjs",
+    "node_modules/@modelcontextprotocol/client/dist/cfWorkerProvider-l7BFVI5n.mjs",
+    "node_modules/zod/v4/index.js",
+    "src/background/index.ts",
+    "node_modules/@earendil-works/pi-ai/dist/session-resources.js"
+  ],
+  "importers": {
+    "node_modules/@earendil-works/pi-ai/dist/session-resources.js": [
+      "node_modules/some-lib/index.js"
+    ]
+  }
+}

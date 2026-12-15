@@ -1,0 +1,336 @@
+{
+  "story_id": "S4",
+  "status": "done",
+  "remediation_rounds": 4,
+  "architect_skipped": false,
+  "completed_at": "2026-12-14",
+  "modules_touched": [
+    "domain",
+    "application",
+    "adapters/models",
+    "adapters/pi",
+    "composition",
+    "build"
+  ],
+  "files_created": [
+    "src/domain/prompt-executor.ts",
+    "src/adapters/models/{budget,capabilities,embeddings,errors,index,retrying-fetch,settings-storage}.ts",
+    "src/adapters/pi/json-schema-meta.ts",
+    "src/application/prompt-executor.ts",
+    "src/application/model-settings.ts",
+    "docs/capabilities.md",
+    "tests/adapters/models/{budget.test,capabilities.test,model-client.test}.ts",
+    "tests/adapters/models/{providers,fetch-double}.ts",
+    "tests/adapters/pi/agent-cancel.test.ts",
+    "tests/application/prompt-executor.test.ts",
+    "tests/application/model-settings.test.ts",
+    "tests/doubles/settings-storage.ts",
+    "tests/live/providers.live.test.ts",
+    "tests/seeded/deps/prompt-export-*.json (15)",
+    "src/adapters/pi/payload.ts",
+    "src/adapters/pi/context-fit.ts",
+    "tests/adapters/pi/agent-remediation.test.ts",
+    "tests/adapters/models/remediation.test.ts",
+    "tests/adapters/models/remediation-r2.test.ts",
+    "tests/adapters/pi/context-fit.test.ts",
+    "tests/adapters/pi/agent-remediation-r2.test.ts",
+    "tests/application/prompt-executor-budget.test.ts",
+    "tests/adapters/models/remediation-r3.test.ts",
+    "tests/adapters/pi/payload-r3.test.ts",
+    "tests/adapters/pi/context-fit-r3.test.ts",
+    "tests/application/prompt-executor-r3.test.ts",
+    "tests/application/prompt-executor-r4.test.ts",
+    "tests/adapters/models/remediation-r4.test.ts",
+    "tests/adapters/pi/payload-r4.test.ts"
+  ],
+  "files_modified": [
+    "src/domain/model.ts",
+    "src/domain/index.ts",
+    "src/domain/platform.ts",
+    "src/domain/schema.ts",
+    "src/adapters/pi/{model-client,models,agent-runtime,schema-validator,index}.ts",
+    "src/application/{index,tool-registry,module-registration}.ts",
+    "src/composition.ts",
+    "src/feasibility/probe.ts",
+    "scripts/check-deps.mjs",
+    "scripts/smoke/run-smoke.mjs",
+    "docs/compatibility.md",
+    "tests/adapters/pi/agent-runtime.test.ts",
+    "tests/application/{authority,composition,module-host,tool-registry}.test.ts",
+    "tests/build/{check-deps,real-artifact}.test.ts",
+    "specs/epic-thunderbird-agent-skeleton/03-ports-composition-policy-records-tools/result.json (resolved_in S4 on the four carry-overs)",
+    "src/adapters/pi/{model-client,agent-runtime}.ts",
+    "src/adapters/models/{retrying-fetch,embeddings}.ts",
+    "src/application/{prompt-executor,model-settings}.ts",
+    "src/domain/{prompt-executor,agent}.ts",
+    "docs/capabilities.md",
+    "docs/compatibility.md",
+    "specs/epic-thunderbird-agent-skeleton/{architecture.md,stories.json}",
+    "tests/adapters/models/model-client.test.ts",
+    "tests/application/{prompt-executor,model-settings}.test.ts",
+    "src/adapters/pi/{payload,context-fit,model-client,agent-runtime}.ts",
+    "src/adapters/models/{budget,capabilities,embeddings}.ts",
+    "src/application/{prompt-executor,guarded-actions}.ts",
+    "src/domain/{model,policy}.ts",
+    "docs/capabilities.md",
+    "docs/compatibility.md",
+    "specs/epic-thunderbird-agent-skeleton/architecture.md",
+    "tests/adapters/models/{capabilities,model-client}.test.ts",
+    "tests/application/{policy,composition,module-host,prompt-executor}.test.ts",
+    "src/adapters/models/{retrying-fetch,errors,embeddings,budget}.ts",
+    "src/adapters/pi/{payload,context-fit}.ts",
+    "src/application/prompt-executor.ts",
+    "src/domain/model.ts",
+    "docs/capabilities.md",
+    "docs/compatibility.md",
+    "specs/epic-thunderbird-agent-skeleton/{architecture.md,stories.json} (seam note: fitTurn pins the first user message only; also S7 notes)",
+    "tests/adapters/models/remediation-r2.test.ts (the shared schema fixture no longer carries `not`)",
+    "src/application/{prompt-executor,module-registration}.ts",
+    "src/adapters/models/{errors,retrying-fetch}.ts",
+    "src/adapters/pi/payload.ts",
+    "docs/capabilities.md",
+    "tests/live/providers.live.test.ts (5 structured runs with >=4 schema-valid per provider; embed() dimension check for Ollama and OpenAI; still opt-in, skipped without LIVE_*)",
+    "tests/application/authority.test.ts (then-getter revocation)",
+    "tests/adapters/models/model-client.test.ts (a stream that dies after HTTP 200 keeps status 200)"
+  ],
+  "adjacent_fixes": [
+    {
+      "what": "scripts/smoke/run-smoke.mjs: checkSmokeXpi merges the production chunk map",
+      "why": "the production bundle now ships Pi, so check-xpi needs the production chunk map to attribute the openai Function-value reads (it fails closed without it)",
+      "files": [
+        "scripts/smoke/run-smoke.mjs"
+      ],
+      "test": "tests/build/real-artifact.test.ts"
+    },
+    {
+      "what": "src/feasibility/probe.ts: removed the branch handling the removed {type:'error'} ModelEvent",
+      "why": "ModelClient now throws ModelError",
+      "files": [
+        "src/feasibility/probe.ts"
+      ]
+    },
+    {
+      "what": "Anthropic requests no longer carry Pi's catalog server-side model `fallbacks`",
+      "why": "the user chose the model; a silent substitution is wrong and would be a request the policy did not intend",
+      "files": [
+        "src/adapters/pi/model-client.ts"
+      ],
+      "test": "tests/adapters/models/model-client.test.ts"
+    },
+    {
+      "what": "PiModelClient binds Pi's chat model lazily",
+      "why": "an embedding-only configuration (e.g. text-embedding-3-small) is not in Pi's chat catalog and must not fail at construction",
+      "files": [
+        "src/adapters/pi/model-client.ts"
+      ],
+      "test": "tests/adapters/models/model-client.test.ts"
+    },
+    {
+      "by": "lead",
+      "after": "codex round 4",
+      "fixes": [
+        "embeddings.ts: scrub provider error body before truncating to 500 chars (partial credential leak)",
+        "capabilities.ts: numeric overrides and contextBudget must be >= 1 (0.5 floored to 0)"
+      ],
+      "tests": "tests/adapters/models/remediation-r4.test.ts (mutation-checked: 4 tests fail without the fixes)",
+      "note": "XPI rebuilt after the round-4 smoke; the smoke was not re-run because only error-message and override-validation code changed"
+    }
+  ],
+  "tests_added": {
+    "property": "~14 (retry waits bounded and counted, budget fit, capability overrides, meta-schema keyword typing, batch concurrency, cancel accounting, re-ask count, extractJson, two-provider no-fetch, exportedValueNames)",
+    "integration": "recorded provider SSE through a stubbed fetch for all four providers (chat, stream, tools, 401/429/500, mid-stream abort), composition with two providers, agent cancel with hung tool/provider/confirmation",
+    "unit": "rest",
+    "seeded": "15 check-deps seeds (11 negatives, 4 positives)",
+    "live": "12 skipped without LIVE_* env"
+  },
+  "test_counts": {
+    "baseline": 800,
+    "final": 1188,
+    "passed": 1174,
+    "skipped": 14,
+    "lead_post_review": {
+      "passed": 1178,
+      "skipped": 14
+    }
+  },
+  "mocks": [],
+  "baseline": {
+    "tests": "800 passing",
+    "lint": "NO_LINT",
+    "typecheck": "clean"
+  },
+  "verification": {
+    "chain": "npm ci && npm run typecheck && npm test && npm run build && npm run package && npm run verify:reproducible && npm run check:deps -> exit 0",
+    "tests": "46 files (45 passed, 1 skipped: live); 1174 tests passed, 14 skipped",
+    "lint": "NO_LINT",
+    "typecheck": "clean",
+    "check_deps": "OK",
+    "check_xpi": "OK (production, with chunk map)",
+    "check_bundle": "OK",
+    "check_notices": "OK",
+    "reproducible": "6eff64ed7a5880b758ef860d3b30c02ba0ee2fed85daf1851c23942fc0741a75 (A == B)"
+  },
+  "smoke_status": "ran_pass",
+  "smoke": {
+    "host": "Thunderbird ESR 153.9.0",
+    "probe_steps": "11 passed, 0 failed, 0 skipped",
+    "production_xpi_sha256": "6eff64ed7a5880b758ef860d3b30c02ba0ee2fed85daf1851c23942fc0741a75",
+    "smoke_build_sha256": "f26f4b99b9c5151e113a593425a6c6c8ce45fa3a0816a05225ef8d8317312ab4",
+    "patched_xpi_sha256": "b7aa91bc056d2b1362c60f23fd14ad06196d43d8692d817b308d90c984e2f4ae",
+    "recorded_in": "docs/compatibility.md"
+  },
+  "live_checks": "AC-MODEL-5: tests/live/providers.live.test.ts, skipped (no LIVE_OLLAMA_URL / LIVE_OPENAI_KEY / LIVE_ANTHROPIC_KEY set); not run against real providers, non-gating.",
+  "implementation_summary": "Real ModelClient/AgentRuntime for Ollama, OpenAI-compatible, OpenAI (Responses API) and Anthropic over Pi with an injectable fetch; a 429-only retry in a fetch wrapper (Retry-After capped at 30 s; Pi's retry off); capability table + per-model overrides (docs/capabilities.md pinned by test); context-budget truncation (oldest first, head of the newest, truncated flag); native structured output per API via onPayload; embeddings over /embeddings with a dimension check; typed ModelError with the OLLAMA_ORIGINS=moz-extension://* hint; ModelSettingsStore (independent roles) and createModelResolver; PromptExecutorImpl (native vs prompt+validate, re-ask, concurrency pool, cancel that settles even if the model ignores the signal, per-item timeout, untrusted-item delimiting); PROMPT_NAMED_EXPORT rule in check:deps. All four S3 carry-overs fixed with tests that fail without the fix (mutation-checked).",
+  "decisions": [
+    "Implemented directly rather than delegating to base:dev subagents (subagents were not used).",
+    "ModelClient API changed from S2 candidate: complete() returns ModelResponse, errors are thrown as ModelError (the {type:'error'} event is removed), ModelResolver is async.",
+    "ModuleContext gained promptExecutor (domain PromptExecutor port), wired in composition; tests listing the context keys updated.",
+    "Domain additions outside the story's named scope: SettingsStorage port (platform.ts), JsonSchemaValidator.checkSchema (schema.ts), ModelConfig fields maxRetries/contextBudget/capabilities/dimensions.",
+    "Retry is a fetch wrapper (429 only, maxRetries default 2, Retry-After/retry-after-ms capped at 30 s, else bounded exponential backoff); Pi's own retry stays at 0 so the request count is exactly the policy's.",
+    "Native structured output: Chat Completions response_format json_schema (strict:false), Responses text.format, Anthropic one forced emit_result tool. OpenAI-compatible defaults to structuredOutput:false (prompt+validate) and is overridable per model.",
+    "Capability defaults: ollama 8192/2048, openai-compatible 8192/2048, openai 96000/4096, anthropic 160000/4096 (headroom because Pi clamps max_tokens to the context window); token estimate 3.5 chars/token.",
+    "Anthropic catalog `fallbacks` are stripped from the request body.",
+    "Meta-schema check uses a non-coercing compiled structural meta-schema (src/adapters/pi/json-schema-meta.ts) behind JsonSchemaValidator.checkSchema; no Ajv.",
+    "Credentials are never logged: errors scrub configured secrets, logging is structured-fields only through the S3 Logger.",
+    "AC-PROMPT-5 enforced by check-deps (PROMPT_NAMED_EXPORT); types and interfaces are exempt.",
+    "Remediation round 3: no model or embedding request follows a redirect (redirect: manual; new ModelErrorKind `redirect_blocked`, same-origin redirects included); the Anthropic transform passes an allowlist of keywords and returns undefined for schema-valued unsupported keywords, an undeclared `required`, a non-scalar enum/const and a oneOf that is not provably disjoint (type or const); PromptExecutor redoes a native request refused with HTTP 400 once as prompt+validate (batch-wide, not counted as a re-ask); ChatMessage.closing keeps the item's closing delimiter on truncation; fitTurn counts thinking content and signature; per-item attempt counts live on the batch."
+  ],
+  "seams": [
+    {
+      "name": "prompt-executor",
+      "cross_story": true,
+      "consumed_by": [
+        "S6",
+        "S7",
+        "S12",
+        "S13"
+      ]
+    },
+    {
+      "name": "model-client",
+      "cross_story": true,
+      "consumed_by": [
+        "S7",
+        "S9",
+        "S12"
+      ]
+    },
+    {
+      "name": "model-settings",
+      "cross_story": true,
+      "consumed_by": [
+        "S7",
+        "S9"
+      ]
+    }
+  ],
+  "escalation_history": [],
+  "open_questions": [
+    "Live provider checks (AC-MODEL-5) and the real Ollama Origin behaviour remain unobserved here by design (non-gating).",
+    "The Release 162.0 smoke row was not re-run for S4 (ESR 153.9.0 was)."
+  ],
+  "deferred_review_findings": [
+    {
+      "source": "codex r4 P2",
+      "file": "src/application/prompt-executor.ts:319-323",
+      "finding": "a late failure from an abandoned (timed-out) call can still update the batch-wide fallback state; check signal.aborted before mutating shared state",
+      "target_story": "S16"
+    },
+    {
+      "source": "codex r4 P2",
+      "file": "src/application/prompt-executor.ts:241-244",
+      "finding": "#holdSlot waits for the abandoned call or the 30 s grace period even after every item has finished, delaying batch completion; end slot waits once no further dispatch needs protecting",
+      "target_story": "S16"
+    },
+    {
+      "source": "codex r4 P2",
+      "file": "src/adapters/pi/payload.ts:226-232",
+      "finding": "allOf of object branches is closed per branch, so branches requiring different keys become unsatisfiable; fall back or merge before closing",
+      "target_story": "S16"
+    },
+    {
+      "source": "opus r1 sev2",
+      "file": "src/application/prompt-executor.ts",
+      "finding": "leaked-call accumulation across batches (only with an abort-ignoring client) - accepted residual risk, documented",
+      "target_story": "accepted"
+    }
+  ],
+  "carry_overs_resolved": [
+    "S3 P1 agent-runtime cancel (tests/adapters/pi/agent-cancel.test.ts)",
+    "S3 tool-registry schema structure validation (tests/application/tool-registry.test.ts)",
+    "S3 sync workflow revocation before yielding (tests/application/authority.test.ts)",
+    "S3 module id captured once (tests/application/module-host.test.ts)"
+  ],
+  "retrospective": {
+    "skipped": false,
+    "harder_than_needed": "Pi's catalog behaviour was only discoverable by probing real request bodies: Anthropic requests carry server-side model fallbacks and a placeholder tool, openai catalog models use the Responses API (not Chat Completions), and clampMaxTokensToContext can shrink output to one token under a tight window. None of this is in the spec, and the recorded-response tests for AC-MODEL-1 needed Responses and Anthropic SSE fixtures written by hand.",
+    "surprised_by": "The S3-era real-artifact tests asserted the production bundle contains no Pi at all; S4 necessarily changes that, so three expectations and the smoke's check-xpi chunk-map handling had to change in the same story.",
+    "scope": "project_specific",
+    "outcome": "planning_only",
+    "commits_made": [],
+    "absorbed_from": [],
+    "lead_clarifications": []
+  },
+  "remediation": [
+    {
+      "round": 1,
+      "findings": [
+        "Opus 7",
+        "Opus 5",
+        "Codex P1 x2",
+        "Opus 4",
+        "Codex P2 x7",
+        "Opus 3",
+        "Opus 2"
+      ],
+      "summary": "Anthropic native structured output moved from a forced tool_choice (HTTP 400 on current models) to output_config.format, with PromptExecutor falling back to prompt+validate on unsupported_capability and recording the effective mode; one shared adjustPayload (src/adapters/pi/payload.ts) used by the client and the agent runtime (no Anthropic fallbacks in agent bodies); no dispatch after cancel/timeout; a timed-out call keeps its concurrency slot until it settles (abandonGraceMs, default 30 s, then logged as leaked); agent runs refuse tools on toolCalling:false models and enforce the context budget on every turn (AgentRunResult.truncated, context_exceeded); retrying-fetch clears stale status on a network error; embedding indices must be a permutation; capability overrides apply only to their own model id; external abort listener removed on finish; extractJson linear; promptExecutor egress ungated by GuardedActions documented as a residual risk with an S12 requirement (no code change)."
+    },
+    {
+      "round": 2,
+      "findings": [
+        "Opus 6",
+        "Codex P2 (OpenAI object root)",
+        "Codex P1 (re-ask pins item)",
+        "Codex P1 (reserve definitions)",
+        "Opus 3",
+        "Codex P2 (recompute after cut)",
+        "Codex P2 (embedding input limit)",
+        "Codex P2 (embedding indices)",
+        "Codex P2 (tag operation)",
+        "Opus 2 (accepted)"
+      ],
+      "summary": "Anthropic native schema transformed as the SDKs do (constraints removed into descriptions, oneOf->anyOf, formats/patterns filtered, objects closed; recursive/external $ref, maps, anyOf-with-siblings and non-object roots have no native form -> unsupported_capability -> prompt+validate), reply validated against the original schema; OpenAI Chat Completions/Responses need an object root (else unsupported_capability), strict stays off; re-ask pins the source item (ChatMessage.pinned/short: previous reply dropped first, correction shrinks to a minimal instruction, else context_exceeded); tool definitions and response schema reserved before fitting messages (context_exceeded when they alone exceed); per-turn fit cuts tool results first and the task last, never below a 2000-char head, re-measures after cutting and fails context_exceeded instead of dispatching an oversized transcript; embeddingInputLimit added to the capability table (openai 8191, ollama/openai-compatible 2048, per-model override) and truncates+flags per input; embedding indices absent -> positional, present-but-not-integer (incl. numeric strings) -> provider_error; ConfirmationRequest tag carries operation add|remove; leaked-call accumulation across batches accepted (docstring + architecture.md Residual risks). Each fix has a test that fails without it (mutation-checked: 13 mutants killed)."
+    },
+    {
+      "round": 3,
+      "findings": [
+        "Codex P1 (redirects)",
+        "Opus 4 (schema soundness)",
+        "Opus 3 (allowlist + HTTP 400 fallback, lead decision)",
+        "Codex P2 (closing delimiter)",
+        "Codex P2 (thinking blocks)",
+        "Codex P2 (refsIn keyword positions)",
+        "Codex P3 (cancelled attempt counts)",
+        "Opus 2 (seam note only)"
+      ],
+      "summary": "retrying-fetch sends redirect: manual and fails any 301/302/303/307/308 (or a browser's opaque redirect) as ModelError redirect_blocked, naming only the target origin, never retried and never re-sent (chat, agent and embeddings); anthropicSchema returns undefined for required naming an undeclared key, non-scalar enum/const, schema-valued unsupported keywords (not, if/then/else, contains, patternProperties, propertyNames, dependentSchemas, unevaluated*), oneOf branches not provably disjoint (rewritten to anyOf only when they differ by type or const) and any keyword outside the documented allowlist, and walks $refs by schema position (a property named `default` is checked); PromptExecutor redoes a native request refused with HTTP 400 invalid_request once as prompt+validate and records the mode; ChatMessage.closing (the item's `\\n</item>`) is reserved and kept when an item is cut to the budget; fitTurn counts replayed thinking content and signature; attempt counts are tracked per item on the batch so a cancelled in-flight item reports its real count; seam note recorded (fitTurn pins the first user message only: S7 must run one agent run per turn or extend fitTurn). Each fix has a test that fails when the fix is reverted (verified by temporarily reverting each)."
+    },
+    {
+      "round": 4,
+      "findings": [
+        "Codex P1 (provider text in logs)",
+        "Codex P2 (thenable inspection outside revocation guard)",
+        "Codex P2 (per-item mode)",
+        "Opus 3 (per-item switch on native 400)",
+        "Codex P2 (option validation)",
+        "Codex P2 (status after HTTP 200)",
+        "Codex P2 (closing conflicts)",
+        "Opus 3 (redirect hint)",
+        "Opus 2 (prefixItems)",
+        "Codex P2 (live checks AC-MODEL-5)"
+      ],
+      "summary": "The HTTP 400 fallback logs only index, provider, status, error kind and scope (never the provider message; onProgress failures log only the error name), with the message read for classification only; ModuleHost's workflow runner inspects and wires the returned thenable inside the revocation guard; each item records the mode of its last dispatch and uses it for timeout, cancellation and unexpected-error results; a native 400 switches only the refused item unless the message names output_config/response_format/json_schema/schema or two different items were refused; concurrency, maxRetries, itemTimeoutMs and abandonGraceMs are validated synchronously (TypeError/RangeError); failureFromTrace keeps the HTTP status on a post-200 provider_error; anthropicSchema returns undefined for minProperties above the declared count and a dependentRequired naming an undeclared key on an object it would close, and prefixItems left the allowlist (docs/capabilities.md updated); redirect_blocked carries an actionable hint shown in parentheses in the message; tests/live gained the 5-run (>=4 valid) structured check and embed() dimension checks for Ollama and OpenAI (not run against real providers). Each fix was mutation-checked: reverting it fails its new test."
+    }
+  ],
+  "xpi_sha256": "fe86639f5032dc3571ca3db81bdc9e573000c47e51c232be01045bdf00b9cec4"
+}

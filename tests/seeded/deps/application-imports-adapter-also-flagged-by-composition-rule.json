@@ -1,0 +1,10 @@
+{
+  "description": "application importing an adapter trips both rules",
+  "expect": "ADAPTER_IMPORT_OUTSIDE_COMPOSITION",
+  "files": {
+    "src/application/s.ts": "import { x } from \"../adapters/pi\";\nexport { x };\n"
+  },
+  "also": [
+    "FORBIDDEN_LAYER_IMPORT"
+  ]
+}

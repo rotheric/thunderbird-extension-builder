@@ -1,0 +1,1426 @@
+{
+  "story_id": "S10",
+  "status": "done",
+  "remediation_rounds": 14,
+  "architect_skipped": false,
+  "completed_at": "2026-12-14",
+  "modules_touched": [
+    "domain",
+    "application",
+    "adapters/thunderbird",
+    "adapters/models",
+    "composition",
+    "background",
+    "ui"
+  ],
+  "files_created": [
+    "src/application/{endpoint-setup,confirmation-text,clear-local-data,permission-watch,setup-messages,onboarding,settings-model,onboarding-store,new-mail-indexer}.ts",
+    "src/adapters/thunderbird/{new-mail,tabs,messaging}.ts",
+    "src/ui/{dom,settings-view,onboarding-view,confirm-dialog,page-actions}.ts",
+    "src/ui/pages/{onboarding,settings}.{html,ts}, src/ui/pages/pages.css",
+    "docs/privacy-and-safety.md",
+    "tests/application/{onboarding-rig,onboarding-flow,endpoint-setup,clear-local-data,mcp-clear-all}.(test.)ts",
+    "tests/ui/{ui-rig,settings-view,onboarding-view}.ts",
+    "tests/seeded/xpi/optional-host-permission-{missing,http-any,all-urls}.json",
+    "specs/epic-thunderbird-agent-skeleton/10-onboarding-wizard-settings/{architecture,result}.json",
+    "src/domain/egress.ts",
+    "src/adapters/models/permitted-fetch.ts",
+    "src/application/{clear-latch,consent}.ts",
+    "tests/application/{egress-invariants,consent-invariants,clear-all-latch,mcp-lifecycle-owner,new-mail-durability}.test.ts",
+    "tests/adapters/thunderbird/new-mail.test.ts",
+    "tests/doubles/origins.ts",
+    "tests/seeded/xpi/optional-host-permission-{key-absent,empty}.json",
+    "src/application/{endpoint-ops,page-role}.ts",
+    "tests/application/{endpoint-ops,consent-binding-r2}.test.ts, tests/adapters/required-egress-deps.test.ts, tests/build/egress-sources.test.ts",
+    "src/adapters/thunderbird/keep-alive.ts",
+    "tests/application/{future-epoch,onboarding-atomic,page-composition,setup-boundary}.test.ts",
+    "tests/adapters/thunderbird/keep-alive.test.ts",
+    "tests/ui/settings-refresh.test.ts",
+    "tests/application/{onboarding-transaction,indexing-scope}.test.ts",
+    "tests/application/onboarding-hold.test.ts",
+    "tests/application/future-disable-epoch.test.ts",
+    "src/domain/abortable.ts",
+    "tests/application/clear-endpoint-abort.test.ts",
+    "tests/application/endpoint-locks.test.ts",
+    "tests/application/job-runner-history.test.ts",
+    "tests/application/future-job-history.test.ts",
+    "tests/application/future-destination-change.test.ts",
+    "tests/application/{job-runner-start-gate,onboarding-stop-existing,confirmation-text}.test.ts",
+    "tests/ui/settings-live.test.ts",
+    "tests/build/endpoint-keepalive-wiring.test.ts",
+    "tests/application/{indexing-authority,onboarding-post-commit}.test.ts",
+    "tests/adapters/models/retry-authority.test.ts",
+    "tests/application/{new-mail-arrival,round9-indexing}.test.ts",
+    "tests/ui/settings-round9.test.ts",
+    "tests/adapters/thunderbird/{new-mail-arrival,origin-permissions}.test.ts",
+    "tests/application/{clear-index-latch,vector-rekey-atomic}.test.ts",
+    "tests/application/{job-runner-recovery,onboarding-recovery,recovery-sweep}.test.ts",
+    "tests/ui/settings-job-origin.test.ts",
+    "src/application/destination-text.ts",
+    "src/domain/address.ts",
+    "tests/application/round12-consent.test.ts",
+    "tests/application/round12-supersede.test.ts",
+    "tests/ui/settings-round12.test.ts",
+    "src/application/install-key.ts",
+    "tests/adapters/thunderbird/identity-message-id.test.ts",
+    "tests/application/{round13-indexing,round13-endpoint-race,install-key,mcp-transfer-key}.test.ts",
+    "tests/domain/address-redaction.test.ts",
+    "tests/ui/settings-poll-generation.test.ts",
+    "tests/doubles/install-key.ts",
+    "tests/application/{round14-mcp-authority,round14-endpoint-startup}.test.ts, tests/ui/round14-settings.test.ts, tests/doubles/mcp-select.ts (round 14)"
+  ],
+  "files_modified": [
+    "src/domain/{platform,mail,vector-math,endpoint}.ts",
+    "src/adapters/models/settings-storage.ts",
+    "src/adapters/thunderbird/{permissions,mail-model,mail-access,index}.ts",
+    "src/application/{job-runner,indexing-service,mcp-service,index}.ts",
+    "src/composition.ts",
+    "src/background/index.ts",
+    "manifest.json (options_ui, optional_host_permissions)",
+    "vite.config.ts",
+    "scripts/check-xpi.mjs (OPTIONAL_HOST_PERMISSION_TOO_BROAD, OPTIONAL_HOST_PERMISSION_MISSING)",
+    "docs/{compatibility,capabilities,architecture}.md",
+    "specs/epic-thunderbird-agent-skeleton/{architecture.md,stories.json} (seam rows only)",
+    "tests/build/{manifest,startup-permissions,helpers}.test.ts, tests/seeded/compat/*.md, tests/seeded/xpi/permissions-optional-ok.json",
+    "tests/application/model-settings.test.ts, tests/doubles/settings-storage.ts",
+    "src/domain/{model,index}.ts",
+    "src/adapters/models/{retrying-fetch,index}.ts",
+    "src/adapters/mcp/{bound-fetch,mcp-client}.ts",
+    "src/adapters/thunderbird/new-mail.ts (rewritten: pages)",
+    "src/application/{job-runner,job-messages,indexing-service,new-mail-indexer,onboarding,onboarding-store,settings-model,clear-local-data,setup-messages,endpoint-setup,permission-watch,mcp-service,index}.ts",
+    "src/reference/chat/errors.ts",
+    "src/composition.ts (E1-E4 header, latch, guarded model and MCP fetch, destination, lifecycle link)",
+    "src/ui/{onboarding-view,page-actions}.ts",
+    "scripts/check-xpi.mjs (OPTIONAL_HOST_PERMISSION_MISSING unconditional)",
+    "docs/{architecture,privacy-and-safety}.md",
+    "tests/application/{onboarding-rig,onboarding-flow,clear-local-data,model-settings,index-composition,mcp-service,mcp-approval-binding}.test.ts and onboarding-rig.ts (confirmFlow, storeCounts, build overrides, origins granted where the test is about something else)",
+    "tests/reference/chat/harness.ts, tests/reference/filter/filter.test.ts, tests/ui/settings-view.test.ts",
+    "src/composition.ts (E3' structural: page role = read-only storage + refusing fetch and sign-in, no EndpointOps; background owns EndpointOps; required fetch/origins; plannedSpace; header and E1-E4 block)",
+    "src/application/{endpoint-setup,setup-messages,indexing-service,onboarding,onboarding-store,clear-local-data,mcp-service,index}.ts",
+    "src/adapters/pi/{model-client,agent-runtime}.ts (fetch required), src/adapters/mcp/{bound-fetch,mcp-client}.ts (origins required), src/adapters/embeddings (planned space)",
+    "src/ui/{settings-view,page-actions}.ts (refresh only after a clear that happened; page actions go through the background)",
+    "docs/{architecture,compatibility}.md",
+    "tests/application/{onboarding-rig,endpoint-setup,mcp-lifecycle-owner,clear-all-latch,egress-invariants}.test.ts and onboarding-rig.ts (lazily started background for the page; webAuth/mcpFetch go to the background; tbas.setup.endpoint messages), tests/ui/settings-view.test.ts",
+    "src/application/{onboarding-store,indexing-service,new-mail-indexer,onboarding,setup-messages}.ts (E2': consent epoch, egress gate checks, atomic wizard completion, MCP boundary validation)",
+    "src/composition.ts (E2' header and block, completeOnboarding as one background operation under a setup lock, PageComposition and PAGE_COMPOSITION_KEYS, compose overloads, requestReadAccess)",
+    "src/adapters/thunderbird/{web-auth-flow,index}.ts (launch keeps the background alive)",
+    "src/ui/{settings-view,page-actions}.ts (refresh only on success; page actions over PageComposition)",
+    "docs/architecture.md (E2', page composition, MCP boundary, keep-alive)",
+    "specs/epic-thunderbird-agent-skeleton/acceptance-criteria.md (MV-5: sign-in with a consent screen open for more than 60 s)",
+    "tests/application/{onboarding-rig,consent-binding-r2,mcp-lifecycle-owner}.test.ts and onboarding-rig.ts (PageComposition, role last, submitRefs carries the epoch, boundary now answers invalid_request), tests/ui/settings-view.test.ts (epoch in the model)",
+    "src/domain/platform.ts (SettingsStorage.setMany: one atomic storage.local.set), src/adapters/models/settings-storage.ts, src/application/page-role.ts (setMany refused; pageModuleServices, readOnlyRecordStore, readOnlyProjection, refusingPromptExecutor, refusingAgent)",
+    "src/application/{onboarding-store,onboarding,clear-local-data,indexing-service,job-runner}.ts (R4: transaction: ReviewSnapshot, single setMany write, barrier/idle, StartMode how, restartDone, submitDetailed, cancelFutureJobs(epoch), scopeContainsLocation, no copy probes while indexing)",
+    "src/composition.ts (R4: rollback only what the transaction did, restartDone, onboarding barrier into the cleaner, pageModuleServices, CompositionOverrides.modules)",
+    "src/ui/{onboarding-view,settings-view,page-actions}.ts, src/ui/pages/settings.ts (R4: snapshot sent with confirm, Back disabled while pending; refresh(affected) and redrawSettings keep unsaved edits)",
+    "docs/architecture.md (E2' transaction paragraph, folder semantics, page module services), specs/epic-thunderbird-agent-skeleton/architecture.md (seam row page-module-services), specs/epic-thunderbird-agent-skeleton/stories.json (S12 and S14 notes only)",
+    "tests/doubles/settings-storage.ts (setMany), tests/application/{index-rig,indexing,indexing-gates,indexing-identity,lifecycle-invariants,future-epoch,page-composition,onboarding-rig,onboarding-atomic,consent-invariants,consent-binding-r2}.test.ts, tests/ui/{settings-refresh,onboarding-view}.test.ts",
+    "src/adapters/thunderbird/identity-resolver.ts",
+    "src/adapters/thunderbird/mail-access.ts",
+    "src/domain/mail.ts",
+    "src/domain/jobs.ts",
+    "src/application/indexing-service.ts",
+    "src/application/job-runner.ts",
+    "src/application/onboarding-store.ts",
+    "src/application/new-mail-indexer.ts",
+    "src/application/permission-watch.ts",
+    "src/application/endpoint-setup.ts",
+    "src/application/endpoint-ops.ts",
+    "src/ui/onboarding-view.ts",
+    "src/ui/settings-view.ts",
+    "src/ui/page-actions.ts",
+    "src/ui/pages/settings.ts",
+    "docs/compatibility.md",
+    "docs/architecture.md",
+    "specs/epic-thunderbird-agent-skeleton/acceptance-criteria.md",
+    "specs/epic-thunderbird-agent-skeleton/spec.md",
+    "tests/doubles/mailbox.ts",
+    "tests/application/index-rig.ts",
+    "tests/application/lifecycle-invariants.test.ts",
+    "tests/application/indexing-gates.test.ts",
+    "tests/application/indexing-identity.test.ts",
+    "tests/application/indexing.test.ts",
+    "tests/application/indexing-scope.test.ts",
+    "tests/application/mail-reconcile.test.ts",
+    "tests/adapters/thunderbird/identity-resolver.test.ts",
+    "tests/adapters/thunderbird/mail-access.test.ts",
+    "tests/application/new-mail-durability.test.ts",
+    "tests/application/consent-invariants.test.ts",
+    "tests/application/future-epoch.test.ts",
+    "tests/application/onboarding-flow.test.ts",
+    "tests/application/egress-invariants.test.ts",
+    "tests/application/endpoint-ops.test.ts",
+    "tests/ui/onboarding-view.test.ts",
+    "tests/ui/settings-view.test.ts",
+    "src/domain/{index,mcp}.ts",
+    "src/adapters/mcp/{oauth,mcp-client}.ts",
+    "src/adapters/thunderbird/web-auth-flow.ts",
+    "src/application/{indexing-service,endpoint-ops,clear-local-data,job-runner,mcp-service,onboarding-store,settings-model,permission-watch}.ts",
+    "tests/application/{indexing-scope,onboarding-transaction,future-disable-epoch,future-epoch,consent-binding-r2,onboarding-flow}.test.ts",
+    "tests/adapters/mcp/oauth.test.ts",
+    "tests/ui/settings-refresh.test.ts",
+    "src/application/job-runner.ts (R7: invariant (b') #mayStart + clear generation, cancelMatchingUndoable, settleHold compare-and-set cancel, latch re-checks after the sweep and in the submit/resume/rebuild writes)",
+    "src/application/{indexing-service,onboarding,setup-messages,settings-model,endpoint-ops,confirmation-text}.ts, src/composition.ts (R7: cancelInitialJobs in the completion commit with rollback, review and outcome text, jobsUnavailable, keepAlive for bounded endpoint operations, sign-in timeout text, local MCP confirmation text)",
+    "src/adapters/mcp/oauth.ts (R7: an abandoned interactive sign-in stores nothing)",
+    "src/ui/settings-view.ts, src/ui/pages/settings.ts (R7: unavailable job list with retry, per-server tool-selection reconcile, indexing-section poll and refreshSections)",
+    "docs/architecture.md (R7: (b') and the wizard's authority over existing indexing)",
+    "tests/mock-mcp-server/oauth.ts (beforeToken hook), tests/adapters/mcp/oauth.test.ts, tests/application/clear-endpoint-abort.test.ts",
+    "src/application/{indexing-service,job-runner,onboarding,setup-messages}.ts (retry above the egress gate, dimension binding, discovered identity, ref refresh, bindParams, post-commit notices, unconfirmed completion)",
+    "src/composition.ts (post-commit steps guarded and reported as notices; indexing sleep)",
+    "src/domain/{model,search}.ts (EmbedRequest.maxRetries, EmbeddingProvider.rateLimitRetries and embed option)",
+    "src/adapters/models/{embeddings,retrying-fetch}.ts, src/adapters/embeddings/provider.ts (maxRetries override, discovered space, retry-authority header)",
+    "src/ui/settings-view.ts (indexing section drawn around its own status line; the pending action's button stays disabled)",
+    "docs/architecture.md (a retry is a new send; a job is bound to what it learns; after the commit nothing throws)",
+    "tests/application/{index-composition,indexing,indexing-gates,lifecycle-invariants}.test.ts (runBatch contexts gained bindParams), tests/ui/settings-live.test.ts",
+    "src/application/{new-mail-indexer,indexing-service,job-runner}.ts",
+    "src/composition.ts (IndexingService keepAlive)",
+    "src/ui/{settings-view,pages/settings}.ts",
+    "docs/architecture.md (E2' arrival order, re-key, rebuild, keep-alive)",
+    "tests/application/index-rig.ts (sleep, keepAlive, planned)",
+    "tests/ui/settings-refresh.test.ts (per-server affected tokens, notice section)",
+    "src/domain/{endpoint,mail,search}.ts",
+    "src/adapters/thunderbird/{new-mail,permissions}.ts",
+    "src/adapters/indexeddb/vector-store.ts",
+    "src/adapters/embeddings/provider.ts",
+    "src/application/{setup-messages,new-mail-indexer,indexing-service}.ts",
+    "src/composition.ts",
+    "docs/architecture.md (E2' arrival at the adapter boundary; Clear index holds the E4 latch)",
+    "specs/epic-thunderbird-agent-skeleton/stories.json (S11 notes only: REQUIRED scan scheduling carry-over)",
+    "tests/{domain/endpoint,application/endpoint-ops,adapters/embeddings/provider}.test.ts",
+    "tests/application/{onboarding-rig,index-rig}.ts",
+    "tests/doubles/vector-store.ts",
+    "tests/contracts/vector-store.contract.ts",
+    "src/application/{job-runner,clear-latch,indexing-service,onboarding,setup-messages,endpoint-ops,endpoint-setup,mcp-service,mcp-servers,projection-service,clear-local-data}.ts",
+    "src/domain/jobs.ts, src/adapters/indexeddb/job-store.ts, src/composition.ts, src/ui/settings-view.ts, docs/architecture.md",
+    "tests/doubles/job-store.ts, tests/contracts/job-store.contract.ts",
+    "tests/application/{onboarding-atomic,onboarding-transaction,clear-local-data}.test.ts",
+    "src/application/{onboarding,settings-model,endpoint-ops,endpoint-setup,setup-messages,mcp-service,mcp-servers,indexing-service,job-runner,projection-service,clear-local-data,confirmation-text,guarded-actions,index}.ts",
+    "src/composition.ts",
+    "src/domain/{index,jobs,mcp,policy,platform}.ts",
+    "src/adapters/mcp/mcp-client.ts",
+    "src/adapters/thunderbird/permissions.ts",
+    "src/ui/{onboarding-view,settings-view,page-actions}.ts",
+    "docs/architecture.md",
+    "tests/application/onboarding-rig.ts",
+    "tests/application/job-runner-start-gate.test.ts",
+    "tests/ui/settings-job-origin.test.ts",
+    "src/adapters/thunderbird/mail-model.ts (S5 surface, see adjacent_fixes)",
+    "src/application/{indexing-service,endpoint-ops,endpoint-setup,mcp-transfer,mcp-service,setup-messages,index}.ts",
+    "src/domain/address.ts",
+    "src/adapters/embeddings/provider.ts",
+    "src/adapters/mcp/mcp-client.ts",
+    "src/ui/settings-view.ts",
+    "src/composition.ts",
+    "docs/architecture.md",
+    "docs/capabilities.md",
+    "tests/doubles/mailbox.ts",
+    "tests/application/onboarding-rig.ts",
+    "tests/adapters/embeddings/provider.test.ts",
+    "tests/application/{indexing-selection,round12-consent,round12-supersede,egress-invariants,mcp-lifecycle-owner}.test.ts",
+    "tests/adapters/mcp/harness.ts",
+    "src/application/{mcp-service,settings-model,setup-messages,endpoint-ops,endpoint-setup,install-key,job-runner,job-messages}.ts, src/composition.ts, src/background/index.ts, src/ui/{settings-view,page-actions}.ts, docs/architecture.md (round 14)",
+    "tests/application/{mcp-service,mcp-service-lifecycle,mcp-service-discovery-order,mcp-service-teardown,recovery-sweep,mcp-approval-binding,endpoint-ops,mcp-lifecycle-owner,round12-supersede}.test.ts, tests/ui/{settings-view,settings-live}.test.ts (round 14: discovery no longer enables; selections take a snapshot revision)"
+  ],
+  "adjacent_fixes": [
+    {
+      "what": "docs/compatibility.md permission table: messages.onNewMailReceived moved to the messagesRead row (needs accountsRead and messagesRead); browser.tabs.create row added",
+      "why": "The S10 subscription depends on the correct permission set; the old row would have let check-xpi pass a manifest missing messagesRead.",
+      "files": [
+        "docs/compatibility.md"
+      ]
+    },
+    {
+      "what": "tests/seeded/compat/*.md and permissions-optional-ok.json: optional host row gained http://[::1]/*",
+      "why": "The fixture compat tables predate the four-pattern set the manifest now declares.",
+      "files": [
+        "tests/seeded/compat/eval-allowlist-evalpkg.md",
+        "tests/seeded/compat/eval-allowlist-no-reason.md",
+        "tests/seeded/compat/tested-below-min.md",
+        "tests/seeded/xpi/permissions-optional-ok.json"
+      ]
+    },
+    {
+      "what": "mail-model.ts matchesIdentity: a ref with no Message-ID no longer matches a header that has one (and the symmetric case is pinned).",
+      "why": "Codex P1 (class xix). This touches S5's accepted surface (the shared mail model and, through it, the identity resolver); the change is one predicate and is covered by a property test over arbitrary ref/header pairs.",
+      "files": [
+        "src/adapters/thunderbird/mail-model.ts",
+        "tests/adapters/thunderbird/identity-message-id.test.ts"
+      ],
+      "test": "tests/adapters/thunderbird/identity-message-id.test.ts"
+    }
+  ],
+  "tests_added": {
+    "integration": 75,
+    "ui_dom": 19,
+    "build_and_seeded": 4,
+    "remediation_round_1": 47,
+    "remediation_round_2": 19,
+    "remediation_round_3": 33,
+    "remediation_round_4": 26,
+    "remediation_round_5": 37,
+    "remediation_round_7": 31,
+    "remediation_round_8": 16,
+    "remediation_round_9": 12,
+    "remediation_round_10": 58,
+    "remediation_round_11": 35,
+    "remediation_round_13": 36,
+    "remediation_round_14": 24
+  },
+  "test_counts": {
+    "baseline": 2335,
+    "final": 2574,
+    "passed": 2560,
+    "skipped": 14
+  },
+  "mocks": [],
+  "implementation_summary": "Onboarding wizard and settings page with host-permission flow. Pages compose page-locally (role page, no listeners) so permissions.request runs in the click; jobs, clear-all and MCP resync run in the background through trusted tbas.jobs/tbas.setup messages. EndpointSetup requests scheme://host/* first synchronously, tests with one request, scrubs errors, hints OLLAMA_ORIGINS. OnboardingFlow validates N (1..100000), reviews, and confirm is the only job start. NewMailIndexer gates new mail (completed, opt-in, folder, endpoint permission) under a per-event index-job scope. PermissionWatcher stops jobs and switches future indexing off. LocalDataCleaner clears in AC-SEC-5 order. MailScope.folders, JobRunner.failRunning, McpService.clearAll/sync added.",
+  "decisions": [
+    "Implemented directly without base:dev subagents.",
+    "Pages compose page-locally; getBackgroundPage rejected (gesture must be page-local, composition.ts is the sole adapter importer).",
+    "Exact origin = scheme://hostname/* because match patterns carry no port.",
+    "Future indexing persists the opt-in at review confirmation and uses indexMessages under a per-event index-job workflow scope (no click to capture); residual risk recorded in architecture.md.",
+    "Wizard completion and the opt-in are stored only after the initial start succeeded.",
+    "Clear-all stops at cleanup_incomplete unless forced.",
+    "S10 does not call ProjectionService.project(); describeProjectOutcome handles busy for callers.",
+    "wizardSteps contributions are not mounted (no module registers one).",
+    "Round 1: MCP keeps the three AC-MCP-7 error kinds, so a permission denial is connect_failed with code permission_denied; model errors gain a permission_denied kind.",
+    "Round 1: model clients are guarded in the composition root only (adapter tests construct clients directly); the MCP adapter's origins option is optional and the composition always passes it.",
+    "Round 1: consent identity is provider, endpoint and model (consentKey); an event larger than one batch is a job, a smaller one runs directly and becomes a job when a retryable error stops it.",
+    "Round 1: a save from a page that keeps the same origin stays local plus mcpChanged; only origin-changing saves, disconnect and remove go through the background."
+  ],
+  "seams": [
+    {
+      "name": "index-jobs",
+      "cross_story": true,
+      "consumed_by": [
+        "S11",
+        "S12"
+      ]
+    },
+    {
+      "name": "projection-service",
+      "cross_story": true,
+      "consumed_by": [
+        "S12"
+      ]
+    },
+    {
+      "name": "module-registration",
+      "cross_story": true,
+      "consumed_by": [
+        "S11",
+        "S12",
+        "S13",
+        "S14"
+      ]
+    }
+  ],
+  "verification": {
+    "chain": "round 1: npm ci && typecheck && npm test (2174 passed, 14 skipped, 2188 total) && build && package && verify:reproducible (hashes equal) && check:deps, check:bundle, check:notices, check:xpi all exit 0",
+    "lint": "NO_LINT",
+    "typecheck": "clean",
+    "mutation_checks": "34 mutation runs over the AC tests (gesture ordering, one-request test, scrub, Ollama hint, completed/opt-in/scope/endpoint gates, N bounds, install-once, review problems, egress flag, start outcome, watcher stop and disable, origin release, clear-all order and each step, MCP namespaces, confirmation origin, folder validation, embedding provider list): all killed after three added tests closed the first survivors",
+    "mutation_checks_round_1": "Each guard was disabled one at a time in a copy of the tree and the matching tests run: E1 model fetch unguarded (8 failing), E1 MCP fetch unguarded (3), onRemoved MCP close (1; the first version of this test survived and was strengthened to observe the session being closed), E4 latch never held (2), E4 no second store deletion (1), E4 no final drain (2), E4 cancelAll deleting stores (1), E2 confirm ignoring the reviewed destination (2), E2 new-mail destination compare (survives alone: the provider re-check is an independent second layer; both removed: 3 failing), fix 7 permission check removed (2), E3 page-local lifecycle (3; the first version survived because the pre-existing mcpChanged resync masked it, and was replaced with a spy that the operation ran in the background's McpService), E3 authorize keeping its session (1), new-mail not chunked (2), no retry job (2), first page only (2), check-xpi conditional (3).",
+    "round_2": {
+      "chain": "npm ci && typecheck (clean) && npm test (2197 passed, 14 skipped, 2211 total, 113 files passed, 1 skipped) && build && package && verify:reproducible (A and B equal) && check:deps OK (check-xpi, check-notices, check-bundle OK inside package)",
+      "lint": "NO_LINT",
+      "typecheck": "clean"
+    },
+    "round_3": {
+      "chain": "npm ci && typecheck (clean) && npm test (2234 passed, 14 skipped, 2248 total; 119 files passed, 1 skipped) && build && package && verify:reproducible (A and B equal) && check:deps OK (check-xpi, check-notices, check-bundle OK inside package)",
+      "lint": "NO_LINT",
+      "typecheck": "clean"
+    },
+    "round_4": {
+      "chain": "npm ci && typecheck (clean) && npm test (2260 passed, 14 skipped, 2274 total; 121 files passed, 1 skipped) && build && package && verify:reproducible (A and B equal, 04bd00e2...) && check:deps OK (check-xpi, check-notices, check-bundle OK inside package)",
+      "lint": "NO_LINT",
+      "typecheck": "clean",
+      "mutation_checks": "12 mutations over the 10 fixes, each applied to a copy of the source file and restored from the copy afterwards; every one killed by the new tests: copy probes back on (3 failing), two sets instead of one setMany (3), no freeze while confirming (3), no stale-snapshot compare (1), no onboarding.idle in the clear (1), no barrier generation check (1), cancelFutureJobs ignoring the epoch (2), no restartDone (1), rollback cancelling an unchanged job (1), settings redraw not restoring edits (2), pageModuleServices off (1), no current-location check (1)."
+    },
+    "round_5": {
+      "chain": "npm ci && typecheck (clean) && npm test (2297 passed, 14 skipped, 2311 total; 123 files passed, 1 skipped) && build && package && verify:reproducible (A and B equal, a5b93961...) && check:deps OK (check-xpi, check-notices, check-bundle OK inside package)",
+      "lint": "NO_LINT",
+      "typecheck": "clean",
+      "mutation_checks": "30 mutations on copies of the source files, each restored from its copy; every one killed: resolver account fallback for no-ID refs (5 failing), no-ID folder-miss answering missing (5), copyCounts counting no-ID refs (4), indexMessages without copy counting (5), kick/run ignoring the hold (3), composition without hold (5), no settleHold (2), release before commit (5), settle ignoring a completion in flight (1), held start probing the provider (1), cancel keeping the hold (2), new-mail small delivery direct (4), disableFuture ignoring the epoch (5), indexer sites without the epoch (2 and 2), watcher without the epoch (1), wizard without generation guard (1), wizard controls not disabled (1), refresh only on ok (2), refresh without notice (2), redraw dropping the notice (1), failure after save not marked saved (3), no Cancel offered (2), Cancel wired to pause (1), settings renderer stale (2), superseded request not folded (1)."
+    },
+    "chain_round_6": "npm ci && typecheck (clean) && npm test (2321 passed, 14 skipped, 2335 total; 128 files passed, 1 skipped) && build && package && verify:reproducible (hashes equal, dc9e3bb9...f60b) && check:deps all exit 0; ESR smoke (--variant scripting --idle-wait-ms 60000): probe steps 11 passed, 0 failed, SMOKE_STATUS ran_pass; no /tmp/tbas-* left, no stray processes of this session",
+    "chain_round_7": "npm ci && typecheck (clean) && npm test (2352 passed, 14 skipped, 2366 total; 133 files passed, 1 skipped) && build && package && verify:reproducible (A and B equal, adf345d5...2f867) && check:deps OK; ESR smoke (--variant scripting --idle-wait-ms 60000, default TMPDIR): probe steps 11 passed, 0 failed, SMOKE_STATUS ran_pass; no /tmp/tbas-* left, no stray processes of this session",
+    "round_7_mutation_checks": "Each fix reverted in a copy of its source file and restored from the copy: no re-check after the enumeration / no generation (survive alone, layered with the run-entry, start-write and pre-batch checks; killed when those are removed together), no check in the start-write updater (1 failing), no check before the batch (1), settleHold unconditional cancel (1), no cancelInitialJobs in the completion (2), no restore on a failed commit (1), no wait for the stopped runs (1), no stop note in the review (1), restore without the stamp compare (1), no jobsUnavailable in the model (1) or in the view (1), no tool reconcile (2), reconcile ignoring the newer in-flight change (1), poll ignoring hidden (1), no epoch drop (1), poll never stopping (1), oauth without the abandoned check (1), endpoint keep-alive removed (1), sign-in timeout text (1), local MCP confirmation text (3); the submit/resume/rebuild post-sweep check is layered with the write check (survives alone, killed with both removed).",
+    "chain_round_8": "npm ci && typecheck (clean) && npm test (2368 passed, 14 skipped, 2382 total; 136 files passed, 1 skipped) && build && package && verify:reproducible (A and B equal, 7067b2c1...3a7a) && check:deps OK; ESR smoke (--variant scripting --idle-wait-ms 60000, default TMPDIR): probe steps 11 passed, 0 failed, SMOKE_STATUS ran_pass; no /tmp/tbas-* left; the only stray processes (Xvfb :99, the codex broker) predate this round",
+    "round_8_mutation_checks": "Each fix reverted in a copy of its source file and restored from the copy: transport retries instead of maxRetries 0 (4 failing: scope move, consent withdrawn, permission withdrawn, bounded count), no bindParams (2), job id with the dimensions again (2: reconfirm, redelivery), no ref refresh on reuse (1), no maxRetries override in embedOverHttp (1), post-commit steps unguarded (1), no unconfirmed message (1), poll drawing the indexing section around a fresh status line (2).",
+    "chain_round_12": "npm ci && typecheck (clean) && npm test (2498 passed, 14 skipped, 2512 total; 150 files passed, 1 skipped) && build && package && verify:reproducible (A and B equal, c5000e8ae13ac117ac857c1adab6173549af3c04f23e41565d1d0735a0436ea7) && check:deps OK; ESR smoke (--variant scripting --idle-wait-ms 60000, default TMPDIR): probe steps 11 passed, 0 failed, 0 skipped, SMOKE_STATUS ran_pass. No /tmp/tbas-* left, no stray processes of this run."
+  },
+  "smoke_status": "ran_pass",
+  "smoke": {
+    "host": "Thunderbird ESR 153.9.0",
+    "command": "node scripts/smoke/run-smoke.mjs --variant scripting --idle-wait-ms 60000 (default TMPDIR)",
+    "probe_steps": "11 passed, 0 failed, 0 skipped",
+    "round_1": {
+      "command": "node scripts/smoke/run-smoke.mjs --variant scripting --idle-wait-ms 60000 (default TMPDIR)",
+      "probe_steps": "11 passed, 0 failed, 0 skipped"
+    },
+    "round_2": {
+      "command": "node scripts/smoke/run-smoke.mjs --variant scripting --idle-wait-ms 60000 (default TMPDIR)",
+      "probe_steps": "11 passed, 0 failed, 0 skipped",
+      "smoke_status": "ran_pass"
+    },
+    "round_3": {
+      "command": "node scripts/smoke/run-smoke.mjs --variant scripting --idle-wait-ms 60000 (default TMPDIR)",
+      "probe_steps": "11 passed, 0 failed, 0 skipped",
+      "smoke_status": "ran_pass"
+    },
+    "round_4": {
+      "command": "node scripts/smoke/run-smoke.mjs --variant scripting --idle-wait-ms 60000 (default TMPDIR)",
+      "probe_steps": "11 passed, 0 failed, 0 skipped",
+      "smoke_status": "ran_pass"
+    },
+    "round_5": {
+      "command": "node scripts/smoke/run-smoke.mjs --variant scripting --idle-wait-ms 60000 (default TMPDIR)",
+      "probe_steps": "11 passed, 0 failed, 0 skipped",
+      "smoke_status": "ran_pass"
+    },
+    "round_7": {
+      "command": "node scripts/smoke/run-smoke.mjs --variant scripting --idle-wait-ms 60000 (default TMPDIR)",
+      "probe_steps": "11 passed, 0 failed, 0 skipped",
+      "smoke_status": "ran_pass"
+    },
+    "round_8": {
+      "command": "node scripts/smoke/run-smoke.mjs --variant scripting --idle-wait-ms 60000 (default TMPDIR)",
+      "probe_steps": "11 passed, 0 failed, 0 skipped",
+      "smoke_status": "ran_pass"
+    },
+    "round_9": {
+      "command": "node scripts/smoke/run-smoke.mjs --variant scripting --idle-wait-ms 60000 (default TMPDIR)",
+      "probe_steps": "11 passed, 0 failed, 0 skipped",
+      "smoke_status": "ran_pass"
+    },
+    "round_10": {
+      "command": "node scripts/smoke/run-smoke.mjs --variant scripting --idle-wait-ms 60000 (default TMPDIR)",
+      "probe_steps": "11 passed, 0 failed, 0 skipped",
+      "smoke_status": "ran_pass"
+    },
+    "round_11": {
+      "command": "node scripts/smoke/run-smoke.mjs --variant scripting --idle-wait-ms 60000 (default TMPDIR)",
+      "probe_steps": "11 passed, 0 failed, 0 skipped",
+      "smoke_status": "ran_pass"
+    },
+    "round_12": {
+      "command": "node scripts/smoke/run-smoke.mjs --variant scripting --idle-wait-ms 60000 (default TMPDIR)",
+      "probe_steps": "11 passed, 0 failed, 0 skipped",
+      "smoke_status": "ran_pass"
+    },
+    "round_13": {
+      "command": "node scripts/smoke/run-smoke.mjs --variant scripting --idle-wait-ms 60000 (default TMPDIR)",
+      "probe_steps": "11 passed, 0 failed, 0 skipped",
+      "smoke_status": "ran_pass"
+    },
+    "round_14": {
+      "command": "node scripts/smoke/run-smoke.mjs --variant scripting --idle-wait-ms 60000 (default TMPDIR)",
+      "host": "Thunderbird ESR 153.9.0",
+      "probe_steps": "11 passed, 0 failed, 0 skipped",
+      "smoke_status": "ran_pass",
+      "productionXpiSha256": "df9306dd80a00a7e139bf2e1a01f4503d1b3c268a88f1f1849d78e16df662d0d"
+    }
+  },
+  "xpi_sha256": "df9306dd80a00a7e139bf2e1a01f4503d1b3c268a88f1f1849d78e16df662d0d",
+  "deferred_review_findings": [
+    {
+      "source": "opus S10 r14 sev-3",
+      "file": "src/ui/settings-view.ts:303",
+      "finding": "Remove model, Remove server and Disconnect send only the id or role, so a stale tab destroys a newer config or credentials. Bind them to the displayed revision or model signature and refuse a mismatch as stale.",
+      "target_story": "S16",
+      "required": true
+    },
+    {
+      "source": "opus S10 r14 sev-2",
+      "file": "src/application/endpoint-setup.ts:138",
+      "finding": "keepStoredOverrides keeps unshown model overrides (maxRetries, contextBudget, capabilities) with no UI to see or reset them. Show a 'kept: \u2026' note with a reset action, or document this.",
+      "target_story": "S16"
+    },
+    {
+      "source": "codex S10 r14 P2",
+      "file": "src/application/mcp-service.ts:209",
+      "finding": "The revision excludes enabledTools and setEnabledTools replaces the whole set, so concurrent per-tool edits from two tabs overwrite each other. Include the selection in the revision, or apply deltas.",
+      "target_story": "S16",
+      "required": true
+    },
+    {
+      "source": "codex S10 r14 P2",
+      "file": "src/ui/onboarding-view.ts:162",
+      "finding": "The wizard caches the folder load, so a mail permission revoked after the load hides the permission button on revisit. Recheck access on entering the mail step.",
+      "target_story": "S16"
+    },
+    {
+      "source": "codex S10 r14 P2",
+      "file": "src/ui/settings-view.ts:270",
+      "finding": "Out-of-order tool-toggle outcomes can leave the checkboxes inconsistent with storage. Serialize toggles, or reconcile against the latest confirmed state once settled.",
+      "target_story": "S16"
+    },
+    {
+      "source": "codex S10 r14 P3",
+      "file": "src/ui/settings-view.ts:289",
+      "finding": "mcpAffected reads the live form id at completion. Capture the submitted id at the start.",
+      "target_story": "S16"
+    },
+    {
+      "source": "opus S10 r14 note",
+      "file": "src/background/index.ts",
+      "finding": "The orphan-origin sweep runs on runtime.onStartup only. Optionally also run it on onInstalled reason=update.",
+      "target_story": "S16"
+    },
+    {
+      "source": "architect S10 r14",
+      "file": "src/application/mcp-service.ts",
+      "finding": "Removing discover's enable option means the user must tick each tool after first discovery; MV-5 needs one tick first. Consider an 'Enable all' control.",
+      "target_story": "S12"
+    }
+  ],
+  "escalation_history": [],
+  "open_questions": [
+    "Gesture behaviour of permissions.request in real Thunderbird and the manual onboarding walk-through are for the manual checklist.",
+    "A projection running in a page while the background clears all data are separate service instances; their serialisation does not span them (S14).",
+    "A page-side MCP connection that is open (a settings-page test or discovery) refreshes and writes credentials under the page's own lock, which does not span the background; sign-in now closes its session, but a page-side test left running while the background disconnects is a documented residual risk, as is a page save during a clear-all (not latchable from the background)."
+  ],
+  "retrospective": {
+    "skipped": false,
+    "harder_than_needed": "The story scope.includes names two UI directories while the ACs need domain ports, application services, adapters, composition, check-xpi and docs. The AC says to request the exact origin, but match patterns carry no port, and the Thunderbird permissions page omits the user-gesture rule (only MDN has it). Pages could not reach background-owned services without breaking either the gesture or the adapter-import rule, which forced a page versus background composition design.",
+    "surprised_by": "docs/compatibility.md listed onNewMailReceived under accountsRead alone; the docs require messagesRead too. Three mutation survivors showed gates that state alone masked.",
+    "scope": "meta",
+    "outcome": "planning_only",
+    "commits_made": [],
+    "absorbed_from": []
+  },
+  "remediation": [
+    {
+      "round": 1,
+      "mode": "gate-remediation",
+      "approach": "Four invariants written down first (docs/architecture.md, 'Egress and consent invariants'; header comment in src/composition.ts), then each fix made to satisfy one: E1 every request to a configured origin is preceded by a host-permission check for exactly that origin through one shared helper (src/domain/egress.ts hostPermitted); E2 background egress under persisted consent is bound to the destination the user reviewed; E3 credential-destroying and lifecycle operations run in the one context that owns the lock (the background); E4 clear-all latches all new work for its whole duration and leaves every store empty.",
+      "fixes": [
+        {
+          "n": 1,
+          "invariant": "E1",
+          "what": "AC-PERM-2 for model, agent, embedding (dimension probe included) and MCP (OAuth refresh and session end included): permission_denied outcome and zero fetches; resumed and rebuilt jobs fail permission_denied; onRemoved for a model or MCP origin closes MCP sessions, fails dependent running jobs and the settings page labels the endpoint Disabled",
+          "tests": "tests/application/egress-invariants.test.ts"
+        },
+        {
+          "n": 2,
+          "invariant": "E4",
+          "what": "ClearLatch held before step 1; NewMailIndexer, IndexingService.start/indexMessages/submitRefs/scan, JobRunner.submit/resume/rebuild, McpService.restore/sync and the setup and job messages refuse while held; IndexingService.clear split into cancelAll (step 1, deletes nothing) and deleteStores (step 4, plus once more before release); accepted new-mail events are aborted by step 1 and drained before the result; cleanup_incomplete now really deletes nothing",
+          "tests": "tests/application/clear-all-latch.test.ts, tests/application/clear-local-data.test.ts"
+        },
+        {
+          "n": 3,
+          "invariant": "E2",
+          "what": "confirm() takes the reviewed destination (consentKey of provider, endpoint, model) and the start request carries it; a mismatch is review_changed; FutureIndexing stores the destination; NewMailIndexer compares per event and disables future indexing with the new embedding_changed reason (settings label) without embedding; the provider builder re-checks before it builds a client",
+          "tests": "tests/application/consent-invariants.test.ts"
+        },
+        {
+          "n": 4,
+          "invariant": "E3",
+          "what": "MCP disconnect, remove and origin-changing save run in the background through trusted tbas.setup.mcp-disconnect, mcp-remove and mcp-save; McpService.authorize closes the session its sign-in opened so a page holds no live connection that could refresh and write credentials later",
+          "tests": "tests/application/mcp-lifecycle-owner.test.ts"
+        },
+        {
+          "n": 5,
+          "invariant": "E1/E2/E4",
+          "what": "NewMailIndexer embeds in INDEX_BATCH_SIZE chunks: an event larger than one batch becomes an index job over exactly those refs (IndexingService.submitRefs, index-job authority), and a small event that fails with a retryable error becomes a resumable job",
+          "tests": "tests/application/new-mail-durability.test.ts"
+        },
+        {
+          "n": 6,
+          "invariant": "-",
+          "what": "createBrowserNewMailSource reads every page of the onNewMailReceived MessageList with messages.continueList before it calls the listener once; a failing page delivers what was read and reports the error",
+          "tests": "tests/adapters/thunderbird/new-mail.test.ts"
+        },
+        {
+          "n": 7,
+          "invariant": "E1/E2",
+          "what": "Future-only indexing (initial none, future on) checks the embedding endpoint and mail permissions before it persists the opt-in; a denial shows permission_denied and stores nothing",
+          "tests": "tests/application/consent-invariants.test.ts"
+        },
+        {
+          "n": 8,
+          "invariant": "-",
+          "what": "check-xpi: OPTIONAL_HOST_PERMISSION_MISSING is unconditional whenever the Permission table lists optional host rows; seeded fixtures with the optional_host_permissions key absent and empty",
+          "tests": "tests/seeded/xpi/optional-host-permission-key-absent.json, optional-host-permission-empty.json (tests/build/check-xpi.test.ts)"
+        }
+      ],
+      "mutation_verification": "Each guard was disabled one at a time in a copy of the tree and the matching tests run: E1 model fetch unguarded (8 failing), E1 MCP fetch unguarded (3), onRemoved MCP close (1; the first version of this test survived and was strengthened to observe the session being closed), E4 latch never held (2), E4 no second store deletion (1), E4 no final drain (2), E4 cancelAll deleting stores (1), E2 confirm ignoring the reviewed destination (2), E2 new-mail destination compare (survives alone: the provider re-check is an independent second layer; both removed: 3 failing), fix 7 permission check removed (2), E3 page-local lifecycle (3; the first version survived because the pre-existing mcpChanged resync masked it, and was replaced with a spy that the operation ran in the background's McpService), E3 authorize keeping its session (1), new-mail not chunked (2), no retry job (2), first page only (2), check-xpi conditional (3)."
+    },
+    {
+      "round": 2,
+      "mode": "gate-remediation",
+      "approach": "E3 widened to E3': pages perform no endpoint network I/O and no credential or configuration storage write. A page does the synchronous permissions.request inside the click and sends one trusted tbas.setup.endpoint message; the background (one EndpointOps over McpService with its credential lock and per-server generation) saves, tests, save-and-tests, discovers, authorizes, disconnects, removes and saves/tests/removes models on the SUBMITTED configuration, honours the E4 latch, and releases unused origins after every save path. The page composition is structurally read-only (src/application/page-role.ts: read-only storage, refusing fetch and sign-in, no EndpointOps). Seven further fixes.",
+      "fixes": [
+        {
+          "n": "E3'",
+          "invariant": "E3'",
+          "what": "structural page role; EndpointOps in the background; tbas.setup.endpoint replaces the per-operation MCP messages",
+          "tests": "tests/application/mcp-lifecycle-owner.test.ts (a: page test/discover with a 401 refresh in flight vs background disconnect), tests/application/clear-all-latch.test.ts (b: page save during a blocked clear is clearing, no tbas.model.* key), tests/application/endpoint-ops.test.ts (c: discover contacts only the submitted URL; d: every save path releases the old origin; e: page composition has no writer and no transport)"
+        },
+        {
+          "n": 1,
+          "invariant": "E3'",
+          "what": "keepStoredKey compares the full origin including the port",
+          "tests": "tests/application/endpoint-ops.test.ts (localhost:8000 to localhost:9000, empty key: no Authorization header)"
+        },
+        {
+          "n": 2,
+          "invariant": "E2",
+          "what": "review shows host and consent key from one configuration snapshot",
+          "tests": "tests/application/consent-binding-r2.test.ts (Fix 2)"
+        },
+        {
+          "n": 3,
+          "invariant": "E2",
+          "what": "runBatch compares the persisted destination before building or probing a provider",
+          "tests": "tests/application/consent-binding-r2.test.ts (Fix 3: pause, change endpoint, resume: zero fetches to the new endpoint, space_changed)"
+        },
+        {
+          "n": 4,
+          "invariant": "E1",
+          "what": "origins required in createBoundFetch/createMcpClient, fetch required in PiModelClient/PiAgentRuntime, no globalThis.fetch default",
+          "tests": "tests/adapters/required-egress-deps.test.ts (type level), tests/build/egress-sources.test.ts"
+        },
+        {
+          "n": 5,
+          "invariant": "E2",
+          "what": "new-mail jobs carry source future; withdrawing the opt-in cancels them; runBatch checks futureEnabled",
+          "tests": "tests/application/consent-binding-r2.test.ts (Fix 5, three tests)"
+        },
+        {
+          "n": 6,
+          "invariant": "E2",
+          "what": "submitRefs persists the job before any probe; dimensions resolve on the first batch behind the destination check",
+          "tests": "tests/application/consent-binding-r2.test.ts (Fix 6: endpoint down, dimensions unspecified, job persisted, indexed after recovery)"
+        },
+        {
+          "n": 7,
+          "invariant": "-",
+          "what": "settings-view refreshes only after a successful clear, so cleanup_incomplete and the Clear anyway button survive",
+          "tests": "tests/ui/settings-view.test.ts"
+        }
+      ],
+      "mutation_verification": "Each fix reverted in a copy (mutation applied, tests run, file restored and compared): E3'a page builds its own EndpointOps (2 failing), E3'b latch removed from the handler and the operations (1 failing; removing only one of the two layers leaves it green, they are independent), E3'c discover on the stored configuration (1), E3'd no origin release after save (4), E3'e page storage writable (1), Fix 1 port-less key reuse (2), Fix 2 second configuration read in review (1), Fix 3 destination not passed to the provider builder (1), Fix 5 no source tag (3), no cancel on withdrawal (1), runBatch ignores the opt-in (1), Fix 6 probe before persist (1), Fix 7 unconditional refresh (1), Fix 4 optional origins/fetch (typecheck fails in the source and in required-egress-deps.test.ts). All fail without the fix.",
+      "root_causes_found": "The four build-test failures of the interrupted run came from one defect: src/application/page-role.ts used `typeof globalThis.fetch`, which check-deps forbids in src/application (BROWSER_GLOBAL); pageFetch is now typed `(): Promise<Response>`. mcp-lifecycle-owner timed out because the gated token fetch is now also the background's fetch used by the sign-in: the gate is armed only after the sign-in."
+    },
+    {
+      "round": 3,
+      "mode": "gate-remediation",
+      "approach": "E2 tightened to E2' (written down first in docs/architecture.md and the src/composition.ts header): future-indexing consent is ONE persisted record {epoch, destination, folders}; every future-sourced egress (queued or resumed job, direct small batch) carries the epoch it was created under and, inside IndexingService#egress right before each embed, checks that the opt-in is on, the epoch is current, the destination matches and every ref is inside the current folders. Every change of the opt-in bumps the epoch; withdrawal or a scope change cancels future jobs (after the write) and aborts tracked direct future operations (synchronously before the write).",
+      "fixes": [
+        {
+          "n": 1,
+          "invariant": "E2'",
+          "source": "Codex P1 indexing-service.ts",
+          "what": "folder A changed to B with future still on: old A jobs (queued, running, resumed) send nothing and end cancelled or failed future_consent_changed; the job id includes the epoch",
+          "tests": "tests/application/future-epoch.test.ts"
+        },
+        {
+          "n": 2,
+          "invariant": "E2'",
+          "source": "Codex P1 new-mail-indexer.ts",
+          "what": "direct small-batch indexMessages is tracked as future work, aborted on withdrawal (abortFutureOperations) and epoch-checked at #egress: withdrawn while reading, zero embed calls and no retry job",
+          "tests": "tests/application/future-epoch.test.ts"
+        },
+        {
+          "n": 3,
+          "invariant": "E2'",
+          "source": "Codex P1 onboarding.ts",
+          "what": "wizard completion is ONE background operation tbas.setup.onboarding-complete {destination, initial, future}: setup lock, latch refusal, reviewed destination re-checked first, permissions, then the initial job, then the consent record; any refusal starts and stores nothing, a failed store cancels the job and reports failed; the wizard shows the background's outcome",
+          "tests": "tests/application/onboarding-atomic.test.ts"
+        },
+        {
+          "n": 4,
+          "invariant": "-",
+          "source": "Codex P2 settings-view.ts",
+          "what": "refresh only when persisted state changed (model and MCP save saved, discover ok, mail granted); invalid, denied and failed outcomes keep the form input and the message",
+          "tests": "tests/ui/settings-refresh.test.ts"
+        },
+        {
+          "n": 5,
+          "invariant": "E3'",
+          "source": "Opus 2",
+          "what": "the page composition returns no IndexedDB writer (PageComposition, PAGE_COMPOSITION_KEYS; compose overloads by role): no stores, job runner, indexing, projection, cleaner, new-mail indexer, scheduler, module context or job message handler",
+          "tests": "tests/application/page-composition.test.ts (runtime keys and @ts-expect-error type checks)"
+        },
+        {
+          "n": 6,
+          "invariant": "E3'",
+          "source": "Opus 2",
+          "what": "MCP configuration validated at the message boundary with validateMcpServerConfig: McpConfigError is invalid_request (with the reason) and EndpointOps is not called",
+          "tests": "tests/application/setup-boundary.test.ts"
+        },
+        {
+          "n": 7,
+          "invariant": "-",
+          "source": "Opus 3",
+          "what": "keepAliveWhile helper (src/adapters/thunderbird/keep-alive.ts: runtime.getPlatformInfo every 20 s while a promise is pending, stops when it settles) wraps launchWebAuthFlow; MV-5 gained the 60 s consent-screen check",
+          "tests": "tests/adapters/thunderbird/keep-alive.test.ts"
+        }
+      ],
+      "mutation_verification": "Each fix reverted in the tree one at a time (file copied aside, mutation applied, tests run, file restored and compared): E2' epoch/destination comparison removed (3 failing), egress does not check consent (2), folder change does not bump the epoch (4), scope check removed (1), epoch absent from job identity (1), direct batch not carrying its origin (2), abort of direct operations removed (1 failing after a dedicated test was added; the first version survived because the egress check is an independent second layer), the store not calling the changing hook (survives alone: the egress check and the abort are independent layers), background not re-checking the reviewed destination (1 failing after a future-only test was added; the first version survived because indexing.start re-checks too), no job cancel when the persist fails (1), background permission check removed (1), page composition returning writers (1), keepAlive never pinging (4), never stopping (3), web auth not wrapped (1), settings refresh unconditional (3), MCP boundary validation removed (4 of 8). All fail without the fix.",
+      "decisions": [
+        "The epoch is bumped by OnboardingStore only when enabled, destination or the folder set changed (the same record again keeps it), and by disableFuture always; a record without an epoch reads as 0 and a job without one as -1 (never current).",
+        "The egress gate reads the consent record next to the permission check and checks it in the same synchronous step as liveness, abort and generation; the read itself is async, so the abort hook (synchronous, before the write) closes the window between the read and the embed.",
+        "Page and background permission checks both stay for the wizard: the page for early feedback, the background because the state may change between the click and the operation.",
+        "A semantically invalid MCP configuration now reaches the page as invalid_request instead of an invalid outcome; the page's own checkMcpConfig already shows the message before anything is sent.",
+        "The IndexedDB stores are left out of the page surface rather than wrapped read-only; modules instantiated in a page still receive the module context (their own records), which is outside the returned surface."
+      ]
+    },
+    {
+      "round": 4,
+      "mode": "gate-remediation",
+      "approach": "Onboarding completion is a transaction (written down first in docs/architecture.md, E2', and the src/composition.ts header). Snapshot: the reviewed choices are an immutable snapshot taken at review (ReviewModel.snapshot: destination key, folders, initial kind and limit, future flag), sent with confirm and compared; confirm executes exactly it and the wizard is frozen while it is pending. Single write: the flag and the consent are ONE storage.local.set (SettingsStorage.setMany). Rollback: undoes exactly what the transaction created, resumed or rebuilt. The clear barrier (OnboardingStore.barrier and idle, the setup lock) includes outstanding onboarding mutations.",
+      "fixes": [
+        {
+          "n": 1,
+          "invariant": "E2'",
+          "source": "Codex P1 mail-access.ts",
+          "what": "indexing never probes outside the chosen folders: #indexBatch reads with countCopies:false (the copy evidence is account-wide, and a count restricted to the chosen folders would be wrong evidence: a copy kept in an unchosen folder would make a deleted copy look like a move). Indexed refs carry no copies, so a later move resolves ambiguous (fail closed, the scan leaves the vector alone); refs the caller already counted keep their evidence. No per-message account-wide pass any more",
+          "tests": "tests/application/indexing-scope.test.ts (no-Message-ID twin in an unchosen folder is neither listed nor queried; no account-wide query; folder reads bounded by messages), tests/application/indexing.test.ts and indexing-gates.test.ts (moved is ambiguous for a job's records, re-keyed for counted refs)"
+        },
+        {
+          "n": 2,
+          "invariant": "E2'",
+          "source": "Codex P1 onboarding-store.ts",
+          "what": "the completion flag and the consent record are ONE storage.local.set (SettingsStorage.setMany, atomic for one call): a failed write leaves the previous flag and consent intact and no new consent active; the wizard reports failed",
+          "tests": "tests/application/onboarding-transaction.test.ts (Single write; only the flag's write fails, so two sets would leave the new consent stored)"
+        },
+        {
+          "n": 3,
+          "invariant": "E2'",
+          "source": "Codex P1 onboarding.ts",
+          "what": "immutable ReviewSnapshot taken at review, sent with confirm, executed exactly; confirm compares it with the live choices and the configuration (stale review: review_changed, nothing sent); the flow refuses Back, step moves and edits while a confirmation is pending (confirming) and the view disables Back and Confirm; a second confirmation is blocked",
+          "tests": "tests/application/onboarding-transaction.test.ts (Snapshot), tests/ui/onboarding-view.test.ts"
+        },
+        {
+          "n": 4,
+          "invariant": "E2', E4",
+          "source": "Codex P1 clear-local-data.ts",
+          "what": "the clear barrier includes the onboarding mutations: OnboardingStore.barrier() right after the latch (older queued writes are refused, checked again right before the storage call) and onboarding.idle (the setup-lock completion and the store queue) awaited before the final namespace sweep, so a write already at the storage lands before the sweep",
+          "tests": "tests/application/onboarding-transaction.test.ts (Clear barrier: completion mid-write when clear starts leaves no flag and no consent key after cleared; a mutation queued before the barrier commits nothing)"
+        },
+        {
+          "n": 5,
+          "invariant": "E2'",
+          "source": "Codex P2 indexing-service.ts",
+          "what": "cancelFutureJobs(supersededEpoch) cancels only future jobs of that epoch or older; the store passes the epoch it superseded",
+          "tests": "tests/application/future-epoch.test.ts (a new-epoch job submitted between the consent write and the cancellation survives)"
+        },
+        {
+          "n": 6,
+          "invariant": "-",
+          "source": "Codex P2 indexing-service.ts",
+          "what": "a fresh wizard request rebuilds a done job with the same id (restartDone), so new messages are selected; interrupted jobs resume from the checkpoint; StartOutcome.started carries how: started, resumed, restarted, unchanged (JobRunner.submitDetailed)",
+          "tests": "tests/application/onboarding-transaction.test.ts (wizard rerun after done selects the newest N including new arrivals; resumed and unchanged outcomes)"
+        },
+        {
+          "n": 7,
+          "invariant": "E2'",
+          "source": "Codex P2 composition.ts",
+          "what": "rollback cancels the job only when this confirmation started, resumed or rebuilt it; a pre-existing queued or running job is left alone",
+          "tests": "tests/application/onboarding-transaction.test.ts (Rollback)"
+        },
+        {
+          "n": 8,
+          "invariant": "-",
+          "source": "Codex P2 settings.ts",
+          "what": "refresh(affected) names the sections whose stored state changed; redrawSettings draws only those from scratch and keeps the unsaved edits (credentials included, in memory) of every other section; a clear redraws everything",
+          "tests": "tests/ui/settings-refresh.test.ts"
+        },
+        {
+          "n": 9,
+          "invariant": "E3'",
+          "source": "Opus 3",
+          "what": "option (b): a page instantiates modules over pageModuleServices: read-only records, projection that reads and requests the tag permission but writes nothing, refused prompt executor and agent. Seam row page-module-services in the epic architecture.md; REQUIRED notes in S12 and S14 (notes only): module views mounted in a page must reach records/projection/model via a background module host over trusted messages (E3')",
+          "tests": "tests/application/page-composition.test.ts"
+        },
+        {
+          "n": 10,
+          "invariant": "E2'",
+          "source": "Opus 2",
+          "what": "folder semantics are the current location at embed time: #indexBatch checks the resolved current ref against the job scope (scopeContainsLocation) and, for new mail, the consent folders, and skips a message that left the chosen folders; the review says so (LOCATION_NOTE); documented in E2'",
+          "tests": "tests/application/future-epoch.test.ts, tests/application/indexing-scope.test.ts, tests/ui/onboarding-view.test.ts"
+        }
+      ],
+      "mutation_verification": "12 mutations of the fixes (a copy of the source file edited, tests run, the file restored from the copy), all killed; see verification.round_4",
+      "decisions": [
+        "P1-1: chose 'omit copies' over a scope-restricted count. A restricted count is wrong evidence (it can turn a deleted copy into a false move to an unchosen copy), so indexing counts nothing; the cost is that a message a job indexed and that is moved later is ambiguous until the next run, which AC-EMB-5's scan tests now state (4 tests changed: moved is ambiguous for a job's records; counted refs, e.g. the new-mail path, still re-key).",
+        "Moved-out messages (Opus 2) are skipped and counted skipped, not failed; a GIVEN future ref that is outside the consent still fails the whole batch future_out_of_scope as before.",
+        "Rollback of a resumed or restarted job is a cancel (the job returns to an interrupted state, checkpoint kept for resumed, reset for restarted); only an unchanged job is left running.",
+        "SettingsStorage gained a required setMany; the page's read-only storage rejects it.",
+        "Page records are read-only rather than absent in the ModuleServices type (ModuleContext fields stay required so existing modules compile); the page composition's returned surface still has no records or projection key.",
+        "The settings page keeps credentials the user typed in other sections in memory across a redraw (restoreFormState); an affected section never restores, so a saved credential field is cleared."
+      ]
+    },
+    {
+      "round": 5,
+      "mode": "gate-remediation",
+      "approach": "Two classes fixed at the root: (i) work that becomes runnable or sends mail before its authorising state is durably committed (the initial job is stored HELD and released only after the onboarding commit; new-mail deliveries are always persisted jobs), and (ii) copy evidence versus folder scope (user decision 2026-12-15: a per-message Message-ID header lookup is not enumeration; a no-Message-ID message lists nothing outside its own folder). Stale async reads and renders were fixed by comparing the observed epoch inside the serialized write and by generation guards.",
+      "fixes": [
+        {
+          "n": 1,
+          "source": "user decision A",
+          "what": "copy counting for indexing restored via the Message-ID header lookup (indexMessages reads with copy counting); the four rewritten tests are back on production-path evidence (real job, move, scan, moved: 1); indexWithEvidence removed; new test: a no-Message-ID message moved is reported ambiguous with the vector kept",
+          "tests": "tests/application/indexing.test.ts, indexing-gates, indexing-identity, lifecycle-invariants, indexing-scope, mail-reconcile (AC-INV-5 gated on copies)"
+        },
+        {
+          "n": 2,
+          "source": "user decision A",
+          "what": "no account-wide listing for a ref without a Message-ID: identity-resolver (accountMatches is a Message-ID query only; no-ID ref: ambiguous, or missing only when its own folder is gone) and mail-access copyCounts (no fingerprint scan); docs, AC-MAIL-2/AC-INV-5 and spec Amendments updated; chat and filter use countCopies:false refs and are consistent",
+          "tests": "tests/adapters/thunderbird/identity-resolver.test.ts (moved: only the own folder listed, nothing queried; own folder gone: missing), mail-access.test.ts"
+        },
+        {
+          "n": 3,
+          "invariant": "E2'",
+          "source": "Codex P1",
+          "what": "the initial job is stored held (JobRecord.hold), skipped by kick and refused by run, released only after OnboardingStore.complete committed; settleHold at every background start releases it when the completion record carries the hold token and cancels it otherwise, and waits while a completion is in flight; a held start takes its space from the configuration (no dimension probe before the commit)",
+          "tests": "tests/application/onboarding-hold.test.ts (stalled write: zero requests; failing write; restart before the commit; restart after the commit; pause/resume cannot bypass; no dimensions: zero requests before the commit)"
+        },
+        {
+          "n": 4,
+          "invariant": "E2'",
+          "source": "Codex P1",
+          "what": "every new-mail delivery, however small, is a persisted job before any embed (NewMailIndexer has no direct path)",
+          "tests": "tests/application/new-mail-durability.test.ts (dispose mid-embed, restart, indexed; a single-message event is a queued job)"
+        },
+        {
+          "n": 5,
+          "invariant": "E2'",
+          "source": "Codex P2",
+          "what": "disableFuture takes the observed epoch and compares it inside the store's serialized mutation",
+          "tests": "tests/application/future-disable-epoch.test.ts"
+        },
+        {
+          "n": 6,
+          "source": "Codex P2",
+          "what": "onboarding view: render generation guard and controls disabled while the next step is built",
+          "tests": "tests/ui/onboarding-view.test.ts (double Continue while loadMail is pending; stale review render discarded)"
+        },
+        {
+          "n": 7,
+          "source": "Codex P2",
+          "what": "MCP test, discovery and sign-in report saved:true whenever the save committed, with the message saying so; the settings view refreshes the MCP section and carries the outcome line",
+          "tests": "tests/application/endpoint-ops.test.ts, tests/ui/settings-refresh.test.ts"
+        },
+        {
+          "n": 8,
+          "source": "Codex P2",
+          "what": "Cancel action for queued, running and paused jobs, wired through SettingsActions.cancelJob and the existing job messages",
+          "tests": "tests/ui/settings-view.test.ts"
+        }
+      ],
+      "self_review_findings": [
+        "class (iv): the settings page's async draw could let an older slow read overwrite a newer state; fixed with createSettingsRenderer (latest-only, folds superseded refresh/notice into the newest); tests in settings-refresh.test.ts",
+        "class (i)/(ii): IndexingService.start built a probing embedding provider before the onboarding commit, so a configuration without dimensions sent a /embeddings probe first; a held start now uses plannedSpace; test in onboarding-hold.test.ts",
+        "class (iii): PermissionWatcher.handleRemoved judged a removal and then disabled future indexing unconditionally, which could switch off a consent the user re-confirmed in between; it now reads the epoch first and passes it to disableFuture; the NewMailIndexer failure-path switch-offs (embedding_changed, permission_denied) get the same observed epoch; tests in future-disable-epoch.test.ts",
+        "class (iii): the page's 'background did not answer' message claimed nothing was changed although the save may have committed; it now says it is not known; test in endpoint-ops.test.ts",
+        "class (v): checked listAll/listFolder callers, search/scan/projection, chat and filter: no listing outside the selected scope remains"
+      ],
+      "decisions": "No commit, stories.json and ownership-ledger.json untouched. Hold token is the completion time, so the stored completion record proves the commit. Hold is cleared on cancel and kept on pause. settleHold waits while a completion is in flight in this instance."
+    },
+    {
+      "round": 6,
+      "mode": "gate-remediation",
+      "approach": "Two new classes closed: (vi) an await of a network or extension promise with no cancellation or timeout while a lock, latch or barrier is held, and (vii) a check-then-act whose input changes during intervening awaits. Every network operation of the endpoint setup now runs under an AbortSignal (clear-all abort + bound), the wait ends with the signal even when the underlying promise takes none, and folder scope is re-resolved as the last asynchronous step before the egress gate.",
+      "fixes": [
+        {
+          "n": 1,
+          "source": "Codex P1",
+          "invariant": "E2'",
+          "what": "IndexingService#stillInScope: after all reads and cache lookups, one concurrent MailIdentityResolver.resolve per pending message (own folder, then one Message-ID header lookup; no folder listing) right before #egress; messages that left the chosen folders or no longer resolve are dropped and counted skipped; toEmbed is derived from the survivors. Residual window (the single resolve-to-send round trip) documented in docs/architecture.md E2' as bounded and accepted; no spec amendment added.",
+          "tests": "tests/application/indexing-scope.test.ts (message 1 moved out while message 2 is read: absent from the embed request, skipped; fails without the fix)"
+        },
+        {
+          "n": 2,
+          "source": "Codex P1",
+          "invariant": "E4",
+          "what": "EndpointOps.abortAll() called by the cleaner right after the latch/barrier and before any await of idle(); every model test, embedding test, MCP test, discovery and sign-in runs under #bounded (AbortSignal: clear-all or timeout 30 s / sign-in 10 min); untilAborted ends the wait even for a fetch or launchWebAuthFlow that takes no signal; an operation started under the latch is cancelled before it sends; McpService.discover checks the signal before it stores; WebAuthFlow.launch takes a signal and TbasOAuthProvider fails authorization_cancelled when it fires, so a late consent answer is discarded (no code exchange, no token).",
+          "tests": "tests/application/clear-endpoint-abort.test.ts (never-answering embed fetch ignoring its signal + clear-all: clear completes, test resolves aborted, nothing persisted; MCP test; timeout; latched start), tests/adapters/mcp/oauth.test.ts (abandoned sign-in, late answer discarded)"
+        },
+        {
+          "n": 3,
+          "source": "Codex P2",
+          "what": "JobRunner#listIn reads only queued/running (pump), queued/paused (hold settlement) and queued/running/paused (cancel paths) through the status index, in scheduling order, deduplicated; finished jobs are never loaded to schedule. Finished new-mail jobs are pruned when a delivery makes a new one (newest 25 and every one finished within a day are kept; pruneDone).",
+          "tests": "tests/application/job-runner-history.test.ts (spy store: no unfiltered list; 300 done jobs), tests/application/future-job-history.test.ts"
+        },
+        {
+          "n": 4,
+          "source": "Codex P2",
+          "invariant": "E2",
+          "what": "Saving or removing the embedding configuration calls OnboardingStore.disableFutureIfDestinationDiffers (decided inside the serialized mutation: new epoch, embedding_changed / embedding_not_configured); the wizard commit re-checks once after its write; the settings label compares the reviewed destination with the configured one ('new mail is not being indexed ... Review the setup').",
+          "tests": "tests/application/future-destination-change.test.ts, tests/application/future-disable-epoch.test.ts"
+        },
+        {
+          "n": 5,
+          "source": "Opus sev 3",
+          "what": "submitDetailed returns previous; JobRunner.restoreHeld writes the replaced record back by compare-and-set on the hold token for resumed and restarted jobs; only started jobs are cancelled; IndexingService.start reports it through onSubmitted (not through the wire outcome).",
+          "tests": "tests/application/onboarding-transaction.test.ts (done job + failing rerun commit: record identical)"
+        },
+        {
+          "n": 6,
+          "source": "Opus sev 2",
+          "what": "OnboardingStore.disableFuture requires observedEpoch; PermissionWatcher with no readable consent switches nothing off; no disableFutureNow was needed (the one user action without an earlier read uses disableFutureIfDestinationDiffers).",
+          "tests": "compile-time; tests/application/future-disable-epoch.test.ts, future-epoch.test.ts"
+        }
+      ],
+      "self_review_findings": [
+        "class (vi): EndpointOps network operations had no signal or timeout and were awaited by the clear-all (idle) while it held the latch: fixed (item 2). Sign-in: launchWebAuthFlow wait now ends with the signal.",
+        "class (vi): permissions.remove (an extension promise) was awaited inside the tracked endpoint operation (#release) and by the cleaner's origin housekeeping while the latch is held: both bounded by withTimeout (10 s); tests/application/endpoint-locks.test.ts.",
+        "class (vii): EndpointOps save/remove read the stored configuration, wrote, then decided whether an origin was still used, with concurrent operations able to interleave: configuration writes now run one at a time (#exclusive); test in endpoint-locks.test.ts. Residual: the page's permissions.request precedes the background save, so a permission granted for a server whose save has not yet landed can still be given up by a concurrent release; that is the documented page/background split (E3'), not closable here.",
+        "class (vii): the wizard checked the reviewed destination, awaited permissions, then committed the consent; an embedding save in between left a consent for an unreviewed destination: the commit re-checks once after its write; test in future-destination-change.test.ts.",
+        "class (vii)/(v): the batch's folder check used the location captured at read time: fixed (item 1).",
+        "class (iv): saving or removing the embedding endpoint can now switch future indexing off, but the settings page redrew only the embedding section, leaving the indexing label stale: the embedding save/remove now redraws both sections; test in tests/ui/settings-refresh.test.ts.",
+        "class (iii): disableFuture(observedEpoch) was optional (an omitted epoch mutated whatever record was current): required (item 6).",
+        "class (iii): JobRunner status reads for the pump were separate list calls: read in flow order paused -> queued -> running and deduplicated, so a job that moves between reads is never in neither.",
+        "checked, no change needed: (i) held jobs, restoreHeld puts back a record that was not runnable-before-commit or is the prior state; (ii) completionsInFlight and #aborts are in-memory but only advisory, the store decides after a suspension (settleHold); the latch itself is memory-only, a suspended clear is retried by the user and every step is idempotent; (v) new resolution never lists a folder; MCP request timeouts and the bounded session close already cover connector awaits; mail API calls of the projection cleanup are local host calls without a signal API (accepted)."
+      ],
+      "decisions": "No commit; stories.json and ownership-ledger.json untouched. Sign-in bound is 10 minutes (it waits for a person), tests and discovery 30 s. Timeout/cancel outcome kinds are 'timeout' and 'aborted'. A cancelled-by-clear MCP step reports no saved:true (the clear removes it); a timeout does. Finished new-mail job pruning keeps the newest 25 and all under 24 h. Proofs: each new test was shown failing against a temporary revert via a copy (the never-answering-endpoint and timeout tests fail by hanging until the test timeout, which is the failure)."
+    },
+    {
+      "round": 7,
+      "mode": "gate-remediation",
+      "approach": "Invariant (b') written first (job-runner header, docs/architecture.md): one synchronous start predicate re-evaluated after every await of the start path. The wizard's choice is made authoritative over existing indexing. Then each Codex and Opus finding fixed against it, with a self-review sweep for classes (viii) user-facing promises and (ix) unreconciled optimistic state.",
+      "fixes": [
+        {
+          "n": 1,
+          "severity": "P1",
+          "what": "job-runner: #mayStart (alive, latch, clear generation) checked after the #kick enumeration before each start, at the top of #run, inside the start-write compare-and-set and synchronously before runBatch (a run past its start write is cancelled); submit/resume/rebuild re-check the latch after the start-up sweep and inside their write",
+          "tests": "tests/application/job-runner-start-gate.test.ts"
+        },
+        {
+          "n": 2,
+          "severity": "P1",
+          "what": "Completing with no initial indexing stops the queued, running and paused non-future index jobs as part of the commit (IndexingService.cancelInitialJobs over JobRunner.cancelMatchingUndoable), awaits their runs, and on a failed commit writes exactly those records back (compare-and-set on the cancelled record); the review says existing indexing is stopped, the outcome says how many; future off verified to withdraw the superseded epoch's jobs",
+          "tests": "tests/application/onboarding-stop-existing.test.ts"
+        },
+        {
+          "n": 3,
+          "severity": "P2",
+          "what": "settleHold cancels by compare-and-set on the hold it decided about",
+          "tests": "tests/application/job-runner-start-gate.test.ts"
+        },
+        {
+          "n": 4,
+          "severity": "P2",
+          "what": "settings page polls the indexing section about every 2 s while a job is queued or running, stops when idle or hidden, redraws only that section (refreshSections), drops a result overtaken by a full redraw",
+          "tests": "tests/ui/settings-live.test.ts (fake timers)"
+        },
+        {
+          "n": 5,
+          "severity": "P2",
+          "what": "MCP tool selection: a failed or rejected save reconciles the checkboxes and the enabled set with the last confirmed selection, per-server change generation so a newer in-flight change is not undone",
+          "tests": "tests/ui/settings-live.test.ts"
+        },
+        {
+          "n": 6,
+          "severity": "P2",
+          "what": "A job-list failure is jobsUnavailable with a Retry, never 'No indexing jobs'",
+          "tests": "tests/ui/settings-live.test.ts"
+        },
+        {
+          "n": 7,
+          "severity": "sev2",
+          "what": "oauth: an abandoned interactive sign-in (signal aborted) stores nothing, before and inside the credential lock; background refreshes are unaffected (a rotated refresh token must be kept)",
+          "tests": "tests/adapters/mcp/oauth.test.ts (timeout during the token exchange), tests/mock-mcp-server/oauth.ts beforeToken"
+        },
+        {
+          "n": 8,
+          "severity": "sev2",
+          "what": "EndpointOps runs every bounded operation under keepAliveWhile (composition passes it), so each reaches its own bound and reports timeout",
+          "tests": "tests/application/clear-endpoint-abort.test.ts, tests/build/endpoint-keepalive-wiring.test.ts"
+        }
+      ],
+      "self_review": {
+        "classes_carried": "(i)-(vii) re-swept over the runner start path, onboarding, clear-all and endpoint-ops; the only instance found was (vii) in submit/resume/rebuild (latch checked before the start-up sweep await, not after): fixed (fix 1).",
+        "viii_user_facing_promises": [
+          "onboarding review: 'No email content is sent anywhere' was false while an earlier initial job kept running: now made true by the commit and said in the review (fix 2)",
+          "onboarding outcome 'Setup is complete. Nothing was indexed.' omitted jobs it stopped: now names them",
+          "endpoint-ops: a sign-in timeout said 'The endpoint did not answer in time' though it waited for a person: own text",
+          "MCP confirmation said every call 'leaves this computer', false for loopback addresses: says it goes to this computer",
+          "settings 'No indexing jobs' on an unreadable list (fix 6)"
+        ],
+        "ix_optimistic_state": [
+          "MCP tool checkboxes and enabled set after a failed save (fix 5)",
+          "settings indexing section never refreshed while a job ran (fix 4)",
+          "reviewed: onboarding wizard controls (frozen while confirming, confirm button reset on failure), settings buttons (no optimistic state), folder checkboxes (list comes from the listing, unreachable stale pair): no further instance"
+        ]
+      },
+      "mutation_verification": "see verification.round_7_mutation_checks"
+    },
+    {
+      "round": 8,
+      "mode": "gate-remediation",
+      "approach": "Invariants (x) a retry, resume or redelivery re-establishes current authority before it sends, and (xi) a job or record identity holds nothing that changes during its life, written first (docs/architecture.md). Each Codex and Opus finding fixed against them; then a sweep of indexing, new mail, the job runner, endpoint operations, MCP, the projection, onboarding and settings.",
+      "fixes": [
+        {
+          "n": 1,
+          "severity": "P1",
+          "what": "Rate-limit retries of mail text moved above the egress gate: the embedding request is sent with maxRetries 0 (EmbedRequest.maxRetries, EmbeddingProvider.embed option) and IndexingService retries itself after the server's wait (bounded, at most the endpoint's maxRetries via EmbeddingProvider.rateLimitRetries), resolving the surviving messages again (#stillInScope) and going through #egress (permission, consent epoch, destination, folders) before each send",
+          "tests": "tests/application/indexing-authority.test.ts, tests/adapters/models/retry-authority.test.ts"
+        },
+        {
+          "n": 2,
+          "severity": "P1",
+          "what": "A job whose dimensions were not known when it was stored is bound to the probed dimensions before its first send (JobBatchContext.bindParams writes them into the job's params); every later batch and resume must match exactly (space_changed otherwise); a rebuild takes the request's params anew",
+          "tests": "tests/application/indexing-authority.test.ts"
+        },
+        {
+          "n": 3,
+          "severity": "P1",
+          "what": "The wizard's post-commit steps (destination re-check, release of the held job) are separately guarded and never throw; what did not finish is reported as notices of the completed outcome (initial_not_released, destination_not_rechecked, new_mail_switched_off) and the wizard says 'Setup was saved' with what is left; the held job is released whether or not the re-check worked, and when the release fails it stays held for settleHold; a completion that got no answer is 'not confirmed', never 'nothing was saved'",
+          "tests": "tests/application/onboarding-post-commit.test.ts"
+        },
+        {
+          "n": 4,
+          "severity": "P2",
+          "what": "Job identity holds the dimensions only when the configuration states them (JobSpace.discovered, set by plannedEmbeddingSpace and by start from the planned space): redelivery of the same new-mail event after the probe finds the original job, and reconfirming an identical onboarding scope rebuilds the same job instead of making a second",
+          "tests": "tests/application/indexing-authority.test.ts"
+        },
+        {
+          "n": 5,
+          "severity": "P2",
+          "what": "An unchanged-content reuse refreshes the stored ref (copies, lastNumericId) without a provider call, so the scan judges a later move by current evidence (copy count 1 to 2 then original deleted gives ambiguous, not moved)",
+          "tests": "tests/application/indexing-authority.test.ts"
+        },
+        {
+          "n": 6,
+          "severity": "sev3",
+          "what": "The settings poll draws the indexing section around the existing status line (same node), so a pending 'Working...' or a failure stays, and the action in flight still writes to it; the pending action's own button is disabled in the redrawn section (no duplicate)",
+          "tests": "tests/ui/settings-live.test.ts"
+        }
+      ],
+      "self_review": {
+        "x_retry_resume_redelivery": [
+          "indexing rate-limit retry: FIXED (finding 1)",
+          "new-mail redelivery: the same refs make the same job (id includes the epoch by design); resume of a job goes through runBatch (consent epoch, destination, folders per egress): checked, and the identity drift that made redelivery a second job FIXED (finding 4)",
+          "job runner resume / wake / settleHold release: every batch re-gates (isLive, policy, mail permission, destination, consent): checked, no change",
+          "dimension probe, search query, chat and agent retries (createRetryingFetch): the fetch they retry through is the permitted fetch, so the host permission is asked per attempt; their bodies are the user's own action: documented in retrying-fetch.ts and docs/architecture.md, pinned by retry-authority.test.ts",
+          "endpoint connection test: already maxRetries 0 (one request): checked",
+          "MCP tool calls, transfers, OAuth refresh: every request of the SDK transport (a 401 retry, a refresh, a session end) goes through bound fetch: origin permission, generation and configuration signature, credential read, per request; identical in-flight refreshes share one answer rather than sending twice; tool calls are never re-sent by the extension (mcp-dedup): checked, no change",
+          "projection retry after a vanished message: re-reconciles the refs, rewrites the ledger and goes through the guarded addTag (policy and confirmation) again; never retried after the approval: checked, no change",
+          "held-job release after a failed completion and restore of cancelled jobs: the jobs run through the batch gates: checked, no change"
+        ],
+        "xi_identity_from_changing_values": [
+          "index job id from probed or cached dimensions: FIXED (finding 4); the bound dimensions live in the params, not in the identity",
+          "new-mail job id: scope refs (volatile lastNumericId excluded by canonicalScope), space, epoch: stable for the life of the consent epoch by design",
+          "selection key: job id plus the job's epoch: stable",
+          "dimension cache key: provider id plus model: stable",
+          "hold token (completion time) and projection run ids: tokens for one transaction, not identities of long-lived records: checked, no change",
+          "consent key (provider id plus model): derived from the configuration, which is exactly what it must follow"
+        ],
+        "viii_pre_vs_post_commit_reports": [
+          "wizard completion: FIXED (finding 3)",
+          "EndpointOps saveModel, removeModel, saveMcp, removeMcp: the steps after the commit (consent re-check, origin release) are already guarded and logged, the outcome says 'Saved.'; the consent re-check failing is logged only and safe (every send compares the destination): recorded, no change"
+        ]
+      }
+    },
+    {
+      "round": 9,
+      "mode": "gate-remediation",
+      "approach": "Classes (xii) an event queued behind async work whose authority is read at dequeue, and (xiii) two paths for one operation treating state differently (restart vs rebuild), written into docs/architecture.md; each finding fixed against them, then a sweep of new mail, the job runner, indexing, endpoint ops, MCP, the projection, onboarding and settings.",
+      "fixes": [
+        {
+          "n": 1,
+          "severity": "P1",
+          "what": "NewMailIndexer.handle starts the consent reads (epoch first, then wizard confirmed) synchronously at arrival; the queue entry carries them. A delivery that arrived with consent absent is ignored whatever the consent is at dequeue; a changed epoch is ignored as consent_changed; submit carries the arrival epoch. Documented in E2'.",
+          "tests": "tests/application/new-mail-arrival.test.ts"
+        },
+        {
+          "n": 2,
+          "severity": "P2",
+          "what": "Unchanged content of a moved message: the vector is re-keyed to the resolved ref (same values and hash, new metadata, old key deleted) and counted as reused after the writes.",
+          "tests": "tests/application/round9-indexing.test.ts"
+        },
+        {
+          "n": 3,
+          "severity": "P2",
+          "what": "visibilitychange to visible always polls once; the read decides whether polling goes on.",
+          "tests": "tests/ui/settings-round9.test.ts"
+        },
+        {
+          "n": 4,
+          "severity": "P2",
+          "what": "MCP changes name the affected server (section-mcp/<id>; new-server form is section-mcp/): restoreFormState keeps edits and credentials of other servers and the new-server form.",
+          "tests": "tests/ui/settings-round9.test.ts"
+        },
+        {
+          "n": 5,
+          "severity": "P3",
+          "what": "RefreshNotice carries its section; notices fold per section and are drawn in the section they came from.",
+          "tests": "tests/ui/settings-round9.test.ts"
+        },
+        {
+          "n": 6,
+          "severity": "sev4",
+          "what": "JobHandler.rebuildParams; indexing drops learned dimensions of a discovered space on rebuild; resume keeps them. A job failed space_changed is recoverable through Rebuild.",
+          "tests": "tests/application/round9-indexing.test.ts"
+        },
+        {
+          "n": 7,
+          "severity": "sev3",
+          "what": "IndexingService keepAlive option (composition passes keepAliveWhile) wraps the 429 wait (at most 30 s); chosen over a typed retry-after because the wait is bounded and the retry re-checks batch and gate.",
+          "tests": "tests/application/round9-indexing.test.ts"
+        }
+      ],
+      "self_review": "(xii) swept: new-mail queue (fixed), projection #serial (user-initiated; revocable scope checked at run, fails closed), MCP per-server #serial (no consent authority), onboarding store serial writes (barrier captured at enqueue), scheduler queues (no authority). (xiii) swept: restart/rebuild (fixed), save/test MCP (test saves first, same path), accept/redeliver of new mail (same refs, same job; now same arrival rule), resume vs submit-resume (both continuation)."
+    },
+    {
+      "round": 10,
+      "mode": "gate-remediation",
+      "approach": "Classes (xiv) an input that flows into a permission, match pattern or origin without strict validation at the narrowest point, and (xv) a multi-step store mutation that must be atomic but spans transactions; each finding fixed against them, then a sweep of endpoint/MCP config to permissions, the new-mail adapter, indexing, the vector, job and record stores, the clear paths and onboarding.",
+      "fixes": [
+        {
+          "n": 1,
+          "severity": "P1",
+          "what": "The consent snapshot of a new-mail delivery is taken at the adapter boundary: NewMailSource.subscribe takes an `arrival` callback the adapter calls synchronously inside the raw onNewMailReceived listener (real folders only), before the first continueList, and passes its token to the listener; NewMailIndexer.arrive() is that callback and handle(event, arrival) judges against it. Chosen over a synchronous read inside the indexer because only the adapter knows when Thunderbird fired the event while the pages are read before the indexer is called. Documented in E2'.",
+          "tests": "tests/adapters/thunderbird/new-mail-arrival.test.ts"
+        },
+        {
+          "n": 2,
+          "severity": "P1",
+          "what": "Endpoint hosts must be one literal host: endpointUrlProblem refuses `*`, empty labels (leading, doubled, trailing dot), `%` and IPv6 zone ids by a [a-z0-9_-] label / bracketed [0-9a-f:.] whitelist (IDN arrives as punycode and passes); originPattern builds through buildOriginPattern, which throws for any other host; setup-messages refuses a model baseUrl at the boundary before any permission, write or request; the browser origin-permissions adapter passes only isEndpointOriginPattern patterns (one literal host, https or loopback http) to permissions.request/contains/remove. Covers model, embedding and MCP endpoints.",
+          "tests": "tests/domain/endpoint.test.ts, tests/application/endpoint-ops.test.ts, tests/adapters/thunderbird/origin-permissions.test.ts"
+        },
+        {
+          "n": 3,
+          "severity": "P2",
+          "what": "A confirmed dimension mismatch on DISCOVERED dimensions drops the dimension-cache entry (compare-and-delete, only while it still holds the stale value), so the next provider built (Rebuild, Clear index) re-probes and binds the new length; configured dimensions stay strict and never touch the cache.",
+          "tests": "tests/adapters/embeddings/provider.test.ts"
+        },
+        {
+          "n": 4,
+          "severity": "P2",
+          "what": "IndexingService.clear() holds the E4 latch for the whole of cancelAll plus deleteStores (counted holds, released in finally), so submit, resume, rebuild, #mayStart, start, indexMessages, submitRefs and the new-mail indexer refuse for the whole operation and no checkpoint can reference deleted vectors.",
+          "tests": "tests/application/clear-index-latch.test.ts"
+        },
+        {
+          "n": 5,
+          "severity": "sev3",
+          "what": "VectorStore.replace(removeIds, records): delete and put in one readwrite transaction (validated before it opens). The batch refresh and the scan share one #rekey built on it; no state with the vector under both keys or neither exists, so an interrupted job leaves no duplicate. IndexingService.scan has no production caller: AC-EMB-5 belongs to S9, S10's ACs do not mention it; recorded as a REQUIRED carry-over in the notes of S11 (the first story serving the index), not wired here.",
+          "tests": "tests/contracts/vector-store.contract.ts, tests/application/vector-rekey-atomic.test.ts"
+        }
+      ],
+      "self_review": "(xiv) swept: every originPattern caller (endpoint-setup, endpoint-ops, settings-model, composition, bound-fetch hostPermitted, MCP transport) now reaches one assembler that throws on a non-literal host; the model baseUrl at the setup message boundary (fixed; MCP already validated there); the browser permissions adapter, the last point before the platform (fixed); modelFullOrigin and the onboarding review host are display or credential-scope only, no permission. (xv) swept: re-key in refresh and scan (fixed, one transaction); deleteStores is three stores in an order that never leaves a job without its vectors (jobs first) and is idempotent and now under one latch hold (a crash leaves orphan vectors, harmless, and a repeat finishes it); batch vectors-then-checkpoint is idempotent by content hash; selection record vs job is swept by sweep(); dimension cache is one put or one compare-and-delete; clear-all steps run under the latch and are idempotent; onboarding completion keeps its documented start-then-persist with rollback; execution-log pruning is retention only.",
+      "mutation_checks": "Each fix reverted in a scratch copy of its source file and restored from the copy: no literal-host check (20 failing), no assertion in the pattern assembler (1), no setup-message boundary check (3), no permissions-adapter guard (11), arrival taken after pagination (2), no cache invalidation (1), no latch hold in clear (1), re-key as upsert plus delete (4); all killed."
+    },
+    {
+      "round": 11,
+      "mode": "gate-remediation",
+      "approach": "Class (xvi): a rollback or recovery path that can itself fail partway and leave mixed state, or that relies on a trigger (alarm, wake, event) that is not guaranteed to fire. The two remaining Codex P1s were fixed structurally (all-or-nothing from the caller's view; the trigger is scheduled by the write that needs it, and the recovery needs nothing but the store), then every rollback, restore and recovery path was enumerated and each failure mode fixed or recorded.",
+      "fixes": [
+        {
+          "n": 1,
+          "severity": "P1",
+          "what": "JobRunner.cancelMatchingUndoable is all-or-nothing: a cancel write that fails in the loop puts back, by compare-and-set, every record cancelled so far before the error is raised. `restore` writes every record whatever one of them does, drops each handled entry, raises JobRestoreIncompleteError(restored, failed) when some could not be written, and a second call retries only those. The wizard's rollback reports that (fix 4).",
+          "tests": "tests/application/job-runner-recovery.test.ts, tests/application/onboarding-recovery.test.ts"
+        },
+        {
+          "n": 2,
+          "severity": "P1",
+          "what": "The write that stores a held job also synchronises the wake alarm (`submitDetailed` calls #syncWake when it changed the job), and a PAUSED job that is still held counts as pending work; the alarm is recomputed from the store whenever a job is released, cancelled, put back or abandoned, so it is cleared again once nothing is held or runnable. A commit followed by a failed release is therefore settled by the next alarm even on an idle install. A hold now carries the record its write replaced (`JobHold.previous`), and `settleHold`'s cancel puts that record back by compare-and-set on the hold instead of leaving a cancelled husk, so a rollback whose own write failed is finished from the store alone. A takeover keeps the state before ANY attempt.",
+          "tests": "tests/application/job-runner-recovery.test.ts, tests/application/onboarding-recovery.test.ts"
+        },
+        {
+          "n": 3,
+          "severity": "P2",
+          "what": "pruneDone deletes by compare-and-delete (`JobStore.delete(id, ifMatches)`, evaluated inside the same transaction in the IndexedDB store): still done, same updatedAt and same epoch as listed, and still matching. A job rebuilt (or rebuilt and finished again) between the listing and the delete survives.",
+          "tests": "tests/application/job-runner-recovery.test.ts, tests/contracts/job-store.contract.ts"
+        },
+        {
+          "n": 4,
+          "severity": "P2",
+          "what": "Each job row in the settings shows where the job came from (Initial indexing / New mail), its creation time and a scope summary (folder names when 3 or fewer, else the folder count; message or account counts; the newest-N limit). The summary is the handler's (`JobHandler.describe`, IndexingService.describe) and travels in JobView.summary: folder paths and counts only, no message identity.",
+          "tests": "tests/ui/settings-job-origin.test.ts"
+        },
+        {
+          "n": 5,
+          "severity": "P2",
+          "what": "The failed-completion message says what is true: the completion was not saved; the model and embedding settings of earlier steps are still stored; indexing jobs that existed before were restored or left as they were. It no longer claims 'no indexing was left running'. The claim is verified by construction: a completion whose rollback did not finish rejects with CompletionRolledBackError (in process) or `{ok:false, error:'failed', message:'rollback_incomplete'}` (link), and the wizard then says that some jobs could not be put back (stopped or held, none running). The clearing refusal is worded by what is cleared.",
+          "tests": "tests/application/onboarding-recovery.test.ts, tests/application/onboarding-atomic.test.ts, tests/application/onboarding-transaction.test.ts"
+        },
+        {
+          "n": 6,
+          "severity": "sev2",
+          "what": "The comment about nesting in IndexingService.clear is rewritten to the truth (Clear all local data does not call clear(); it runs cancelAll and deleteStores under its own hold). ClearLatch.hold(reason) takes 'index' | 'all'; reason() is the widest held; ClearInProgressError carries it, and every refusal says 'the index is being cleared' or 'local data is being cleared' (job runner, endpoint operations, the wizard, via the setup reply's message 'index').",
+          "tests": "tests/application/onboarding-recovery.test.ts"
+        },
+        {
+          "n": 7,
+          "severity": "P2",
+          "what": "(xi) The completion token is strictly greater than the stored completedAt, so a later attempt in the same millisecond (or after the clock went back) never carries an earlier commit's token and settleHold cannot release it on the earlier record.",
+          "tests": "tests/application/onboarding-recovery.test.ts"
+        },
+        {
+          "n": 8,
+          "severity": "P2",
+          "what": "(xvi) The completion's rollback runs in one try that now includes `indexing.start` (the held write is recorded by `onSubmitted` with the job id, so a start that throws after its write is rolled back too); each rollback step runs whatever the others did and failures are reported instead of swallowed.",
+          "tests": "tests/application/onboarding-recovery.test.ts"
+        },
+        {
+          "n": 9,
+          "severity": "P2",
+          "what": "(xv, xvi) McpService.save: the configuration is written and then the credentials; a credentials failure puts the configuration back (a new server is removed), and when that fails too the error says the server IS saved and its credentials are not (McpPartialSaveError). #dropDiscovery removes the tools from the registry before the cache write, so a failing cache write leaves no callable tool of a disconnected or moved server.",
+          "tests": "tests/application/recovery-sweep.test.ts"
+        },
+        {
+          "n": 10,
+          "severity": "P2",
+          "what": "(viii, xvi) Projection: a ledger write that fails after the outcome is decided (declined, nothing left to tag, the `applied` marker) is logged and no longer replaces the outcome; the ledger on disk is then a superset that cleanup handles. Saving the embedding endpoint says when the new-mail opt-in could not be re-checked. A clear-all delete step that fails says part of it may already be done.",
+          "tests": "tests/application/recovery-sweep.test.ts, tests/application/clear-local-data.test.ts"
+        }
+      ],
+      "self_review": "(xvi) enumerated and fixed (see rollback_recovery_paths); (i) a held job is still never runnable before its commit (the new alarm only calls resumeAll, which settles first); (ii) the abandoned-hold restore and the wake alarm live in the store, not in memory; (iii) pruneDone and abandon are compare-and-set; (vii) restore and abandon check on the hold or stamp inside the write; (viii) the failed-completion, clearing, MCP-save, re-check and clear-all messages are now state-dependent; (xi) completion token; (xv) MCP save compensation. Accepted and recorded, not changed: a failing `release(origin)` after a model save leaves an unused host permission (logged; given up by the next save of that origin or by Clear all local data; nothing sends there because configurations decide where requests go); the quarantine of a run that cannot record its state is memory-only by design (the start write makes the next instance egress-free, `runAttempts` bounds it).",
+      "rollback_recovery_paths": {
+        "onboarding_completion_commit_fails": "restore of stopped jobs: per-record compare-and-set, continues past a failing record, retried by a second call, failure reported (rollback incomplete). Created held job: jobs.cancel; if it fails the job stays held (not runnable), the held write scheduled the wake alarm, the next wake's settleHold cancels it (no completion record carries the token); reported incomplete. Resumed or rebuilt held job: restoreHeld by compare-and-set; if it fails the hold's `previous` is put back by the next wake from the store alone; reported incomplete. start throwing after its write: same rollback via onSubmitted. cancelInitialJobs failing mid loop: partial set restored before the error is raised. An unchanged job is never touched.",
+        "onboarding_post_commit": "destination re-check failure: notice, never an error. release failure: notice initial_not_released; the job stays held, the alarm exists, settleHold releases it at the next wake (the stored completion carries the token). A token that repeats an earlier completion cannot occur (strictly greater).",
+        "endpoint_ops": "saveModel/removeModel: the save stands; re-check of the opt-in failing is logged and now said in the save message (each send checks the opt-in destination itself); origin release failing is logged (housekeeping, accepted). MCP save/test/discover/sign-in: the save commits before the network step and every failure outcome says the save stands (afterSave); a clear-all abort says nothing was saved (the clear removes it); late results after an abort or timeout are dropped. disconnect/remove: credentials go first, the tools leave the registry before the cache, then the configuration; a failure stops with the safe direction done and a retry is idempotent.",
+        "mcp_save": "configuration then credentials; credentials failure restores the configuration (or removes a new server); a failed put-back says the server is saved and the credentials are not.",
+        "mcp_sign_in": "authorize stores tokens only and always closes the session it opened; a failed or aborted sign-in leaves a saved, unauthenticated server and says so.",
+        "clear_all": "ordered steps, each reports its own failure and 'nothing after it was deleted'; the two delete steps (several deletions each) now also say part of the step may be done; the latch is released in finally; no trigger-based recovery (the user retries; every step is idempotent). cleanup_incomplete leaves jobs cancelled, which the message says.",
+        "clear_index": "cancelAll then deleteStores under one latch hold for 'index' (released in finally); a failure rethrows, a retry is idempotent; jobs.clearAll recomputes the wake alarm.",
+        "job_runner": "holds: alarm written with the job (xvi), settle per job with a log on failure and the job staying held (the alarm persists because held counts as pending); abandoned hold restores `previous`; restoreHeld/restore: compare-and-set, continue past failures, report; settle cancel and abandon: compare-and-set on the hold; pruneDone: compare-and-delete; quarantine: memory-only by design, bounded by the start write and runAttempts; start-up sweep: failures logged, leftovers harmless.",
+        "projection": "ledger-first; cleanup checkpoints after each chunk and keeps failed entries (a failing checkpoint leaves a superset, safe); a failing part-way tag keeps the ledger; the post-outcome ledger writes (declined, nothing to tag, applied marker) no longer replace the outcome."
+      },
+      "mutation_checks": "Each fix reverted in a scratch copy of its source file and restored from the copy (22 reverts, all killed): cancelMatchingUndoable without the partial rollback (3 failing), restore that stops at the first failure (1), held submit without the wake sync (3), paused-held not pending (1), pruneDone with a plain delete (2), abandoned hold cancelling instead of restoring `previous` (4), hold without `previous` (2), IndexedDB delete ignoring the predicate (1), view without summary (1), latch reason ignored in the refusal (2), Clear index holding for `all` (1), setup reply without the reason (1), endpoint-ops wording fixed to local data (1, after a test was added: the first revert survived), old failed-completion message (3), incomplete rollback not reported (3), completion token = clock only (1), MCP save without compensation (3), dropDiscovery cache-then-registry (1), projection ledger write unguarded (1) and `applied` marker unguarded (1, after the first revert was corrected), recheck note dropped (1), clear-all partial-step note dropped (1)."
+    },
+    {
+      "round": 12,
+      "mode": "gate-remediation",
+      "approach": "Classes (xvii) a consent, confirmation or review surface whose content is coarser than what the authorisation binds, and (xviii) previously authorised background work that a newer user choice should supersede but does not (jobs, MCP tool enablement, permissions, projection runs), written into docs/architecture.md; each Codex and Opus finding fixed against them, then a sweep of onboarding, settings, MCP, endpoint ops, the job runner, indexing, new mail and the projection.",
+      "fixes": [
+        {
+          "n": 1,
+          "severity": "P1",
+          "what": "The review shows what the consent key binds: provider (name and id), model, server with port, path, and the query with credential-like values redacted (name contains key/token/secret/sig/auth/pass/pwd/cred/bearer/session/jwt/code/sas/otp/nonce/ticket, or an opaque value of 20+ URL-safe characters) plus the query fingerprint the key carries; the egress sentence names the origin; the view renders the list. Same fix on the settings future-indexing label, the model/MCP 'Requests go to' notes, the job rows and the MCP call confirmation (address with path and query, authentication, configuration fingerprint).",
+          "tests": "tests/application/round12-consent.test.ts (property: different consent keys give different lines and no credential; review; label; MCP confirmation), tests/ui/settings-round12.test.ts"
+        },
+        {
+          "n": 2,
+          "severity": "P1",
+          "what": "Completing setup with an initial choice cancels every OTHER non-future initial job (other folders, limit or destination) in the same all-or-nothing, exactly restorable step (cancelInitialJobs(except)); an identical scope continues; the review and the completed message say so (STOP_OTHER_NOTE).",
+          "tests": "tests/application/round12-supersede.test.ts (Inbox all then Archive newest 10; identical scope kept; failed commit restores the Inbox job exactly)"
+        },
+        {
+          "n": 3,
+          "severity": "P2",
+          "what": "EndpointOps releases the origin a click was granted for a test or a save that stored nothing, under #exclusive, unless a stored model/embedding/MCP configuration uses it or a save of it is in flight (claims); a save refuses to commit an endpoint whose permission is gone (permission_denied, nothing stored). Clear all also releases every granted endpoint origin (OriginPermissions.grantedOrigins over permissions.getAll(), filtered to single-host endpoint patterns). MCP test, discover and sign-in save first, so their origin is in use; a refused MCP save releases.",
+          "tests": "tests/application/round12-supersede.test.ts"
+        },
+        {
+          "n": 4,
+          "severity": "P2",
+          "what": "MCP tool selection carries the revision of the server as displayed (McpService.revision: configuration, last discovery time, tool names); setEnabledTools rejects a stale one (McpStaleSelectionError, 'stale' over the link); the page restores the checkbox, says why and redraws the MCP section.",
+          "tests": "tests/application/round12-supersede.test.ts, tests/ui/settings-round12.test.ts"
+        },
+        {
+          "n": 5,
+          "severity": "sev2",
+          "what": "A hold is stamped with placedAt (the updatedAt of the write that placed it); #abandon and restoreHeld apply only while the record is still that write; rebuild drops the hold (a user restart has its own authority); the wake alarm ignores a held job the user touched. resume keeps the hold (a user cannot bypass an uncommitted completion).",
+          "tests": "tests/application/round12-supersede.test.ts, tests/application/job-runner-start-gate.test.ts"
+        },
+        {
+          "n": 6,
+          "severity": "P2",
+          "what": "(xviii) ProjectionServiceImpl takes the clearing latch: a projection asked for while local data is being cleared (or queued behind it) does not start, so it cannot write a ledger and tags into stores the clear is emptying.",
+          "tests": "tests/application/round12-supersede.test.ts"
+        }
+      ],
+      "sweep": {
+        "xvii": [
+          "onboarding review embedding destination (host only): fixed, destination lines",
+          "onboarding review egress sentence (host name): fixed, origin with port",
+          "settings future-indexing label (no destination): fixed, names the bound destination",
+          "settings model note 'Requests go to <origin pattern>' and MCP 'Calls go to': fixed, whole address with credential-like query values redacted",
+          "settings job rows (no destination): fixed, 'embedded by <destination>'",
+          "MCP call confirmation (origin only; approval binds URL and auth): fixed, address, authentication, fingerprint",
+          "checked, no gap: tag / move / folder / open confirmations (count, key, folder and account are what is bound); 'Access to <pattern> is allowed' (the permission IS host-wide)"
+        ],
+        "xviii": [
+          "non-future initial jobs vs the wizard's initial choice: fixed (cancelInitialJobs(except), restorable)",
+          "MCP tool enablement vs a server changed or rediscovered elsewhere: fixed (revision, stale); a URL change already dropped the enabled set (McpService.save)",
+          "host permissions granted for tests / refused saves: fixed (release); orphans at clear-all: fixed",
+          "abandoned hold vs user pause/rebuild/cancel: fixed (placedAt)",
+          "projection run asked for during a clear: fixed (latch)",
+          "checked, already superseded: future jobs (consent epoch), jobs of a replaced embedding endpoint (space_changed, zero requests), permission removal (watcher), MCP call approval vs changed server (server_changed), in-flight discovery vs a change (generation)"
+        ],
+        "i_to_xvi": "Re-checked against this round's edits: no new instance. Rollback paths touched (cancelInitialJobs with an initial job) reuse the round 7/11 all-or-nothing cancelMatchingUndoable and the exact rollback (xvi); the new release step is under the exclusive lock and re-reads storage (vii); the revision check is inside the per-server serial queue (vii); the hold stamp keeps recovery storage-only (xvi)."
+      },
+      "mutation_checks": "each fix reverted in a copy and its test failed: initial reconciliation, hold stamp and rebuild, release after test, in-use check, stale revision, clear-all orphans, projection latch, job summary destination"
+    },
+    {
+      "round": 13,
+      "mode": "gate-remediation",
+      "approach": "Class (xix): an identity match, mail or vector, that accepts a candidate on partial evidence when stronger evidence present on either side disagrees. The Codex P1 was fixed at the one predicate every mail identity match goes through, then every identity comparison (mail model, resolver, mail access, vector re-key and scan, projection, dedup keys, MCP dedup, transfer refs) was enumerated. The P2s and Opus findings were each fixed with a test that fails without the fix (verified by temporarily reverting a copy).",
+      "fixes": [
+        {
+          "n": 1,
+          "severity": "P1",
+          "what": "matchesIdentity compares the header's Message-ID (as refOf reads it: absent, empty or <> is none) with the ref's Message-ID or its absence: equal presence and value, and only then the fingerprint. A ref without a Message-ID no longer matches a header that has one; a ref with one never matches a header whose Message-ID differs or is absent. Touches S5's accepted surface (recorded in adjacent_fixes).",
+          "tests": "tests/adapters/thunderbird/identity-message-id.test.ts (two examples; property over arbitrary refs and headers through the resolver: no returned ref disagrees on Message-ID presence or value; property on matchesIdentity)"
+        },
+        {
+          "n": 2,
+          "severity": "P2",
+          "what": "Each pending message of an index batch carries the keys that held its vector before (staleIds: the key it was found under, and the key it had before #stillInScope moved it). The final write is one vectors.replace(staleIds, records), so a moved message that is re-embedded (changed content or space, or moved again before the send) leaves no vector under its old key and no duplicate search hit.",
+          "tests": "tests/application/round13-indexing.test.ts (changed content found moved by the read: one replace; changed space; move detected by #stillInScope; no duplicate hit, old key gone)"
+        },
+        {
+          "n": 3,
+          "severity": "P2",
+          "what": "The checkpoint's `after` carries n, the count of items of its equal (date, key) group handled; resumeIndex resumes inside the group (clamped to the group's end), and the backfill uses the same position. A checkpoint without n covers the whole group as before. Totals stay stable.",
+          "tests": "tests/application/round13-indexing.test.ts (3 identical copies with batch size 2: processed 3, total constant; every group size 1..6 against batch sizes 1..4)"
+        },
+        {
+          "n": 4,
+          "severity": "P2",
+          "what": "createIndexingPoller has a generation: every read takes a new one, stop() and hiding the page move it, and a read that is not current when it returns neither draws, sets active, nor restarts the timer. A hide and show cannot let an older result overwrite a newer one.",
+          "tests": "tests/ui/settings-poll-generation.test.ts (fake timers: stop in flight, hide in flight, hide then show with out-of-order results)"
+        },
+        {
+          "n": 5,
+          "severity": "sev3",
+          "what": "describeAddress redacts path segments that are opaque (20+ URL-safe characters, colon allowed) or have a known token shape (bot<id>:<secret>, sk-, xoxb-, ghp_, glpat-, AKIA); the comment documents that short values under non-credential names are shown. The binding fingerprint covers the whole address, so two addresses that differ only in a redacted path token are told apart.",
+          "tests": "tests/domain/address-redaction.test.ts (property: a 20+ character token in the path never shows; token shapes; fingerprints differ)"
+        },
+        {
+          "n": 6,
+          "severity": "sev3",
+          "what": "Both options, combined: the release of an unsaved test's origin waits out TEST_ORIGIN_RELEASE_GRACE_MS (10 s in the composition; EndpointOpsDeps.releaseGraceMs, 0 in the test rig), a later test restarts the wait, a save in flight claims the origin, abortAll drops pending releases; and a save that finds its grant gone at the write answers the new `permission_needed` outcome (one more click asks again), never permission_denied, which stays the user's refusal. The interleaving is tested.",
+          "tests": "tests/application/round13-endpoint-race.test.ts"
+        },
+        {
+          "n": 7,
+          "severity": "sev2",
+          "what": "The MCP save path (#saveSubmitted: save, save-and-test, discover, authorize) re-checks #stillGranted under the exclusive lock like a model save; nothing is stored or contacted without the grant.",
+          "tests": "tests/application/round13-endpoint-race.test.ts (all four operations; the granted case saves)"
+        },
+        {
+          "n": 8,
+          "severity": "sev2",
+          "what": "The query digest of the consent key (embeddingProviderId) and the MCP binding fingerprint are HMAC-SHA-256 under a per-install random 32-byte key (createInstallKey, storage.local tbas.install.fingerprint-key, so Clear all wipes it; regenerated when absent or malformed; concurrent first calls share one generation). A page reads it and asks the background (tbas.setup.install-key) to make it. Consent-key equality holds within an install; the unkeyed digest remains only for the settings revision token.",
+          "tests": "tests/application/install-key.test.ts, tests/domain/address-redaction.test.ts"
+        }
+      ],
+      "sweep": {
+        "classes": "(i)-(xviii) as documented in docs/architecture.md and the earlier rounds, plus (xix) NEW.",
+        "xix_instances": [
+          {
+            "where": "adapters/thunderbird/mail-model.ts matchesIdentity",
+            "finding": "a ref with no Message-ID matched any header with the same fingerprint, whatever Message-ID the header had",
+            "fix": "equal Message-ID presence and value, then fingerprint (fix 1)"
+          },
+          {
+            "where": "application/mcp-transfer.ts defaultTransferKey",
+            "finding": "the key used `messageId ?? fingerprint`: two messages with one Message-ID and different fingerprints shared a key (the second would be taken for an already-done transfer), and the evidence kinds were conflated",
+            "fix": "the key holds Message-ID or null AND the fingerprint; copies in other folders still share it (tests/application/mcp-transfer-key.test.ts)"
+          }
+        ],
+        "checked_no_change": [
+          "identity-resolver: both candidate searches (own folder, account header lookup) use matchesIdentity and an account check; the moved ref and the candidates it returns therefore agree on Message-ID (property in identity-message-id.test.ts)",
+          "mail-access copyCounts: groups only refs with a Message-ID and counts a copy only when account, Message-ID and fingerprint all equal; a ref without one gets no count",
+          "vector id (account, folder, Message-ID or null, fingerprint), #rekey's destination check, #missingBefore's membership test and the scan's reuse of the stored ref: exact, by id",
+          "domain/vector-math inScope refs filter and indexing-service sameRef/jobIdentity: compare messageId strictly (undefined only equals undefined)",
+          "projection-service refKey and the reference filter's refKey: Message-ID or null, fingerprint, folder; reconcile goes through the resolver",
+          "MCP dedup (mcp-dedup.ts): keys are supplied by the caller and compared whole; the only default key is defaultTransferKey (fixed)",
+          "guarded-actions reconcile and mcp-transfer's resolution: only a `resolved` outcome acts, and it comes from the fixed predicate",
+          "content-hash reuse (findByContentHash) matches the embedding input text and space, which is the evidence for a vector's values, not a message identity"
+        ]
+      },
+      "mutation_checks": "Each fix was reverted in a copy and its tests failed: matchesIdentity (3 failed), vectors.replace of stale keys (3), resumeIndex (2), poll generation (3), displayPath (3), keyed fingerprint (3), MCP re-check (4), permission_needed (1), release grace (3), defaultTransferKey (2)."
+    },
+    {
+      "round": 14,
+      "mode": "gate-remediation",
+      "interruption": "An earlier round-14 attempt was stopped part-way. Its partial edits were kept and finished: McpService.snapshot, the mcp-snapshot message, the settings model reading one snapshot, setMcpTools(id, enabled, revision) made required, readMcpForm without a selection, the data-autosaved exclusion, the poller's unavailable handling, and a job-control `expect` compare-and-set in JobRunner/job-messages/BackgroundLink that the page never sent (completed here: page-actions forwards it). It had left tsc failing in 5 test files (removed discover `enable`, 2-argument setEnabledTools); those tests were migrated to the selection authority (tests/doubles/mcp-select.ts).",
+      "page_actions_recovery": "src/ui/page-actions.ts had been truncated to 0 bytes by that attempt and restored by the lead from an older backup plus a transcript read. Verified before touching it: its type-stripped source equals the round-13 build chunk build/chunks/page-actions.js (the src/ui/page-actions.ts region) token for token after normalising whitespace, comments and `void 0` (script and the preserved round-13 chunks in the scratchpad: cmp-pa.cjs, round13-build/). The only edit this round is the `expect` forwarding of the four job controls.",
+      "approach": "Structural rule 'MCP selection authority' (docs/architecture.md): the enabled set changes only through setEnabledTools with the revision of ONE snapshot read under the per-server #serial; config saves never write it (a URL or origin change resets it); no revision, no selection. New sweep class (xx): a user-editable setting written by more than one path or tab is written only by its authority, from the state that path displayed. Each fix has a test that fails without it, proven by reverting a copy (scratchpad round14-revert/: proof.py, *.orig, *.reverted, *.log, results.json).",
+      "fixes": [
+        {
+          "n": 1,
+          "severity": "P1",
+          "where": "settings-model.ts:136-141",
+          "what": "McpService.snapshot(id) returns {config, tools, revision} read under #serial, exposed as ONE background message (tbas.setup.endpoint op mcp-snapshot, EndpointOps.mcpSnapshot). loadSettingsModel takes the server's form fields, tools and revision from that one answer. When it cannot be read the model has toolsUnavailable and no revision: the checkboxes are disabled and the page says 'Tool list unavailable; retry.' with a Retry. setMcpTools without a revision: a type error at the page, invalid_request at the message boundary, McpStaleSelectionError in the service.",
+          "tests": "tests/application/round14-mcp-authority.test.ts (another tab rediscovers between the page's reads: old tools are never paired with the new revision, the selection is refused stale; snapshot unreadable: toolsUnavailable, no revision; boundary and service refuse no/empty revision); tests/ui/round14-settings.test.ts (disabled checkboxes, unavailable text, Retry, a change sends nothing; with a revision the call carries it)"
+        },
+        {
+          "n": 2,
+          "severity": "P1",
+          "where": "mcp-service.ts:111-112",
+          "what": "McpService.save ignores the submitted enabledTools and keeps the stored set (empty for a new server or a changed URL/origin). The page's server form carries no selection (readMcpForm, mcpFromForm enabledTools: []). discover's `enable` option is removed: no AC requires a first discovery to enable tools (AC-MCP-2, AC-MCP-6, AC-SET-1 'per-tool enable'); a discovery only narrows the stored set to the names the server still offers (AC-MCP-6).",
+          "tests": "round14-mcp-authority.test.ts (tab A disables a tool; stale tab B's Test connection, Save and Discover, with its old selection or none and even an `enable: all` field: the tool stays disabled and unregistered; discovery only narrows; an address change resets); round14-settings.test.ts (Save, Test connection, Discover send no selection)"
+        },
+        {
+          "n": 3,
+          "severity": "P2",
+          "where": "settings-view.ts:430-433",
+          "what": "Auto-saved controls (data-autosaved: the tool checkboxes) are excluded from draft capture and restoration (fieldsOf), so a redraw always shows what is stored. Sweep of other auto-saved controls: none (model/MCP fields, the clear-all confirm box (no name, never captured) and module sections (excluded) are drafts or not captured).",
+          "tests": "round14-settings.test.ts (enable in tab 1, disable in tab 2, model save in tab 1: the checkbox shows disabled; a real draft in the same server form is still restored)"
+        },
+        {
+          "n": 4,
+          "severity": "P2",
+          "where": "settings-view.ts:562-567",
+          "what": "createIndexingPoller: a model with jobsUnavailable (and a rejected read) teaches nothing about the jobs: the previous active state is kept and polling goes on with backoff (doubling, capped at INDEXING_POLL_MAX_BACKOFF_MS); update() does the same.",
+          "tests": "round14-settings.test.ts (unavailable, then a failed read, then the job again: the display resumes and stops when done; update() with an unavailable model keeps polling)"
+        },
+        {
+          "n": 5,
+          "severity": "sev2 (Opus)",
+          "where": "endpoint-ops.ts:409",
+          "what": "EndpointOps.sweepOrphanOrigins: once, at the runtime start-up inside the existing start-up sweep (runtime.onStartup -> Composition.startupSweep, beside jobs.resumeAll({startup:true}); each part logs its own failure), under the exclusive lock, it releases every grantedOrigins() entry no stored model, embedding or MCP config uses and no claim or pending grace holds; nothing when the origins in use cannot be read or a clear holds the latch. The live 10 s grace stays. createInstallKey({latch}): make() refuses (ClearInProgressError) while a clear holds the latch, checked before the read and again before the write; composition passes the latch.",
+          "tests": "tests/application/round14-endpoint-startup.test.ts (grant from a test, background disposed before the grace ends, restart: released; used origin kept, orphan released; unreadable origins in use: nothing released; the live grace unchanged; make() during a clear refused and nothing stored, existing key still returned; a clear that starts during make()'s read stops the write)"
+        }
+      ],
+      "sweep": {
+        "classes": "(i)-(xix) as documented in docs/architecture.md and the earlier rounds, re-checked over settings, MCP, endpoint ops, onboarding and the job controls; plus (xx) NEW.",
+        "xx_instances": [
+          {
+            "where": "MCP tool selection: McpService.save / saveAndTest / discover / authorize",
+            "finding": "a config save wrote the enabled set the form submitted; a discovery could choose tools (`enable`)",
+            "fix": "fix 2 (selection authority)"
+          },
+          {
+            "where": "settings page tool checkboxes",
+            "finding": "auto-saved controls were restored from a draft over the stored state",
+            "fix": "fix 3"
+          },
+          {
+            "where": "settings model: tools vs revision",
+            "finding": "two reads could pair one state's tools with another's revision",
+            "fix": "fix 1"
+          },
+          {
+            "where": "job controls: page-actions -> BackgroundLink.jobAction -> tbas.jobs.* -> JobRunner pause/resume/cancel/rebuild",
+            "finding": "the background compare-and-set on the displayed status existed (from the interrupted attempt) but the page dropped `expect`, so a stale tab's Cancel or Rebuild applied to a job another tab had moved",
+            "fix": "page-actions forwards the displayed status; tests: round14-mcp-authority (runner leaves a job in another stage), round14-settings (each control sends it)"
+          },
+          {
+            "where": "model form save (settings and wizard): EndpointOps.saveModel",
+            "finding": "the form never shows maxRetries, contextBudget or the capability override, yet its save replaced the stored configuration and dropped them",
+            "fix": "keepStoredOverrides: kept for the same provider, model and endpoint URL, left behind for another model; a submitted value wins (round14-mcp-authority)"
+          }
+        ],
+        "checked_no_change": [
+          "MCP header auth: the form shows headerNames[0]; only mcpFromForm writes auth and always one name, so there is one writer (not an instance)",
+          "MCP credentials: written only when the form carried secrets; an empty secret field keeps what is stored",
+          "model API key: keepStoredKey keeps the stored key for the same provider and full origin when the form left it empty",
+          "onboarding completion: the wizard is the authority for the opt-in folders and destination it displays; the system switch-offs are epoch-guarded (disableFuture observedEpoch)",
+          "McpService.disconnect clears the selection with the tool list (documented under selection authority); restore() and sync() write nothing",
+          "Remove model / Remove server / Disconnect from a stale tab act on the displayed identity (role, server id), not on a field; not class (xx). They do not carry the displayed configuration; noted as a possible follow-up stale-guard, not fixed this round"
+        ]
+      },
+      "revert_proofs": "Each fix reverted in a copy, target test run, original restored and hash-verified (scratchpad round14-revert/results.json): R1a separate tool/revision reads (1 failed), R1b no toolsUnavailable (1), R2 view selectable without revision (1), R3 boundary accepts no revision (1), R4a save writes the submitted set (1), R4b page form sends checkboxes (3), R5 autosaved restored as draft (1), R6a poll treats unavailable as inactive (1), R6b update() likewise (1), R7 no start-up orphan sweep (1), R8 install key ignores the latch (2), R9 model save drops unshown fields (1), R10 runner ignores expect (1), R11 page drops expect (1). All 14 failed without the fix.",
+      "test_counts": {
+        "before": 2536,
+        "after": 2560,
+        "skipped": 14
+      }
+    }
+  ],
+  "chain_round_9": "npm ci && typecheck (clean) && npm test (2380 passed, 14 skipped, 2394 total; 139 files passed, 1 skipped) && build && package && verify:reproducible (A and B equal, 3a029694...3a84f4) && check:deps OK; ESR smoke (--variant scripting --idle-wait-ms 60000, default TMPDIR): probe steps 11 passed, 0 failed, SMOKE_STATUS ran_pass; no /tmp/tbas-* left; only stray process is the codex broker, which predates this round",
+  "round_9_mutation_checks": "Each fix reverted in a copy of its source file and restored from the copy: no arrival checks (2 failing), no re-key on reuse (1), keep-alive off (1), rebuildParams not applied (1), visibility poll only if active (1), whole MCP section affected (3), notice to first affected section (2); all killed.",
+  "chain_round_11": "npm ci && typecheck (clean) && npm test (2475 passed, 14 skipped, 2489 total; 147 files passed, 1 skipped) && build && package && verify:reproducible (A and B equal) && check:deps OK; ESR smoke (--variant scripting --idle-wait-ms 60000, default TMPDIR): probe steps 11 passed, 0 failed, 0 skipped, SMOKE_STATUS ran_pass. No /tmp/tbas-* left, no stray processes of this run.",
+  "chain_round_13": "npm ci && typecheck (clean) && npm test (2536 passed, 14 skipped, 2550 total; 157 files passed, 1 skipped) && build && package && verify:reproducible (A and B equal, f9c0bc0775f55ffca43c483236a920a7fdee3489f35eb676553c63b54c0bfbf8) && check:deps OK; ESR smoke (--variant scripting --idle-wait-ms 60000, default TMPDIR): probe steps 11 passed, 0 failed, 0 skipped, SMOKE_STATUS ran_pass. No /tmp/tbas-* left, no stray processes of this run.",
+  "chain_round_14": "npm ci && typecheck (clean) && npm test (2560 passed, 14 skipped, 2574 total; 160 files passed, 1 skipped) && build && package && verify:reproducible (A and B equal, df9306dd80a00a7e139bf2e1a01f4503d1b3c268a88f1f1849d78e16df662d0d) && check:deps OK (check-xpi, check-notices, check-bundle OK inside package); ESR smoke (--variant scripting --idle-wait-ms 60000, default TMPDIR): probe steps 11 passed, 0 failed, 0 skipped, SMOKE_STATUS ran_pass. No /tmp/tbas-* left, no stray processes of this run."
+}

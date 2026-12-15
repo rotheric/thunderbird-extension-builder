@@ -1,0 +1,7 @@
+{
+  "description": "application imports background",
+  "expect": "FORBIDDEN_LAYER_IMPORT",
+  "files": {
+    "src/application/s.ts": "import { x } from \"../background\";\nexport { x };\n"
+  }
+}

@@ -1,0 +1,8 @@
+{
+  "description": "export * as ...Prompt",
+  "expect": "PROMPT_NAMED_EXPORT",
+  "files": {
+    "src/application/p.ts": "export * as fooPrompt from \"./q\";\n",
+    "src/application/q.ts": "export const q = 1;\n"
+  }
+}

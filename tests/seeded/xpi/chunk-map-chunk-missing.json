@@ -1,0 +1,6 @@
+{
+  "description": "the chunk map lists a JS chunk that the archive lacks",
+  "expect": "CHUNK_MAP_CHUNK_MISSING",
+  "fixture": "vendor",
+  "remove": ["app.js"]
+}

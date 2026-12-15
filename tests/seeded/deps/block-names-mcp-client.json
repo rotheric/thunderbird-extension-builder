@@ -1,0 +1,10 @@
+{
+  "description": "a block names McpClient",
+  "expect": "MODULE_BLOCK_RAW_PORT",
+  "files": {
+    "src/composition.ts": "// <module:chat>\nconst c: McpClient = rawMcpClient;\n// </module:chat>\n"
+  },
+  "also": [
+    "MODULE_BLOCK_RAW_PORT"
+  ]
+}

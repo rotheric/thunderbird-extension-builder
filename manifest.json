@@ -1,0 +1,20 @@
+{
+  "manifest_version": 3,
+  "name": "Thunderbird Agent Skeleton",
+  "version": "0.1.0",
+  "description": "Skeleton for AI-agent Thunderbird extensions.",
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "thunderbird-agent-skeleton@example.invalid",
+      "strict_min_version": "153.0"
+    }
+  },
+  "background": {
+    "scripts": ["background.js"],
+    "type": "module"
+  },
+  "permissions": ["alarms", "identity", "storage"],
+  "options_ui": { "page": "ui/pages/settings.html", "open_in_tab": true },
+  "optional_permissions": ["accountsRead", "messagesRead", "messagesMove", "accountsFolders", "messagesUpdate", "messagesTags", "messagesTagsList"],
+  "optional_host_permissions": ["https://*/*", "http://localhost/*", "http://127.0.0.1/*", "http://[::1]/*"]
+}

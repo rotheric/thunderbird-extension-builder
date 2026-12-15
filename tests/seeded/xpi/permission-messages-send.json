@@ -1,0 +1,9 @@
+{
+  "description": "messagesSend requested",
+  "expect": "PERMISSION_FORBIDDEN",
+  "manifestPatch": {
+    "optional_permissions": [
+      "messagesSend"
+    ]
+  }
+}

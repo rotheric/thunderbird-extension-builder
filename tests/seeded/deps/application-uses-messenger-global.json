@@ -1,0 +1,7 @@
+{
+  "description": "application calls the messenger global",
+  "expect": "BROWSER_GLOBAL",
+  "files": {
+    "src/application/x.ts": "export const t = () => messenger.messages.list(1);\n"
+  }
+}

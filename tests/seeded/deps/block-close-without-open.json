@@ -1,0 +1,7 @@
+{
+  "description": "a closing marker without an open block",
+  "expect": "MODULE_BLOCK_MALFORMED",
+  "files": {
+    "src/composition.ts": "export {};\n// </module:chat>\n"
+  }
+}

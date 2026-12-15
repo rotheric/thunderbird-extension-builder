@@ -1,0 +1,7 @@
+{
+  "description": "import . meta . glob written with whitespace and comments",
+  "expect": "SOURCE_IMPORT_META_GLOB",
+  "files": {
+    "src/ui/r.ts": "export const m = import /* x */ . meta\n  . glob(\"./*.ts\");\n"
+  }
+}

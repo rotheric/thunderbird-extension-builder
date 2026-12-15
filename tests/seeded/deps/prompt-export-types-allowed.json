@@ -1,0 +1,7 @@
+{
+  "description": "types, interfaces and type-only exports are not values",
+  "expect": null,
+  "files": {
+    "src/application/p.ts": "export type SystemPrompt = string;\nexport interface ChatPrompt {\n  text: string;\n}\ntype Local = string;\nexport type { Local as LocalPrompt };\nexport { type SystemPrompt as AnotherPrompt };\n"
+  }
+}

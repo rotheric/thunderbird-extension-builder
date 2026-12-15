@@ -1,0 +1,8 @@
+{
+  "description": "no composition root",
+  "expect": "COMPOSITION_MISSING",
+  "files": {
+    "src/domain/x.ts": "export {};\n",
+    "src/composition.ts": null
+  }
+}

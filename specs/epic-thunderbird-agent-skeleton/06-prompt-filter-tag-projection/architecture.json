@@ -1,0 +1,137 @@
+{
+  "module_name": "reference/filter (+ application/ProjectionService)",
+  "purpose": "Prompt filter view and batch run over PromptExecutor (dry run, user-started only) and the native tag-folder projection: persisted ledger before the first tag, cleanup of exactly the ledger, IMAP tag-sync notice, tag permissions, tag-folder display.",
+  "public_api": [
+    {
+      "name": "filterModule",
+      "signature": "(context: ModuleContext) => ModuleRegistration",
+      "description": "One view, no workflow, handler, menu or tool; mount(target, actions) renders the filter."
+    },
+    {
+      "name": "runFilter",
+      "signature": "(deps:{executor,mail,selection,logger?}, request:{condition,scope,model?,limit?,signal?,onProgress?}) => Promise<FilterResult>",
+      "description": "Reads the scope, asks the model per message through PromptExecutor, returns matches, nonMatches, per-item errors. Takes no GuardedActions."
+    },
+    {
+      "name": "renderFilterView",
+      "signature": "(target: Element, deps: FilterViewDeps, actions: GuardedActions) => () => void",
+      "description": "Vanilla-DOM view; labelled controls; textContent only; actions used only by Tag matches and Remove result tags."
+    },
+    {
+      "name": "ProjectionService",
+      "signature": "{isEnabled, enable, tagSyncAcknowledged, acknowledgeTagSync, ledger, cleanup(actions, {signal?}), project(actions, {refs, tagKey?, signal?})}",
+      "description": "src/application/projection-service.ts; ModuleContext.projection and Composition.projection."
+    },
+    {
+      "name": "requestReadAccess",
+      "signature": "(gate: PermissionGate) => Promise<{granted: boolean, message: string}>",
+      "description": "src/application/permission-requests.ts; requests READ_PERMISSIONS only (request issued before any await); exposed to modules as ModuleContext.requestReadAccess."
+    },
+    {
+      "name": "GuardedMail.showTagFolder",
+      "signature": "(tagKey, {signal?}) => Promise<Guarded<void>>",
+      "description": "Policy action mail_show_tag_folder (interactive allow); extension-owned keys only."
+    },
+    {
+      "name": "createMailActions addTag/removeTag, createMailOpener.showTagFolder, createMailSelection, createBrowserPermissionGate",
+      "signature": "src/adapters/thunderbird/",
+      "description": "Tag adapter over messages.tags.list/create, messages.get/update; getTagFolder + mailTabs.update({displayedFolderId}); mailTabs selection; browser.permissions gate (all looked up per call)."
+    }
+  ],
+  "private_files": [
+    "src/reference/filter/prompts.ts",
+    "src/reference/filter/filter.ts",
+    "src/reference/filter/view.ts"
+  ],
+  "owned_data": [
+    "records collection 'projection': 'ledger' (refs about to be tagged / tagged by the current run), 'tag-sync-ack'"
+  ],
+  "dependencies_allowed": [
+    "domain",
+    "application (public surface)"
+  ],
+  "dependencies_forbidden": [
+    "adapters",
+    "composition",
+    "background",
+    "ui",
+    "feasibility",
+    "other reference modules",
+    "raw MailActions/McpClient",
+    "createGuardedActions/ModuleHost"
+  ],
+  "external_ports": [
+    "browser.messages.update / messages.tags.list/create",
+    "browser.folders.getTagFolder",
+    "browser.mailTabs.update/create/getSelectedMessages/getSelectedFolders",
+    "browser.permissions.request/contains (all via adapters, per call)"
+  ],
+  "events_emitted": [],
+  "events_consumed": [],
+  "test_targets": [
+    "tests/application/projection-service.test.ts",
+    "tests/application/guarded-tag-folder.test.ts",
+    "tests/reference/filter/filter.test.ts",
+    "tests/reference/filter/view.test.ts",
+    "tests/adapters/thunderbird/mail-actions.test.ts",
+    "tests/adapters/thunderbird/selection.test.ts",
+    "tests/build/mail-permissions.test.ts",
+    "tests/build/startup-permissions.test.ts"
+  ],
+  "seams": [
+    {
+      "name": "projection-service",
+      "seam": {
+        "cross_story": true,
+        "consumed_by": [
+          "S10",
+          "S12"
+        ]
+      }
+    },
+    {
+      "name": "guarded-actions",
+      "seam": {
+        "cross_story": true,
+        "consumed_by": [
+          "S7",
+          "S8",
+          "S12"
+        ]
+      }
+    },
+    {
+      "name": "module-registration",
+      "seam": {
+        "cross_story": true,
+        "consumed_by": [
+          "S7",
+          "S10",
+          "S11",
+          "S12",
+          "S13",
+          "S14"
+        ]
+      }
+    },
+    {
+      "name": "mail-adapters",
+      "seam": {
+        "cross_story": true,
+        "consumed_by": [
+          "S9",
+          "S11",
+          "S12",
+          "S13"
+        ]
+      }
+    },
+    {
+      "name": "prompt-executor",
+      "seam": {
+        "cross_story": false,
+        "consumed_by": []
+      }
+    }
+  ]
+}

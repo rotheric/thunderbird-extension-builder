@@ -1,0 +1,8 @@
+THIRD-PARTY NOTICES
+
+========================================================================
+Package: alpha
+Version: 1.0.0
+License: MIT
+
+license text

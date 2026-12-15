@@ -1,0 +1,8 @@
+{
+  "description": "a reference module imports createGuardedActions by its path and name",
+  "expect": "REFERENCE_FORBIDDEN_IMPORT",
+  "files": {
+    "src/reference/chat/index.ts": "import { createGuardedActions } from \"../../application/guarded-actions\";\nexport const f = createGuardedActions;\n",
+    "src/composition.ts": "// <module:chat>\n// </module:chat>\n"
+  }
+}

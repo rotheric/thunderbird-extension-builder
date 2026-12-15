@@ -1,0 +1,8 @@
+{
+  "description": "ModuleContext carries a GuardedActions instance (a pre-bound authority chosen by whoever built the context)",
+  "expect": "MODULE_CONTEXT_AUTHORITY",
+  "files": {
+    "src/application/ctx.ts": "import type { GuardedActions } from \"./guarded\";\nexport interface ModuleContext {\n  actions: GuardedActions;\n}\n",
+    "src/application/guarded.ts": "export interface GuardedActions {}\n"
+  }
+}

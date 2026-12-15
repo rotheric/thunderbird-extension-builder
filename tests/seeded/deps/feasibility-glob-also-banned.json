@@ -1,0 +1,7 @@
+{
+  "description": "the smoke-only area is not exempt from the glob ban",
+  "expect": "SOURCE_IMPORT_META_GLOB",
+  "files": {
+    "src/feasibility/g.ts": "export const m = import.meta.glob(\"./*.ts\");\n"
+  }
+}

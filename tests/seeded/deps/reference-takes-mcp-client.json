@@ -1,0 +1,8 @@
+{
+  "description": "a reference module takes a raw McpClient (AC-POL-5)",
+  "expect": "REFERENCE_RAW_PORT",
+  "files": {
+    "src/reference/chat/index.ts": "export function make(client: McpClient) { return client; }\n",
+    "src/composition.ts": "// <module:chat>\n// </module:chat>\n"
+  }
+}

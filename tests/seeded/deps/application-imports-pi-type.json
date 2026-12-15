@@ -1,0 +1,7 @@
+{
+  "description": "application imports a Pi type",
+  "expect": "FORBIDDEN_PACKAGE_IMPORT",
+  "files": {
+    "src/application/s.ts": "import type { Model } from \"@earendil-works/pi-ai\";\nexport type M = Model<never>;\n"
+  }
+}

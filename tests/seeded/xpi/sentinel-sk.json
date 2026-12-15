@@ -1,0 +1,7 @@
+{
+  "description": "sk-test-SENTINEL in a bundle file",
+  "expect": "SENTINEL_CREDENTIAL",
+  "set": {
+    "background.js": "const k = 'sk-test-SENTINEL';"
+  }
+}

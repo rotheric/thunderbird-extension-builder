@@ -1,0 +1,5 @@
+{
+  "description": "docs/compatibility.md without a Permission table cannot vouch for any permission",
+  "expect": "PERMISSION_TABLE_MISSING",
+  "compat": "tests/seeded/compat/no-permission-table.md"
+}

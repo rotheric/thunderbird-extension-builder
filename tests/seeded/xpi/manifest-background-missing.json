@@ -1,0 +1,5 @@
+{
+  "description": "background.js declared in background.scripts is not in the archive",
+  "expect": "MANIFEST_FILE_MISSING",
+  "remove": ["background.js"]
+}

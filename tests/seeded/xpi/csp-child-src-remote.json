@@ -1,0 +1,9 @@
+{
+  "description": "child-src governs workers when worker-src is absent and must be self-only",
+  "expect": "CSP_NON_SELF_SCRIPT",
+  "manifestPatch": {
+    "content_security_policy": {
+      "extension_pages": "script-src 'self'; child-src https://evil"
+    }
+  }
+}

@@ -1,0 +1,7 @@
+{
+  "description": "a module block is never closed",
+  "expect": "MODULE_BLOCK_MALFORMED",
+  "files": {
+    "src/composition.ts": "// <module:chat>\nexport {};\n"
+  }
+}

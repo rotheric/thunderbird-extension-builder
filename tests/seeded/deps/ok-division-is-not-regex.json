@@ -1,0 +1,7 @@
+{
+  "description": "a division is not mistaken for a regex start",
+  "expect": null,
+  "files": {
+    "src/application/x.ts": "export const a = (1 + 2) / 3; export const b = [1, 2].map((x) => x / 2); export const c = 'a'.length / 2;\n"
+  }
+}

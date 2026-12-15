@@ -1,0 +1,9 @@
+{
+  "description": "messagesDelete requested as an optional permission",
+  "expect": "PERMISSION_FORBIDDEN",
+  "manifestPatch": {
+    "optional_permissions": [
+      "messagesDelete"
+    ]
+  }
+}

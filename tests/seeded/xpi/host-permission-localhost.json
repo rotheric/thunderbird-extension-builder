@@ -1,0 +1,9 @@
+{
+  "description": "a model/MCP origin (localhost) in required host_permissions",
+  "expect": "HOST_PERMISSION_MODEL_ORIGIN",
+  "manifestPatch": {
+    "host_permissions": [
+      "http://localhost/*"
+    ]
+  }
+}

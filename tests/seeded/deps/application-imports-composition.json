@@ -1,0 +1,8 @@
+{
+  "description": "application imports the composition root",
+  "expect": "FORBIDDEN_LAYER_IMPORT",
+  "files": {
+    "src/application/s.ts": "import { compose } from \"../composition\";\nexport { compose };\n",
+    "src/composition.ts": "export const compose = () => 1;\n"
+  }
+}

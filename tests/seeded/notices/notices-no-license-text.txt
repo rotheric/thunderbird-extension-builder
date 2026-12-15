@@ -1,0 +1,8 @@
+THIRD-PARTY NOTICES
+
+========================================================================
+Package: delta
+Version: 4.0.0
+License: MIT
+
+(no license file found in the package)

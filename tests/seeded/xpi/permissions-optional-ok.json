@@ -1,0 +1,27 @@
+{
+  "description": "every Decision 15 permission as optional, model/MCP origins as optional_host_permissions: passes",
+  "expect": null,
+  "manifestPatch": {
+    "permissions": [
+      "storage",
+      "alarms",
+      "menus",
+      "identity"
+    ],
+    "optional_permissions": [
+      "messagesRead",
+      "messagesUpdate",
+      "messagesTags",
+      "messagesTagsList",
+      "messagesMove",
+      "accountsRead",
+      "accountsFolders"
+    ],
+    "optional_host_permissions": [
+      "https://*/*",
+      "http://localhost/*",
+      "http://127.0.0.1/*",
+      "http://[::1]/*"
+    ]
+  }
+}

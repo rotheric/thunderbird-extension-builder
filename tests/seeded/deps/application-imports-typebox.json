@@ -1,0 +1,7 @@
+{
+  "description": "TypeBox is confined to the Pi adapter",
+  "expect": "FORBIDDEN_PACKAGE_IMPORT",
+  "files": {
+    "src/application/s.ts": "import { Type } from \"typebox\";\nexport { Type };\n"
+  }
+}

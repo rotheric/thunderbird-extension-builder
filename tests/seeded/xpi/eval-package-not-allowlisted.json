@@ -1,0 +1,5 @@
+{
+  "description": "eval inside a bundled package that is not allowlisted (real Vite build)",
+  "expect": "EVAL_USE",
+  "fixture": "vendor"
+}

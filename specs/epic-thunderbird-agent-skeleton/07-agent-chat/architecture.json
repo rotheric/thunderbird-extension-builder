@@ -1,0 +1,139 @@
+{
+  "module_name": "reference/chat (+ application/AgentAccess)",
+  "purpose": "Agent chat: a user-started, multi-turn conversation over the shipping AgentRuntime (one run per turn, prior turns as history), streamed deltas, stop that cancels the run, tool calls and results in the transcript, structured model and tool error rendering, and three read tools (mail_search, mail_read, mail_selected) registered through the tool registry.",
+  "public_api": [
+    {
+      "name": "chatModule",
+      "signature": "(context: ModuleContext) => ModuleRegistration",
+      "description": "One view 'chat' and three read tools; no workflow, handler or menu."
+    },
+    {
+      "name": "ChatSession",
+      "signature": "new ChatSession({agent: AgentAccess, actions: GuardedActions, logger?}); send(text), stop(), reset(), subscribe(listener), history, busy, status",
+      "description": "Transcript model: ChatUpdate events (status, user, assistant_start/delta/end, tool_start/end, error, reset). After stop() no update is delivered for that turn, even from a listener that stops mid-emit."
+    },
+    {
+      "name": "renderChatView",
+      "signature": "(target: Element, deps: {agent, requestReadAccess, logger?}, actions: GuardedActions) => () => void",
+      "description": "Vanilla-DOM view; textContent only; Stop, New chat, Allow reading mail; errors with provider or tool name, cause and remediation hint."
+    },
+    {
+      "name": "chatTools",
+      "signature": "({mail: MailAccess, selection: MailSelection}) => ToolContribution[]",
+      "description": "mail_search, mail_read, mail_selected (interactive dispatch only for the last)."
+    },
+    {
+      "name": "describeModelFailure / describeToolFailure / describeError",
+      "signature": "(AgentFailure) / (tool, text) / (unknown) => ErrorView",
+      "description": "Provider or tool name, cause, remediation hint."
+    },
+    {
+      "name": "AgentAccess",
+      "signature": "{start(request: {systemPrompt?, prompt, history?, actions: GuardedActions}): Promise<AgentRun>}",
+      "description": "src/application/agent-access.ts; ModuleContext.agent. Tools are the registry's, offered only when actions does not deny them, gated per call with the same actions."
+    },
+    {
+      "name": "AgentRunRequest.history / AgentFailure / ModelError.detail",
+      "signature": "src/domain/agent.ts, src/domain/model.ts",
+      "description": "Prior user/assistant text; structured failure on the error event and result."
+    },
+    {
+      "name": "fitTurn",
+      "signature": "src/adapters/pi/context-fit.ts",
+      "description": "Pins the first and the latest user message."
+    },
+    {
+      "name": "MAIL_SELECTED / deniedToolResult",
+      "signature": "src/application/policy.ts, guarded-actions.ts",
+      "description": "Interactive 'allow' policy entry; ToolResult text for a denied GuardedActions result."
+    }
+  ],
+  "private_files": [
+    "src/reference/chat/prompts.ts",
+    "src/reference/chat/errors.ts",
+    "src/reference/chat/tools.ts",
+    "src/reference/chat/session.ts",
+    "src/reference/chat/view.ts"
+  ],
+  "owned_data": [
+    "chat transcript (in memory, per session)"
+  ],
+  "dependencies_allowed": [
+    "domain",
+    "application (public surface)"
+  ],
+  "dependencies_forbidden": [
+    "adapters",
+    "composition",
+    "background",
+    "ui",
+    "feasibility",
+    "other reference modules",
+    "raw MailActions/McpClient",
+    "createGuardedActions/ModuleHost"
+  ],
+  "external_ports": [
+    "model provider HTTP via the shipping AgentRuntime (adapters/pi)",
+    "browser.mailTabs.getSelectedMessages via MailSelection (mail_selected)"
+  ],
+  "events_emitted": [],
+  "events_consumed": [],
+  "test_targets": [
+    "tests/reference/chat/chat-session.test.ts",
+    "tests/reference/chat/session-contract.test.ts",
+    "tests/reference/chat/chat-view.test.ts",
+    "tests/reference/chat/chat-properties.test.ts",
+    "tests/reference/chat/errors.test.ts",
+    "tests/reference/chat/tools.test.ts",
+    "tests/reference/chat/source-rules.test.ts",
+    "tests/application/agent-access.test.ts",
+    "tests/adapters/pi/context-fit-latest.test.ts",
+    "tests/adapters/pi/agent-history.test.ts"
+  ],
+  "seams": [
+    {
+      "name": "prompt-executor",
+      "seam": {
+        "cross_story": true,
+        "consumed_by": [
+          "S12",
+          "S13"
+        ]
+      }
+    },
+    {
+      "name": "module-registration",
+      "seam": {
+        "cross_story": true,
+        "consumed_by": [
+          "S8",
+          "S10",
+          "S11",
+          "S12",
+          "S13",
+          "S14"
+        ]
+      }
+    },
+    {
+      "name": "guarded-actions",
+      "seam": {
+        "cross_story": true,
+        "consumed_by": [
+          "S8",
+          "S12"
+        ]
+      }
+    },
+    {
+      "name": "tool-registry",
+      "seam": {
+        "cross_story": true,
+        "consumed_by": [
+          "S8",
+          "S12"
+        ]
+      }
+    }
+  ]
+}

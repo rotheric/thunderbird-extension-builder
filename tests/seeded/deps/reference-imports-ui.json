@@ -1,0 +1,9 @@
+{
+  "description": "a reference module imports the shell (ui)",
+  "expect": "REFERENCE_FORBIDDEN_IMPORT",
+  "files": {
+    "src/ui/shell.ts": "export const shell = 1;\n",
+    "src/reference/chat/index.ts": "export { shell } from \"../../ui/shell\";\n",
+    "src/composition.ts": "// <module:chat>\n// </module:chat>\n"
+  }
+}

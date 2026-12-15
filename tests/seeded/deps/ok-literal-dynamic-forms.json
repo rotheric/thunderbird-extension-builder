@@ -1,0 +1,8 @@
+{
+  "description": "import() and require() of one plain literal each (string, no-substitution template, with options) are fine",
+  "expect": null,
+  "files": {
+    "src/ui/r.ts": "export const a = () => import(\"./a\");\nexport const b = () => import(`./b`);\nexport const c = () => import(\"./c\", { with: { type: \"json\" } });\ndeclare const require: (n: string) => unknown;\nexport const d = require(\"./d\");\n",
+    "src/ui/a.ts": "export {};\n"
+  }
+}

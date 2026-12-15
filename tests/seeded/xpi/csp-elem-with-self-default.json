@@ -1,0 +1,9 @@
+{
+  "description": "default-src 'self' with a script-src-elem 'self' passes",
+  "expect": null,
+  "manifestPatch": {
+    "content_security_policy": {
+      "extension_pages": "default-src 'self'; script-src-elem 'self'"
+    }
+  }
+}

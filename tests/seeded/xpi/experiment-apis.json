@@ -1,0 +1,11 @@
+{
+  "description": "experiment_apis present",
+  "expect": "EXPERIMENT_APIS",
+  "manifestPatch": {
+    "experiment_apis": {
+      "x": {
+        "schema": "s.json"
+      }
+    }
+  }
+}

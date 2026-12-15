@@ -1,0 +1,10 @@
+{
+  "description": "manifest requests a permission with no row in the Permission table",
+  "expect": "PERMISSION_NOT_IN_TABLE",
+  "manifestPatch": {
+    "permissions": [
+      "storage",
+      "bookmarks"
+    ]
+  }
+}

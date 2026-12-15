@@ -1,0 +1,8 @@
+node_modules/
+/build/
+/dist/
+/build-meta/
+*.log
+.env
+.env.*
+*~

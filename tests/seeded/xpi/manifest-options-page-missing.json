@@ -1,0 +1,5 @@
+{
+  "description": "options_ui.page names an HTML page that is not in the archive",
+  "expect": "MANIFEST_FILE_MISSING",
+  "manifestPatch": { "options_ui": { "page": "ui/pages/options.html" } }
+}

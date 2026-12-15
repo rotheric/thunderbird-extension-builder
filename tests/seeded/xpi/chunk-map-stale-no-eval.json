@@ -1,0 +1,6 @@
+{
+  "description": "a mapped chunk was modified (and contains no eval) after the build: the map is stale",
+  "expect": "EVAL_ATTRIBUTION_STALE",
+  "fixture": "vendor",
+  "set": { "app.js": "console.log(1);\n" }
+}

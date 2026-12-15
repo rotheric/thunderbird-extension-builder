@@ -1,0 +1,7 @@
+{
+  "description": "an exported enum named ...Prompt",
+  "expect": "PROMPT_NAMED_EXPORT",
+  "files": {
+    "src/adapters/pi/p.ts": "export enum StepPrompt {\n  A,\n}\n"
+  }
+}

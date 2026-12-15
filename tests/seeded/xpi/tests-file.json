@@ -1,0 +1,7 @@
+{
+  "description": "a file from tests/",
+  "expect": "FORBIDDEN_PATH",
+  "set": {
+    "tests/a.js": "1"
+  }
+}

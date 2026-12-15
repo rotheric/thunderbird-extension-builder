@@ -1,0 +1,8 @@
+{
+  "description": "a reference module imports an adapter",
+  "expect": "ADAPTER_IMPORT_OUTSIDE_COMPOSITION",
+  "files": {
+    "src/reference/chat/index.ts": "import { PiAgentRuntime } from \"../../adapters/pi\";\nexport { PiAgentRuntime };\n",
+    "src/composition.ts": "// <module:chat>\n// </module:chat>\n"
+  }
+}

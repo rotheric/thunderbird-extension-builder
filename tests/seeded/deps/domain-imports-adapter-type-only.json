@@ -1,0 +1,10 @@
+{
+  "description": "a type-only import of an adapter still crosses the boundary",
+  "expect": "FORBIDDEN_LAYER_IMPORT",
+  "files": {
+    "src/domain/x.ts": "import type { PiAgentRuntime } from \"../adapters/pi/agent-runtime\";\nexport type T = PiAgentRuntime;\n"
+  },
+  "also": [
+    "ADAPTER_IMPORT_OUTSIDE_COMPOSITION"
+  ]
+}

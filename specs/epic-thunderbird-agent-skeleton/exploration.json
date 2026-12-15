@@ -1,0 +1,216 @@
+{
+ "generated_at": "2026-12-14",
+ "note": "Greenfield repo; exploration targeted external unknowns (Thunderbird MV3 API, Pi libs, MCP SDK, test/build stack).",
+ "prior_learnings": [
+  "mcp-sdk-ships-inmemorytransport-process-client\tMCP SDK ships InMemoryTransport for in-process Client/Server contract pinning\t[mcp,typescript,testing,sdk]"
+ ],
+ "thunderbird": {
+  "versions": {
+   "release": "162.0",
+   "esr": "153.9.0esr",
+   "beta": "163.0b2",
+   "mv3_since": "128 ESR",
+   "source": "product-details.mozilla.org thunderbird_versions.json"
+  },
+  "vm_arch": "aarch64 - no official Mozilla tarball; snap (esr/stable 153.9.0esr, stable 161/162) available",
+  "signing": "xpinstall.signatures.required=false and MOZ_REQUIRE_SIGNING=false in both 153.9.0esr and 162.0 (static inspection; install not run); extensions.autoDisableScopes=15",
+  "permissions_table": [
+   [
+    "messages.query/get/getFull/getRaw/listAttachments/getAttachmentFile/listInlineTextParts",
+    "messagesRead",
+    "optional ok"
+   ],
+   [
+    "messages.list; folders.*; accounts.list/get; onNewMailReceived; mailTabs displayedFolderId; folders.getTagFolder(v127)",
+    "accountsRead",
+    "optional ok"
+   ],
+   [
+    "messages.update (tags, read)",
+    "messagesUpdate (v122)",
+    "optional ok"
+   ],
+   [
+    "messages.tags.create/update/delete",
+    "messagesTags (+messagesRead per docs)",
+    "optional ok"
+   ],
+   [
+    "messages.tags.list/get",
+    "messagesTagsList (v122)",
+    "optional ok"
+   ],
+   [
+    "messages.move/copy/archive",
+    "messagesMove (+accountsRead)",
+    "optional ok"
+   ],
+   [
+    "messages.delete",
+    "messagesDelete",
+    "not used"
+   ],
+   [
+    "folders.create/move/copy",
+    "accountsFolders",
+    "optional ok"
+   ],
+   [
+    "scripting.messageDisplay.registerScripts (v128)",
+    "messagesRead; messagesModify relation UNVERIFIED",
+    "-"
+   ],
+   [
+    "menus",
+    "menus",
+    "required (no prompt)"
+   ],
+   [
+    "spaces.*",
+    "none",
+    "-"
+   ],
+   [
+    "mailTabs.*",
+    "none",
+    "-"
+   ],
+   [
+    "identity",
+    "identity",
+    "no prompt"
+   ],
+   [
+    "alarms",
+    "alarms",
+    "no prompt"
+   ],
+   [
+    "storage",
+    "storage",
+    "no prompt"
+   ],
+   [
+    "optional_host_permissions",
+    "manifest key supported",
+    "-"
+   ]
+  ],
+  "api_notes": {
+   "messageId": "numeric, not stable across restart or move; headerMessageId stable",
+   "onNewMailReceived": "listener(folder, messages), monitorAllFolders (v121); needs accountsRead",
+   "getFull/listInlineTextParts": "no getPlainText; use parts",
+   "mailTabs": "create v121; update displayedFolderId v127",
+   "messageDisplay.open": "{messageId|headerMessageId, location} v102",
+   "spaces.create": "(name, {url}, buttonProperties) v114",
+   "tags": "create/update/delete/list v121; key lowercase IMAP-safe ASCII; '$tbas_result' unverified",
+   "default_csp_mv3": "script-src 'self'; upgrade-insecure-requests;  (no wasm-unsafe-eval; may upgrade http://localhost fetches - UNVERIFIED)",
+   "background_keys": "page, scripts, service_worker, preferred_environment, type",
+   "event_pages": "enabled",
+   "namespaces": "messenger and browser both used"
+  },
+  "provider_browser_access": {
+   "anthropic": "anthropic-dangerous-direct-browser-access: true header",
+   "ollama": "server must set OLLAMA_ORIGINS=moz-extension://*",
+   "host_permissions": "runtime permissions.request gate before enabling feature (ThunderAI pattern)"
+  },
+  "headless_smoke_plan": "aarch64: snap thunderbird (confinement may block /tmp; use $HOME); xvfb-run; profile user.js extensions.autoDisableScopes=0, XPI at <profile>/extensions/<gecko-id>.xpi, -profile -no-remote; capture stderr/console; --headless and Marionette unverified; web-ext has no Thunderbird support",
+  "open_uncertainties": [
+   "registerScripts needs messagesModify?",
+   "upgrade-insecure-requests on http://localhost",
+   "--headless/Marionette",
+   "event-page idle timeout",
+   "$-prefixed tag key accepted",
+   "virtual folder messageId semantics",
+   "actual unsigned install-from-file run"
+  ]
+ },
+ "pi": {
+  "versions": {
+   "pi-ai": "1.10.0",
+   "pi-agent-core": "1.10.0",
+   "pi-schema": "1.10.0",
+   "openai": "7.59.0",
+   "@anthropic-ai/sdk": "0.129.0",
+   "checked": "2026-12-14"
+  },
+  "node_builtin_risk": "low: no static node: imports on openai/openai-compatible/anthropic/stream/tool/abort paths; node:* only in oauth/cli/bun/bedrock/telemetry-testing; guarded dynamic imports; esbuild --platform=browser bundle clean, no eval/new Function",
+  "bundling": {
+   "entrypoints": [
+    "@earendil-works/pi-ai/models",
+    "@earendil-works/pi-ai/providers/openai",
+    "@earendil-works/pi-ai/providers/anthropic",
+    "@earendil-works/pi-ai/api/openai-completions.lazy"
+   ],
+   "avoid": [
+    "/compat",
+    "/providers/all",
+    "/oauth",
+    "/bedrock-provider",
+    "/bun-oauth",
+    "/lazy-oauth"
+   ],
+   "browser_flags": "SDK clients set dangerouslyAllowBrowser; anthropic header anthropic-dangerous-direct-browser-access added automatically",
+   "size": "~852KB min/209KB gz single file",
+   "ollama": "createProvider({api: openAICompletionsApi(), baseUrl:'http://localhost:11434/v1'}); must supply dummy apiKey 'ollama'",
+   "fetch_injection": "StreamOptions.fetch forwarded to SDK"
+  },
+  "tool_schema_validation": "plain JSON Schema; pi-schema compile() closure-based CSP-safe validator (~8.5KB gz, 2020-12/7, unresolvedRefs:'reject'); invalid args -> error tool result",
+  "agent_api": {
+   "construct": "new Agent({initialState:{systemPrompt,model,tools},streamFn})",
+   "tools": "AgentTool {name,label,description,parameters,execute(id,params,signal,onUpdate)}",
+   "hooks": "beforeToolCall/afterToolCall (block/terminate), transformContext, getApiKey",
+   "events": "agent_start,turn_start,message_start,message_update(text_delta,toolcall_start/delta/end),message_end,tool_execution_start/update/end,turn_end,agent_end",
+   "cancel": "agent.abort() -> stopReason 'aborted'",
+   "test_seam": "streamFn:(m,c,o)=>models.streamSimple(m,c,{...o,fetch:mockFetch}); providers/faux"
+  },
+  "embeddings": "not offered; separate adapter (Ollama /api/embed, OpenAI /v1/embeddings)",
+  "recommendation": "GO conditional on in-host smoke; adapters confine Pi types to src/adapters/pi; GuardedActions in beforeToolCall",
+  "open_uncertainties": [
+   "TB event page ES modules/dynamic-import chunks under CSP (else single-file bundle)",
+   "host_permissions CORS bypass; OLLAMA_ORIGINS moz-extension://",
+   "TB fetch SSE streaming + AbortSignal",
+   "live Anthropic untested",
+   "node_modules weight ~122MB incl AWS/Google SDKs; pin exact",
+   "Vite byte-reproducibility with shims",
+   "pi-mcp not inspected"
+  ]
+ },
+ "mcp": {
+  "pin": "@modelcontextprotocol/client@2.5.0",
+  "mock_server_pin": "@modelcontextprotocol/server@2.5.0 (+@modelcontextprotocol/node@2.1.2) or fallback @modelcontextprotocol/sdk@1.32.2 devDep",
+  "client_advisories_patched": {
+   "GHSA-6qxp-vccf-f47h": "client>=2.2.0 (tokens carry issuer)",
+   "GHSA-6prh-2h8m-c8cw": "client>=2.3.0 (no cross-origin redirects)"
+  },
+  "validator": "@cfworker/json-schema@4.1.8 (browser shim default; also candidate pi-schema)",
+  "ajv_risk": "node/default condition pulls Ajv (new Function) - force resolve.conditions browser or alias _shims to shimsBrowser.mjs; add build check no ajv in bundle",
+  "oauth": "OAuthClientProvider hooks (redirectUrl=identity.getRedirectURL(), redirectToAuthorization -> launchWebAuthFlow, saveTokens with issuer, saveCodeVerifier, clientInformation, invalidateCredentials); exported discovery/registerClient/startAuthorization/exchangeAuthorization/refreshAuthorization/auth()",
+  "mock_server": "InMemoryTransport.createLinkedPair for contract; HTTP via WebStandardStreamableHTTPServerTransport, enableJsonResponse for JSON mode, sessionIdGenerator for session; low-level Server+ListToolsRequestSchema nextCursor for pagination; bind 127.0.0.1 + allowedHosts; hand-written mock OAuth AS endpoints",
+  "unverified": [
+   "Vite8 browser condition for _shims",
+   "eventsource import tree-shaking",
+   "TB MV3 CSP default",
+   "background type module in TB",
+   "optional_host_permissions in TB",
+   "finishAuth name v2",
+   "@modelcontextprotocol/node API"
+  ]
+ },
+ "testing": {
+  "vitest": "5.1.2",
+  "jsdom": "31.3.0",
+  "fake-indexeddb": "6.2.9",
+  "axe-core": "4.14.1 dev-only, disable color-contrast",
+  "types": "@types/thunderbird-webext-browser@127.0.0",
+  "polyfill": "none",
+  "stubs": "setup file assigns globalThis.browser/messenger vi.fn objects",
+  "recorded_responses": "vi.stubGlobal fetch canned SSE/NDJSON"
+ },
+ "build": {
+  "vite": "8.4.2 (rolldown)",
+  "zip": "fflate@0.8.4 zipSync sorted entries fixed mtime 1980-01-01 fixed level/os/attrs",
+  "entries": "ES module background + pages in one build; message display script separate IIFE build",
+  "notices": "custom generateBundle module-id scan -> THIRD-PARTY-NOTICES.txt; check:notices re-derives"
+ }
+}

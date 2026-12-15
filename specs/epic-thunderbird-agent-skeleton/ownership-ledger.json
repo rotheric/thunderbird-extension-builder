@@ -1,0 +1,1120 @@
+{
+  "epic": "thunderbird-agent-skeleton",
+  "concepts": [
+    {
+      "id": "build-core",
+      "name": "build module core responsibility",
+      "owning_module": "build",
+      "type": "public_contract",
+      "added_by_story": null
+    },
+    {
+      "id": "domain-core",
+      "name": "domain module core responsibility",
+      "owning_module": "domain",
+      "type": "public_contract",
+      "added_by_story": null
+    },
+    {
+      "id": "application-core",
+      "name": "application module core responsibility",
+      "owning_module": "application",
+      "type": "public_contract",
+      "added_by_story": null
+    },
+    {
+      "id": "adapters-thunderbird-core",
+      "name": "adapters/thunderbird module core responsibility",
+      "owning_module": "adapters/thunderbird",
+      "type": "public_contract",
+      "added_by_story": null
+    },
+    {
+      "id": "adapters-pi-core",
+      "name": "adapters/pi module core responsibility",
+      "owning_module": "adapters/pi",
+      "type": "public_contract",
+      "added_by_story": null
+    },
+    {
+      "id": "adapters-models-core",
+      "name": "adapters/models module core responsibility",
+      "owning_module": "adapters/models",
+      "type": "public_contract",
+      "added_by_story": null
+    },
+    {
+      "id": "adapters-embeddings-core",
+      "name": "adapters/embeddings module core responsibility",
+      "owning_module": "adapters/embeddings",
+      "type": "public_contract",
+      "added_by_story": null
+    },
+    {
+      "id": "adapters-indexeddb-core",
+      "name": "adapters/indexeddb module core responsibility",
+      "owning_module": "adapters/indexeddb",
+      "type": "public_contract",
+      "added_by_story": null
+    },
+    {
+      "id": "adapters-mcp-core",
+      "name": "adapters/mcp module core responsibility",
+      "owning_module": "adapters/mcp",
+      "type": "public_contract",
+      "added_by_story": null
+    },
+    {
+      "id": "background-core",
+      "name": "background module core responsibility",
+      "owning_module": "background",
+      "type": "public_contract",
+      "added_by_story": null
+    },
+    {
+      "id": "ui-core",
+      "name": "ui module core responsibility",
+      "owning_module": "ui",
+      "type": "public_contract",
+      "added_by_story": null
+    },
+    {
+      "id": "reference-chat-core",
+      "name": "reference/chat module core responsibility",
+      "owning_module": "reference/chat",
+      "type": "public_contract",
+      "added_by_story": null
+    },
+    {
+      "id": "reference-filter-core",
+      "name": "reference/filter module core responsibility",
+      "owning_module": "reference/filter",
+      "type": "public_contract",
+      "added_by_story": null
+    },
+    {
+      "id": "reference-classification-core",
+      "name": "reference/classification module core responsibility",
+      "owning_module": "reference/classification",
+      "type": "public_contract",
+      "added_by_story": null
+    },
+    {
+      "id": "reference-semantic-search-core",
+      "name": "reference/semantic-search module core responsibility",
+      "owning_module": "reference/semantic-search",
+      "type": "public_contract",
+      "added_by_story": null
+    },
+    {
+      "id": "reference-briefing-core",
+      "name": "reference/briefing module core responsibility",
+      "owning_module": "reference/briefing",
+      "type": "public_contract",
+      "added_by_story": null
+    },
+    {
+      "id": "inline-panel-core",
+      "name": "inline-panel module core responsibility",
+      "owning_module": "inline-panel",
+      "type": "public_contract",
+      "added_by_story": null
+    },
+    {
+      "id": "docs-skills-core",
+      "name": "docs-skills module core responsibility",
+      "owning_module": "docs-skills",
+      "type": "public_contract",
+      "added_by_story": null
+    },
+    {
+      "id": "xpi-deterministic-zip",
+      "name": "deterministic XPI writer (sorted entries, fixed 1980 mtime, fixed level/os/attrs) + staged promotion",
+      "owning_module": "build",
+      "owner_file": "scripts/lib/xpi.mjs",
+      "type": "invariant",
+      "added_by_story": "S1"
+    },
+    {
+      "id": "test-sentinels",
+      "name": "test-sentinel credential list SENTINELS (later stories import, never re-declare)",
+      "owning_module": "build",
+      "owner_file": "scripts/lib/xpi.mjs",
+      "type": "invariant",
+      "added_by_story": "S1"
+    },
+    {
+      "id": "check-xpi-rules",
+      "name": "XPI lint rules and violation codes (CSP elem/attr/worker chains, MANIFEST_FILE_MISSING, EVAL_*, CHUNK_MAP_*)",
+      "owning_module": "build",
+      "owner_file": "scripts/check-xpi.mjs",
+      "type": "public_contract",
+      "added_by_story": "S1"
+    },
+    {
+      "id": "compat-record-format",
+      "name": "machine-read docs/compatibility.md tables (Target ESR, Tested versions, Eval allowlist, Permission table; heading+column order load-bearing)",
+      "owning_module": "build",
+      "owner_file": "scripts/lib/compat.mjs",
+      "type": "public_contract",
+      "added_by_story": "S1"
+    },
+    {
+      "id": "eval-allowlist-attribution",
+      "name": "eval -> bundled package attribution via build-meta/chunk-modules.json; fails closed without map",
+      "owning_module": "build",
+      "owner_file": "scripts/lib/chunk-map.mjs",
+      "type": "invariant",
+      "added_by_story": "S1"
+    },
+    {
+      "id": "third-party-notices",
+      "name": "notices generation from module graph + bundled-packages sidecar + check:notices on shipped copies",
+      "owning_module": "build",
+      "owner_file": "scripts/lib/notices.mjs",
+      "type": "public_contract",
+      "added_by_story": "S1"
+    },
+    {
+      "id": "gecko-id",
+      "name": "browser_specific_settings.gecko.id thunderbird-agent-skeleton@example.invalid",
+      "owning_module": "build",
+      "owner_file": "manifest.json",
+      "type": "public_contract",
+      "added_by_story": "S1"
+    },
+    {
+      "id": "build-meta-dir",
+      "name": "TBAS_BUILD_META_DIR / TBAS_NOTICES_FILE resolution (buildMetaDir, noticesFile)",
+      "owning_module": "build",
+      "owner_file": "scripts/lib/build-meta.mjs",
+      "type": "invariant",
+      "added_by_story": "S1"
+    },
+    {
+      "id": "gitignore-anchoring",
+      "name": "root outputs anchored; node_modules/.env/*.log unanchored; tests/ never ignored",
+      "owning_module": "build",
+      "owner_file": ".gitignore",
+      "type": "invariant",
+      "added_by_story": "S1"
+    },
+    {
+      "id": "bundle-module-graph",
+      "name": "build-meta/bundle-modules.json module-graph record (importers+dynamicImporters)",
+      "owning_module": "build",
+      "owner_file": "scripts/lib/bundle-modules.mjs",
+      "type": "invariant",
+      "added_by_story": "S2"
+    },
+    {
+      "id": "check-bundle-rules",
+      "name": "AC-FEAS-2 forbidden-module rules, Pi import-edge allowlist, ZOD_JITLESS_ORDER, FEASIBILITY_IN_PRODUCTION",
+      "owning_module": "build",
+      "owner_file": "scripts/check-bundle.mjs",
+      "type": "public_contract",
+      "added_by_story": "S2"
+    },
+    {
+      "id": "pi-import-discipline",
+      "name": "only four pi-ai value subpaths; Pi imports confined to src/adapters/pi",
+      "owning_module": "adapters/pi",
+      "owner_file": "tests/adapters/pi/imports.test.ts",
+      "type": "invariant",
+      "added_by_story": "S2"
+    },
+    {
+      "id": "mcp-guarded-entry",
+      "name": "src/adapters/mcp/client.ts is the only MCP client import; zod-jitless first",
+      "owning_module": "adapters/mcp",
+      "owner_file": "src/adapters/mcp/client.ts",
+      "type": "invariant",
+      "added_by_story": "S2"
+    },
+    {
+      "id": "candidate-agent-ports",
+      "name": "AgentRuntime/ModelClient/JsonSchemaValidator candidate ports (consumed by S3,S4,S7)",
+      "owning_module": "adapters/pi",
+      "owner_file": "src/adapters/pi/candidate-ports.ts",
+      "type": "public_contract",
+      "added_by_story": "S2"
+    },
+    {
+      "id": "cancel-no-delta",
+      "name": "cancel drops undelivered events, interrupts pending gate, terminal cancelled",
+      "owning_module": "adapters/pi",
+      "owner_file": "src/adapters/pi/agent-runtime.ts",
+      "type": "invariant",
+      "added_by_story": "S2"
+    },
+    {
+      "id": "compat-permission-table",
+      "name": "Permission table (4 cols) + check-xpi permission rules (consumed by S5,S16)",
+      "owning_module": "build",
+      "owner_file": "scripts/lib/compat.mjs",
+      "type": "public_contract",
+      "added_by_story": "S2"
+    },
+    {
+      "id": "supplemental-licenses",
+      "name": "licenses/supplemental.json pinned to upstream tags",
+      "owning_module": "build",
+      "owner_file": "scripts/lib/notices.mjs",
+      "type": "public_contract",
+      "added_by_story": "S2"
+    },
+    {
+      "id": "smoke-build",
+      "name": "smoke-only build (vite --mode smoke) + run-smoke audit incl. checkXpi",
+      "owning_module": "feasibility",
+      "owner_file": "scripts/smoke/run-smoke.mjs",
+      "type": "public_contract",
+      "added_by_story": "S2"
+    },
+    {
+      "id": "extension-tag-namespace",
+      "name": "^\\$?tbas_[a-z0-9_]+$ ; removeTag only for owned keys; background addTag only owned",
+      "owning_module": "domain",
+      "owner_file": "src/domain/policy.ts",
+      "type": "invariant",
+      "added_by_story": "S3"
+    },
+    {
+      "id": "module-authority-binding",
+      "name": "per-dispatch revocable actions; child scopes for tools; invoke/toAgentTools require actions; view authority lasts for mount (accepted risk)",
+      "owning_module": "application",
+      "owner_file": "src/application/module-registration.ts",
+      "type": "invariant",
+      "added_by_story": "S3"
+    },
+    {
+      "id": "interactive-policy-matrix",
+      "name": "default ExecutionPolicy table; no entry => deny",
+      "owning_module": "application",
+      "owner_file": "src/application/policy.ts",
+      "type": "public_contract",
+      "added_by_story": "S3"
+    },
+    {
+      "id": "wire-name-mapping",
+      "name": "per-provider wire names, injective namespacing (_u escape)",
+      "owning_module": "application",
+      "owner_file": "src/application/wire-names.ts",
+      "type": "public_contract",
+      "added_by_story": "S3"
+    },
+    {
+      "id": "layer-boundary-check",
+      "name": "check:deps rules (areas, globals, import.meta, reference imports, MODULE_CONTEXT_AUTHORITY)",
+      "owning_module": "build",
+      "owner_file": "scripts/check-deps.mjs",
+      "type": "public_contract",
+      "added_by_story": "S3"
+    },
+    {
+      "id": "record-store-contract",
+      "name": "RecordStore contract suite + strict JSON values",
+      "owning_module": "adapters/indexeddb",
+      "owner_file": "tests/contracts/record-store.contract.ts",
+      "type": "public_contract",
+      "added_by_story": "S3"
+    },
+    {
+      "id": "alarm-schedule",
+      "name": "AlarmScheduler; off by default; delivery-tracked lastRun",
+      "owning_module": "application",
+      "owner_file": "src/application/scheduler.ts",
+      "type": "invariant",
+      "added_by_story": "S3"
+    },
+    {
+      "id": "logger-redaction",
+      "name": "structured-field redaction primary; free-text best-effort (S16 deferred items)",
+      "owning_module": "application",
+      "owner_file": "src/application/logger.ts",
+      "type": "invariant",
+      "added_by_story": "S3"
+    },
+    {
+      "id": "provider-payload-adjustment",
+      "name": "single adjustPayload for client+agent: no Anthropic fallbacks; native structured-output shape per API",
+      "owning_module": "adapters/pi",
+      "owner_file": "src/adapters/pi/payload.ts",
+      "type": "invariant",
+      "added_by_story": "S4"
+    },
+    {
+      "id": "native-structured-output",
+      "name": "documented-keyword allowlist; unfaithful shapes fall back to prompt+validate before sending; native 400 redone once; batch switch only on structured-parameter message or 2nd refusal; mode per item; post-validation vs original schema",
+      "owning_module": "adapters/pi",
+      "owner_file": "src/adapters/pi/payload.ts",
+      "type": "invariant",
+      "added_by_story": "S4"
+    },
+    {
+      "id": "agent-context-fit",
+      "name": "Per-turn transcript fit: a single-turn run pins its task (2000-char head floor); a conversation pins only the latest user message (same floor) and drops earlier turns as whole question/answer units, oldest first, keeping a contiguous suffix; tool-call units are dropped whole; thinking is counted; the result is re-measured; tooLarge -> context_exceeded",
+      "owning_module": "adapters/pi",
+      "owner_file": "src/adapters/pi/context-fit.ts",
+      "type": "invariant",
+      "added_by_story": "S4",
+      "updated_by_story": "S7"
+    },
+    {
+      "id": "prompt-executor",
+      "name": "concurrency bound holds with abort-ignoring clients (slot held until settle or grace); no dispatch after abort; item pinned on re-ask; closing delimiter kept; per-item attempts and mode",
+      "owning_module": "application",
+      "owner_file": "src/application/prompt-executor.ts",
+      "type": "service",
+      "added_by_story": "S4"
+    },
+    {
+      "id": "model-transport-redirects",
+      "name": "redirects never followed; redirect_blocked with REDIRECT_HINT",
+      "owning_module": "adapters/models",
+      "owner_file": "src/adapters/models/retrying-fetch.ts",
+      "type": "invariant",
+      "added_by_story": "S4"
+    },
+    {
+      "id": "model-logging",
+      "name": "structured metadata only; provider text and mail text never logged; error bodies scrubbed before truncation",
+      "owning_module": "adapters/models",
+      "owner_file": "src/adapters/models/errors.ts",
+      "type": "invariant",
+      "added_by_story": "S4"
+    },
+    {
+      "id": "model-egress-residual",
+      "name": "promptExecutor egress is not gated by GuardedActions; S12 must gate background model calls behind explicit activation",
+      "owning_module": "application",
+      "owner_file": "specs/epic-thunderbird-agent-skeleton/architecture.md",
+      "type": "residual-risk",
+      "added_by_story": "S4"
+    },
+    {
+      "id": "mail-identity-resolution",
+      "name": "Message-ID + fingerprint, never numeric id; MailRef.copies recorded only when the probe saw the message itself; copies undefined fails closed; accepted limitation: copy made after issue (with delete in either order, or move-then-copy) resolves to the identical copy (spec Amendments 2026-12-14)",
+      "owning_module": "adapters/thunderbird",
+      "owner_file": "src/adapters/thunderbird/identity-resolver.ts",
+      "type": "invariant",
+      "added_by_story": "S5"
+    },
+    {
+      "id": "reconcile-before-act",
+      "name": "GuardedActions reconciles tag/move/open refs before confirmation and again before the effect; resolved refs go to raw ports; missing/ambiguous make zero calls with a user-visible reason; tag calls all-or-nothing",
+      "owning_module": "application",
+      "owner_file": "src/application/guarded-actions.ts",
+      "type": "invariant",
+      "added_by_story": "S5"
+    },
+    {
+      "id": "mail-adapters-api-lookup",
+      "name": "ThunderbirdMailApi looked up per call, never at startup; mail permissions optional",
+      "owning_module": "adapters/thunderbird",
+      "owner_file": "src/adapters/thunderbird/api.ts",
+      "type": "invariant",
+      "added_by_story": "S5"
+    },
+    {
+      "id": "mail-actions-adapter-only",
+      "name": "move/createFolder have no tool, policy entry or default workflow; no delete/send/forward/upload anywhere (registry enumeration over ModuleHost.contexts())",
+      "owning_module": "adapters/thunderbird",
+      "owner_file": "src/adapters/thunderbird/mail-actions.ts",
+      "type": "invariant",
+      "added_by_story": "S5"
+    },
+    {
+      "id": "mail-adapters",
+      "name": "MailAccess (read-only, getAttachment), MailActions, MailIdentityResolver, MailOpener seam",
+      "owning_module": "adapters/thunderbird",
+      "owner_file": "src/adapters/thunderbird/index.ts",
+      "type": "public_contract",
+      "added_by_story": "S5"
+    },
+    {
+      "id": "html-to-text",
+      "name": "plain text from HTML-only mail; production path is an inert DOMParser document; tokenizer fallback linear",
+      "owning_module": "adapters/thunderbird",
+      "owner_file": "src/adapters/thunderbird/html-text.ts",
+      "type": "service",
+      "added_by_story": "S5"
+    },
+    {
+      "id": "projection-service",
+      "name": "ledger durable before first tag; cleanup(actions,{signal}) chunked with per-message fallback, missing dropped, ambiguous kept; previous run cleaned first; one project() in flight (busy); cancelled run makes no mutation; post_confirm denial stops without re-prompt",
+      "owning_module": "application",
+      "owner_file": "src/application/projection-service.ts",
+      "type": "service",
+      "added_by_story": "S6"
+    },
+    {
+      "id": "guarded-denial-stage",
+      "name": "Guarded denials carry stage pre_confirm|post_confirm; callers must not re-prompt after post_confirm",
+      "owning_module": "application",
+      "owner_file": "src/application/guarded-actions.ts",
+      "type": "invariant",
+      "added_by_story": "S6"
+    },
+    {
+      "id": "extension-tag-namespace",
+      "name": "^tbas_[a-z0-9_]+$ (AC-TAG-1); removeTag/showTagFolder owned keys only; background addTag owned only; interactive addTag confirm-class",
+      "owning_module": "domain",
+      "owner_file": "src/domain/policy.ts",
+      "type": "invariant",
+      "added_by_story": "S6"
+    },
+    {
+      "id": "permission-requests",
+      "name": "READ_PERMISSIONS / TAG_PERMISSIONS requested synchronously in the gesture; sync throws treated as denial; modules get requestReadAccess closure only, no PermissionGate",
+      "owning_module": "application",
+      "owner_file": "src/application/permission-requests.ts",
+      "type": "invariant",
+      "added_by_story": "S6"
+    },
+    {
+      "id": "tag-adapter-semantics",
+      "name": "read current tags, write current +/- key, re-read before write and retry once; never tags.delete",
+      "owning_module": "adapters/thunderbird",
+      "owner_file": "src/adapters/thunderbird/mail-actions.ts",
+      "type": "invariant",
+      "added_by_story": "S6"
+    },
+    {
+      "id": "message-body-extraction",
+      "name": "attachment parts (filename or Content-Disposition attachment, case-insensitive headers) never in body; one representation per multipart/alternative; MIME order otherwise; getFull decodeHeaders (TB 133+)",
+      "owning_module": "adapters/thunderbird",
+      "owner_file": "src/adapters/thunderbird/mail-access.ts",
+      "type": "invariant",
+      "added_by_story": "S6"
+    },
+    {
+      "id": "mail-selection-port",
+      "name": "read-only MailSelection via active mail tab; empty only when no mail tab; other errors propagate (S14 host caveat)",
+      "owning_module": "adapters/thunderbird",
+      "owner_file": "src/adapters/thunderbird/selection.ts",
+      "type": "service",
+      "added_by_story": "S6"
+    },
+    {
+      "id": "delimiter-safe-budget-cut",
+      "name": "fitToBudget keeps opening/closing delimiters whole, MIN_CONTENT_CHARS floor, else tooLarge",
+      "owning_module": "adapters/models",
+      "owner_file": "src/adapters/models/budget.ts",
+      "type": "invariant",
+      "added_by_story": "S6"
+    },
+    {
+      "id": "filter-module",
+      "name": "dry run via PromptExecutor, view only (no workflow/tool/handler), user-started; per-item read/ambiguous errors; partlyEvaluated reporting",
+      "owning_module": "reference/filter",
+      "owner_file": "src/reference/filter/filter.ts",
+      "type": "service",
+      "added_by_story": "S6"
+    },
+    {
+      "id": "test-tmpdir-root",
+      "name": "tests/global-setup.ts gives each test run one TMPDIR root, removed at teardown",
+      "owning_module": "tests",
+      "owner_file": "tests/global-setup.ts",
+      "type": "invariant",
+      "added_by_story": "S6"
+    },
+    {
+      "id": "agent-access",
+      "name": "ModuleContext.agent / AgentAccess.start: interactive actions only (AgentRefusedError otherwise) until S12; liveness checked before and after bind; start signal checked before runtime.run; revoke mid-run cancels; tools filtered by actions.decide and re-gated per call",
+      "owning_module": "application",
+      "owner_file": "src/application/agent-access.ts",
+      "type": "service",
+      "added_by_story": "S7"
+    },
+    {
+      "id": "model-egress-paths",
+      "name": "two ungated egress paths: ModuleContext.promptExecutor (S4) and ModuleContext.agent (S7, interactive-only); S12 must gate both",
+      "owning_module": "application",
+      "owner_file": "specs/epic-thunderbird-agent-skeleton/architecture.md",
+      "type": "residual-risk",
+      "added_by_story": "S7"
+    },
+    {
+      "id": "revocation-observation",
+      "name": "GuardedActions.isLive/onRevoked read-only; children notified on ancestor revoke; listener after revoke fires immediately",
+      "owning_module": "application",
+      "owner_file": "src/application/guarded-actions.ts",
+      "type": "invariant",
+      "added_by_story": "S7"
+    },
+    {
+      "id": "endpoint-url-rule",
+      "name": "https any host; http only localhost, 127.0.0.1, [::1] (matches documented optional_host_permissions); userinfo rejected; judged on WHATWG-parsed hostname; applied in settings, bindModel, embeddings",
+      "owning_module": "domain",
+      "owner_file": "src/domain/endpoint.ts",
+      "type": "invariant",
+      "added_by_story": "S7"
+    },
+    {
+      "id": "chat-session",
+      "name": "one agent run per turn with prior turns as history; tool events correlated by toolCallId; stop aborts per-turn controller, no emits after stop; tool entries finalised on stop/fail; textContent-only rendering",
+      "owning_module": "reference/chat",
+      "owner_file": "src/reference/chat/session.ts",
+      "type": "service",
+      "added_by_story": "S7"
+    },
+    {
+      "id": "agent-failure-structured",
+      "name": "AgentFailure and ModelError.detail carry structured errors to the UI; describers render provider/tool, cause, hint",
+      "owning_module": "domain",
+      "owner_file": "src/domain/agent.ts",
+      "type": "public_contract",
+      "added_by_story": "S7"
+    },
+    {
+      "id": "mail-access-unresolved-opt-in",
+      "name": "search onUnresolved and read throwUnresolved are opt-in; defaults skip/null; search/read/resolve take {signal}",
+      "owning_module": "adapters/thunderbird",
+      "owner_file": "src/adapters/thunderbird/mail-access.ts",
+      "type": "invariant",
+      "added_by_story": "S7"
+    },
+    {
+      "id": "mcp-bound-fetch-origin-policy",
+      "name": "header/bearer credentials only to the configured origin; cross-origin strips configured headers and known-token Authorization; redirects never followed (redirect_blocked); per-operation x-tbas-operation tag stripped before send",
+      "owning_module": "adapters/mcp",
+      "owner_file": "src/adapters/mcp/bound-fetch.ts",
+      "type": "invariant",
+      "added_by_story": "S8"
+    },
+    {
+      "id": "mcp-delivery-evidence",
+      "name": "per-operation slice of append-only trace tagged by operation id; delivery no only when nothing dispatched or every own POST refused 401/403 (404 session drop); otherwise maybe",
+      "owning_module": "adapters/mcp",
+      "owner_file": "src/adapters/mcp/mcp-client.ts",
+      "type": "invariant",
+      "added_by_story": "S8"
+    },
+    {
+      "id": "mcp-connection-currency",
+      "name": "per-server generation + signature (url+auth) checked before/after every credential read; closing connection may read but never write and sends only its bounded DELETE; per-waiter cancellation on shared attempts",
+      "owning_module": "adapters/mcp",
+      "owner_file": "src/adapters/mcp/mcp-client.ts",
+      "type": "invariant",
+      "added_by_story": "S8"
+    },
+    {
+      "id": "mcp-oauth-provider",
+      "name": "issuer-stamped tokens/client info; state checked; consent leg interactive only; writes under the per-server credential lock and refused when stale",
+      "owning_module": "adapters/mcp",
+      "owner_file": "src/adapters/mcp/oauth.ts",
+      "type": "service",
+      "added_by_story": "S8"
+    },
+    {
+      "id": "mcp-credential-lock",
+      "name": "McpCredentialStore set/delete/update serialized per server, shared per storage object; no network inside the lock",
+      "owning_module": "application",
+      "owner_file": "src/application/mcp-servers.ts",
+      "type": "invariant",
+      "added_by_story": "S8"
+    },
+    {
+      "id": "mcp-dedup-at-most-once",
+      "name": "key persisted (strict durability) before the call; only not_sent frees it; revocation/cancel/server_changed after begin settle not_sent; background MCP only through callToolOnce",
+      "owning_module": "application",
+      "owner_file": "src/application/guarded-actions.ts",
+      "type": "invariant",
+      "added_by_story": "S8"
+    },
+    {
+      "id": "mcp-approval-binding",
+      "name": "confirmation bound to {generation, signature, origin}; re-checked after approval and after dedup.begin; connector open(expected) refuses server_changed",
+      "owning_module": "application",
+      "owner_file": "src/application/guarded-actions.ts",
+      "type": "invariant",
+      "added_by_story": "S8"
+    },
+    {
+      "id": "mcp-service",
+      "name": "save/test/authorize/discover/enable/restore/disconnect/remove serialized per server; discover tickets (latest started commits); endpoint URL change clears discovery and enabledTools; disconnect tears down locally first then bounded session DELETE",
+      "owning_module": "application",
+      "owner_file": "src/application/mcp-service.ts",
+      "type": "service",
+      "added_by_story": "S8"
+    },
+    {
+      "id": "mcp-tool-namespacing-untrusted",
+      "name": "server-namespaced names via wire-names; enabledTools starts empty; MCP actions confirm-class interactively, background allow-list only; descriptions, results and server error text framed as untrusted",
+      "owning_module": "application",
+      "owner_file": "src/application/mcp-tools.ts",
+      "type": "invariant",
+      "added_by_story": "S8"
+    },
+    {
+      "id": "tool-registry-replace",
+      "name": "registry unregister and atomic per-server replace",
+      "owning_module": "application",
+      "owner_file": "src/application/tool-registry.ts",
+      "type": "public_contract",
+      "added_by_story": "S8"
+    },
+    {
+      "id": "record-store-strict-durability",
+      "name": "read-write IndexedDB transactions request durability strict",
+      "owning_module": "adapters/indexeddb",
+      "owner_file": "src/adapters/indexeddb/record-store.ts",
+      "type": "invariant",
+      "added_by_story": "S8"
+    },
+    {
+      "id": "job-lifecycle-invariants",
+      "name": "(a) start write per run proves writability before egress; runAttempts / MAX_RUNS_WITHOUT_PROGRESS=5 bound across instances; (b) #egress gate (await permission, then sync signal/liveness/generation, effect same step) before every embed/write/delete/re-key; (c) clear bumps generation, aborts and awaits all tracked work (starts, direct calls, scans, batches) before emptying stores; (d) per-wake work bounded, keys-only backfill and sweep",
+      "owning_module": "application",
+      "owner_file": "src/application/job-runner.ts",
+      "type": "invariant",
+      "added_by_story": "S9"
+    },
+    {
+      "id": "job-state-machine",
+      "name": "statuses queued/running/paused/cancelled/failed/done per AC-JOB-3; checkpoint/finish only while running; user pause/cancel win",
+      "owning_module": "application",
+      "owner_file": "src/application/job-runner.ts",
+      "type": "invariant",
+      "added_by_story": "S9"
+    },
+    {
+      "id": "job-wake-alarm",
+      "name": "jobs:wake 1-min schedule on the single AlarmScheduler; present iff running|queued",
+      "owning_module": "application",
+      "owner_file": "src/application/job-runner.ts",
+      "type": "invariant",
+      "added_by_story": "S9"
+    },
+    {
+      "id": "index-egress-gate",
+      "name": "index_embed policy action, background-only, via allow-listed workflow index-job; start needs live interactive actions, parsed scope, configured provider",
+      "owning_module": "application",
+      "owner_file": "src/application/indexing-service.ts",
+      "type": "invariant",
+      "added_by_story": "S9"
+    },
+    {
+      "id": "index-selection",
+      "name": "limited job persists its selection (epoch-stamped) before first embed; used whenever present; deleted on done; startup sweep keys-only with compare-and-delete",
+      "owning_module": "application",
+      "owner_file": "src/application/indexing-service.ts",
+      "type": "invariant",
+      "added_by_story": "S9"
+    },
+    {
+      "id": "index-job-identity",
+      "name": "job id = sha256(space, canonical scope without lastNumericId, limit); parseIndexScope rejects unreadOnly/lastDays/unknown; submit refuses params mismatch",
+      "owning_module": "application",
+      "owner_file": "src/application/indexing-service.ts",
+      "type": "invariant",
+      "added_by_story": "S9"
+    },
+    {
+      "id": "embedding-space",
+      "name": "provider kind + origin/path + sha256(stable-sorted query) + model + dimensions; client built from the same config snapshot",
+      "owning_module": "adapters/embeddings",
+      "owner_file": "src/adapters/embeddings/provider.ts",
+      "type": "invariant",
+      "added_by_story": "S9"
+    },
+    {
+      "id": "vector-deletion-on-missing",
+      "name": "scan deletes only on resolver missing; ambiguous kept; errors and permission loss abort; re-checks before each mutation",
+      "owning_module": "application",
+      "owner_file": "src/application/indexing-service.ts",
+      "type": "invariant",
+      "added_by_story": "S9"
+    },
+    {
+      "id": "vector-store-contract",
+      "name": "VectorStore contract incl. idsInSpace; exact cosine, space isolation; IndexedDB and double",
+      "owning_module": "adapters/indexeddb",
+      "owner_file": "tests/contracts/vector-store.contract.ts",
+      "type": "public_contract",
+      "added_by_story": "S9"
+    },
+    {
+      "id": "job-store-contract",
+      "name": "JobStore contract suite; IndexedDB and double",
+      "owning_module": "adapters/indexeddb",
+      "owner_file": "tests/contracts/job-store.contract.ts",
+      "type": "public_contract",
+      "added_by_story": "S9"
+    },
+    {
+      "id": "record-store-keys-and-cas",
+      "name": "RecordStore listKeys and deleteIf (atomic compare-and-delete)",
+      "owning_module": "adapters/indexeddb",
+      "owner_file": "src/adapters/indexeddb/record-store.ts",
+      "type": "public_contract",
+      "added_by_story": "S9"
+    },
+    {
+      "id": "execution-log-structured",
+      "name": "whitelisted fields, failure codes only; prunes on first append per instance and every 50 (≤549)",
+      "owning_module": "application",
+      "owner_file": "src/application/execution-log.ts",
+      "type": "invariant",
+      "added_by_story": "S9"
+    },
+    {
+      "id": "job-messaging-trust",
+      "name": "tbas.jobs.* only from same-id extension pages; listener returns undefined synchronously for other messages",
+      "owning_module": "application",
+      "owner_file": "src/application/job-messages.ts",
+      "type": "invariant",
+      "added_by_story": "S9"
+    },
+    {
+      "id": "idb-connection-helper",
+      "name": "shared connection, DB v2 additive upgrade, close on versionchange, strict durability for readwrite",
+      "owning_module": "adapters/indexeddb",
+      "owner_file": "src/adapters/indexeddb/connection.ts",
+      "type": "invariant",
+      "added_by_story": "S9"
+    },
+    {
+      "id": "setup-message-trust",
+      "name": "trusted setup messages; pages do no endpoint I/O or storage writes; synchronous permissions.request then one message",
+      "owning_module": "application",
+      "owner_file": "src/application/setup-messages.ts",
+      "type": "invariant",
+      "added_by_story": "S10"
+    },
+    {
+      "id": "egress-host-gate",
+      "name": "E1: one hostPermitted helper before every model/agent/embedding/MCP request; fetch injected",
+      "owning_module": "domain",
+      "owner_file": "src/domain/egress.ts",
+      "type": "invariant",
+      "added_by_story": "S10"
+    },
+    {
+      "id": "consent-destination-binding",
+      "name": "E2: consentKey = provider+model+full address (keyed HMAC query/path fingerprint); review_changed / embedding_changed",
+      "owning_module": "application",
+      "owner_file": "src/application/consent.ts",
+      "type": "invariant",
+      "added_by_story": "S10"
+    },
+    {
+      "id": "future-consent-epoch",
+      "name": "E2′: {epoch,destination,folders}; checked at arrival (adapter boundary), submit, batch start and every #egress incl. retries; opt-in change aborts and cancels",
+      "owning_module": "application",
+      "owner_file": "src/application/indexing-service.ts",
+      "type": "invariant",
+      "added_by_story": "S10"
+    },
+    {
+      "id": "onboarding-transaction",
+      "name": "snapshot of reviewed choices; one setMany write; held job released after commit; exact rollback (all-or-nothing cancel, hold.previous/placedAt CAS); post-commit notices",
+      "owning_module": "application",
+      "owner_file": "src/composition.ts",
+      "type": "invariant",
+      "added_by_story": "S10"
+    },
+    {
+      "id": "page-read-only-realm",
+      "name": "E3′: PageComposition exposes no stores/writers; page modules get read-only records and refusing model/agent",
+      "owning_module": "application",
+      "owner_file": "src/application/page-role.ts",
+      "type": "invariant",
+      "added_by_story": "S10"
+    },
+    {
+      "id": "endpoint-ops",
+      "name": "background-only endpoint save/test/discover/sign-in under #exclusive; bounded and abortable; keepAlive; grace release, claims, permission_needed, startup orphan sweep",
+      "owning_module": "application",
+      "owner_file": "src/application/endpoint-ops.ts",
+      "type": "module",
+      "added_by_story": "S10"
+    },
+    {
+      "id": "clear-latch",
+      "name": "E4: counted latch with an index/all reason held for the whole clear; barrier drains onboarding writes; abortAll before idle",
+      "owning_module": "application",
+      "owner_file": "src/application/clear-latch.ts",
+      "type": "invariant",
+      "added_by_story": "S10"
+    },
+    {
+      "id": "job-start-predicate",
+      "name": "#mayStart (alive, no latch, generation) re-checked after enumeration, at run entry, in the start-write CAS and before each batch; held jobs keep the wake alarm",
+      "owning_module": "application",
+      "owner_file": "src/application/job-runner.ts",
+      "type": "invariant",
+      "added_by_story": "S10"
+    },
+    {
+      "id": "literal-endpoint-host",
+      "name": "literal host whitelist; buildOriginPattern throws on wildcards; only single-host patterns reach browser.permissions",
+      "owning_module": "domain",
+      "owner_file": "src/domain/endpoint.ts",
+      "type": "invariant",
+      "added_by_story": "S10"
+    },
+    {
+      "id": "mcp-selection-authority",
+      "name": "enabledTools changes only via setEnabledTools with a snapshot revision; config saves never write it except a URL/origin reset",
+      "owning_module": "application",
+      "owner_file": "src/application/mcp-service.ts",
+      "type": "invariant",
+      "added_by_story": "S10"
+    },
+    {
+      "id": "mail-identity-match",
+      "name": "Message-ID presence and value must agree, then fingerprint; no account-wide listing for refs without a Message-ID (S5 surface, amended 2026-12-15)",
+      "owning_module": "adapters/thunderbird",
+      "owner_file": "src/adapters/thunderbird/mail-model.ts",
+      "type": "invariant",
+      "added_by_story": "S10"
+    },
+    {
+      "id": "vector-rekey-atomic",
+      "name": "VectorStore.replace deletes and puts in one transaction; used by batch refresh and scan",
+      "owning_module": "adapters/indexeddb",
+      "owner_file": "src/adapters/indexeddb/vector-store.ts",
+      "type": "invariant",
+      "added_by_story": "S10"
+    },
+    {
+      "id": "keep-alive-helper",
+      "name": "keepAliveWhile: runtime.getPlatformInfo every 20 s around launchWebAuthFlow, endpoint ops and 429 waits",
+      "owning_module": "adapters/thunderbird",
+      "owner_file": "src/adapters/thunderbird/keep-alive.ts",
+      "type": "module",
+      "added_by_story": "S10"
+    },
+    {
+      "id": "install-fingerprint-key",
+      "name": "per-install HMAC key; background-only creation, refused under the latch; wiped by clear-all",
+      "owning_module": "application",
+      "owner_file": "src/application/install-key.ts",
+      "type": "module",
+      "added_by_story": "S10"
+    },
+    {
+      "id": "search-authority",
+      "name": "search runs in the background SearchHost; pages get a remote search only (E3prime)",
+      "owning_module": "application",
+      "owner_file": "src/application/search-access.ts",
+      "type": "module",
+      "added_by_story": "S11"
+    },
+    {
+      "id": "search-destination-binding",
+      "name": "page space key equals the planned space before send; expectedDestination at provider build; changed at answer",
+      "owning_module": "application",
+      "owner_file": "src/application/search-access.ts + src/application/search-service.ts",
+      "type": "invariant",
+      "added_by_story": "S11"
+    },
+    {
+      "id": "index-coverage",
+      "name": "coverage from deciding job counts clamped to active-space vectors; new_mail_only state (AC-SRCH-2 amendment)",
+      "owning_module": "application",
+      "owner_file": "src/application/indexing-service.ts",
+      "type": "invariant",
+      "added_by_story": "S11"
+    },
+    {
+      "id": "index-scan-schedule",
+      "name": "bounded scan with 20 s deadline signal, cursor through last completed record, conditional re-key/delete",
+      "owning_module": "application",
+      "owner_file": "src/application/index-scan.ts + src/application/indexing-service.ts",
+      "type": "module",
+      "added_by_story": "S11"
+    },
+    {
+      "id": "conditional-vector-write",
+      "name": "VectorStore.replaceIf: expect id+version per change in one readwrite transaction; conflict is a no-op",
+      "owning_module": "adapters/indexeddb",
+      "owner_file": "src/adapters/indexeddb/vector-store.ts",
+      "type": "invariant",
+      "added_by_story": "S11"
+    },
+    {
+      "id": "vector-identity",
+      "name": "space-qualified vector ids (DB v3); every writer goes through vectorId(space, ref)",
+      "owning_module": "application",
+      "owner_file": "src/application/indexing-service.ts",
+      "type": "invariant",
+      "added_by_story": "S11"
+    },
+    {
+      "id": "vector-retention",
+      "name": "old-space vectors removed only by user action (Remove old index bound to activeSpaceKey with effective dimensions; Clear index/all)",
+      "owning_module": "application",
+      "owner_file": "src/application/indexing-service.ts",
+      "type": "invariant",
+      "added_by_story": "S11"
+    },
+    {
+      "id": "clear-generation",
+      "name": "ClearLatch generation + observeClear + onHold abort hook; operations refuse if any clear started since they began",
+      "owning_module": "application",
+      "owner_file": "src/application/clear-latch.ts",
+      "type": "invariant",
+      "added_by_story": "S11"
+    },
+    {
+      "id": "copy-observation",
+      "name": "copy count recorded only if the probe saw the ref own id; else copies: 0, never resolved; repaired only by a job re-issue",
+      "owning_module": "adapters/thunderbird",
+      "owner_file": "src/adapters/thunderbird/mail-access.ts",
+      "type": "invariant",
+      "added_by_story": "S11"
+    },
+    {
+      "id": "destructive-evidence",
+      "name": "destructive commands need a displayed-state binding (revision, signature, expect, activeSpaceKey) or explicit consent",
+      "owning_module": "application",
+      "owner_file": "cross-cutting",
+      "type": "invariant",
+      "added_by_story": "S11"
+    }
+  ],
+  "stories": [
+    {
+      "id": "S1",
+      "surfaces_touched": [
+        "manifest.json",
+        "vite.config.ts",
+        "package.json",
+        ".gitignore",
+        ".gitattributes",
+        "scripts/**",
+        "docs/compatibility.md",
+        "docs/build-and-distribution.md",
+        "src/background/index.ts",
+        "src/ui/pages/space.html",
+        "tests/build/**",
+        "tests/seeded/**",
+        "tests/fixtures/**"
+      ],
+      "findings_summary": {
+        "opus_rounds": 5,
+        "codex_rounds": 3,
+        "deferred": 5
+      }
+    },
+    {
+      "id": "S2",
+      "findings_summary": {
+        "opus_rounds": 2,
+        "codex_rounds": 3,
+        "deferred": 3
+      }
+    },
+    {
+      "id": "S3",
+      "findings_summary": {
+        "opus_rounds": 5,
+        "codex_rounds": 8,
+        "deferred_to_S4": 4
+      },
+      "xpi_sha256": "77e949fab9891372ac814074d6f46ce11fea2f5e723d64e5a9be11a9e16cddb1"
+    },
+    {
+      "id": "S4",
+      "findings_summary": {
+        "opus_rounds": 5,
+        "codex_rounds": 5,
+        "deferred_to_S16": 3,
+        "accepted_residual": 2,
+        "lead_fixes": 2
+      },
+      "xpi_sha256": "fe86639f5032dc3571ca3db81bdc9e573000c47e51c232be01045bdf00b9cec4"
+    },
+    {
+      "id": "S5",
+      "findings_summary": {
+        "opus_rounds": 3,
+        "codex_rounds": 3,
+        "user_decisions": 2,
+        "deferred_to_S16": 5,
+        "lead_fixes": 3
+      },
+      "xpi_sha256": "91b6275f889c0ac653d761b9c74a208fed400f99acfab5606cb0bedef6e0efa5"
+    },
+    {
+      "id": "S6",
+      "findings_summary": {
+        "opus_rounds": 4,
+        "codex_rounds": 4,
+        "deferred_to_S16": 5,
+        "deferred_to_S10": 1,
+        "deferred_to_S14": 1
+      },
+      "xpi_sha256": "00d0401b8169bd96798bf7e5c6563dec5b3d30e71bb2cf79ce37e5d6409c565d"
+    },
+    {
+      "id": "S7",
+      "findings_summary": {
+        "opus_rounds": 4,
+        "codex_rounds": 4,
+        "s6_items_resolved": 5,
+        "deferred_to_S16": 3,
+        "lead_fixes": 1
+      },
+      "xpi_sha256": "ba9a19bddfac322c7a7234202f6b4cb660573cdd636a797986fec07073e3b9a5"
+    },
+    {
+      "id": "S8",
+      "findings_summary": {
+        "opus_rounds": 4,
+        "codex_rounds": 4,
+        "remediation_rounds": 3,
+        "lead_fixes": 1,
+        "deferred_to_S16": 1,
+        "carry_overs_S10": 1
+      },
+      "xpi_sha256": "93c8b8c0a361a99eef076740484eb9bf7b3d445b206ce85d1f50ffb576ec22e4"
+    },
+    {
+      "id": "S9",
+      "findings_summary": {
+        "opus_rounds": 5,
+        "codex_rounds": 5,
+        "remediation_rounds": 4,
+        "lead_fixes": 1,
+        "deferred_to_S16": 4,
+        "carry_overs_S10": 1
+      },
+      "xpi_sha256": "4cbf005b4f1e446c87486d105eefff63119584eb2c5ffda3d7eaab8a136a9486"
+    },
+    {
+      "id": "S10",
+      "findings_summary": {
+        "opus_rounds": 15,
+        "codex_rounds": 15,
+        "remediation_rounds": 14,
+        "lead_fixes": 0,
+        "deferred_to_S16": 7,
+        "carry_overs_S12": 1,
+        "carry_overs_S11": 1
+      },
+      "xpi_sha256": "df9306dd80a00a7e139bf2e1a01f4503d1b3c268a88f1f1849d78e16df662d0d"
+    },
+    {
+      "id": "S11",
+      "findings_summary": {
+        "opus_rounds": 8,
+        "codex_rounds": 8,
+        "remediation_rounds": 7,
+        "lead_fixes": 0,
+        "deferred_to_S18": 6,
+        "accepted_with_codex_p1": 1,
+        "acceptance_rule": "user decision D2/D3 2026-12-15: P1 in S9 code without harm class routed to S18"
+      },
+      "xpi_sha256": "79dec3d34f72109b6b084d51bc3318aa3dc1c424f98ebb6a35d54608e79d1502"
+    }
+  ],
+  "reviewer_state": {
+    "last_story_reviewed": "S11",
+    "round": 7
+  }
+}

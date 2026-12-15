@@ -1,0 +1,7 @@
+{
+  "description": "domain dynamically imports the UI",
+  "expect": "FORBIDDEN_LAYER_IMPORT",
+  "files": {
+    "src/domain/x.ts": "export const load = () => import(\"../ui/pages/space\");\n"
+  }
+}

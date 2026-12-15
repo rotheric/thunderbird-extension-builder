@@ -1,0 +1,54 @@
+{
+  "epic_name": "thunderbird-agent-skeleton",
+  "status": "in_progress",
+  "phase": "IMPLEMENTING",
+  "created_at": "2026-12-14T08:43:56Z",
+  "updated_at": "2026-12-15T17:45:54Z",
+  "pre_existing_dirty_files": [
+    ".clauded.yaml",
+    "references.md",
+    "specs/epic-thunderbird-agent-skeleton/acceptance-criteria.md",
+    "specs/epic-thunderbird-agent-skeleton/spec.md",
+    "specs/spec.md"
+  ],
+  "completed_stories": [
+    "S1",
+    "S2",
+    "S3",
+    "S4",
+    "S5",
+    "S6",
+    "S7",
+    "S8",
+    "S9",
+    "S10",
+    "S11"
+  ],
+  "escalated_stories": [],
+  "phase_history": [
+    {
+      "phase": "SPEC_VALIDATED",
+      "timestamp": "2026-12-14T08:43:56Z",
+      "trigger": "validation_passed"
+    },
+    {
+      "phase": "PLANNED",
+      "timestamp": "2026-12-14T08:56:29Z",
+      "trigger": "stories_planned"
+    }
+  ],
+  "plugin_sha": "unknown",
+  "consumer_sha": "unknown",
+  "models": {
+    "lead": "opus",
+    "implementer": "sonnet"
+  },
+  "gate_runs": [
+    {
+      "gate_id": "spec_adversary_review",
+      "outcome": "fired_remediated"
+    }
+  ],
+  "ownership_ledger_path": "ownership-ledger.json",
+  "reviewer_agent_id": "a614f9b531bbf4f7f"
+}

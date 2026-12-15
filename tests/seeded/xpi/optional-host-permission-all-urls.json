@@ -1,0 +1,9 @@
+{
+  "description": "<all_urls> as an optional host permission",
+  "expect": "OPTIONAL_HOST_PERMISSION_TOO_BROAD",
+  "manifestPatch": {
+    "optional_host_permissions": [
+      "<all_urls>"
+    ]
+  }
+}

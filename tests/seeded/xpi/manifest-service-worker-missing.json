@@ -1,0 +1,5 @@
+{
+  "description": "background.service_worker names a file that is not in the archive",
+  "expect": "MANIFEST_FILE_MISSING",
+  "manifestPatch": { "background": { "scripts": null, "service_worker": "sw.js" } }
+}

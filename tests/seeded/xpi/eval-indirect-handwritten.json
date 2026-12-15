@@ -1,0 +1,7 @@
+{
+  "description": "indirect (0, eval)( call",
+  "expect": "EVAL_USE",
+  "set": {
+    "background.js": "(0, eval)(\"1\");\n"
+  }
+}

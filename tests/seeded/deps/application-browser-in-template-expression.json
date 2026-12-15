@@ -1,0 +1,7 @@
+{
+  "description": "a browser call inside a template expression",
+  "expect": "BROWSER_GLOBAL",
+  "files": {
+    "src/application/x.ts": "export const s = `id ${browser.runtime.id}`;\n"
+  }
+}

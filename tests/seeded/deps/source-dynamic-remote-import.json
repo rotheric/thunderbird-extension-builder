@@ -1,0 +1,7 @@
+{
+  "description": "import() of a remote URL",
+  "expect": "SOURCE_REMOTE_IMPORT",
+  "files": {
+    "src/ui/r.ts": "export const l = () => import(\"https://cdn.example/x.js\");\n"
+  }
+}

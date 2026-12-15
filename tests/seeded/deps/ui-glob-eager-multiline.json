@@ -1,0 +1,7 @@
+{
+  "description": "glob with whitespace and a line break before the call",
+  "expect": "SOURCE_IMPORT_META_GLOB",
+  "files": {
+    "src/ui/g.ts": "export const m = import\n  .meta\n  .glob(\"./*.ts\");\n"
+  }
+}

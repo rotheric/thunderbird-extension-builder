@@ -1,0 +1,7 @@
+{
+  "description": "a default-exported function named ...Prompt",
+  "expect": "PROMPT_NAMED_EXPORT",
+  "files": {
+    "src/application/p.ts": "export default function briefingPrompt(): string {\n  return \"x\";\n}\n"
+  }
+}

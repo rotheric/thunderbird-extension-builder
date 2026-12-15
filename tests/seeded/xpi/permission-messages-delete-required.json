@@ -1,0 +1,10 @@
+{
+  "description": "messagesDelete requested as a required permission",
+  "expect": "PERMISSION_FORBIDDEN",
+  "manifestPatch": {
+    "permissions": [
+      "storage",
+      "messagesDelete"
+    ]
+  }
+}

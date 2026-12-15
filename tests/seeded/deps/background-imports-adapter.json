@@ -1,0 +1,7 @@
+{
+  "description": "background imports a concrete adapter instead of composition",
+  "expect": "ADAPTER_IMPORT_OUTSIDE_COMPOSITION",
+  "files": {
+    "src/background/index.ts": "import { createIndexedDbRecordStore } from \"../adapters/indexeddb/record-store\";\nexport { createIndexedDbRecordStore };\n"
+  }
+}

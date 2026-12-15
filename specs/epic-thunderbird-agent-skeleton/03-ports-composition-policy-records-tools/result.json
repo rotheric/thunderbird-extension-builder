@@ -1,0 +1,389 @@
+{
+  "story_id": "S3",
+  "status": "done",
+  "final_outcome": "success",
+  "completed_at": "2026-12-14",
+  "remediation_rounds": 8,
+  "architect_skipped": false,
+  "modules_touched": [
+    "domain",
+    "application",
+    "adapters/indexeddb",
+    "adapters/thunderbird",
+    "adapters/pi",
+    "build",
+    "composition"
+  ],
+  "files_created": [
+    "src/domain/{agent,json,mail,mcp,model,platform,policy,records,schema,search,tools,index}.ts",
+    "src/application/{guarded-actions,logger,module-registration,policy,scheduler,tool-registry,unavailable,wire-names,index}.ts",
+    "src/composition.ts",
+    "src/adapters/indexeddb/{database,record-store}.ts",
+    "src/adapters/thunderbird/alarms.ts",
+    "scripts/check-deps.mjs",
+    "tests/seeded/deps/*.json (68 trees: 55 negative, 13 positive)",
+    "tests/doubles/{ports,record-store}.ts",
+    "tests/contracts/record-store.contract.ts",
+    "tests/application/{policy,tool-registry,module-host,scheduler,logger,record-store,composition}.test.ts",
+    "tests/domain/mail-actions.test.ts",
+    "tests/build/check-deps.test.ts",
+    "specs/epic-thunderbird-agent-skeleton/03-ports-composition-policy-records-tools/{architecture,baseline,result}.json",
+    "tests/seeded/deps/{application-imports-pi-via-shared-reexport,unknown-area-alone,application-bracket-access-globalthis,application-aliases-globalthis,domain-bare-window-in-ternary,ok-global-names-in-prose-and-strings}.json",
+    "tests/build/startup-permissions.test.ts",
+    "tests/seeded/deps/{application-glob-imports-adapter,ui-glob-eager-multiline,domain-import-meta-bracket-glob,background-import-meta-alias,feasibility-glob-also-banned,ok-import-meta-url-and-prose}.json",
+    "tests/seeded/deps/{source-dynamic-concat-import,source-dynamic-concat-suffix-import,source-dynamic-comment-then-concat-import,source-dynamic-conditional-import,source-dynamic-template-leading-substitution-import,source-require-nonliteral,source-require-concat,source-require-template-substitution,source-import-meta-spaced-glob,ok-literal-dynamic-forms}.json",
+    "tests/seeded/deps/{application-imports-adapter-root-relative,source-dynamic-root-relative-import,domain-reexports-root-relative}.json",
+    "round 7: tests/application/authority.test.ts; tests/seeded/deps/{reference-imports-composition,reference-imports-background,reference-imports-ui,reference-imports-feasibility,reference-imports-privileged-factory,reference-names-module-host-via-index,reference-imports-module-registration-path,ok-import-words-in-strings-and-templates,ok-reference-imports-application-index-and-domain}.json",
+    "round 8: tests/seeded/deps/{reference-namespace-imports-application,reference-star-reexports-application,reference-star-as-reexports-application,reference-default-and-namespace-import-application,ok-reference-namespace-import-of-domain,composition-directory-imports-adapter}.json"
+  ],
+  "files_modified": [
+    "src/adapters/pi/{schema-validator,model-client,models,agent-runtime,index}.ts (implement domain ports; schema-validator compiles with pi-schema formats)",
+    "src/adapters/pi/candidate-ports.ts (deleted; promoted to src/domain)",
+    "src/feasibility/probe.ts (type import from domain)",
+    "src/background/index.ts (calls compose())",
+    "scripts/package.mjs (check-deps first in the check chain)",
+    "scripts/lib/compat.mjs (toolNameConstraints)",
+    "package.json (check:deps script; fake-indexeddb 6.2.9 devDependency)",
+    "package-lock.json",
+    "docs/compatibility.md (Tool name constraints table; S3 smoke note)",
+    "docs/build-and-distribution.md",
+    "tests/adapters/pi/{schema-validator (format parity),imports,agent-runtime}.test.ts",
+    "tests/build/real-artifact.test.ts (project root copies src; check:deps gating test; production now ships pi-schema only)",
+    "specs/epic-thunderbird-agent-skeleton/02-feasibility-gate/result.json (deferred finding resolved_in S3)",
+    "src/domain/policy.ts (EXTENSION_TAG_PREFIX, DEFAULT_RESULT_TAG_KEY, isExtensionTagKey)",
+    "src/application/policy.ts (docstring)",
+    "src/application/guarded-actions.ts (tag key rule)",
+    "scripts/check-deps.mjs (KNOWN_AREAS, UNKNOWN_AREA, allow-list layer imports, global-token rule)",
+    "tests/application/policy.test.ts (tag key tests)",
+    "tests/seeded/deps/feasibility-exempt-others-not.json (src/other -> src/ui, a known area)",
+    "manifest.json (permissions: alarms, storage)",
+    "src/background/index.ts (onInstalled registered before compose(); logs 'background started')",
+    "src/composition.ts (createScheduler: a missing or failing browser.alarms disables scheduling, logged, instead of aborting start-up)",
+    "src/adapters/thunderbird/alarms.ts (createBrowserAlarms throws a clear error when browser.alarms is absent; default api read via globalThis)",
+    "src/application/unavailable.ts (unavailableAlarms)",
+    "src/application/guarded-actions.ts (inputs snapshotted via structuredClone before policy/confirmation; confirm() gets a copy)",
+    "src/domain/policy.ts (mcpAction injective: mcp:JSON.stringify([server, tool]))",
+    "src/domain/tools.ts, src/application/tool-registry.ts (ToolRegistry.registerAll: validate all, then commit)",
+    "src/application/module-registration.ts (register is atomic)",
+    "src/application/scheduler.ts (schedule/cancel serialized per id; held firings replayed only on re-attach to a same-period alarm)",
+    "scripts/check-deps.mjs (SOURCE_IMPORT_META_GLOB: import.meta only as import.meta.url)",
+    "scripts/smoke/run-smoke.mjs (productionBackgroundStatus; check productionBackgroundStarted gates SMOKE_STATUS)",
+    "tests/application/{policy,module-host,scheduler,composition}.test.ts, tests/build/manifest.test.ts, tests/smoke/smoke.test.ts",
+    "docs/compatibility.md (S3 smoke note and hashes), docs/build-and-distribution.md (check:deps row)",
+    "src/application/guarded-actions.ts (authorizes from a private deep-frozen context snapshot; the exposed context is a separate frozen copy; facade, mail and mcp frozen)",
+    "src/application/tool-registry.ts (stores a deep-frozen private copy of each spec, fields read once; get/list/toAgentTools hand out frozen data; every schema compiled with the real validator during staging)",
+    "src/application/module-registration.ts (ModuleHost validates and stores a frozen snapshot of the registration; allow-lists, views, menus, tools returned frozen)",
+    "src/domain/json.ts (assertJson: recursive JSON validation; cloneJson uses it; deepFreeze)",
+    "src/application/logger.ts (redact object keys, Error.name and Error.message)",
+    "scripts/check-deps.mjs (import()/require() argument is a literal only if it is one plain string or a no-substitution template; non-literal require() flagged under SOURCE_DYNAMIC_IMPORT_NONLITERAL)",
+    "tests/doubles/record-store.ts (double validates through assertJson like the IndexedDB store)",
+    "tests/contracts/record-store.contract.ts (non-JSON rejection matrix, shared acyclic accepted; runs against both implementations)",
+    "tests/application/{policy,tool-registry,module-host,logger}.test.ts, tests/build/check-deps.test.ts",
+    "docs/compatibility.md (round 3 note: smoke not re-run, final XPI hash)",
+    "src/application/logger.ts (header-style Authorization/Proxy-Authorization/Cookie/Set-Cookie, X-API-Key/api-key/anthropic-api-key, query and assignment credentials, URL userinfo, broader sk- charset; Error emits only redacted name and message)",
+    "src/application/wire-names.ts (namespacedToolName injective: `_` escaped to `_u` in each component)",
+    "src/adapters/indexeddb/database.ts (blocked open stays pending instead of rejecting; optional version parameter)",
+    "src/domain/json.ts (arrays may have no own keys beyond indices and length)",
+    "src/application/guarded-actions.ts (cancellation checked before confirmation and again before the effect; Guarded reason gains 'cancelled')",
+    "tests/application/{logger,tool-registry,policy,record-store}.test.ts, tests/contracts/record-store.contract.ts",
+    "docs/compatibility.md (round 4 note and final XPI hash)",
+    "tests/application/logger.test.ts (round 5)",
+    "tests/application/scheduler.test.ts (round 5)",
+    "tests/application/module-host.test.ts (round 5)",
+    "tests/doubles/ports.ts (round 5)",
+    "src/application/module-registration.ts (round 6: ModuleContext has no GuardedActionsHost; `workflows: WorkflowRunner` per module instance; ModuleHost.instantiate; entry points (view/menu/settings/wizard/tool) receive interactive GuardedActions, workflow `run` receives actions bound to its own id; RegisteredModule shell-facing type)",
+    "src/composition.ts (round 6: Composition.context is ModuleServices; modules.instantiate(factory, context); ModuleHost gets guarded + scheduler)",
+    "src/application/scheduler.ts (round 6: a same-id same-period reschedule on one instance keeps lastRun)",
+    "src/adapters/pi/agent-runtime.ts (round 6: tool_start args and the gate's args are structuredClone copies)",
+    "src/domain/json.ts (round 6: assertJson rejects accessor properties, so validation and copy cannot see different values)",
+    "scripts/check-deps.mjs (round 6: MODULE_CONTEXT_AUTHORITY, ModuleContext may not carry GuardedActions / GuardedActionsHost)",
+    "tests/application/{module-host,composition,scheduler,tool-registry}.test.ts, tests/adapters/pi/agent-runtime.test.ts, tests/contracts/record-store.contract.ts, tests/doubles/ports.ts (hostDeps), tests/seeded/deps/{module-context-with-guarded-host,module-context-with-guarded-actions,ok-module-context-runner}.json (round 6)",
+    "docs/compatibility.md (round 6 note, smoke hashes)",
+    "round 7: src/application/{guarded-actions,module-registration,tool-registry,logger}.ts, src/domain/tools.ts, src/composition.ts, scripts/check-deps.mjs, tests/application/{module-host,composition,logger}.test.ts, tests/build/check-deps.test.ts, specs/epic-thunderbird-agent-skeleton/{stories.json,architecture.md}, docs/{build-and-distribution,compatibility}.md",
+    "round 8: src/domain/tools.ts (ToolInvocation, no_authority, required actions); src/application/{tool-registry,guarded-actions,module-registration}.ts (fail closed, signal on GuardedMail, ActionsScope.child, GuardedActionsHost.delegate, residual-risk docstring); scripts/check-deps.mjs (REFERENCE_NAMESPACE_IMPORT, composition exemption is the exact file, src/composition/ is UNKNOWN_AREA); tests/application/{authority,tool-registry,module-host,composition}.test.ts; specs/epic-thunderbird-agent-skeleton/{architecture.md,stories.json} and 03-*/architecture.json (seam rows, Residual risks)"
+  ],
+  "adjacent_fixes": [
+    {
+      "what": "S2 real-artifact test asserted the production bundle has no @earendil-works package; narrowed to no pi-ai/pi-agent-core/MCP/zod and exactly pi-schema",
+      "why": "S3's composition root must wire the Pi-configured validator (AC-ARCH-5 carry-over), so one Pi package legitimately ships; the other S2 invariants are kept",
+      "files": [
+        "tests/build/real-artifact.test.ts"
+      ],
+      "test": "tests/build/real-artifact.test.ts"
+    },
+    {
+      "what": "real-artifact projectRootFrom copies src/ into the package root",
+      "why": "package.mjs now runs check:deps against <root>/src",
+      "files": [
+        "tests/build/real-artifact.test.ts"
+      ]
+    }
+  ],
+  "tests_added": {
+    "property": "~14 (RecordStore model, putIfAbsent/update atomicity, wire names one-to-one, validator parity over all pi-schema formats, scheduler periods, policy default-deny, logger redaction, registry validate-before-handler)",
+    "integration": "composition, guarded actions + registry + gate end to end, background event page, package gating",
+    "contract": "RecordStore contract suite x2 (double, fake-indexeddb)",
+    "seeded_negative": "68 check:deps trees (55 negative, 13 positive)",
+    "remediation_round_2": "45 (guarded snapshot x6, mcpAction injectivity property + 2, atomic register x3, scheduler serialization x3 + held-firing discard x2, start-up survives missing alarms x4, manifest-vs-startup permissions x3, smoke production-background x5, check:deps glob seeds x6 + rejections)",
+    "remediation_round_3": "58 (guarded context immutability x5, registry frozen copies x4, schema compile at registration x3, ModuleHost frozen snapshot x1, contract non-JSON matrix x2 per implementation, check:deps import/require literal seeds x10 and findImports table x28, logger keys/Error name x3); each was reverted against its fix and fails without it",
+    "remediation_round_4": "27 (logger shape properties x21 + header/prose example, wire-name injectivity property + seam example, cancelled MCP call x2, blocked upgrade x1, array extra-key contract cases x4 per implementation); each reverted against its fix and fails without it",
+    "remediation_round_5": "102 (logger shape properties x96 + JSON-at-any-depth property + 2 examples, scheduler wake-up ordering x2, check:deps root-relative seeds x3, ModuleHost class-instance contributions x3, JSON contract cases x10 per implementation); each reverted against its fix and fails without it",
+    "remediation_round_6": "14 (authority bound at dispatch x5, ModuleContext shape x1 (replaces the old key test), scheduler reschedule x2, tool args copies x1, JSON accessor cases x5 + 1 no-read test per implementation, check:deps seeds x3); each reverted against its fix and fails without it (module-host mutations: workflow bound to interactive, unregistered id not rejected)",
+    "remediation_round_8": "23 net (no_authority invoke/toAgentTools/direct handler/type level x4, child scope x4, signal on all four GuardedMail mutations x9 incl. tool path, check:deps seeds x6); each reverted against its fix and fails without it"
+  },
+  "test_counts": {
+    "baseline": 312,
+    "final": 800
+  },
+  "mocks": [],
+  "baseline": {
+    "tests": "312 passing",
+    "lint": "NO_LINT",
+    "typecheck": "clean"
+  },
+  "verification": {
+    "chain": "npm ci && npm run typecheck && npm test && npm run build && npm run package && npm run verify:reproducible && npm run check:deps -> exit 0",
+    "tests": "26 files, 800 tests passed",
+    "lint": "NO_LINT",
+    "typecheck": "clean (tsc 7.0.2)",
+    "check_deps": "OK",
+    "check_bundle": "OK",
+    "check_xpi": "OK",
+    "check_notices": "OK",
+    "xpi_sha256": "77e949fab9891372ac814074d6f46ce11fea2f5e723d64e5a9be11a9e16cddb1 (round 8 tree; round 7: 880fc9f3...)",
+    "verify_reproducible": "build A and B sha256 equal (77e949fab9891372ac814074d6f46ce11fea2f5e723d64e5a9be11a9e16cddb1)",
+    "smoke": "SMOKE_STATUS ran_pass on ESR 153.9.0 (snap rev 1361), --variant scripting --idle-wait-ms 60000, round 7 tree (composition wiring changed); production background started, 11 probe steps passed, 0 failed, 0 skipped; production XPI sha256 880fc9f305c1fff6b8cfc9f64bf67924c10511abcddad9b9af55d747e6593368; smoke build sha256 6a6f524e97fe7f14ae307194466e909196514c4b7f1cba7bc73738ac4f327775; patched XPI sha256 7d462d77d20a0bf7d8c1c37adacb95a2dc3b1eacc4007b97c7cac435cd41c016. Release 162.0 not re-run. Round 8: ESR smoke not re-run, the startup path is unchanged (no edit to composition.ts, background, manifest or adapters; the round 8 diff is application/domain types, check-deps, tests, docs); the smoked round 7 XPI hash above is therefore the record of the last smoked tree."
+  },
+  "implementation_summary": "Domain ports (S2 candidates promoted; Pi adapters implement them), default ExecutionPolicy, GuardedActions (sole holder of raw MailActions/McpClient, one confirmation per call, toolGate), ToolRegistryImpl (duplicate throw, validate-before-handler through ONE validator configured like Pi's incl. formats, per-provider wire names from a machine-read table), ModuleHost/ModuleRegistration, redacting Logger, AlarmScheduler over an AlarmsPort, IndexedDB RecordStore with in-memory double and shared contract suite, composition root with five Decision-10 blocks, and check:deps (layers, adapters, references, raw ports, blocks, source eval/remote imports) wired into npm run package.",
+  "decisions": [
+    "S2 carry-over: createJsonSchemaValidator now compiles with pi-schema's `formats` registry exactly like pi-ai's validateToolArguments; parity test (fast-check over every registered format, coercion) fails without it. Deferred entry marked resolved_in S3.",
+    "Composition pulls only the pi-schema validator into production (not pi-ai/agent-core/MCP/zod). Production XPI hash changed; check:bundle/xpi/notices pass; tests updated to assert exactly pi-schema ships. The in-host smoke was re-run in remediation round 2 with the S3 production background in the XPI (docs/compatibility.md).",
+    "Provider tool-name constraints recorded in docs/compatibility.md 'Tool name constraints' (openai/openai-compatible/ollama ^[a-zA-Z0-9_-]{1,64}$; anthropic ^[a-zA-Z0-9_-]{1,128}$ per platform.claude.com 2026-12-14, 64 documented earlier); PROVIDER_WIRE_CONSTRAINTS is a code copy pinned to the table by a test. Non-conforming names are rewritten with a hash suffix so wire names stay one-to-one.",
+    "Policy: one confirmation per guarded call (batch tagging = one prompt with tag+count). mail_untag is allow interactively (inverse of a confirmed action; no tool exposes it); mail_move/mail_create_folder have no entry so are denied (adapter-only, Decision 13). toolGate lets confirm-class tools through; the confirmation happens at the guarded effect with real details.",
+    "No delete/send/forward: MailActions = addTag, removeTag, move, createFolder; enumerated by a test.",
+    "Background workflows: allow-list declared via ModuleRegistration.workflows -> DefaultExecutionPolicy.allowWorkflow; undeclared workflow or action denied.",
+    "RecordStore is a generic keyed JSON store (get/put/putIfAbsent/update/delete/list/clear) in IndexedDB db 'tbas', store 'records', key [collection,key]; raw IndexedDB, no idb dependency. Doubles live in tests/doubles per the architecture.",
+    "fake-indexeddb 6.2.9 added as devDependency (not previously installed).",
+    "Schedule: AlarmScheduler over AlarmsPort; off by default; a fresh instance re-uses the existing alarm (no recreate) and re-attaches fn; early/duplicate deliveries inside one period are ignored; a firing that precedes re-attachment is held and delivered once. Min period 1 minute. browser.alarms typed through a local AlarmsApi because @types/thunderbird-webext-browser lacks the namespace.",
+    "check:deps exempts src/feasibility from the adapter-import rule (smoke-only probe; check:bundle forbids it in production). Adapters importing other adapters is not enforced (not an AC).",
+    "raw MailActions/McpClient are currently unavailable stand-ins (PortUnavailableError) wired in composition until S5/S8; confirmation defaults to decline-all until a UI exists.",
+    "ModuleContext.mail is the read-only MailAccess (stand-in until S5).",
+    "MCP policy action ids are 'mcp:' + JSON.stringify([server, tool]): injective per component, so differently-split pairs never collide; a fast-check property pins it.",
+    "ToolRegistry gained registerAll (validate every tool, then commit); ModuleHost.register validates workflows then registers tools atomically, workflows last (they cannot fail after validation).",
+    "AlarmScheduler serializes schedule/cancel per alarm name through a promise chain; a held wake-up firing is replayed only when schedule() re-attaches to an existing alarm of the same period.",
+    "check:deps bans import.meta anywhere in src/ except import.meta.url (glob, bracket access, aliasing, destructuring).",
+    "Smoke proves production start-up: the shipping background logs 'thunderbird-agent-skeleton: background started' and the smoke gates on it and on the absence of the alarms fallback line.",
+    "Round 4: namespacedToolName escapes `_` as `_u` per component so (source, tool) -> name is injective (property-tested); a blocked IndexedDB open stays pending (the browser completes it when the blocker closes) so no orphaned request can leave an unowned connection; guarded calls cancelled via AbortSignal return denied/'cancelled' and never reach the raw port (mail actions take no signal)."
+  ],
+  "seams": [
+    {
+      "name": "ports",
+      "cross_story": true,
+      "consumed_by": [
+        "S4",
+        "S5",
+        "S6",
+        "S7",
+        "S8",
+        "S9",
+        "S10",
+        "S11",
+        "S12",
+        "S13"
+      ]
+    },
+    {
+      "name": "guarded-actions",
+      "cross_story": true,
+      "consumed_by": [
+        "S4",
+        "S6",
+        "S7",
+        "S8",
+        "S9",
+        "S12"
+      ]
+    },
+    {
+      "name": "tool-registry",
+      "cross_story": true,
+      "consumed_by": [
+        "S7",
+        "S8"
+      ]
+    },
+    {
+      "name": "module-registration",
+      "cross_story": true,
+      "consumed_by": [
+        "S6",
+        "S7",
+        "S10",
+        "S11",
+        "S12",
+        "S13",
+        "S14"
+      ]
+    }
+  ],
+  "escalation_history": [],
+  "open_questions": [
+    "Anthropic tool-name max length: current docs say 128, earlier docs said 64; the table records 128. If a provider rejects longer names, change the table row and PROVIDER_WIRE_CONSTRAINTS together (a test pins them).",
+    "Release 162.0 was not re-run for S3 (only ESR 153.9.0)."
+  ],
+  "retrospective": {
+    "skipped": false,
+    "harder_than_needed": "S2 recorded 'the production XPI contains no Pi' as a tested invariant and in docs, but S3's required carry-over (one validator identical to Pi's) forces the composition root to bundle pi-schema; the spec left this to the architect and the S2 test had to be narrowed. Separately, fake-indexeddb never sets Event.defaultPrevented (only an internal canceled flag), so transaction error handlers that rely on it mis-report an intentionally handled ConstraintError; calling stopPropagation as well fixed it.",
+    "surprised_by": "The AC-ARCH-3 text says doubles live in tests/doubles while the task framing listed the in-memory double under src/adapters/indexeddb; the architecture's tests/doubles placement was followed.",
+    "scope": "project_specific",
+    "outcome": "planning_only",
+    "commits_made": [],
+    "absorbed_from": [],
+    "lead_clarifications": []
+  },
+  "remediation": [
+    {
+      "round": 1,
+      "findings": [
+        "sev 6: removeTag allowed for any key -> extension-owned keys only (src/domain/policy.ts isExtensionTagKey, tbas_ prefix); enforced structurally in GuardedActions; background addTag limited to extension-owned keys, interactive addTag of any key still confirms (Decision 5); policy docstring documents the rule; tests fail without the fix",
+        "sev 5: check:deps closes the set of src/ areas (UNKNOWN_AREA) and treats the inner layers' imports as an allow-list; seeds application-imports-pi-via-shared-reexport, unknown-area-alone",
+        "sev 3: check:deps flags bare globalThis/self/window tokens in domain/application; seeds for bracket access, aliasing, bare window/self, plus a positive",
+        "sev 2: policy.ts comment reworded to the enforced rule"
+      ]
+    },
+    {
+      "round": 2,
+      "findings": [
+        "P0 Codex: manifest lacked `alarms` while compose() constructs AlarmScheduler -> manifest requests alarms; compose() degrades (logged, schedule() rejects) when browser.alarms is missing or its listener registration throws; background registers onInstalled before compose(); tests/build/startup-permissions.test.ts runs the production background against a browser limited to manifest permissions (fails with only `storage`); smoke re-run on ESR 153.9.0 proves production start-up (productionBackgroundStarted check)",
+        "P1 Codex: guarded actions snapshot refs, tag key, MCP args (structuredClone), folder refs before confirmation; test mutates inputs while the confirmation is pending",
+        "P1 Codex: mcpAction('a/b','c') collided with mcpAction('a','b/c') -> JSON-array encoding; fast-check injectivity property",
+        "P2 Codex: ModuleHost.register atomic (ToolRegistry.registerAll); invalid later tool leaves nothing and a corrected retry succeeds",
+        "P2 Codex: schedule/cancel serialized per id; test with a delayed alarms.get",
+        "P2 Codex: held firings replayed only on same-period re-attach; period-change test",
+        "sev 5 Opus: check:deps bans import.meta.glob (and other import.meta use except .url); seed application-glob-imports-adapter plus 5 more",
+        "sev 3 Opus: xpi_sha256 in result.json and docs/compatibility.md updated to 947eb595..."
+      ]
+    },
+    {
+      "round": 3,
+      "findings": [
+        "P1 Codex: GuardedActions.context was the mutable object the guards read -> guards read a private deep-frozen snapshot, the exposed context is a separate frozen copy, facade frozen; tests mutate the exposed context via a cast (workflowId, kind) and authorization is unchanged",
+        "P1 Codex: ToolRegistry get/list/toAgentTools leaked live specs and schemas -> deep-frozen private copy at registration (fields read once), validation reads it; ModuleHost stores/returns a frozen snapshot (allow-lists, views, menus, tools); tests mutate schema, policyAction, name, handler and allow-lists",
+        "P2 Codex: schemas were compiled lazily -> compiled with the real validator while staging in registerAll (ModuleHost.register delegates); pattern \"[\" rejected, nothing registered, corrected retry succeeds",
+        "P2 Codex: cloneJson let NaN/Infinity/nested undefined through -> assertJson validates recursively (NaN, +-Infinity, undefined, holes, functions, symbols, bigint, non-plain objects, symbol keys, cycles -> TypeError); in-memory double now uses it; cases added to the shared contract suite (both implementations)",
+        "P2 Codex: check:deps treated import(\"./\" + f) as literal -> an import()/require() argument is literal only when it is one plain string or no-substitution template (optional options argument for import); non-literal require() flagged too; seeds for concatenation, suffix, comment, conditional, template substitution, require; same pass confirmed import.meta handling (blank text, only .url allowed) with a spaced/commented seed",
+        "P2 Codex: logger redacted values only -> object keys (the redacted key is emitted) and Error.name/message, recursively; tests use SENTINELS from scripts/lib/xpi.mjs"
+      ]
+    },
+    {
+      "round": 4,
+      "findings": [
+        "P1 Codex: logger redacted only Bearer and sentinels in text -> header-style Authorization (any scheme), Proxy-Authorization, X-API-Key/api-key/anthropic-api-key, Cookie/Set-Cookie, query/assignment credentials, URL userinfo; applied to strings, keys, Error name/message (stack is not emitted); one fast-check property per shape (21), plus a prose-stays-intact example; Error expectation now `Authorization: [redacted]`",
+        "P2 Codex: source__tool namespacing collided ('a_','b' vs 'a','_b') -> `_` escaped per component; fast-check property over distinct pairs (registry and wire names), AC-ARCH-6 48-char test unchanged and passing",
+        "P2 Codex: blocked IndexedDB open rejected and orphaned the request -> stays pending; test holds a connection, triggers an upgrade, closes the first, upgrade completes and a later upgrade is not blocked",
+        "P2 Codex: assertJson accepted arrays with extra enumerable/symbol/non-enumerable keys -> rejected; cases added to the shared contract suite (both implementations)",
+        "P2 Codex: late approval of a cancelled MCP call reached the raw client -> signal checked before confirming and again before the effect; tests: cancel while pending then approve true, and pre-cancelled call; mail actions take no signal"
+      ]
+    },
+    {
+      "round": 5,
+      "findings": [
+        "P1 Codex: logger missed credentials inside serialized JSON -> ONE credential-name list (CREDENTIAL_NAMES) now feeds header `Name: value`, assignment, quoted JSON `\"name\": \"value\"`, single-quoted JS-ish, JSON escaped inside a string, YAML-ish and query forms; values may hold escaped quotes or be cut off; prose guard kept (a name is only acted on with a separator and value); fast-check shape property per name x form, plus redactText(JSON.stringify(obj)) at any depth (also JSON-in-string and as a log message); docstring states structured fields are the primary guard and free-text redaction is best-effort",
+        "P2 Codex: scheduler inferred lastRun from scheduledTime on reattach -> lastRun is undefined until the first actual delivery, which always runs; later deliveries measured from the real start; FakeAlarms gained advance()/deliver(); test: alarm already advanced scheduledTime, event arrives after re-attach, handler runs exactly once (plus a property over re-attach timing)",
+        "P2 Codex: check:deps ignored root-relative specifiers -> nothing in src/ uses them, so they are rejected (SOURCE_ROOT_RELATIVE_IMPORT) for static, dynamic and re-export forms; seeded negatives incl. application importing /adapters/pi/schema-validator.ts",
+        "P2 Codex: ModuleHost snapshot lost class-instance contributions -> every contribution type (views, menus, settings, wizard, handlers, tools, workflows) is copied field by field by name, callbacks bound to their original receiver; tests: class-based handler, view, settings, wizard, menu, tool, workflow",
+        "P3 Codex: assertJson cloned objects with non-enumerable own properties and values with toJSON -> rejected (objects: non-enumerable own properties; arrays: non-enumerable elements; objects and arrays: toJSON own or inherited, enumerable or not); 10 cases added to the shared contract suite (both implementations)"
+      ]
+    },
+    {
+      "round": 6,
+      "findings": [
+        "P1 Codex: every module received the unrestricted GuardedActionsHost and could call forWorkflow(otherId) / interactive() -> ModuleContext has no host; it has a per-module WorkflowRunner (run/schedule/cancel resolve only that module's own registered workflows); the host binds authority at dispatch: workflow `run(actions)` gets actions bound to its own id, view/menu/settings/wizard entry points and tool handlers get interactive actions, event handlers get none; check:deps rejects GuardedActions/GuardedActionsHost in ModuleContext (MODULE_CONTEXT_AUTHORITY, 3 seeds); tests: module A cannot run/schedule/cancel or register under B's workflow id, a background workflow cannot obtain interactive authority, ModuleContext key/type test updated",
+        "P2 Codex: rescheduling the same id and period on one instance dropped lastRun -> kept; test runs the handler, reschedules, delivers a duplicate event, asserts no second run (plus a changed-period test)",
+        "P2 Codex: tool_start published the live tool-call arguments -> structuredClone for tool_start and the gate's args; test: consumer and gate edits change neither the executed arguments nor the transcript sent in the next request",
+        "P2 Codex: assertJson/cloneJson read getters in two traversals -> accessor properties (own getters/setters, objects and arrays) are rejected outright, documented in assertJson; cases and a no-read test added to the contract suite (both implementations)"
+      ]
+    },
+    {
+      "round": 7,
+      "findings": [
+        "P1 Opus 7 / Codex: reference modules could import composition/background/feasibility/ui and the privileged createGuardedActions / ModuleHost -> check:deps REFERENCE_FORBIDDEN_IMPORT (layers, application/guarded-actions and application/module-registration paths, factory names); seeds reference-imports-{composition,background,ui,feasibility,privileged-factory,module-registration-path}, reference-names-module-host-via-index, positive ok-reference-imports-application-index-and-domain",
+        "Opus 6: a saved interactive GuardedActions stayed usable from event handlers/workflows after its dispatch -> actions are per dispatch and revocable: GuardedActionsHost.interactiveScope()/workflowScope(id) return {actions, revoke}; ModuleHost revokes when the menu click / tool call promise settles, when the unmount returned by mount runs (a view stays live while mounted; mount always returns an unmount), and when workflow run settles; a revoked action returns denied 'revoked' with zero raw calls and no prompt (also when revoked while a confirmation is pending); comments reworded; tests for saved menu, view, tool and workflow references, throw/reject paths and revoke during a pending confirmation",
+        "Opus 5 / Codex P2: ModuleContext.scheduler let module A displace/cancel module B's workflow alarm -> raw scheduler removed from ModuleServices/ModuleContext (no S4-S16 story needs non-workflow timers; workflows.schedule covers periodic work); ModuleHost.instantiate builds the context field by field so extra services never leak; test: A cannot displace or cancel B's schedule, B's alarm still fires",
+        "Opus 4: seam usability -> WorkflowRunner.run(workflowId, input?) and WorkflowSpec.run(actions, input) (input validated as JSON and cloned via cloneJson); ToolCallContext.actions and ToolRegistry.toAgentTools(provider, actions) / invoke context carry the host-bound GuardedActions so a workflow-driven agent runs registry tools under forWorkflow(id); toolGate already takes the actions to bind; tests for input (clone, non-JSON rejected, undefined) and for both tool paths",
+        "P2 Codex: module-registration read each workflow's id/allowedActions/run more than once -> each read exactly once, shared by the run map, the frozen record and the policy allow-list; test with a shifting getter",
+        "P2 Codex: check-deps findImports located import(/require( tokens in text that still held string contents -> tokens are located in the blanked source, specifiers read at the same offsets from `kept` (static imports too); prose in strings and templates is not flagged; seed ok-import-words-in-strings-and-templates and unit tests",
+        "P2 Codex: logger URL userinfo regex was quadratic on a long run of letters -> scheme anchored at the start of its run of scheme characters, whitespace-delimited tokens scanned only up to their last '@', '://' pre-check; tests: 100k letters (and four more pathological shapes) redact in < 50 ms and still redact credentials",
+        "Seam records: stories.json#seams (module-registration, guarded-actions; validates against stories.schema.json) and the Seams table of architecture.md updated to the final shape; docs/build-and-distribution.md and docs/compatibility.md updated"
+      ]
+    },
+    {
+      "round": 8,
+      "findings": [
+        "Opus 5 (LEAD DECISION fail closed): a tool dispatched without actions fell back to a fresh interactive scope -> ToolRegistry.invoke(name,args,{actions,signal?}) and toAgentTools(provider, actions) require actions at the type level (domain ToolInvocation; tsc @ts-expect-error tests); at runtime absent actions return ToolError code no_authority (new ToolErrorCode) before validation, with zero handler calls, zero raw calls and no prompt; a module tool handler called directly without actions throws no_authority; the interactiveScope fallback in module-registration.ts is removed; docs in domain/tools.ts, the tool-registry and module-registration seam rows (architecture.md, stories.json, architecture.json): callers must pass the actions of their own dispatch; absent => no_authority",
+        "Codex P1: GuardedMail mutations had no cancellation -> addTag/removeTag/move/createFolder take optional {signal} (GuardedCallOptions, as GuardedMcp.callTool) and forward it to guard; a tool handler passes context.signal; tests: tool signal aborted during a pending tag confirmation then approved = zero raw calls; per mutation (policy confirming all four) an already-aborted signal asks nobody, and abort during a pending approval makes the late approval reach no raw port",
+        "Codex P1: a tool dispatched with context.actions ran on the caller's actions, so a saved reference outlived the handler and, being the workflow's own, could not be revoked without ending the workflow -> GuardedActionsHost.delegate(actions) and ActionsScope.child(): a revocable child with the parent's context and authority, revoked when the handler settles without revoking the parent; revoking the parent (at any depth) revokes the child; delegate throws no_authority for actions this host did not mint; tests: saved handler actions denied after settle while the parent workflow still runs and the parent's own actions still work; parent revoked during a pending confirmation; child/grandchild revocation; look-alike actions refused",
+        "Opus 3 (LEAD DECISION accept as residual risk): a mounted view's interactive authority lasts for its mount -> documented, no code change: architecture.md 'Residual risks' (confirm-class actions still prompt; silent effects limited to extension-owned tag removal), module-registration seam row, stories.json invariant, module-registration.ts header docstring",
+        "Opus 2: check:deps let a reference module hide privileged names behind a namespace import -> REFERENCE_NAMESPACE_IMPORT for `import * as X from` and `export * [as X] from` the application (findImports reports `star`); seeds reference-namespace-imports-application, reference-star-reexports-application, reference-star-as-reexports-application, reference-default-and-namespace-import-application, positive ok-reference-namespace-import-of-domain",
+        "Codex P2: the adapter-import exemption covered the whole 'composition' area -> it applies only to the file src/composition.{ts,js,mts,...}; a src/composition/ directory is UNKNOWN_AREA and gets no exemption; seed composition-directory-imports-adapter (UNKNOWN_AREA + ADAPTER_IMPORT_OUTSIDE_COMPOSITION)",
+        "Codex repeated the two logger P2s (escaped-quote JSON, empty-username URL): already deferred to S16 (deferred_review_findings), not fixed, not duplicated"
+      ],
+      "verification": "each fix reverted against its test and fails without it: signal forwarding (9 failures), child scope = parent (2), child not revoked via parent (2), registry no_authority check removed (1), module wrapper fallback restored (1), check:deps star/composition rules removed (5 seeds)"
+    }
+  ],
+  "deferred_review_findings": [
+    {
+      "finding": "logger: escaped-quote credentials in doubly-serialized JSON (Codex P1, repeated in round 7) - already deferred (logger.ts:35)",
+      "target_story": "S16",
+      "reason": "free-text redaction is best-effort; structured fields are the primary guard"
+    },
+    {
+      "finding": "logger: URL userinfo with empty username (https://:pw@host) not redacted (logger.ts:43)",
+      "target_story": "S16",
+      "reason": "free-text redaction is best-effort; structured fields are the primary guard"
+    },
+    {
+      "source": "codex",
+      "severity": "P1",
+      "file": "src/adapters/pi/agent-runtime.ts:135",
+      "text": "cancel must settle run.result and emit cancelled even when a tool ignores its abort signal (race tool execution vs cancellation; suppress late results)",
+      "target_story": "S4",
+      "required": true,
+      "resolved_in": "S4"
+    },
+    {
+      "source": "codex",
+      "severity": "P2",
+      "file": "src/application/tool-registry.ts:55",
+      "text": "validate schema structure (meta-schema) at registration; e.g. required:'query' accepted silently",
+      "target_story": "S4",
+      "required": true,
+      "resolved_in": "S4"
+    },
+    {
+      "source": "codex",
+      "severity": "P2",
+      "file": "src/application/module-registration.ts:335",
+      "text": "revoke synchronous workflow authority before yielding (match dispatchSettling sync/thenable handling)",
+      "target_story": "S4",
+      "required": true,
+      "resolved_in": "S4"
+    },
+    {
+      "source": "codex",
+      "severity": "P3",
+      "file": "src/application/module-registration.ts:367",
+      "text": "capture module id once in #register",
+      "target_story": "S4",
+      "required": true,
+      "resolved_in": "S4"
+    }
+  ],
+  "review": {
+    "opus_rounds": 5,
+    "codex_rounds": 8,
+    "final_opus": "clean",
+    "final_codex": "1xP1 (agent-runtime, owned by S4) + P2/P3 deferred to S4 as required; logger items to S16",
+    "acceptance_rule": "lead: accept when Opus clean and remaining Codex P1 is in a later story's owned adapter, recorded as required carry-over"
+  }
+}

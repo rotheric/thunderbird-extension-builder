@@ -1,0 +1,103 @@
+{
+  "module_name": "adapters/pi",
+  "purpose": "Feasibility gate: candidate Pi-backed AgentRuntime and ModelClient (plus the MCP-client guard and a probe) proving the Pi 1.10.0 and MCP client 2.5.0 stacks bundle without Node built-ins and run under the default MV3 CSP; check:bundle forbidden-import rules; permission-table enforcement in check-xpi; the in-VM smoke. Ports are candidates that S3 promotes to src/domain; S4 ships the adapters.",
+  "public_api": [
+    {
+      "name": "PiModelClient",
+      "signature": "new PiModelClient(config: ModelConfig, opts?: {fetch?: FetchFn}) : ModelClient",
+      "description": "stream(request) yields delta events then done; complete(request) returns the full text. Provider/URL/key from ModelConfig; no Pi types leak."
+    },
+    {
+      "name": "PiAgentRuntime",
+      "signature": "new PiAgentRuntime(config: ModelConfig, opts?: {fetch?: FetchFn}) : AgentRuntime",
+      "description": "run(request) returns {events: AsyncIterable<AgentEvent>, cancel(), result}. Tool args are validated and coerced before the ToolGate and execute see them; cancel yields a terminal 'cancelled' event and drops late deltas."
+    },
+    {
+      "name": "createJsonSchemaValidator",
+      "signature": "() => JsonSchemaValidator",
+      "description": "pi-schema compile (coerce) behind validate(schema, value) -> {ok, value} | {ok:false, errors[{path,keyword,message}]}. The chosen CSP-safe validator (ADR-001)."
+    },
+    {
+      "name": "candidate-ports",
+      "signature": "ModelConfig, ModelClient, ToolDefinition, ToolGate, AgentRunRequest, AgentEvent, AgentRun, AgentRuntime, JsonSchemaValidator",
+      "description": "Candidate port types with no Pi or MCP types; S3 promotes them to src/domain."
+    },
+    {
+      "name": "scripts/check-bundle.mjs#checkBundle",
+      "signature": "(buildDir: string, opts: {modulesFile: string}) => Violation[]",
+      "description": "Module-graph audit: NODE_BUILTIN_IMPORT, MCP_FORBIDDEN_MODULE, AJV_IN_BUNDLE, PI_FORBIDDEN_SUBPATH, BUNDLE_MODULES_MISSING, BUNDLE_MODULES_STALE, BUILD_MISSING."
+    },
+    {
+      "name": "scripts/check-xpi.mjs permission rules",
+      "signature": "checkXpi(entries, compatMarkdown) adds PERMISSION_TABLE_MISSING | PERMISSION_FORBIDDEN | PERMISSION_NOT_IN_TABLE | PERMISSION_OPTIONAL_AS_REQUIRED | PERMISSION_CANNOT_BE_OPTIONAL | HOST_PERMISSION_MODEL_ORIGIN",
+      "description": "Compares manifest permissions against the Permission table in docs/compatibility.md (Decision 15)."
+    },
+    {
+      "name": "scripts/smoke/run-smoke.mjs",
+      "signature": "node scripts/smoke/run-smoke.mjs [--variant messagesRead|scripting] [--default-signing] [--no-cors] [--no-host-permissions] [--idle-wait-ms N] [--out dir]",
+      "description": "In-VM Thunderbird smoke; prints SMOKE_STATUS: ran_pass|ran_fail, exit 2 if it cannot run."
+    }
+  ],
+  "private_files": [
+    "src/adapters/pi/{models,model-client,agent-runtime,async-queue,schema-validator}.ts",
+    "src/adapters/mcp/zod-jitless.ts",
+    "src/feasibility/{csp-watch,probe}.ts",
+    "scripts/smoke/{mock-model,mock-mcp,run-smoke}.mjs",
+    "scripts/lib/bundle-modules.mjs",
+    "tests/adapters/pi/**",
+    "tests/smoke/**",
+    "tests/seeded/bundle/**"
+  ],
+  "owned_data": [
+    "build-meta/bundle-modules.json",
+    "docs/compatibility.md (Tested versions, Eval allowlist, Permission table, findings)",
+    "docs/adr/ADR-001-pi-and-mcp-client-feasibility.md",
+    "licenses/supplemental.json"
+  ],
+  "dependencies_allowed": [
+    "@earendil-works/pi-ai/models",
+    "@earendil-works/pi-ai/providers/openai",
+    "@earendil-works/pi-ai/providers/anthropic",
+    "@earendil-works/pi-ai/api/openai-completions.lazy",
+    "@earendil-works/pi-agent-core",
+    "@earendil-works/pi-schema",
+    "@modelcontextprotocol/client (root)",
+    "zod (z.config only)",
+    "@modelcontextprotocol/server (dev only: mocks, tests)"
+  ],
+  "dependencies_forbidden": [
+    "Node built-ins (fs, child_process, net, tls, http, https, os, path) in the bundle",
+    "@modelcontextprotocol/client stdio / @modelcontextprotocol/server / @modelcontextprotocol/node in the bundle",
+    "ajv in the bundle",
+    "pi-ai compat, oauth, bedrock, cli and other provider subpaths",
+    "src/domain importing src/adapters"
+  ],
+  "external_ports": [
+    "fetch (injectable)",
+    "browser.messages.tags (probe only)",
+    "browser.scripting.messageDisplay (probe only)",
+    "Thunderbird process under xvfb (smoke only)"
+  ],
+  "events_emitted": [
+    "AgentEvent: delta, tool_start, tool_end, final, cancelled, error"
+  ],
+  "events_consumed": [],
+  "test_targets": [
+    "tests/adapters/pi/agent-runtime.test.ts (recorded streams: event order, coercion, gate sees validated args, invalid args not executed, cancel, abort, HTTP error, provider headers)",
+    "tests/adapters/pi/schema-validator.test.ts (property tests; code generation disabled)",
+    "tests/adapters/pi/imports.test.ts, probe.test.ts",
+    "tests/build/check-bundle.test.ts (35 seeded rules)",
+    "tests/build/check-xpi.test.ts (permission seeds)",
+    "tests/smoke/smoke.test.ts"
+  ],
+  "seam": {
+    "cross_story": true,
+    "consumed_by": [
+      "S3",
+      "S4",
+      "S7",
+      "S16"
+    ],
+    "note": "Candidate AgentRuntime/ModelClient ports are consumed by S3 (promotion to domain), S4 (shipping adapters) and S7; the compat-permission-table (docs/compatibility.md Permission table) is produced here and consumed by S16."
+  }
+}

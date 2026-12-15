@@ -1,0 +1,9 @@
+{
+  "description": "<all_urls> in required host_permissions",
+  "expect": "HOST_PERMISSION_MODEL_ORIGIN",
+  "manifestPatch": {
+    "host_permissions": [
+      "<all_urls>"
+    ]
+  }
+}

@@ -1,0 +1,9 @@
+{
+  "description": "composition imports adapters; the background imports composition",
+  "expect": null,
+  "files": {
+    "src/composition.ts": "import { a } from \"./adapters/pi/a\";\nexport const compose = () => a;\n",
+    "src/adapters/pi/a.ts": "export const a = 1;\n",
+    "src/background/index.ts": "import { compose } from \"../composition\";\ncompose();\n"
+  }
+}

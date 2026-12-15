@@ -1,0 +1,7 @@
+{
+  "description": "ui imports a concrete adapter",
+  "expect": "ADAPTER_IMPORT_OUTSIDE_COMPOSITION",
+  "files": {
+    "src/ui/p.ts": "import { createBrowserAlarms } from \"../adapters/thunderbird/alarms\";\nexport { createBrowserAlarms };\n"
+  }
+}

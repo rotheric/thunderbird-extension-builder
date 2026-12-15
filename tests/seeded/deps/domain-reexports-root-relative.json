@@ -1,0 +1,7 @@
+{
+  "description": "domain re-exports from a root-relative specifier",
+  "expect": "SOURCE_ROOT_RELATIVE_IMPORT",
+  "files": {
+    "src/domain/r.ts": "export * from \"/application/index.ts\";\n"
+  }
+}

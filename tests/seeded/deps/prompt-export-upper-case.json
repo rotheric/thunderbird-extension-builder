@@ -1,0 +1,7 @@
+{
+  "description": "an exported constant named ..._PROMPT",
+  "expect": "PROMPT_NAMED_EXPORT",
+  "files": {
+    "src/application/p.ts": "export const DEFAULT_SYSTEM_PROMPT = \"x\";\n"
+  }
+}

@@ -1,0 +1,120 @@
+{
+  "module_name": "model-access-prompt-execution",
+  "purpose": "ModelClient and AgentRuntime over Pi for Ollama, OpenAI-compatible, OpenAI and Anthropic (capability table, per-model overrides, retry, context-budget truncation, embedding requests), model settings per role, and the application-level PromptExecutor (native vs prompt+validate, re-ask, bounded batches, cancel, per-item timeout).",
+  "public_api": [
+    {
+      "name": "ModelClient / ModelError / ModelResolver",
+      "signature": "capabilities(): ModelCapabilities; stream(req): AsyncIterable<ModelEvent>; complete(req): Promise<ModelResponse>; embed(req): Promise<EmbedResponse>; ModelError{kind,provider,status?,hint?,retryAfterMs?}",
+      "description": "src/domain/model.ts. Failures are thrown as ModelError; ModelResolver is async (role, {model?}) => Promise<ModelClient>."
+    },
+    {
+      "name": "PromptExecutor",
+      "signature": "run<TItem,TOut>(req): BatchRun<TOut>; runOne<TOut>(req): Promise<ItemResult<TOut>>",
+      "description": "src/domain/prompt-executor.ts, implemented by PromptExecutorImpl (src/application/prompt-executor.ts). Exposed to modules as ModuleContext.promptExecutor."
+    },
+    {
+      "name": "outputSchemaFromJson",
+      "signature": "(jsonSchema, validator) => OutputSchema<T>",
+      "description": "OutputSchema from plain JSON Schema via the CSP-safe validator."
+    },
+    {
+      "name": "ModelSettingsStore / createModelResolver",
+      "signature": "get/set/clear(role); createModelResolver({settings, create})",
+      "description": "Generative and embedding configs stored independently in storage.local; embedding role refuses providers without embeddings."
+    },
+    {
+      "name": "PiModelClient / PiAgentRuntime",
+      "signature": "new PiModelClient(config, {fetch?, sleep?, logger?}); new PiAgentRuntime(config, {fetch?, sleep?, logger?})",
+      "description": "src/adapters/pi. The only Pi-importing code (four allowed subpaths)."
+    },
+    {
+      "name": "resolveCapabilities / DEFAULT_CAPABILITIES",
+      "signature": "(config) => ModelCapabilities",
+      "description": "src/adapters/models; pinned to docs/capabilities.md by test."
+    },
+    {
+      "name": "JsonSchemaValidator.checkSchema",
+      "signature": "checkSchema(schema): SchemaValidationError[]",
+      "description": "Structural meta-schema check used by ToolRegistry at registration."
+    }
+  ],
+  "private_files": [
+    "src/adapters/models/errors.ts",
+    "src/adapters/models/retrying-fetch.ts",
+    "src/adapters/models/budget.ts",
+    "src/adapters/models/embeddings.ts",
+    "src/adapters/pi/json-schema-meta.ts"
+  ],
+  "owned_data": [
+    "storage.local keys MODEL_SETTINGS_KEYS.generative / .embedding (model configs incl. credentials)"
+  ],
+  "dependencies_allowed": [
+    "domain",
+    "@earendil-works/pi-ai (src/adapters/pi only, four subpaths)",
+    "@earendil-works/pi-agent-core (src/adapters/pi only)",
+    "@earendil-works/pi-schema (src/adapters/pi only)"
+  ],
+  "dependencies_forbidden": [
+    "application -> adapters",
+    "application -> Pi/MCP/browser globals",
+    "adapters/models -> pi",
+    "exported values named *Prompt / *PROMPT under src/adapters and src/application (PROMPT_NAMED_EXPORT)"
+  ],
+  "external_ports": [
+    "fetch (injected)",
+    "sleep (injected)",
+    "browser.storage.local via SettingsStorage"
+  ],
+  "events_emitted": [],
+  "events_consumed": [],
+  "test_targets": [
+    "tests/adapters/models",
+    "tests/adapters/pi/agent-cancel.test.ts",
+    "tests/application/prompt-executor.test.ts",
+    "tests/application/model-settings.test.ts",
+    "tests/live (skipped without LIVE_* env)",
+    "tests/build/check-deps.test.ts"
+  ],
+  "seams": [
+    {
+      "name": "prompt-executor",
+      "seam": {
+        "cross_story": true,
+        "consumed_by": [
+          "S6",
+          "S7",
+          "S12",
+          "S13"
+        ]
+      }
+    },
+    {
+      "name": "model-client",
+      "seam": {
+        "cross_story": true,
+        "consumed_by": [
+          "S7",
+          "S9",
+          "S12"
+        ]
+      }
+    },
+    {
+      "name": "model-settings",
+      "seam": {
+        "cross_story": true,
+        "consumed_by": [
+          "S7",
+          "S9"
+        ]
+      }
+    },
+    {
+      "name": "schema-validator.checkSchema",
+      "seam": {
+        "cross_story": false,
+        "consumed_by": []
+      }
+    }
+  ]
+}

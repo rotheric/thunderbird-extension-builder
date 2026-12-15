@@ -1,0 +1,7 @@
+{
+  "description": "import() of a conditional between two literals is computed",
+  "expect": "SOURCE_DYNAMIC_IMPORT_NONLITERAL",
+  "files": {
+    "src/ui/r.ts": "export const l = (c: boolean) => import(c ? \"./a\" : \"./b\");\n"
+  }
+}

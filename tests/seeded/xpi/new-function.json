@@ -1,0 +1,7 @@
+{
+  "description": "bundle uses new Function(",
+  "expect": "EVAL_USE",
+  "set": {
+    "background.js": "const f = new Function(\"return 1\");"
+  }
+}

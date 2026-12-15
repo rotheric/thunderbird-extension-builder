@@ -1,0 +1,6 @@
+{
+  "description": "indirect (0, eval)(...) in a real build is rejected",
+  "expect": "EVAL_USE",
+  "fixture": "indirect",
+  "compat": "tests/seeded/compat/eval-allowlist-evalpkg.md"
+}

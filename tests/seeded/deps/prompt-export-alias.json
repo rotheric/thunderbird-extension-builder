@@ -1,0 +1,7 @@
+{
+  "description": "an export list renames a value to ...Prompt",
+  "expect": "PROMPT_NAMED_EXPORT",
+  "files": {
+    "src/application/p.ts": "const template = \"x\";\nexport { template as userPrompt };\n"
+  }
+}

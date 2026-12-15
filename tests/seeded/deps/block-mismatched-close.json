@@ -1,0 +1,10 @@
+{
+  "description": "a block closed with another id",
+  "expect": "MODULE_BLOCK_MALFORMED",
+  "files": {
+    "src/composition.ts": "// <module:chat>\n// </module:filter>\n"
+  },
+  "also": [
+    "MODULE_BLOCK_MALFORMED"
+  ]
+}

@@ -1,0 +1,129 @@
+import type { AgentHistoryMessage, AgentRun, AgentRuntime, Logger, ToolRegistry } from "../domain";
+import { toolGate, type GuardedActions } from "./guarded-actions";
+
+/**
+ * `AgentAccess.start` refuses a dispatch that is not user-started (`code` is `no_authority`; nothing is sent to the model).
+ * Model egress is not gated by `GuardedActions`, so until the activation gate for unattended model use exists (S12) the
+ * only authority that may start a run is an explicit user action: an interactive dispatch.
+ */
+export class AgentRefusedError extends Error {
+  readonly code = "no_authority";
+  /** `context`: the actions are not an interactive dispatch's. `revoked`: they were an interactive dispatch's, whose authority has ended. */
+  readonly reason: "context" | "revoked";
+  constructor(readonly contextKind: string, reason: "context" | "revoked" = "context") {
+    super(
+      reason === "revoked"
+        ? "no_authority: the dispatch that asked for this agent run has ended (its authority was revoked)"
+        : `no_authority: agent runs require a user-started interactive dispatch (this one is ${contextKind})`,
+    );
+    this.reason = reason;
+    this.name = "AgentRefusedError";
+  }
+}
+
+/** What a module hands over to start one agent run (a chat turn, a workflow-driven agent). */
+export interface AgentStart {
+  systemPrompt?: string;
+  prompt: string;
+  /** Earlier turns of the same conversation, oldest first (text only). */
+  history?: AgentHistoryMessage[];
+  /**
+   * The authority of the caller's own dispatch. Every tool the model calls runs, and is gated, under these and nothing else:
+   * there is no default and no interactive fallback. Only a user-started (interactive) dispatch may start a run for now: a
+   * workflow's or other background actions are refused with `AgentRefusedError`.
+   */
+  actions: GuardedActions;
+  /**
+   * The caller's own cancellation of this start (a chat turn's Stop). Checked after the model binding resolves and before the
+   * runtime is asked to run: a fired signal rejects with the signal's reason and nothing is sent to the model. Once the run
+   * exists, cancelling it is `AgentRun.cancel()`.
+   */
+  signal?: AbortSignal;
+}
+
+/**
+ * Starts an agent run over the configured generative model with the registry's tools (seams `tool-registry`,
+ * `guarded-actions`). A module never holds an `AgentRuntime` or the registry: it asks for a run and receives the
+ * `AgentRun`. Model egress is not gated by `GuardedActions` (seam `prompt-executor`), so a caller starts a run only on an
+ * explicit user action: `start` therefore refuses every non-interactive `actions` (a workflow's, a background handler's) until
+ * S12 gates unattended model use, and lifting that refusal is part of S12's work.
+ */
+export interface AgentAccess {
+  /**
+   * Rejects before anything is sent when the run cannot be served: `AgentRefusedError` (`no_authority`: the actions are not
+   * an interactive dispatch's, i.e. a workflow or other background caller), `ModelNotConfiguredError` (no generative model),
+   * `ModelError` `unsupported_capability` (tools offered to a model without tool calling) or `context_exceeded`, or with the
+   * abort reason of `request.signal` when it fired before the model request was issued.
+   */
+  start(request: AgentStart): Promise<AgentRun>;
+}
+
+/** The runtime over the configured generative model, and that model's provider (the key of the registry's wire names). */
+export interface AgentBinding {
+  runtime: AgentRuntime;
+  provider: string;
+}
+
+/**
+ * `AgentAccess` over a runtime binding and the tool registry. The tools offered are the registry's, minus those the policy
+ * denies for the caller's actions (the model is not offered what it cannot use); the gate re-checks every call, so a tool
+ * the policy denies is blocked even when the model names it anyway. A tool the policy allows or confirms is offered: a
+ * confirm-class tool's handler reaches its effect only through `GuardedActions`, which asks the user at that moment.
+ */
+export class AgentAccessImpl implements AgentAccess {
+  readonly #bind: () => Promise<AgentBinding>;
+  readonly #registry: ToolRegistry;
+  readonly #logger: Logger | undefined;
+
+  constructor(options: { bind: () => Promise<AgentBinding>; registry: ToolRegistry; logger?: Logger }) {
+    this.#bind = options.bind;
+    this.#registry = options.registry;
+    this.#logger = options.logger;
+  }
+
+  async start(request: AgentStart): Promise<AgentRun> {
+    const { actions } = request;
+    // Checked before the model binding is read: a refused call touches nothing. Counts only in the log.
+    if (actions.context.kind !== "interactive") {
+      this.#logger?.warn("agent run refused", { context: actions.context.kind });
+      throw new AgentRefusedError(actions.context.kind);
+    }
+    // The dispatch may already be over (a reference kept past it): no authority, so no model fetch, not even a binding.
+    this.#requireLive(actions);
+    request.signal?.throwIfAborted();
+    const { runtime, provider } = await this.#bind();
+    // Binding is asynchronous (settings, model resolution): the authority may have been revoked, or the caller may have
+    // stopped, while it ran. Either way the model is never asked.
+    this.#requireLive(actions);
+    request.signal?.throwIfAborted();
+    const registry = this.#registry;
+    const tools = registry.toAgentTools(provider, actions).filter((tool) => {
+      const name = registry.resolveWireName(tool.name, provider);
+      const spec = name === undefined ? undefined : registry.get(name);
+      return spec !== undefined && actions.decide(spec.policyAction ?? spec.name) !== "deny";
+    });
+    // Counts only: the prompt, the history and the answer are mail-derived text and never reach the log.
+    this.#logger?.info("agent run started", { provider, tools: tools.length, historyMessages: request.history?.length ?? 0 });
+    const run = runtime.run({
+      ...(request.systemPrompt === undefined ? {} : { systemPrompt: request.systemPrompt }),
+      ...(request.history === undefined ? {} : { history: request.history }),
+      prompt: request.prompt,
+      tools,
+      gate: toolGate(actions, registry, provider),
+    });
+    // The run lives as long as the authority it was started under: revoking the dispatch cancels it (the gate alone would
+    // only deny tool calls while the model kept streaming). Withdrawn when the run settles.
+    const withdraw = actions.onRevoked(() => {
+      this.#logger?.info("agent run cancelled: authority revoked", {});
+      run.cancel();
+    });
+    run.result.then(withdraw, withdraw);
+    return run;
+  }
+
+  #requireLive(actions: GuardedActions): void {
+    if (actions.isLive()) return;
+    this.#logger?.warn("agent run refused", { context: actions.context.kind, reason: "revoked" });
+    throw new AgentRefusedError(actions.context.kind, "revoked");
+  }
+}

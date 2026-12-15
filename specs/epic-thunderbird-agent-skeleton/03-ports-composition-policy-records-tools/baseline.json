@@ -1,0 +1,14 @@
+{
+  "story_id": "S3",
+  "captured_at": "2026-12-14",
+  "repo_state": "S1 and S2 landed uncommitted (no commits in repo); S3 started from that tree",
+  "tests": {
+    "status": "PASS",
+    "total": 312
+  },
+  "lint": "NO_LINT",
+  "typecheck": "clean",
+  "typecheck_tool": "tsc 7.0.2",
+  "node": "v22.24.0",
+  "npm": "10.9.9"
+}

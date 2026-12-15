@@ -1,0 +1,7 @@
+{
+  "description": "application imports idb",
+  "expect": "FORBIDDEN_PACKAGE_IMPORT",
+  "files": {
+    "src/application/s.ts": "import { openDB } from \"idb\";\nexport { openDB };\n"
+  }
+}

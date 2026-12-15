@@ -1,0 +1,7 @@
+{
+  "description": "the Function constructor assigned to a binding (`= Function`)",
+  "expect": "EVAL_USE",
+  "set": {
+    "background.js": "const F = Function;\nconsole.log(F.name);\n"
+  }
+}

@@ -1,0 +1,8 @@
+{
+  "description": "adapters use browser globals and Pi",
+  "expect": null,
+  "files": {
+    "src/adapters/pi/a.ts": "import { Agent } from \"@earendil-works/pi-agent-core\";\nexport const a = Agent;\n",
+    "src/adapters/thunderbird/b.ts": "export const b = browser.alarms;\n"
+  }
+}

@@ -1,0 +1,8 @@
+{
+  "description": "a reference module `export * from` the application",
+  "expect": "REFERENCE_NAMESPACE_IMPORT",
+  "files": {
+    "src/reference/chat/index.ts": "export * from \"../../application\";\nexport const m = 1;\n",
+    "src/composition.ts": "// <module:chat>\nimport { m } from \"./reference/chat\";\nconsole.log(m);\n// </module:chat>\n"
+  }
+}

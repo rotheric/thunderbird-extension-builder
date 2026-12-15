@@ -1,0 +1,10 @@
+{
+  "description": "nested blocks",
+  "expect": "MODULE_BLOCK_MALFORMED",
+  "files": {
+    "src/composition.ts": "// <module:chat>\n// <module:filter>\n// </module:filter>\n// </module:chat>\n"
+  },
+  "also": [
+    "MODULE_BLOCK_MALFORMED"
+  ]
+}

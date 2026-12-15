@@ -1,0 +1,7 @@
+{
+  "description": "THIRD-PARTY-NOTICES.txt not in the XPI",
+  "expect": "NOTICES_MISSING",
+  "remove": [
+    "THIRD-PARTY-NOTICES.txt"
+  ]
+}

@@ -1,0 +1,8 @@
+{
+  "description": "a reference module may import types from the application index and the domain",
+  "expect": null,
+  "files": {
+    "src/reference/filter/index.ts": "import type { GuardedActions, ModuleRegistration } from \"../../application\";\nimport type { MailAccess } from \"../../domain\";\nexport const f = (g: GuardedActions, m: MailAccess, r: ModuleRegistration) => [g, m, r];\n",
+    "src/composition.ts": "// <module:filter>\n// </module:filter>\n"
+  }
+}

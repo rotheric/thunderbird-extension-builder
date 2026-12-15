@@ -1,0 +1,7 @@
+{
+  "description": "tbas-bearer-SENTINEL in a data file",
+  "expect": "SENTINEL_CREDENTIAL",
+  "set": {
+    "assets/data.json": "{\"t\":\"tbas-bearer-SENTINEL\"}"
+  }
+}

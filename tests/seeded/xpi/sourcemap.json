@@ -1,0 +1,7 @@
+{
+  "description": "a .map file is included",
+  "expect": "SOURCEMAP",
+  "set": {
+    "background.js.map": "{}"
+  }
+}

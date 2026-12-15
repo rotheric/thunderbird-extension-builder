@@ -1,0 +1,8 @@
+{
+  "description": "a module is imported outside its block, so deleting the block leaves the import behind",
+  "expect": "MODULE_BLOCK_LEAK",
+  "files": {
+    "src/composition.ts": "import { chatModule } from \"./reference/chat\";\n// <module:chat>\nconst f = [chatModule];\n// </module:chat>\n",
+    "src/reference/chat/index.ts": "export const chatModule = 1;\n"
+  }
+}

@@ -1,0 +1,1199 @@
+{
+  "story_id": "S11",
+  "status": "done",
+  "remediation_rounds": 7,
+  "completed_at": "2026-12-15T17:45:54Z",
+  "modules_touched": [
+    "adapters/indexeddb",
+    "adapters/thunderbird",
+    "application",
+    "background",
+    "composition",
+    "docs",
+    "domain",
+    "reference/semantic-search",
+    "ui"
+  ],
+  "files_created": [
+    "src/reference/semantic-search/index.ts",
+    "src/reference/semantic-search/view.ts",
+    "src/application/search-access.ts",
+    "src/application/index-scan.ts",
+    "tests/application/search-access.test.ts",
+    "tests/application/index-scan.test.ts",
+    "tests/application/search-service-stores.test.ts",
+    "tests/contracts/search-service.contract.ts",
+    "tests/reference/semantic-search/view.test.ts",
+    "tests/reference/semantic-search/binding.test.ts",
+    "tests/application/vector-conditional-writes.test.ts",
+    "tests/adapters/thunderbird/resolver-abort.test.ts",
+    "tests/application/indexing-abort.test.ts",
+    "tests/application/mcp-selection-delta.test.ts",
+    "tests/ui/settings-stale-controls.test.ts",
+    "tests/application/clear-generation.test.ts",
+    "tests/application/index-v3-upgrade.test.ts",
+    "tests/application/vector-retention.test.ts",
+    "tests/application/clear-generation-sweep.test.ts",
+    "tests/ui/settings-shown-revision.test.ts",
+    "tests/ui/settings-submit-edits.test.ts",
+    "tests/adapters/thunderbird/html-text-tables.test.ts",
+    "tests/application/old-index-active-space.test.ts",
+    "tests/application/settings-model-shown.test.ts",
+    "tests/ui/onboarding-pending.test.ts",
+    "tests/ui/settings-job-outcome.test.ts",
+    "tests/application/scan-copies-zero.test.ts",
+    "tests/application/search-clear-egress.test.ts",
+    "tests/application/clear-egress-sweep.test.ts",
+    "tests/application/job-control-expect.test.ts",
+    "tests/adapters/indexeddb/vector-search-abort.test.ts"
+  ],
+  "files_modified": [
+    "docs/architecture.md",
+    "src/application/indexing-service.ts",
+    "src/application/search-service.ts",
+    "src/application/module-registration.ts",
+    "src/application/page-role.ts",
+    "src/application/index.ts",
+    "src/composition.ts",
+    "src/background/index.ts",
+    "tests/application/composition.test.ts",
+    "tests/application/mail-registry.test.ts",
+    "tests/application/authority.test.ts",
+    "tests/application/job-runner.test.ts",
+    "tests/application/indexing-gates.test.ts",
+    "tests/application/indexing.test.ts",
+    "tests/application/indexing-identity.test.ts",
+    "src/domain/search.ts",
+    "src/domain/vector-math.ts",
+    "src/adapters/indexeddb/vector-store.ts",
+    "src/adapters/indexeddb/database.ts",
+    "src/adapters/thunderbird/mail-model.ts",
+    "src/adapters/thunderbird/mail-access.ts",
+    "src/adapters/thunderbird/selection.ts",
+    "src/ui/settings-view.ts",
+    "src/ui/page-actions.ts",
+    "src/application/settings-model.ts",
+    "src/reference/semantic-search/view.ts",
+    "tests/doubles/vector-store.ts",
+    "tests/contracts/vector-store.contract.ts",
+    "tests/contracts/search-service.contract.ts",
+    "tests/application/vector-job-stores.test.ts",
+    "tests/application/vector-rekey-atomic.test.ts",
+    "tests/application/round13-indexing.test.ts",
+    "tests/application/round9-indexing.test.ts",
+    "tests/application/lifecycle-invariants.test.ts",
+    "tests/application/search-access.test.ts",
+    "tests/application/index-scan.test.ts",
+    "tests/reference/semantic-search/view.test.ts",
+    "tests/ui/round14-settings.test.ts",
+    "tests/ui/settings-view.test.ts",
+    "tests/ui/settings-round9.test.ts",
+    "tests/ui/settings-round12.test.ts",
+    "tests/ui/settings-live.test.ts",
+    "tests/ui/settings-refresh.test.ts",
+    "tests/ui/settings-job-origin.test.ts",
+    "src/application/mcp-service.ts",
+    "src/application/endpoint-setup.ts",
+    "src/application/endpoint-ops.ts",
+    "src/application/setup-messages.ts",
+    "src/application/job-messages.ts",
+    "src/application/clear-latch.ts",
+    "src/application/install-key.ts",
+    "src/application/new-mail-indexer.ts",
+    "src/adapters/indexeddb/connection.ts",
+    "tests/application/index-rig.ts",
+    "tests/doubles/mcp-select.ts",
+    "tests/application/round14-mcp-authority.test.ts",
+    "tests/application/round12-supersede.test.ts",
+    "tests/application/mcp-lifecycle-owner.test.ts",
+    "tests/application/endpoint-setup.test.ts",
+    "tests/application/future-destination-change.test.ts",
+    "src/adapters/thunderbird/identity-resolver.ts",
+    "src/adapters/thunderbird/html-text.ts",
+    "src/adapters/thunderbird/index.ts",
+    "src/domain/mail.ts",
+    "docs/compatibility.md",
+    "tests/adapters/thunderbird/mail-access.test.ts",
+    "tests/adapters/thunderbird/html-text.test.ts",
+    "src/application/job-runner.ts",
+    "src/ui/onboarding-view.ts",
+    "specs/epic-thunderbird-agent-skeleton/spec.md",
+    "src/domain/abortable.ts",
+    "src/domain/egress.ts",
+    "tests/application/indexing-selection.test.ts",
+    "tests/application/clear-all-latch.test.ts"
+  ],
+  "adjacent_fixes": [
+    {
+      "what": "Mail adapters end with the caller's signal even when a Thunderbird promise never settles: mail-model realFolders (accounts.list), drain (messages.continueList), listFolder (messages.list), queryAll (messages.query); mail-access locate (messages.get), read (messages.getFull), search (its no-refs folder listing now passes the signal); selection selectedRefs (mailTabs.query, mailTabs.getSelectedMessages). identity-resolver.ts needed no edit: all its host calls go through these helpers.",
+      "why": "Class (vi) on an accepted story's surface (S5): IndexingService#stillInScope, batch reads, cancelAll and clear() awaited host promises that ignored the signal, so a never-settling messages.query blocked Clear index. Closes round 1's deferred item.",
+      "files": [
+        "src/adapters/thunderbird/mail-model.ts",
+        "src/adapters/thunderbird/mail-access.ts",
+        "src/adapters/thunderbird/selection.ts"
+      ],
+      "test": "tests/adapters/thunderbird/resolver-abort.test.ts, tests/application/indexing-abort.test.ts"
+    },
+    {
+      "what": "MCP tool enablement is a per-tool atomic delta: McpService.setEnabledTools(id, {enable, disable}, revision) applies the delta under the server's #serial to the CURRENT stored set; the revision is <discovery>.<state> (config+discovery time+tool names / enabledTools + credentials counter); a delta needs the discovery part current and every named tool in it, else stale; the answer carries the persisted set and the new revision. Message mcp-tools takes enable/disable (a whole set 'enabled' is invalid_request).",
+      "why": "S10 surface (MCP / endpoint setup), changed in S11 round 3 by the lead's brief (Codex P1 mcp-service.ts:209-211): two stale tabs overwrote each other's choices with whole-set writes.",
+      "files": [
+        "src/application/mcp-service.ts",
+        "src/application/endpoint-ops.ts",
+        "src/application/endpoint-setup.ts",
+        "src/application/setup-messages.ts",
+        "tests/doubles/mcp-select.ts"
+      ],
+      "test": "tests/application/mcp-selection-delta.test.ts (two stale tabs; absent tool stale; other discovery stale; boundary rejects 'enabled')"
+    },
+    {
+      "what": "Checkbox saves of one MCP server are serialized in the page: one setMcpTools in flight, latest intent queued, delta intent-vs-persisted; saved answers adopted (set + revision), untouched tools show the persisted state; failure takes back that change; no answer reloads the tool list; after the queue settles the display equals the last persisted set.",
+      "why": "S10 surface (MCP / endpoint setup), changed in S11 round 3 by the lead's brief (Codex P2 settings-view.ts:291-297): concurrent toggles could leave the display unlike storage.",
+      "files": [
+        "src/ui/settings-view.ts"
+      ],
+      "test": "tests/ui/settings-live.test.ts 'checkbox changes of one server are serialized' (newer fails before older succeeds: display equals storage)"
+    },
+    {
+      "what": "Remove model, Remove server and Disconnect are bound to what the page displayed: Remove model carries ModelSignature (provider, model, endpoint) compared under #exclusive; Remove server / Disconnect carry the displayed revision compared under the server's #serial (McpStaleServerError); a credentials counter (tbas.mcp.credentialed.<id>) makes a newer sign-in or secret save change the revision. Mismatch answers stale and the page refreshes with a notice; no revision sends nothing; the boundary refuses requests without signature/revision.",
+      "why": "S10 surface (MCP / endpoint setup), changed in S11 round 3 by the lead's brief (S10 deferred, required): a stale tab could remove or disconnect a server another tab had just reconfigured or signed in.",
+      "files": [
+        "src/application/mcp-service.ts",
+        "src/application/endpoint-ops.ts",
+        "src/application/endpoint-setup.ts",
+        "src/application/setup-messages.ts",
+        "src/ui/settings-view.ts",
+        "src/ui/page-actions.ts"
+      ],
+      "test": "tests/application/mcp-selection-delta.test.ts (Remove server stale, Disconnect stale keeps newer credentials, Remove model stale/removed by signature, boundary refusals); tests/ui/settings-stale-controls.test.ts (one per control)"
+    },
+    {
+      "what": "mcpAffected captures the server id the form was submitted under when the click starts (Save, Save and test, Discover), not the id field at answer time.",
+      "why": "S10 surface (MCP / endpoint setup), changed in S11 round 3 by the lead's brief (S10 deferred): editing the id while a save ran redrew the wrong server.",
+      "files": [
+        "src/ui/settings-view.ts"
+      ],
+      "test": "tests/ui/settings-stale-controls.test.ts 'submitted under'"
+    },
+    {
+      "what": "Existing tests and UI stubs updated to the new shapes (delta, RemoveOutcome, revisions, removeOldIndex stub).",
+      "why": "S10 surface (MCP / endpoint setup), changed in S11 round 3 by the lead's brief: contract change of the setup backend.",
+      "files": [
+        "tests/application/round14-mcp-authority.test.ts",
+        "tests/application/round12-supersede.test.ts",
+        "tests/application/mcp-lifecycle-owner.test.ts",
+        "tests/application/endpoint-setup.test.ts",
+        "tests/application/future-destination-change.test.ts",
+        "tests/ui/round14-settings.test.ts",
+        "tests/ui/settings-live.test.ts",
+        "tests/ui/settings-refresh.test.ts",
+        "tests/ui/settings-round12.test.ts",
+        "tests/ui/settings-round9.test.ts",
+        "tests/ui/settings-view.test.ts",
+        "tests/ui/settings-job-origin.test.ts"
+      ]
+    },
+    {
+      "what": "openDatabase accepts an injected IDBKeyRange (passed through by connection.ts) so the v3 upgrade can delete the index-selection key range under fake-indexeddb.",
+      "why": "Needed by the v3 job reset; a one-line passthrough in a file next to the one the story edits.",
+      "files": [
+        "src/adapters/indexeddb/database.ts",
+        "src/adapters/indexeddb/connection.ts"
+      ],
+      "test": "tests/application/index-v3-upgrade.test.ts"
+    },
+    {
+      "what": "(xxii) sweep fixes outside S11's own module: the install key, the new-mail indexer and the wizard's completion observe the clear generation (observeClear / refuseIfCleared) instead of sampling held().",
+      "why": "Mandatory sweep class (xxii): a clear that started and finished between two boolean checks went unnoticed.",
+      "files": [
+        "src/application/install-key.ts",
+        "src/application/new-mail-indexer.ts",
+        "src/composition.ts",
+        "src/application/clear-latch.ts"
+      ],
+      "test": "tests/application/clear-generation-sweep.test.ts"
+    },
+    {
+      "what": "Copy probes record a count only for a message they OBSERVED (its numeric id in its folder); a message deleted or moved between the listing (or the read's resolution) and the probe is issued with copies 0 (UNOBSERVED_COPIES), and the identity resolver never resolves a ref with copies 0. The folder-match fallback that let a same-folder sibling stand in for the original is gone. UNOBSERVED_COPIES lives in mail-model.ts and is exported from the adapter index; MailRef.copies documents 0.",
+      "why": "S5 surface (mail adapters, identity resolver), changed in S11 round 4 by the lead's brief (Codex P1 mail-access.ts:107-108, same-session observation rule): two identical copies in one folder, one deleted before the probe, gave the deleted ref the survivor's count and it resolved to the survivor as the original.",
+      "files": [
+        "src/adapters/thunderbird/mail-access.ts",
+        "src/adapters/thunderbird/identity-resolver.ts",
+        "src/adapters/thunderbird/mail-model.ts",
+        "src/adapters/thunderbird/index.ts",
+        "src/domain/mail.ts",
+        "docs/compatibility.md"
+      ],
+      "test": "tests/adapters/thunderbird/mail-access.test.ts 'copy probes count a message only when they observe it' (same-folder deletion, read path, property over deletions); the two existing race tests updated from 'no copies' to copies 0"
+    },
+    {
+      "what": "htmlToText separates table cells (' | ' between non-empty cells, a line per row) and breaks at caption, summary, legend, menu, hgroup, center, dialog, search, identically in the DOMParser and tokenizer paths. Changes the embedding input of HTML-only mail with tables: such messages are re-embedded once (documented).",
+      "why": "S5 surface (mail adapters, identity resolver), changed in S11 round 4 by the lead's brief (Codex P2 html-text.ts:20): adjacent cells fused into one word in the search text.",
+      "files": [
+        "src/adapters/thunderbird/html-text.ts",
+        "tests/adapters/thunderbird/html-text.test.ts"
+      ],
+      "test": "tests/adapters/thunderbird/html-text-tables.test.ts (fixed emails + differential property vs jsdom DOMParser); html-text.test.ts table expectation 'ab' -> 'a | b' (it pinned the defect)"
+    },
+    {
+      "what": "MCP server form: shownRevision is set ONLY together with the configuration it was fetched with. McpService.snapshot and setEnabledTools carry the credentials counter (and the saved config); McpShownState (name, url, auth, credentials) travels in McpToolsView and the saved McpToolsOutcome; the page binds a later revision (Retry, reload, saved selection) only when its shown state equals McpServerModel.shown, else the form is stale (notice, Disconnect/Remove server disabled and refused, tools not selectable, 'Reload server'). Without a snapshot loadSettingsModel reads the counter (new McpService.credentials) BEFORE re-reading the configuration it shows.",
+      "why": "S10 surface (settings page, MCP / endpoint setup), changed in S11 round 4 by the lead's brief (Codex P1 settings-view.ts:260-264, class xxiii).",
+      "files": [
+        "src/application/mcp-service.ts",
+        "src/application/settings-model.ts",
+        "src/application/endpoint-ops.ts",
+        "src/application/endpoint-setup.ts",
+        "src/ui/settings-view.ts",
+        "src/ui/page-actions.ts"
+      ],
+      "test": "tests/ui/settings-shown-revision.test.ts (another tab replaces the server, Retry, then Disconnect / Remove: refused, nothing deleted; credentials given in another tab; saved selection on another credentials state; unchanged server still works); tests/application/settings-model-shown.test.ts (read order)"
+    },
+    {
+      "what": "Existing settings UI tests' action stubs and server fixtures carry the new required `shown` (setMcpTools saved answers, loadMcpTools views, server models).",
+      "why": "S10 surface (settings page, MCP / endpoint setup), changed in S11 round 4: contract change of McpToolsOutcome / McpToolsView.",
+      "files": [
+        "tests/ui/round14-settings.test.ts",
+        "tests/ui/settings-live.test.ts",
+        "tests/ui/settings-stale-controls.test.ts",
+        "tests/ui/settings-view.test.ts",
+        "tests/ui/settings-refresh.test.ts",
+        "tests/ui/settings-round12.test.ts",
+        "tests/ui/settings-round9.test.ts"
+      ]
+    },
+    {
+      "what": "A save's redraw keeps edits made after the submit: submitted field values are remembered in memory per element (never in the DOM; they can be credentials); captureFormState marks fields changed since their submit (editedSinceSubmit), restoreFormState puts those back even in the affected (saved) section; fields still holding the submitted value show what was stored.",
+      "why": "S10 surface (settings page, MCP / endpoint setup), changed in S11 round 4 by the lead's brief (Codex P2 settings-view.ts:577-581).",
+      "files": [
+        "src/ui/settings-view.ts"
+      ],
+      "test": "tests/ui/settings-submit-edits.test.ts"
+    },
+    {
+      "what": "Settings indexing section: the old-index line says '(N vectors of a previous model; they are removed automatically now that the current index is complete)' only when index-stats' pruning holds and mail may be read, else '(N vectors of a previous model)'; 'Remove old index' carries the active-space key of the same index-stats answer and a stale answer is shown.",
+      "why": "S10 surface (settings page, MCP / endpoint setup) (settings page), changed in S11 round 4 by the lead's brief (Opus sev2 settings-view.ts:466) and the (xxiii) sweep.",
+      "files": [
+        "src/ui/settings-view.ts",
+        "src/application/settings-model.ts",
+        "src/ui/page-actions.ts",
+        "src/application/setup-messages.ts",
+        "src/application/job-messages.ts"
+      ],
+      "test": "tests/application/old-index-active-space.test.ts, tests/application/settings-model-shown.test.ts, tests/application/vector-retention.test.ts (stats shape)"
+    },
+    {
+      "what": "Job controls (pause, resume, cancel, rebuild) answer an explicit outcome: JobRunner.control returns applied | stale | gone (same compare-and-set as the four methods, which keep their signatures); tbas.jobs.* replies carry `outcome`; BackgroundLink.jobAction refuses an answer without a known outcome; SettingsActions.*Job resolve with the outcome; the indexing section says 'Done.' only for applied, otherwise 'This job changed in another tab, so nothing was done.' / 'This job no longer exists.', and refreshes in every case.",
+      "why": "S9/S10 surface (job runner, settings page), changed in S11 round 5 by the lead's brief (Codex P2 page-actions.ts:68-71): the page said 'Done.' for a control the background had refused as stale.",
+      "files": [
+        "src/application/job-runner.ts",
+        "src/application/job-messages.ts",
+        "src/application/setup-messages.ts",
+        "src/ui/page-actions.ts",
+        "src/ui/settings-view.ts"
+      ],
+      "test": "tests/ui/settings-job-outcome.test.ts (stubs of 9 settings test files return 'applied')"
+    },
+    {
+      "what": "The onboarding wizard holds the user on a step while its action is pending: a StepKit counts Save, Test connection and Allow reading mail as pending; Back, Continue and Skip are nav buttons (data-nav) that are disabled and refuse clicks while anything is pending, re-enabled when it settles (not while a step is being drawn), so a failed save's error lands on its own step. The review step's confirm already held Back.",
+      "why": "S10 surface (onboarding wizard), changed in S11 round 5 by the lead's brief (Codex P2 onboarding-view.ts:55-58).",
+      "files": [
+        "src/ui/onboarding-view.ts"
+      ],
+      "test": "tests/ui/onboarding-pending.test.ts"
+    },
+    {
+      "what": "Honest welcome text (WELCOME_TEXT): nothing from the messages is read, indexed or sent until the confirmation; Save, Test connection and Allow reading mail act at once; folder and indexing choices are only used once confirmed. The brief's suggestion listed 'choosing folders' among the immediate actions, but OnboardingFlow keeps folder choices in memory until confirm, so the text says so instead.",
+      "why": "S10 surface (onboarding wizard), S11 round 5 brief (Codex P2 onboarding-view.ts:156); AC-ONB-5/6/7 wording checked, no change needed.",
+      "files": [
+        "src/ui/onboarding-view.ts"
+      ],
+      "test": "tests/ui/onboarding-pending.test.ts ('the welcome text is true of the steps that follow')"
+    },
+    {
+      "what": "(REMOVED in round 6, see the round-6 S5 entry) MailIdentityResolver.reobserve (optional port method, Thunderbird resolver): for a ref with copies 0 and a Message-ID, one account-wide header lookup; exactly one identical message re-issued as observed (own id in own folder, copies 1), else undefined; any other ref makes no lookup. Modules get a resolve-only resolver from the composition, so they cannot launder a copies-0 ref.",
+      "why": "S5 surface (mail adapter / identity resolver), S11 round 5 brief (Opus sev2 mail-access.ts:110, sticky copies 0 after a numeric-id change); used only by the index scan's bounded repair.",
+      "files": [
+        "src/domain/mail.ts",
+        "src/adapters/thunderbird/identity-resolver.ts",
+        "src/composition.ts"
+      ],
+      "test": "tests/application/scan-reobserve.test.ts, tests/application/mail-registry.test.ts (module resolver exposes resolve only)"
+    },
+    {
+      "what": "Round 6, S5 surface: MailIdentityResolver.reobserve removed from the port (src/domain/mail.ts) and the Thunderbird resolver; the composition passes the resolver to modules directly (its resolve-only wrapper existed only to hide reobserve). The resolver's doc states that no later lookup re-issues a copies-0 ref.",
+      "why": "Opus sev5: re-issuing a ref on 'exactly one identical match' cannot tell a numeric-id change from 'copy A deleted, identical copy B survives' (AC-MAIL-2 row 7, a MUST, in another folder; the twin case in the same folder). Class xxiv: identity is never re-established from inferred evidence.",
+      "files": [
+        "src/domain/mail.ts",
+        "src/adapters/thunderbird/identity-resolver.ts",
+        "src/composition.ts"
+      ],
+      "test": "tests/application/scan-copies-zero.test.ts"
+    },
+    {
+      "what": "Round 6, S9 surface: the index scan's copies-0 re-observation step, SCAN_REOBSERVE_LIMIT and ScanReport.repaired removed (IndexingService#scan, index-scan.ts log line); a copies-0 ref stays ambiguous on every run and only a rebuild re-issues it. removeOtherSpaces(expectedActive) takes a required key, and tbas.jobs.remove-old-index without a string expect is invalid_request (BackgroundLink.removeOldIndex and SettingsActions.removeOldIndex take a required key; the page offers the button only with the key it counted against).",
+      "why": "Opus sev5 (scan repair) and Opus sev2 job-messages.ts:103 (a request without expect removed against whatever was active then; class xx/xxiii/xxiv).",
+      "files": [
+        "src/application/indexing-service.ts",
+        "src/application/index-scan.ts",
+        "src/application/job-messages.ts",
+        "src/application/setup-messages.ts",
+        "src/ui/settings-view.ts"
+      ],
+      "test": "tests/application/scan-copies-zero.test.ts, tests/application/vector-retention.test.ts ('a request without expect ... is refused as invalid_request, and nothing is deleted')"
+    },
+    {
+      "what": "Round 6, S9 surface: NewMailIndexer.arrive() takes the clear observation (observeClear) synchronously with the consent reads; it travels in the arrival (NewMailArrival.cleared) and is checked at the delivery's turn and before the submit. The turn-time held() sample is gone (subsumed).",
+      "why": "Codex P2 new-mail-indexer.ts:76-79: the observation started at the delivery's turn, so a Clear index that ran entirely during the pagination or while the delivery was queued behind another event was missed and the delivery became a job after the clear (class xxii).",
+      "files": [
+        "src/application/new-mail-indexer.ts"
+      ],
+      "test": "tests/application/clear-generation-sweep.test.ts (paged delivery; queued behind another event)"
+    },
+    {
+      "what": "Round 6, S10 surface: the model section's Test connection reads the form with readModelForm, not submitForm, so it no longer updates the submitted-state snapshot. Swept: the MCP Test, Discover and Sign in save first (saveAndTestMcp, #saveSubmitted), so they stay submits; the onboarding view never used submitForm.",
+      "why": "Codex P2 settings-view.ts:230: save A, edit to B, Test connection before the redraw; the redraw saw B as 'submitted, unchanged' and drew the stored A over it (class xxiii).",
+      "files": [
+        "src/ui/settings-view.ts"
+      ],
+      "test": "tests/ui/settings-submit-edits.test.ts ('save A, edit to B, Test connection before the redraw: B survives')"
+    },
+    {
+      "what": "Round 7, S9 surface (sweep): IndexingService keeps an epoch AbortController per operation generation; cancelAll (the first synchronous step of Clear index and Clear all) fires it after aborting the direct operations, and every job-batch egress sends with #sendSignal(gate) (the job's signal combined with the epoch of the gate's generation): the batch embed and runBatch's provider build (its dimension probe). A failure of an egress after the generation moved while the work's own signal is live is JobFailureError('cleared'), as the pre-egress generation check already reported.",
+      "why": "Sweep of egress once a clear has begun: a job's own signal fired only in JobRunner.cancelAll, after the direct operations settled, so a batch whose embedding request was in the transport's permission read when the clear began sent it (reproduced before the fix: 3 of 3 sweep tests fail).",
+      "files": [
+        "src/application/indexing-service.ts"
+      ],
+      "test": "tests/application/clear-egress-sweep.test.ts"
+    },
+    {
+      "what": "Round 7, E1 transport (domain/egress.ts, every client over the permitted transport): hostPermitted asks init.signal again after its permission read (signal.throwIfAborted() right before the base fetch).",
+      "why": "The E1 gate has no per-request clear hook; its per-request check is the request's signal. A request whose work was stopped (cancel, timeout, a clear aborting the search or the job batch) while the permission was read reached the base fetch, which a non-browser transport (or a test double) does not refuse.",
+      "files": [
+        "src/domain/egress.ts"
+      ],
+      "test": "tests/application/search-clear-egress.test.ts ('the E1 transport checks the request's signal after its permission read'; the 'while the E1 transport reads the host permission' cases)"
+    },
+    {
+      "what": "Round 7, S10 surface: the job-control types follow the required expect: BackgroundLink.jobAction(action, id, expect) and SettingsActions.pauseJob/resumeJob/cancelJob/rebuildJob(id, expect) take it as required; page-actions passes it through without the undefined case.",
+      "why": "Fix 5 (job-messages.ts requires expect): the page side must not be able to type a control without it.",
+      "files": [
+        "src/application/setup-messages.ts",
+        "src/ui/page-actions.ts",
+        "src/ui/settings-view.ts"
+      ],
+      "test": "typecheck; tests/application/job-control-expect.test.ts"
+    },
+    {
+      "what": "Round 7, tests of S9/S10 surfaces adjusted to the new contracts: indexing-selection.test.ts expects the search's own AbortError (SearchService ends every await with its signal) instead of the provider's ModelError 'aborted'; clear-all-latch.test.ts sends expect with the resume/rebuild it checks for 'clearing'.",
+      "why": "Behaviour changed deliberately by fixes 1 and 5; the assertions kept their intent (rejected as aborted at once; refused while clearing).",
+      "files": [
+        "tests/application/indexing-selection.test.ts",
+        "tests/application/clear-all-latch.test.ts"
+      ]
+    }
+  ],
+  "scope_deviation": "stories.json scope.includes names only src/reference/semantic-search/, but the lead's REQUIRED carry-overs (scan schedule, E3' background search host) need src/application, src/composition.ts and src/background. Those edits were made as directed by the lead's brief. The existing tests that enumerate ModuleContext keys and module ids (composition, mail-registry, authority, job-runner) were updated for the new `search` field and the `semantic-search` module.",
+  "tests_added": {
+    "application search-access": 45,
+    "application index-scan": 15,
+    "application search-service contract x2 stores": 16,
+    "application indexing-gates (round 1)": 1,
+    "reference semantic-search view (jsdom)": 46,
+    "reference semantic-search destination binding": 1,
+    "round 2 vector-conditional-writes": 12,
+    "round 2 vector-store contract x2 stores (replaceIf conditional, search snapshot)": 4,
+    "round 2 IndexedDB v2->v3 upgrade": 1,
+    "round 2 indexCoverage reconciliation row": 1,
+    "round 2 resolver-abort + indexing-abort": 17,
+    "round 2 settings Retry tools-only": 2,
+    "round 2 view ambiguous wording": 1,
+    "round 3 mcp-selection-delta": 9,
+    "round 3 settings-stale-controls (jsdom)": 10,
+    "round 3 settings-live serialized checkbox queue": 3,
+    "round 3 clear-generation + search-access clear-during-reconcile": 6,
+    "round 3 index-v3-upgrade": 3,
+    "round 3 index-scan deadline": 2,
+    "round 3 vector-retention": 5,
+    "round 3 clear-generation-sweep (xxii)": 3,
+    "round 4 settings-shown-revision (jsdom, real compositions)": 7,
+    "round 4 settings-submit-edits (jsdom)": 4,
+    "round 4 html-text-tables (jsdom, property)": 4,
+    "round 4 old-index-active-space": 8,
+    "round 4 settings-model-shown": 4,
+    "round 4 mail-access observed copies (incl. property)": 3,
+    "round 5 scan-reobserve (copies 0 repair, bound, conditional, resolver)": 6,
+    "round 5 onboarding-pending (jsdom)": 4,
+    "round 5 settings-job-outcome (jsdom)": 5,
+    "round 5 vector-retention rewritten (no pruning without a user action, incl. composition-level)": 6,
+    "round 5 old-index-active-space (effective dimensions binding; pruning-claim tests replaced)": 2,
+    "round 6 scan-copies-zero (F/G deletion before probe, property over scan runs, rebuild re-issue)": 3,
+    "round 6 remove-old-index without expect": 1,
+    "round 6 new-mail clear during pagination / queued": 2,
+    "round 6 model Test connection keeps edit": 1
+  },
+  "test_counts": {
+    "baseline": 2574,
+    "final": 2852,
+    "passed": 2837,
+    "skipped": 15
+  },
+  "baseline": {
+    "tests": "2560 passed / 14 skipped",
+    "lint": "NO_LINT",
+    "typecheck": "clean"
+  },
+  "mocks": [],
+  "implementation_summary": "S1: ModuleContext.search (SearchAccess: search, coverage, openSetup). In the background it is SearchHost; in a page it is createRemoteSearch over tbas.search.* messages, and pageModuleServices(services, {search}) requires that remote. S2: SearchHost re-checks per request, in this order: trusted page (SearchRequests), latch, input validation, a fresh interactive scope that allows search_semantic (revoked at end), the mail permission, and the planned space with no request. A space with no vectors or unknown dimensions answers no_index with zero requests, not even a probe. If the provider's space is not the planned one the answer is `changed` and nothing is sent. The embedding is bounded (30 s timeout), cancellable (tbas.search.cancel by queryId) and wrapped in untilAborted. Every hit is reconciled (resolver, then header). Missing or ambiguous hits carry the reason and no ref. Coverage comes from indexCoverage over the store and the jobs of existing mail. S3: the view uses a generation per query, aborts the previous query and drops stale answers and open outcomes. Opening goes through GuardedMail.open, which reconciles again before messageDisplay.open. S4: IndexScanSchedule.wake() runs at background start and attaches the 30-minute alarm `index-scan`. Each run is one IndexingService.scanChunk (at most 200 vectors, pages of 25, 20 s budget, headers only) under a fresh index-job scope. A run skips while the clearing latch is held, over an empty store (checked before any permission read) and without the mail permission. The cursor (last vector id and a time) is written through the egress gate after each page; deleteStores removes it. Re-keys use one conditional VectorStore.replaceIf change. Round 2: every vector write that depends on a read is conditional in its own transaction (replaceIf with per-id versions), vector ids name their space (vectorId(space, ref); DB_VERSION 3 clears the old vectors once), coverage x is reconciled with the vectors that remain, and search returns the ranked records (one snapshot).",
+  "decisions": [
+    "Query disclosure: no separate consent. The query is user-typed text, sent on the user's own action to the configured, host-permitted embedding endpoint, which the onboarding review already names (AC-ONB-5), and no AC asks for more. Under (xvii) the view states the destination ('Your query is sent to <provider, model, origin, path>') before and with every answer. Recorded in docs/architecture.md.",
+    "'Consent-bound destination' is taken as space equality: the space id names the endpoint (including the keyed query digest) and the model, so the query goes only to the endpoint whose vectors it is compared with. E1's permitted transport checks the host permission per request. The future-indexing consent record governs background mail egress, not interactive queries.",
+    "'Keys only' for the scan is taken as: the scan reads headers only, never text, and its only persisted state is a key (the last vector id) plus a time. It still pages full vector records, because the resolver needs the stored ref (copies, lastNumericId), which the id does not carry. Changing the VectorStore port to list refs without values was judged outside S11.",
+    "Coverage 'x of y' uses the deciding job's own counts: x = embedded + reused, y = total. With vectors but no job of existing mail in the active space, the notice reads 'x messages indexed' with no eligible count, because none is known (viii).",
+    "On wake, the scan runs only when the cursor is older than one period, because every runtime message wakes the event page. The alarm runs it each period.",
+    "Opening stays page-side through the mount's interactive GuardedActions. It is not a store access or egress, so E3' holds. The host returns the resolver's ref (with copies), which is what the 2026-12-14 and 2026-12-15 identity amendments rely on.",
+    "Coverage x (round 1, AC-SRCH-2 amendment): x of 'x of y eligible' stays the deciding job's own count, because x and y must be one population (the messages that job covers) for the fraction to be true and never above one; when the active space holds more vectors than that job indexed, the notice adds '(N messages in the index in all)' (IndexCoverage.inIndex), so it never understates the index. Basing x on the vector count was rejected: it prints '120 of 100' or, clamped, calls a partial index complete. With vectors and no non-future index job the state is new_mail_only: 'x messages indexed (new mail only)', x = the active space's vectors, results shown, and the setup offer labelled 'Index existing mail'.",
+    "Search destination binding (round 1): the space key a page sends is searchSpaceKey(planned) = jobSpaceKey (provider and endpoint, model, revision, dimensions only when stated), so a probe that learns the dimensions does not change it. SearchAccess.search requires `space`; a view that shows no destination sends nothing (it says so and fetches coverage again) rather than an empty key. SearchService.search takes the planned space per call and asks the provider factory with expectedDestination, matching the indexing path.",
+    "Vector ids name their space (round 2): vectorId(space, ref) = space key + message key; plans and checkpoints keep messageKey(ref). Chosen over keeping message-only ids and deriving `complete` from counts: the old id let model B overwrite model A's vectors, so A->B->A lost A's index. Migration: DB_VERSION 3 clears the vectors store once on upgrade from 2 (nothing shipped; job records kept, their coverage reconciled). Coverage x is additionally clamped to the active space's vector count, so `complete` is never claimed for vectors that are gone. Checked against AC-EMB-2/3 (one space per search, vectors never compared across spaces), AC-EMB-5 (scan re-keys within the record's space) and AC-ARCH-4/S9 (the VectorStore port stays the only storage seam; ids are opaque to it).",
+    "Job batch write rule (round 2): a batch observes each id once, when it first learns it (the given ref's id before the read; the found place's id right after the read or the resolution); each message's write is a replaceIf change expecting the observed versions of its id and its stale ids, adjusted for earlier changes of the same batch. A newer record (written after the observation, by another job, the scan or new mail) stands, and the message counts as skipped by that batch. Cross-space and cross-generation clobbers are impossible by id (space) and by the observation (generation)."
+  ],
+  "seams": {
+    "module-registration": {
+      "cross_story": true,
+      "consumed_by": [
+        "S12",
+        "S14"
+      ],
+      "note": "ModuleContext.search added; pageModuleServices now takes {search}"
+    },
+    "index-jobs": {
+      "cross_story": true,
+      "consumed_by": [
+        "S12"
+      ],
+      "note": "IndexingService.scanChunk, INDEX_SCAN_COLLECTION, indexCoverage; SearchService option `space`"
+    }
+  },
+  "verification": {
+    "chain": "npm ci && npm run typecheck (clean) && npm test (2837 passed, 15 skipped, 2852 total; 186 files passed, 1 skipped) && npm run build && npm run package && npm run verify:reproducible (A and B equal, 79dec3d3...) && npm run check:deps (OK)",
+    "lint": "NO_LINT",
+    "typecheck": "clean",
+    "mutation_checks": "12 mutants, each applied to a copy-backed live file and restored (cmp verified). Killed: M1 search without planned space (zero-request test), M2 no per-request mail permission, M4 no untilAborted (timeout and cancel), M5 unresolved hit keeps its ref (both stores), M6 permission read before store count (startup-permissions), M7 no latch re-check before minting the scan scope, M9 deleteStores keeps the cursor, M11 newest-running job not preferred, M12 chunk bound ignored. M3 (latch re-check after search) and M10 (pageModuleServices not replacing search) survived at first, masked by a second layer; added tests (no reconcile when a clear began during the embed; pageModuleServices unit) now kill both. M8 (cursor write bypassing the egress gate) is accepted as equivalent: cancelAll awaits the tracked scan before deleteStores, so an ungated cursor write still lands before the deletion. The view tests (dev) killed mutants M1 to M5 on the generation, abort, no-button and coverage guards. Round 1: 13 further mutants (M1, M1b, M2, M2c, M3, M3b, M3c, M4, M4b, M5, M6, M7, M8), all killed; see remediation[0]."
+  },
+  "smoke_status": "ran_pass",
+  "smoke": {
+    "command": "node scripts/smoke/run-smoke.mjs --variant scripting --idle-wait-ms 60000",
+    "tmpdir": "default (unset)",
+    "result": "11 probe steps passed, 0 failed; productionBackgroundStarted, modelStream, toolCall, mcpInitializeAndToolsList, noCspViolation, cspViolationDetectorControl all true; productionXpiSha256 equals dist xpi (79dec3d3...); Thunderbird 153.9.0esr",
+    "details": "/home/mrother.guest/tbas-smoke-out/smoke-result.json",
+    "tmp_leftovers": "none (/tmp/tbas-* empty after verify:reproducible and after the smoke)"
+  },
+  "xpi_sha256": "79dec3d34f72109b6b084d51bc3318aa3dc1c424f98ebb6a35d54608e79d1502",
+  "deferred_review_findings": [
+    {
+      "source": "codex S11 r7 P1",
+      "file": "src/application/indexing-service.ts:872",
+      "finding": "An unlimited job that skips an unreadable or ambiguous message advances its checkpoint without a vector; on resume #missingBefore treats it as new backfill and tally re-increments processed and skipped. Counts inflate and batches are spent on the same skipped messages. Persist skipped progress. No egress, no data loss (routed under user decision D2/D3, 2026-12-15).",
+      "target_story": "S18",
+      "required": true
+    },
+    {
+      "source": "codex S11 r7 P2",
+      "file": "src/adapters/thunderbird/new-mail.ts:47",
+      "finding": "continueList fetches further delivery pages before NewMailIndexer checks onboarding, future-indexing consent and folder selection; gate pagination on the arrival-time consent and folder scope (egress-authorization family).",
+      "target_story": "S18",
+      "required": true
+    },
+    {
+      "source": "codex S11 r7 P2",
+      "file": "src/application/indexing-service.ts:1488",
+      "finding": "otherSpaceVectors reads total and active counts in separate transactions; a batch between them can make the result negative or hide an old index. Count in one transaction.",
+      "target_story": "S18",
+      "required": false
+    },
+    {
+      "source": "codex S11 r7 P3",
+      "file": "src/application/search-service.ts:85",
+      "finding": "Query truncation with slice can split a surrogate pair; reuse the surrogate-safe truncation of embeddingInput.",
+      "target_story": "S18",
+      "required": false
+    },
+    {
+      "source": "architect S11 r7 sweep",
+      "file": "src/application/prompt-executor.ts:319; src/application/agent-access.ts:98; src/application/guarded-actions.ts:380,446",
+      "finding": "Chat/agent runs and MCP tool calls are not stopped by a clear. No background caller exists today; cover them with the S18 lifecycle scope (AC-CONS-1).",
+      "target_story": "S18",
+      "required": true
+    },
+    {
+      "source": "opus S11 r7 note",
+      "file": "src/application/execution-log.ts",
+      "finding": "ExecutionLog.append does not check the clear latch; once background workflows exist their entries could appear right after a clear. Cover with the S18 lifecycle scope.",
+      "target_story": "S18",
+      "required": false
+    }
+  ],
+  "open_questions": [
+    "The brief asked for status 'review', but result.schema.json allows only in_progress, done or escalated. Set to in_progress (implementation complete, review pending); the lead sets done after review.",
+    "Round 4, fix 2: the brief said to leave `copies` unknown for a message the probe did not observe, and spec.md's 2026-12-14 amendment says such a ref is 'issued without copies, so it fails closed'. An ABSENT `copies` cannot fail closed in the same-folder case: listing refs (countCopies: false, new-mail refs, stored limited selections) are also count-less and must keep resolving in their own folder, so the resolver cannot refuse count-less refs there. The implementation issues `copies: 0` (UNOBSERVED_COPIES: no count, 'the probe did not see this message'), which the resolver never resolves. The spec amendment's wording should be aligned (curator), or the lead may prefer another marker. RESOLVED in round 5: spec.md's 2026-12-14 sentence now reads as implemented (copies: 0 vs. an absent copies), labelled 'Implementation note (S11 r5)' in the Amendments section."
+  ],
+  "retrospective": {
+    "skipped": false,
+    "harder_than_needed": "The brief pointed to defect classes (i) to (xx) in docs/architecture.md, but that file defines only (xvii) to (xx). Classes (i) to (xvi) are defined only inside the S10 result.json 'approach' strings, so they had to be reconstructed by grepping JSON. Separately, stories.json scope.includes for S11 names only src/reference/semantic-search/, while the lead's required carry-overs need src/application, src/composition.ts and src/background, so the story contract and the brief disagree on scope. Round 4: the brief's premise for fix 2 ('leave copies unknown, which fails closed later as ambiguous') holds only after a folder miss; for the same-folder case it names, an absent count resolves to the survivor, so the fix needed a distinct 'unobserved' value (copies 0) that the brief and the spec amendment do not mention.",
+    "surprised_by": "The existing tests/build/startup-permissions.test.ts forbids any non-listener permissions read at start-up, which shaped the scan's check order (store count before permission). Two mutants survived at first because a second check masked the guard under test. Round 5: the brief's welcome-text suggestion listed 'choosing folders' among the steps that act immediately, but the wizard keeps folder choices in memory until the confirmation, so the text had to depart from the suggestion to stay true.",
+    "scope": "project_specific",
+    "outcome": "planning_only",
+    "commits_made": [],
+    "absorbed_from": [
+      {
+        "agent": "dev",
+        "spawn_index": 1,
+        "note": "view tests: the first open-after-newer-query test survived the open-handler generation mutant (it wrote into a detached node); strengthened to hold the replaced item"
+      },
+      {
+        "agent": "dev",
+        "spawn_index": 2,
+        "note": "adding a required SettingsActions method (loadMcpTools) meant editing 6 sibling UI test files that build full action objects; a shared test factory would avoid that"
+      }
+    ],
+    "lead_clarifications": []
+  },
+  "remediation": [
+    {
+      "round": 1,
+      "date": "2026-12-15",
+      "mode": "gate-remediation",
+      "findings": [
+        {
+          "source": "Codex P1",
+          "where": "src/reference/semantic-search/view.ts:182",
+          "fix": "The query carries the key of the space the view shows (`space`); SearchHost compares it with searchSpaceKey(plannedSpace()) before anything is built or sent and answers `changed` on a mismatch; SearchRequests refuses a query without a string key; on `changed` the view drops its destination and coverage and fetches the current ones under the query's generation. A view with no destination shown sends nothing.",
+          "tests": [
+            "tests/reference/semantic-search/binding.test.ts (view open, endpoint B with its own index saved in another tab, query: zero requests, changed, view shows B; the next query goes to B only)",
+            "tests/application/search-access.test.ts \"a search is bound to ONE space\"",
+            "tests/reference/semantic-search/view.test.ts \"a query is bound to the space the view shows\""
+          ],
+          "mutants_killed": [
+            "M1_host_no_space_check",
+            "M1b_view_no_refresh_on_changed",
+            "M6_view_sends_without_shown_space"
+          ]
+        },
+        {
+          "source": "Codex P2 + Opus sev3",
+          "where": "src/application/search-access.ts:162-168/189",
+          "fix": "SearchService answers {status:'ok', results, space} (the provider's space); the host derives destination and coverage from it, re-reads the configuration as the answer is assembled and answers `changed` unless its key is the request's and it fits the searched space. SearchService also passes expectedDestination to the provider factory, so a save between the host's read and the provider build is refused before a client exists (no dimension probe to the new endpoint).",
+          "tests": [
+            "search-access.test.ts \"an endpoint save between the embedding and the answer\"",
+            "search-access.test.ts \"SearchService: the provider is asked for with the planned space's destination\""
+          ],
+          "mutants_killed": [
+            "M2_no_recheck_at_answer",
+            "M2c_service_no_expected_destination"
+          ]
+        },
+        {
+          "source": "Opus sev3",
+          "where": "AC-SRCH-2 amendment 2026-12-15",
+          "fix": "IndexState new_mail_only (vectors, no non-future index job in the active space): 'x messages indexed (new mail only)', results shown, setup offer 'Index existing mail'. IndexCoverage.inIndex (the active space's vectors) is named beside 'x of y' when larger. Every state is tabulated in docs/architecture.md and tested.",
+          "tests": [
+            "search-access.test.ts indexCoverage table",
+            "view.test.ts \"the coverage notice is true for every state\" and new_mail_only view tests"
+          ],
+          "mutants_killed": [
+            "M3_no_new_mail_only_state",
+            "M3b_notice_no_new_mail_only_text",
+            "M3c_notice_no_index_total"
+          ]
+        },
+        {
+          "source": "Codex P2",
+          "where": "src/application/indexing-service.ts:1246-1248",
+          "fix": "A rejected resolver.resolve for one record keeps its vector, counts it `unresolved` (new ScanReport field), and the scan goes on with the cursor past it; cancellation, the latch, a revocation and a withdrawn mail permission still end it. Applies to scan and scanChunk alike (xiii).",
+          "tests": [
+            "index-scan.test.ts \"one record whose resolution always throws never stalls the scan\" (7 records, poisoned first, the last two messages deleted, reconciled over 3 runs)",
+            "indexing-gates.test.ts (the old \"rejects the scan\" test rewritten to the new rule, plus cancellation still ends it)"
+          ],
+          "mutants_killed": [
+            "M4_scan_rethrows_resolve_error"
+          ]
+        },
+        {
+          "source": "Codex P2",
+          "where": "src/application/search-access.ts:165-166",
+          "fix": "The reconcile (mapBounded) is raced against the request's signal (untilAborted) and starts no further hit once it fired, as are the permission and configuration reads and the coverage; the SearchRequests entry is released when the answer is given. SearchRequests.inFlight exposes the count.",
+          "tests": [
+            "search-access.test.ts \"the reconcile is under the search bound too (vi)\" (stalled header lookup: timeout, inFlight 0; cancel: cancelled, inFlight 0)"
+          ],
+          "mutants_killed": [
+            "M5_reconcile_not_raced"
+          ]
+        },
+        {
+          "source": "sweep (vi)",
+          "where": "src/application/indexing-service.ts #scan",
+          "fix": "The scan's resolver.resolve and permissions.has are raced against the scan's signal: cancelAll (which the clear awaits under the latch) no longer waits for a resolution that never answers.",
+          "tests": [
+            "index-scan.test.ts \"(vi) a resolution that never answers and ignores its signal does not hold a clear\""
+          ],
+          "mutants_killed": [
+            "M4b_scan_resolve_not_raced"
+          ]
+        },
+        {
+          "source": "sweep (vii)",
+          "where": "src/application/search-access.ts",
+          "fix": "The mail permission is asked again after the embedding, before the first header is read.",
+          "tests": [
+            "search-access.test.ts \"the mail permission withdrawn while the query is embedded\""
+          ],
+          "mutants_killed": [
+            "M7_no_permission_recheck_after_embed"
+          ]
+        },
+        {
+          "source": "sweep (viii)",
+          "where": "src/application/search-access.ts coverage()",
+          "fix": "coverage() re-checks the clearing latch after its reads.",
+          "tests": [
+            "search-access.test.ts \"coverage() read while a clear takes the latch\""
+          ],
+          "mutants_killed": [
+            "M8_coverage_no_latch_recheck"
+          ]
+        }
+      ],
+      "proof": "Each fix was reverted in place by a targeted mutant (copy of the fixed file kept, restored and cmp-verified); 13 of 13 mutants killed by the named tests. Pre-fix copies of src/tests/docs/specs, the fixed copies, the mutants, and the run log are in the session scratchpad (prefix/, fixed/, mutants/, mutation-run.txt).",
+      "superseded_tests": [
+        "view.test.ts 'a coverage answer arriving after a query was started does not overwrite the query's answer': its premise (a query sent before any destination is shown) is now impossible by design; the stale-refresh case is covered by 'a refresh after changed that arrives after a newer one is not drawn (iv)'.",
+        "index-scan.test.ts 'a run that fails' now fails through the vector store, since a resolver error is no longer a run failure."
+      ],
+      "deferred": [
+        "Pre-existing, outside S11: IndexingService.#stillInScope (the job batch path) awaits resolver.resolve without untilAborted; a resolution that ignores its signal would keep a job's batch, and so cancelAll, waiting. Same shape as the scan fix; not changed here because it is the job path, not the S11 scan. Resolved in round 2 (adjacent_fixes[0])."
+      ]
+    },
+    {
+      "round": 2,
+      "date": "2026-12-15",
+      "mode": "gate-remediation",
+      "findings": [
+        {
+          "source": "Codex P1",
+          "where": "src/application/indexing-service.ts:1215-1217 (#rekey)",
+          "fix": "VectorStore.replace replaced by replaceIf(changes): each change lists the ids it read with vectorVersion (space, content hash, whole metadata incl. indexedAt = updatedAt; null = absent) and is checked and applied in ONE read-write transaction, else a no-op answering conflict. Implemented in the IndexedDB store, the in-memory double and the contract suite. #rekey (scan and batch refresh) expects source-as-read and destination-as-read; on conflict it decides once more from fresh reads (changed source: left to its writer; destination appeared: kept, only the source dropped). Job batch writes, the batch refresh and the scan's delete are conditional too (rule in decisions).",
+          "tests": [
+            "tests/application/vector-conditional-writes.test.ts (scan: destination read absent, job writes fresh vector, conflict, fresh survives; obsolete-space case; batch refresh; batch vs newer writer; duplicate id in one batch)",
+            "tests/contracts/vector-store.contract.ts replaceIf (both stores)"
+          ],
+          "proof": "targeted revert to unconditional changes (expect: []): 3 tests fail; revert of the in-batch expectation chaining: 1 test fails"
+        },
+        {
+          "source": "Codex P2",
+          "where": "src/application/indexing-service.ts:371-372 (indexCoverage)",
+          "fix": "Vector ids name their space (decision); DB_VERSION 3 clears v2 vectors on upgrade; coverage x = min(job's embedded+reused, active vectors).",
+          "tests": [
+            "vector-conditional-writes.test.ts A->B->A (complete, 3 of 3, vectors retained) and A's vectors gone (partial, x = what remains)",
+            "search-access.test.ts indexCoverage row 'a done job whose vectors are no longer all there is partial'",
+            "vector-job-stores.test.ts v2->v3 upgrade"
+          ],
+          "proof": "revert to message-only ids: obsolete-space and A->B->A tests fail; revert of the clamp: 2 tests fail; revert of the upgrade clear: the upgrade test fails"
+        },
+        {
+          "source": "Codex P2",
+          "where": "src/application/search-service.ts:75-81",
+          "fix": "VectorStore.search returns {id, score, record} from the ranking's own cursor/transaction; SearchService takes ref and metadata from it (no second get), drops a hit whose record is not its id or space.",
+          "tests": [
+            "vector-conditional-writes.test.ts: concurrent re-key after ranking keeps the hit's ref (not missing); record re-embedded after ranking keeps the ranked metadata",
+            "vector-store.contract.ts 'search returns the record each hit was ranked from' (both stores)"
+          ],
+          "proof": "revert to per-hit get: both tests fail"
+        },
+        {
+          "source": "Codex P2",
+          "where": "src/ui/settings-view.ts:243-244",
+          "fix": "Retry calls SettingsActions.loadMcpTools(id) (one mcpSnapshot: revision + tools) and redraws only the tools fieldset; the form keeps its DOM nodes and unsaved edits; no revision still disables the checkboxes; a save from an older drawing does not reconcile a newer one (toolsEpoch).",
+          "tests": [
+            "tests/ui/round14-settings.test.ts 'Retry reads only the tool list: an unsaved edit in the server's form survives' and 'Retry that still finds no snapshot'"
+          ],
+          "proof": "pre-fix settings-view.ts: the new test and the updated old test fail"
+        },
+        {
+          "source": "Codex P3",
+          "where": "src/reference/semantic-search/view.ts:63",
+          "fix": "Ambiguous text: \"This message can't be identified uniquely any more. It cannot be opened.\"",
+          "tests": [
+            "tests/reference/semantic-search/view.test.ts 'the ambiguous reason does not claim that the message has several copies'"
+          ],
+          "proof": "old text fails the new test"
+        },
+        {
+          "source": "Opus sev2",
+          "where": "src/adapters/thunderbird/identity-resolver.ts:38 (S5 surface)",
+          "fix": "See adjacent_fixes[0]: every browser-API await of the resolver helpers and the mail adapters is wrapped in untilAborted(..., signal).",
+          "tests": [
+            "tests/adapters/thunderbird/resolver-abort.test.ts",
+            "tests/application/indexing-abort.test.ts (never-settling messages.query does not block cancelAll or clear())"
+          ],
+          "proof": "pre-fix adapters: 15 of 17 tests fail (timeouts); the scan case already passed (it raced its resolver since round 1) and is kept as a guard"
+        },
+        {
+          "source": "sweep (xxi)",
+          "where": "src/application/indexing-service.ts #buildPlan",
+          "fix": "A limited job's selection is written by RecordStore.update keeping a stored selection of the same or newer epoch; same epoch: the stored one is used; newer: the run ends `superseded` and sends nothing.",
+          "tests": [
+            "vector-conditional-writes.test.ts 'a selection of a NEWER generation ... is never overwritten' and 'a selection of the SAME generation that lands first is the one'"
+          ],
+          "proof": "revert to the blind put: both tests fail"
+        }
+      ],
+      "sweep_xxi": [
+        "IndexingService#rekey (scan + batch refresh): read source and destination, write: FIXED, conditional replaceIf with retry from fresh reads",
+        "IndexingService#indexBatch final write (upsert / replace(stale, records)): FIXED, one conditional change per message on observed versions",
+        "IndexingService#indexBatch refresh upsert of a reused vector's ref: FIXED, conditional on the record as read",
+        "IndexingService#scan delete of a missing message's vector: FIXED, conditional on the record as the page read it",
+        "SearchService.search ranking then get by id: FIXED, hits carry the ranked records (one snapshot)",
+        "IndexingService#buildPlan selection get-absent then put: FIXED, atomic RMW keeping same/newer epoch",
+        "IndexingService#missingBefore idsInSpace then embed: read-only decision; the subsequent write is conditional (covered by the batch fix)",
+        "IndexingService#indexBatch findByContentHash then reuse values: no write to the record read; the write of the reusing message is conditional",
+        "IndexingService.scanChunk cursor get then put after each page: guarded, one writer at a time (IndexScanSchedule runs one scan), every put through the scan's egress gate (generation stops it after a clear); a stale cursor only repeats pages",
+        "IndexingService.deleteStores / vectors.clear: blind by design, under the clear latch after cancelAll",
+        "SearchHost coverage(): reads only (counts and jobs), latch re-checked after the reads (round 1)",
+        "JobRunner (job store): every write is JobStore.update guarded on status/hold/epoch, deletes are compare-and-delete, one run per job id at a time (#active): no change",
+        "McpDedup.begin/finish: RecordStore.update compare-on-attempt; a finish whose record was cleared aborts its transaction (assertJson on undefined) and re-creates nothing: no change (MCP story surface)",
+        "ProjectionService ledger read/write: one serialized queue (#serial) and latch-refused projections: no change (projection story surface)"
+      ],
+      "docs": "docs/architecture.md: 'Vector-store writes are conditional' (next to the S4 re-key text, with the brief's rule verbatim and the per-writer rules), 'Vector ids name their space (decision)', the coverage x reconciliation, the E2' residual-window note (one local read per moved message), and defect class (xxi) after (xx).",
+      "superseded_tests": [
+        "indexing.test.ts 'a vector in another space ...': count 2 -> 4 (ids name their space; nothing replaced)",
+        "round13-indexing.test.ts 'changed embedding space, message moved': the old space's vector now stays under its own id; asserts one vector in the new space and no duplicate hit there",
+        "search-access.test.ts 'otherwise the newest job decides' and search-service.contract.ts AC-SRCH-2: fixtures made consistent (job count <= vectors present) under the clamp",
+        "vector-store.contract.ts 'replace removes and writes as one atomic step' rewritten for replaceIf"
+      ],
+      "proof": "Each fix reverted in place by a targeted edit from copies kept in the session scratchpad (pre/, fixed/, proof/revert.py, dev-proof/), the named tests observed failing, then restored and cmp-verified."
+    },
+    {
+      "round": 3,
+      "date": "2026-12-15",
+      "mode": "gate-remediation",
+      "findings": [
+        {
+          "source": "Codex P1",
+          "where": "src/application/mcp-service.ts:209-211",
+          "fix": "Per-tool atomic delta under #serial against the current stored set; revision guards that named tools exist in the displayed discovery; answer returns persisted set + revision (architecture.md 'MCP selection authority', verbatim rule).",
+          "tests": [
+            "tests/application/mcp-selection-delta.test.ts"
+          ],
+          "proof": "M1 (delta replaced by whole-set write), M2 (no absent-tool check), M2b (no discovery guard): each kills its test"
+        },
+        {
+          "source": "Codex P2",
+          "where": "src/ui/settings-view.ts:291-297",
+          "fix": "Per-server serialized checkbox queue; adopt persisted set and revision; failure reverts; reconcile when the queue settles.",
+          "tests": [
+            "tests/ui/settings-live.test.ts 'checkbox changes of one server are serialized'"
+          ],
+          "proof": "M3 (inFlight guard removed): 2 tests fail; M3b (failure not adopted): the worker loops until OOM (the pump re-sends forever), i.e. the test cannot pass"
+        },
+        {
+          "source": "S10 deferred (required)",
+          "where": "Remove model / Remove server / Disconnect",
+          "fix": "Bound to displayed signature (models) or revision (servers, incl. credentials counter); mismatch stale + refresh notice.",
+          "tests": [
+            "tests/application/mcp-selection-delta.test.ts",
+            "tests/ui/settings-stale-controls.test.ts"
+          ],
+          "proof": "M4 (signature not compared), M5 (remove unbound), M6 (disconnect unbound), M6b (no credentials counter), M7 (page sends the snapshot revision instead of the adopted one): each kills its test"
+        },
+        {
+          "source": "S10 deferred",
+          "where": "settings-view mcpAffected",
+          "fix": "Captures the submitted server id at click start.",
+          "tests": [
+            "tests/ui/settings-stale-controls.test.ts"
+          ],
+          "proof": "M8 (id read at answer time): 2 tests fail"
+        },
+        {
+          "source": "Codex P1",
+          "where": "src/application/search-access.ts:199-204",
+          "fix": "ClearLatch.generation() raised by every hold (clear-index and clear-all); observeClear(gate) captured at search/coverage start; a changed generation answers clearing.",
+          "tests": [
+            "tests/application/search-access.test.ts (clear-index starts and finishes during reconcile: not ok, no deleted hits)",
+            "tests/application/clear-generation.test.ts"
+          ],
+          "proof": "dev: predicate replaced by gate.held(): 3 tests fail; restored, cmp ok"
+        },
+        {
+          "source": "Codex P2",
+          "where": "src/application/indexing-service.ts:1334-1338",
+          "fix": "Scan deadline AbortSignal (timer at budgetMs combined with the scan signal) passed to every mailbox/extension await incl. the gate's permission read; cursor saved through the last completed record; a cut first record is completed unresolved; keepAliveWhile ends with the part.",
+          "tests": [
+            "tests/application/index-scan.test.ts (never-settling lookup on record 1: part ends within budget, cursor saved, next part continues; cut after completed records)"
+          ],
+          "proof": "M9 (no deadline signal): 2 tests fail; M10 (cut first record not completed): 1 fails"
+        },
+        {
+          "source": "Opus sev2",
+          "where": "src/adapters/indexeddb/database.ts:45",
+          "fix": "v3 upgrade RESETS index jobs (checkpoint null, counts zeroed with total kept, runAttempts dropped, epoch+1, status kept) and deletes index-selection records; reset chosen over delete (keeps approved scope/limit and new-mail identity); documented in database.ts and architecture.md.",
+          "tests": [
+            "tests/application/index-v3-upgrade.test.ts (limited job mid-flight at v2 resumes at v3 and re-embeds all)"
+          ],
+          "proof": "dev: reset removed: 3 fail; epoch+1 -> epoch: 3 fail"
+        },
+        {
+          "source": "Opus sev2",
+          "where": "src/application/indexing-service.ts:255",
+          "fix": "Retention rule: once indexCoverage of the active space is complete, the scan deletes other-space vectors by conditional replaceIf (expect as read), bounded by the part, re-decided per page; ScanChunkReport.pruned. Settings indexing section shows '(N vectors of a previous model)' with 'Remove old index' (tbas.jobs.index-stats, tbas.jobs.remove-old-index trusted, refused while clearing). Rule documented in architecture.md S4.",
+          "tests": [
+            "tests/application/vector-retention.test.ts"
+          ],
+          "proof": "M11 (prune without complete): 1 fails; M11b (no pruning): 1 fails; M12 (no notice): 1 fails"
+        }
+      ],
+      "sweep_xxii": [
+        "search + coverage (SearchAccess): boolean held() after search/reconcile -> FIXED observeClear",
+        "new-mail indexer #handle: one held() then consent/destination awaits before submit -> FIXED observeClear + re-check before submit",
+        "wizard completion (composition completeOnboardingBody): refuseWhileClearing before/after start -> FIXED refuseIfCleared at commit",
+        "install key make(): check before/after storage read -> FIXED refuseIfCleared at write",
+        "scan, jobs, start, submitRefs, indexMessages, removeOtherSpaces: already IndexingService.#generation (bumped by clear and cancelAll) / runner clear generation; entry held() only refuses early -> no change",
+        "IndexScan.#run entry checks: nothing read before is used after -> benign, no change",
+        "EndpointOps (saves, removes, MCP tools, disconnect, orphan sweep, #bounded): #track'd, clear-all awaits idle() after abortAll; clear-index touches none of their stores -> booleans suffice",
+        "McpService restore/sync: entry check, per-server re-read under lock -> benign",
+        "ProjectionService.project: clear's cleanup is on the same serial queue -> booleans suffice",
+        "setup message boundary clearingReply: entry refusal only -> no change"
+      ],
+      "sweep_i_xxi": "Changed code re-checked: (vi) the scan deadline and the gate's permission read end with the signal; (xi) credentials counter is monotonic, never reset except by the clear-all namespace sweep; (xviii)/(xx) every MCP/endpoint control is bound to what the page displayed; (xxi) retention and Remove old index deletes are conditional on the record as read; (xvi) the page's checkbox failure path takes back exactly its change. No other instance found.",
+      "docs": "docs/architecture.md: 'MCP selection authority' replaced with the verbatim rule plus how each part is held; S2 clearing bullet (observation); S4 Bounded (deadline signal), retention rule + Remove old index; vector-id decision cost + v3 job reset decision; (xviii)/(xx) updated; defect class (xxii) with the sweep list.",
+      "mutation_artifacts": "/tmp/claude-501/-Users-mrother-Projects-rotheric-thunderbird-extension-builder/2de44681-0adc-4e1a-a472-9ca43c6338e5/scratchpad/r3/mutation-r3.json (19 mutants, all killed, every file restored and cmp-verified)",
+      "s10_deferred_closed": [
+        "Remove model / Remove server / Disconnect bound to the displayed revision (required)",
+        "MCP selection as per-tool delta with revision",
+        "settings-view toggle serialization",
+        "mcpAffected captures submitted id"
+      ],
+      "s10_deferred_still_open": [
+        "keepStoredOverrides note",
+        "onboarding mail-step recheck",
+        "orphan sweep on update",
+        "'Enable all' (S12)"
+      ]
+    },
+    {
+      "round": 4,
+      "date": "2026-12-15",
+      "mode": "gate-remediation",
+      "findings": [
+        {
+          "source": "Codex P1 (S10 surface)",
+          "where": "src/ui/settings-view.ts:260-264",
+          "fix": "Structural rule: shownRevision is set ONLY together with rendering the config it was fetched with. Retry and the reload after an unanswered selection fetch the whole snapshot (config, credentials counter, tools, revision); a revision is bound only when the snapshot's McpShownState (name, url, auth, credentials) equals the form's McpServerModel.shown, else the form is stale: 'This server changed in another tab — reload it.' (or '... displayed state could not be confirmed — reload it.' when the form's state was never known), Disconnect and Remove server disabled and refused, tools not selectable, a 'Reload server' button. A saved selection is adopted for the tools, and its revision for Disconnect/Remove only on the displayed state (a delta checks only the discovery part, so credentials given in another tab would otherwise be vouched for). With no snapshot at load, the counter is read before the configuration shown.",
+          "tests": [
+            "tests/ui/settings-shown-revision.test.ts",
+            "tests/application/settings-model-shown.test.ts"
+          ],
+          "proof": "M1 describesForm always true: 5 of 7 fail, and with the notice/disabled assertions stripped the credential-deletion assertions themselves fail (credentials deleted); M1c counter read after the configuration: the read-order test fails"
+        },
+        {
+          "source": "Codex P1 (S5 surface)",
+          "where": "src/adapters/thunderbird/mail-access.ts:107-108",
+          "fix": "A copy count is recorded only when the probe observed the member's numeric id in its folder; otherwise copies 0 (UNOBSERVED_COPIES), and the resolver turns any resolution of such a ref into ambiguous. Producers re-checked: search and read (both through copyCounts: fixed), resolver moved count (own observation), new-mail and selection refs (no count), indexing/scan (consume these refs).",
+          "tests": [
+            "tests/adapters/thunderbird/mail-access.test.ts 'copy probes count a message only when they observe it' (same folder; read path; property: 200 runs over placements and deletions)"
+          ],
+          "proof": "M1 folder fallback restored: 3 fail; M2 resolver guard removed: 4 fail; M3 'leave copies absent' variant: 4 fail (and an absent count resolves to the same-folder survivor, which is why 0 is used)"
+        },
+        {
+          "source": "Codex P2",
+          "where": "src/ui/settings-view.ts:577-581",
+          "fix": "Submitted values remembered in memory (WeakMap per field, never in the DOM); a field edited since its submit is captured (editedSinceSubmit) and restored even in the saved section; others show what was stored.",
+          "tests": [
+            "tests/ui/settings-submit-edits.test.ts"
+          ],
+          "proof": "restore rule reverted (affected sections never restored): 3 of 4 fail"
+        },
+        {
+          "source": "Codex P2 (S5 surface)",
+          "where": "src/adapters/thunderbird/html-text.ts:20",
+          "fix": "Cells separated by ' | ' (lazily, before the next visible text of the row; empty cells add none), a line per tr, more block elements (caption, summary, legend, menu, hgroup, center, dialog, search), both paths. Content hashes of affected HTML-only mail change; re-embedded once (documented in html-text.ts and architecture.md S11).",
+          "tests": [
+            "tests/adapters/thunderbird/html-text-tables.test.ts"
+          ],
+          "proof": "original html-text.ts: 4 of 4 fail"
+        },
+        {
+          "source": "Opus sev2",
+          "where": "src/application/indexing-service.ts:1488",
+          "fix": "Unknown dimensions with a configured model: every vector that fitsJobSpace (provider, model, revision; dims when known) is the active index, in otherSpaceVectors (pages the store when dims are unknown) and removeOtherSpaces alike.",
+          "tests": [
+            "tests/application/old-index-active-space.test.ts"
+          ],
+          "proof": "M5a count all when dims unknown: 2 fail; M5b remove keeps nothing when dims unknown: 2 fail"
+        },
+        {
+          "source": "Opus sev2",
+          "where": "src/ui/settings-view.ts:466",
+          "fix": "oldIndexText: '(N vectors of a previous model; they are removed automatically now that the current index is complete)' when index-stats' pruning (from #retainedSpace) and the mail permission hold; else '(N vectors of a previous model)'.",
+          "tests": [
+            "tests/application/old-index-active-space.test.ts",
+            "tests/application/settings-model-shown.test.ts"
+          ],
+          "proof": "M6 never claimed: 1 fails; M6b always claimed: 1 fails; pruning without the mail check: 1 fails"
+        },
+        {
+          "source": "sweep (xxiii)/(xx)",
+          "where": "Remove old index",
+          "fix": "Bound to the active-space key of the same index-stats answer (activeSpaceKey); another active space answers stale and removes nothing; re-decided per page like the scan's retention (stops with what it removed).",
+          "tests": [
+            "tests/application/old-index-active-space.test.ts"
+          ],
+          "proof": "M7 unbound: 1 fails; per-page re-check removed: 1 fails"
+        }
+      ],
+      "sweep_xxiii": [
+        "settings MCP form shownRevision, initial drawing: from the same snapshot as the displayed config -> structural, no change",
+        "settings MCP form shownRevision, Retry / reload after unknown answer: FIXED (bound only on equal McpShownState, else stale)",
+        "settings MCP form shownRevision, saved selection answer: FIXED (credentials counter could differ from the displayed one)",
+        "settings MCP tool-delta revision (drawTools `revision`): drawn with the same view's tools, discovery-checked by the background -> no change",
+        "settings Remove model signature: modelSignature(model.config) of the rendered config -> no change",
+        "settings job controls expect = job.status: same row, poll redraws the whole section from one model -> no change",
+        "settings old-index count + Remove old index: FIXED (bound to active key from the same answer, per-page re-check)",
+        "settings old-index 'removed automatically' claim: FIXED (pruning from the same answer AND mail permission)",
+        "settings form drafts across a save's redraw: FIXED (edits after submit kept)",
+        "settings renderer generation / poller generation and epoch: order draws, vouch for nothing -> no change",
+        "onboarding review: confirm(review.snapshot) of the rendered frozen snapshot -> no change",
+        "semantic-search view shownSpace: set only in showSpace with destination and coverage; no_index without destination is for the queried (= shown) space -> no change",
+        "identity evidence, MailAccess.search/read copy counts: FIXED (observed id in folder, else copies 0)",
+        "identity evidence, resolver moved copies 1: its own single observation -> no change",
+        "identity evidence, fingerprints (refOf from the header itself), new-mail refs and selection refs (no count), indexing batch and scan (consume the above) -> no change"
+      ],
+      "sweep_i_xxii": "Changed code re-checked: (iii)/(iv) the Retry, reload and saved answers are drawn under toolsEpoch and now also checked against the displayed state; (vi) otherSpaceVectors' paging and the per-page planned-space re-read in removeOtherSpaces use untilAborted with the removal's signal (index-stats has no lock); (vii)/(xiii) removeOtherSpaces re-decides per page like the scan's retention; (viii) every new text is conditional on the state it states (stale texts, 'removed automatically'); (ix) a stale form shows the persisted set and disables its controls; (x) Retry re-establishes binding authority by comparison; (xiv) remove-old-index validates `expect` as text; (xix) copies 0 never matches a resolution, matchesIdentity unchanged; (xx) Remove old index carries what the page displayed; (xxi) removal deletes stay conditional; (xxii) removal still checks the clear generation before each write. No other instance found.",
+      "docs": "docs/architecture.md: defect class (xxiii) with the swept instances; '(xvii) to (xxiii)'; MCP selection authority (revision set only with its config); S4 'What is old' (fitsJobSpace rule, index-stats one answer, honest line, bound and per-page Remove old index); S5 copy evidence (observed-only counts, copies 0); S11 HTML text change and one-time re-embedding. docs/compatibility.md: the copy-count observation rule.",
+      "superseded_tests": [
+        "mail-access.test.ts race tests: 'carries no copies' -> copies 0 (UNOBSERVED_COPIES)",
+        "html-text.test.ts table: 'ab' -> 'a | b' (the old expectation pinned the fused-cell defect)",
+        "vector-retention.test.ts index-stats: exact shape now includes pruning (true: B's limited deciding job is complete) and active"
+      ],
+      "proof": "Each fix reverted in place by a targeted mutant from fixed copies kept in the session scratchpad (/tmp/claude-501/-Users-mrother-Projects-rotheric-thunderbird-extension-builder/2de44681-0adc-4e1a-a472-9ca43c6338e5/scratchpad/r4orig for pre-round originals, *.fixed.ts for the fixed files); the named tests observed failing; every file restored and cmp-verified."
+    },
+    {
+      "round": 5,
+      "date": "2026-12-15",
+      "mode": "gate-remediation",
+      "design_direction": "Shrink the retention surface: the automatic pruning of rounds 2 to 4 is removed rather than patched; old-model vectors go only on an explicit user action.",
+      "findings": [
+        {
+          "source": "Codex P1",
+          "where": "src/application/indexing-service.ts (#retainedSpace / scan keep, the brief's :391-393)",
+          "fix": "Removed the automatic pruning entirely: #retainedSpace, the scan's keep/pruned, ScanChunkReport.pruned, IndexingServiceOptions.jobRecords (composition and rig no longer pass job records), the `pruning` field of tbas.jobs.index-stats / BackgroundLink.indexStats / IndexingSectionModel.oldIndexPruning, and the 'removed automatically' text. The line now reads '(N vectors of a previous model, kept until you remove them)'. Old-model vectors are removed only by Remove old index, Clear index or Clear all. The indexCoverage clamp is unchanged.",
+          "tests": [
+            "tests/application/vector-retention.test.ts ('an aggregate that looks complete never deletes another space's vectors', composition-level 'emb-A then emb-B, the background's scan over the whole store keeps every emb-A vector')",
+            "tests/application/old-index-active-space.test.ts ('never claims the vectors go away by themselves')",
+            "tests/application/settings-model-shown.test.ts"
+          ],
+          "proof": "M1: pre-round indexing-service.ts + composition.ts restored from the copies: 3 of 6 fail (incl. both no-pruning tests)"
+        },
+        {
+          "source": "Codex P1",
+          "where": "src/application/indexing-service.ts:128-129 (activeSpaceKey)",
+          "fix": "The binding carries the EFFECTIVE dimensions (planned.dimensions, stated or discovered and cached; null while unknown). A dimension cache that learned or changed the length since the page counted answers stale and removes nothing; with the dimensions unknown at both reads the same-provider/model/revision rule holds (fitsJobSpace). The per-page re-check uses the same key. Stale text now names 'the embedding model or its dimensions'.",
+          "tests": [
+            "tests/application/old-index-active-space.test.ts ('the page counted with the dimensions unknown, then the dimension cache learned another length: stale, active index untouched'; 'a discovered length changed: stale, nothing removed; counted again, the click applies')"
+          ],
+          "proof": "M2 key without discovered dimensions (the round-4 key): 2 of 8 fail"
+        },
+        {
+          "source": "Codex P2",
+          "where": "src/ui/onboarding-view.ts:55-58",
+          "fix": "StepKit: track() counts a pending step action; nav() buttons (Back, Continue, Skip, Get started) are disabled and refuse clicks while anything is pending, re-enabled on settle (not during a draw). Swept: model Save and Test connection (both model steps), mail step Allow reading mail, indexing step Back/Continue (nav), review (confirm already held Back). The wizard has no MCP step.",
+          "tests": [
+            "tests/ui/onboarding-pending.test.ts"
+          ],
+          "proof": "M3 pending not counted: 3 of 4 fail"
+        },
+        {
+          "source": "Codex P2",
+          "where": "src/ui/page-actions.ts:68-71",
+          "fix": "JobRunner.control -> {outcome: applied|stale|gone, job}; tbas.jobs.* replies carry outcome; the link refuses an answer without one; the section says 'Done.' only for applied, otherwise the stale/gone notice, and refreshes.",
+          "tests": [
+            "tests/ui/settings-job-outcome.test.ts"
+          ],
+          "proof": "M4a section always 'Done.': 2 of 5 fail; M4b pre-round job-messages.ts (no outcome on the wire): 1 of 5 fails"
+        },
+        {
+          "source": "Codex P2",
+          "where": "src/ui/onboarding-view.ts:156",
+          "fix": "WELCOME_TEXT distinguishes setup actions (act at once: Save, Test connection, Allow reading mail) from message content (waits for the confirmation). Adjusted from the brief's wording: folder choices are held in the wizard, not acted on immediately. AC-ONB-* checked: consistent.",
+          "tests": [
+            "tests/ui/onboarding-pending.test.ts ('the welcome text is true of the steps that follow')"
+          ],
+          "proof": "M5 old sentence: 1 of 4 fails"
+        },
+        {
+          "source": "Opus sev2",
+          "where": "specs/epic-thunderbird-agent-skeleton/spec.md:285",
+          "fix": "Sentence amended to the brief's wording (copies: 0 probed-not-seen never resolves; absent copies resolves only in its own folder, folder miss ambiguous), and an 'Implementation note (S11 r5)' subsection in Amendments, including the scan repair and Rebuild. docs/compatibility.md did not repeat the sentence; its copy paragraph now documents the repair and 'Rebuild repairs it too'.",
+          "tests": [],
+          "proof": "documentation only"
+        },
+        {
+          "source": "Opus sev2",
+          "where": "src/adapters/thunderbird/mail-access.ts:110 (sticky copies 0)",
+          "fix": "The scan gives a ref with copies 0 and a Message-ID that resolves ambiguous ONE reobserve lookup (account-wide header query by Message-ID, the 2026-12-15 amendment's lookup), at most SCAN_REOBSERVE_LIMIT (25) per scan run; exactly one identical message is re-issued from that observation (own id in folder, copies 1) by #rekey's conditional replaceIf; ScanReport.repaired counts it. Modules get a resolve-only resolver.",
+          "tests": [
+            "tests/application/scan-reobserve.test.ts",
+            "tests/application/mail-registry.test.ts"
+          ],
+          "proof": "M7a scan makes no lookup: 3 of 6 fail; M7b several copies accepted: 1 fails; M7c unbounded: 1 fails; M7d modules get the full resolver: mail-registry fails"
+        }
+      ],
+      "sweep_xxiv": [
+        "scan pruning of other spaces from aggregate completeness (#retainedSpace): FIXED, removed",
+        "Remove old index (removeOtherSpaces): explicit consent, bound to the displayed active key with effective dimensions (FIXED round 5), per-page re-check, conditional deletes: holds",
+        "Clear index / Clear all local data: explicit consent (Clear all behind a confirmation): holds",
+        "scan delete of a missing message's vector: direct evidence about that record (no copy by Message-ID in the account, or own folder gone), conditional replaceIf: holds",
+        "scan re-key of a moved message and the new copies-0 repair: direct single observation, conditional replaceIf: holds",
+        "index job writes and batch ref refresh: conditional on the observed version (xxi): holds",
+        "DB_VERSION 3 upgrade clearing vectors / resetting jobs: documented migration decision in the upgrade transaction, not count-inferred: holds",
+        "JobRunner.pruneDone (finished new-mail job history) and execution-log pruning: bounded bookkeeping of the extension's own records, compare-and-delete per record; nothing user-facing depends on them: holds",
+        "host-permission release (test grace, sweepOrphanOrigins): decided under the exclusive lock from configurations read under it, nothing released when unreadable: holds",
+        "wizard cancelInitialJobs on completion: explicit consent (the confirmation whose review says so): holds",
+        "MCP dedup records and projection ledger: compare-on-attempt / one serialized queue, deleted only by Clear all: holds"
+      ],
+      "sweep_i_xxiii": "Changed code re-checked: (iv) the wizard's nav re-enable is skipped while a step is drawn (drawing flag) so a settle never re-arms a screen being replaced; (vi) reobserve is awaited with untilAborted on the scan's wait signal (deadline and cancel) and inside the per-record try, so a hanging lookup is cut like a resolution (deadline semantics unchanged); (v) reobserve is a per-message header lookup by Message-ID, never a folder listing; (viii) every new text is conditional on what it states (Done only on applied; the old-index line claims no removal; the welcome text); (ix) wizard nav restored in finally, job controls refresh on every outcome; (xiii) JobRunner.control shares the private implementations of pause/cancel/resume/rebuild; (xiv) the link validates outcome; (xix) reobserve uses matchesIdentity (Message-ID and fingerprint); (xx)/(xxiii) Remove old index binding now covers the effective dimensions; (xxi) the repair writes through #rekey's conditional replaceIf (proved by the rewritten-record test); (xxii) scan gates unchanged. No other instance found.",
+      "docs": "docs/architecture.md: S4 'Retention of other spaces' rewritten (user action only, why the inferred rule was removed, what was deleted), 'What is old' (effective-dimension binding), new 'A copies: 0 ref is repaired by the scan'; 'Vector ids name their space' cost sentence; S5 copy-evidence paragraph (spec aligned, repair, Rebuild); S10 wizard pending/welcome bullet; (xx) job-control outcomes; (xxiii) entries updated; new class (xxiv) with the sweep; '(xvii) to (xxiv)'. docs/compatibility.md: numeric-id change, scan repair, 'Rebuild repairs it too'. spec.md: line 285 amended plus 'Implementation note (S11 r5)'.",
+      "superseded_tests": [
+        "vector-retention.test.ts pruning tests ('the scan deletes the vectors of other spaces once complete', 'B's index is not complete: A's stay', scan-delete conditional) -> no-pruning tests; the conditional-delete check moved to Remove old index",
+        "old-index-active-space.test.ts 'the line tells whether the vectors go away by themselves' (3 tests) -> one test that no automatic removal is claimed",
+        "settings-model-shown.test.ts old-index pruning claim (2 tests) -> one test: count and active key from one answer, no pruning field",
+        "exact ScanReport expectations in indexing*.test.ts gain repaired: 0; round14-settings job-control link stub returns {outcome, job}"
+      ],
+      "proof": "Fixed files saved to the session scratchpad (r5fixed), pre-round originals in r5orig (copied before any edit: src, tests, docs, spec.md, result.json). scratchpad/proof.py applied each mutant (or a pre-round original) to the live file, ran the named test file, and restored every file from r5fixed with a byte comparison; the tree was diffed against r5fixed before the verification chain."
+    },
+    {
+      "round": 6,
+      "date": "2026-12-15",
+      "mode": "gate-remediation",
+      "design_direction": "Remove, do not patch: the round-5 inference-based repair of copies-0 refs goes; a sticky copies 0 is an accepted fail-closed limitation repaired by Rebuild.",
+      "findings": [
+        {
+          "source": "Opus sev5",
+          "where": "src/application/indexing-service.ts (#scan copies-0 step), src/adapters/thunderbird/identity-resolver.ts (reobserve)",
+          "fix": "Removed MailIdentityResolver.reobserve, the scan step, SCAN_REOBSERVE_LIMIT and ScanReport.repaired; tests/application/scan-reobserve.test.ts deleted (backed up in the session scratchpad r6orig). Documented: docs/compatibility.md 'Mail adapters' (limitation + Rebuild repair), spec.md 'Implementation note (S11 r6)' (round-5 repair text removed from the r5 note), docs/architecture.md S4, copy-evidence paragraph and the xxiv sweep.",
+          "tests": [
+            "tests/application/scan-copies-zero.test.ts (copies in F and G, F's deleted between listing and probe, 4 scan runs: never resolves to G; property over scan/scanChunk/restart/move/copy; rebuild re-issues a copies-0 ref under the observation rule)"
+          ],
+          "proof": "Run against the pre-round code before the removal: 3 of 3 fail (the F/G test and the property resolve to G; the rebuild test's scan reports ambiguous 0 because the scan repaired it)"
+        },
+        {
+          "source": "Opus sev2",
+          "where": "src/application/job-messages.ts:103",
+          "fix": "expect required (typeof string, else invalid_request) before the clearing check; removeOtherSpaces(expectedActive: string); BackgroundLink/SettingsActions.removeOldIndex(expect: string); the page offers Remove old index only with oldIndexActive.",
+          "tests": [
+            "tests/application/vector-retention.test.ts ('a request without expect ... refused as invalid_request, and nothing is deleted')"
+          ],
+          "proof": "job-messages.ts restored from r6orig: the test fails ({ok:true, stale:true} instead of invalid_request)"
+        },
+        {
+          "source": "Codex P2",
+          "where": "src/application/new-mail-indexer.ts:76-79",
+          "fix": "observeClear taken in arrive() alongside the consent reads, carried in the arrival, checked at the turn and before the submit.",
+          "tests": [
+            "tests/application/clear-generation-sweep.test.ts ('... while a paged delivery's second page is fetched: nothing is submitted'; '... while a delivery waits behind another event: that delivery is not submitted')"
+          ],
+          "proof": "Both written and run before the fix: 2 of 2 fail (delivery queued)"
+        },
+        {
+          "source": "Codex P2",
+          "where": "src/ui/settings-view.ts:230",
+          "fix": "Model Test connection reads the form with readModelForm; submitForm only for persisting actions (Save; MCP Test/Discover/Sign in save first).",
+          "tests": [
+            "tests/ui/settings-submit-edits.test.ts ('save A, edit to B, Test connection before the redraw: B survives')"
+          ],
+          "proof": "Written and run before the fix: fails (gen-A shown instead of gen-B)"
+        }
+      ],
+      "sweep": [
+        "(xxiv) scan copies-0 repair: identity re-established from inferred evidence. FIXED (removed).",
+        "(xxiv)/(xx)/(xxiii) remove-old-index optional expect. FIXED (required at boundary and service; UI offers the button only with the key).",
+        "(xxii) new-mail indexer observation at turn instead of arrival. FIXED; the turn-time held() sample removed as subsumed.",
+        "(xxiii) model Test connection updated the submitted snapshot. FIXED; MCP Test/Discover/Sign in persist first (no change); onboarding uses readModelForm (no change).",
+        "(xiii) composition's resolve-only module wrapper (a second resolver surface): retired with reobserve; modules and the scan use the same resolver.",
+        "(i)-(xii), (xiv)-(xxi) over the changed code: no instance (no new awaits under a lock, no new store writes, no new listings, no new user-facing text beyond docs; the removed scan branch was the only write path changed)."
+      ],
+      "verification": "npm ci && npm run typecheck (clean) && npm test (2808 passed, 14 skipped, 2822 total; 182 files passed, 1 skipped) && npm run build && npm run package && npm run verify:reproducible (A and B equal, 8be321ab...) && npm run check:deps (OK)",
+      "smoke": "node scripts/smoke/run-smoke.mjs --variant scripting --idle-wait-ms 60000 (default TMPDIR): SMOKE_STATUS ran_pass, 11/11 probe steps, productionXpiSha256 = dist xpi 8be321ab645f28da24f274b895cd558c7039dfd84b0f855af9a1e33a55e87a8e",
+      "xpi_sha256": "8be321ab645f28da24f274b895cd558c7039dfd84b0f855af9a1e33a55e87a8e"
+    },
+    {
+      "round": 7,
+      "date": "2026-12-15",
+      "mode": "gate-remediation",
+      "design_direction": "Structural rule (docs/architecture.md S11 'Structural rule: a search lives inside the clear lifecycle'): every in-flight search is registered with the clear lifecycle (ClearGate.onHold), a clear aborts it synchronously when the hold is taken, every egress inside it checks the signal and the clear observation immediately before sending, and every asynchronous unit it starts observes the same signal and has settled before the search releases its scope.",
+      "findings": [
+        {
+          "source": "Codex P1",
+          "where": "src/application/search-access.ts:177-180",
+          "fix": "ClearLatch.onHold (ClearGate.onHold): listeners called synchronously inside hold(); SearchHost.search registers its controller before its first await (abort reason ClearInProgressError, answer clearing) and unregisters in finally. SearchService.search takes a guard (host: signal.throwIfAborted + refuseIfCleared on the observation) called with the signal check immediately before the provider build and before embed(); every await of the service ends with the signal. E1 has no per-request clear hook: hostPermitted checks init.signal after its permission read (adjacent fix).",
+          "tests": [
+            "tests/application/search-clear-egress.test.ts (Clear index and Clear all, each while the service awaits the vector count / while the provider is built / while the transport reads the permission: clearing, no build, embed() never called where not begun, zero fetches; a gate without onHold and a clear that started and finished during the count; a finished search is unregistered)"
+          ],
+          "proof": "clear-latch.ts + search-service.ts restored from r7orig: 7 of 11 fail (all count/build/permission cases and the observation case); egress.ts alone: 3 fail; search-service.ts alone: the observation case fails; clear-latch.ts alone: the permission cases fail (the guard alone still catches count/build: defence in depth, documented)."
+        },
+        {
+          "source": "Codex P2",
+          "where": "src/application/search-service.ts:78",
+          "fix": "VectorStore.search takes signal (port contract in src/domain/search.ts). IndexedDB: an abort fails the read transaction at once (tx.abort), the cursor scores no further record, the wait for the database ends with the signal (untilAborted), rejects AbortError (domain abortError, cause = reason). In-memory double: checked per record. SearchService passes the signal.",
+          "tests": [
+            "tests/adapters/indexeddb/vector-search-abort.test.ts (both stores: abort at the 5th scored of 200 -> exactly 5 scored, AbortError with cause, store usable after; IDB: abort while the transaction opens -> 0 scored; IDB: a database open that never answers -> AbortError)",
+            "tests/contracts/vector-store.contract.ts ('search observes its signal', both stores)"
+          ],
+          "proof": "vector-store.ts restored: 3 fail; the double restored: 2 fail; the untilAborted wait removed: the never-answering open times out."
+        },
+        {
+          "source": "Codex P2",
+          "where": "src/application/search-access.ts:108-114",
+          "fix": "mapBounded (exported): per-call child controller, fn gets the combined signal, the first failure aborts it, no worker dequeues after it, Promise.allSettled over the workers, then rethrow. #present ends each await with its signal. The host awaits the reconcile (no race) and, in finally, aborts its controller, awaits every tracked unit (service search, reconcile), then unregisters, clears the timer and revokes the scope.",
+          "tests": [
+            "tests/application/search-clear-egress.test.ts ('one hit's resolve rejects ...': 4 started, none after the rejection, 0 pending at return, no header read, the scope live at every worker's settle and revoked after; mapBounded settles after all workers)"
+          ],
+          "proof": "search-access.ts restored: both fail (workers left pending; mapBounded not exported)."
+        },
+        {
+          "source": "Codex P2",
+          "where": "src/reference/semantic-search/view.ts:272-276",
+          "fix": "A failed or rejected coverage() shows 'The index can't be read right now.' and a Retry (#search-retry) that reads coverage again; destination and space unknown, setup hidden, Search disabled (button and Enter) until a read succeeds (ok or not_configured); a Retry answered clearing keeps the Retry.",
+          "tests": [
+            "tests/reference/semantic-search/view.test.ts ('a coverage read that fails is said, with a Retry': failed and rejected first reads then a successful Retry; Retry fails again; Retry answered clearing)"
+          ],
+          "proof": "view.ts restored: 3 fail; the clearing branch's Retry line removed: the clearing case fails."
+        },
+        {
+          "source": "Opus sev2",
+          "where": "src/application/job-messages.ts:12/78",
+          "fix": "expect required for pause, resume, cancel, rebuild: missing or not a job status -> invalid_request before any control; JobRequest type and the page-side types follow (adjacent fix).",
+          "tests": [
+            "tests/application/job-control-expect.test.ts (each control without expect, with a number, with a non-status: invalid_request, control never called; with expect it goes through; on a real done job no control changes the stored record)"
+          ],
+          "proof": "job-messages.ts restored: 5 of 5 fail."
+        }
+      ],
+      "sweep": {
+        "classes": "(i)-(xxiv) over the changed code: (vi) every await of a search ends with its signal, the IDB database wait included, and the host's finally waits only for units that observe the signal; (vii)/(xxii) the egress guard asks the clear observation, not held(); (iii)/(iv) the Retry refresh keeps the generation guard; (viii)/(ix) the coverage-failure text is true and the Retry re-offers itself on failure or clearing; (xii)/(xx) job controls carry what the page showed; (xiii) one abort path for search (the latch listener) and one for index work (the epoch); no finding left open in S9/S10/S11 code.",
+        "egress_once_clear_begun": [
+          "search query embed, provider build and probe: prevented (structural rule).",
+          "indexing batch embed and the batch's provider build (dimension probe), new-mail jobs included: was NOT prevented; FIXED (IndexingService epoch, adjacent fix), tests/application/clear-egress-sweep.test.ts.",
+          "connection test / model discovery / MCP sign-in (EndpointOps.#bounded): prevented for Clear all (abortAll synchronously after its hold, plus the E1 signal check); Clear index does not stop them by design.",
+          "chat and agent runs: NOT stopped by a clear; no surface runs them today (E3'). Listed for S12/S16: src/application/prompt-executor.ts:319 (client.complete), src/application/agent-access.ts:98 (last check before the runtime).",
+          "MCP tool calls: NOT stopped by a clear. Listed for S12/S16: src/application/guarded-actions.ts:380 and :446 (deps.mcp.callTool); restore/sync already refuse under the latch.",
+          "classification and briefing: not present (S12)."
+        ],
+        "documented": "docs/architecture.md S11: 'Sweep: egress once a clear has begun (S11 round 7)'."
+      },
+      "verification": "npm ci && typecheck (clean) && npm test (2837 passed, 15 skipped, 2852 total; 186 files passed, 1 skipped) && build && package && verify:reproducible (A = B = 79dec3d3...) && check:deps OK; ESR smoke (Thunderbird 153.9.0esr, scripting, idle 60000 ms, default TMPDIR): 11 probe steps passed, productionXpiSha256 = dist xpi; /tmp/tbas-* empty after both.",
+      "xpi_sha256": "79dec3d34f72109b6b084d51bc3318aa3dc1c424f98ebb6a35d54608e79d1502"
+    }
+  ],
+  "files_deleted": [
+    "tests/application/scan-reobserve.test.ts"
+  ]
+}

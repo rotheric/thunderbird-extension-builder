@@ -1,0 +1,7 @@
+{
+  "description": "import() of a template that is only a substitution",
+  "expect": "SOURCE_DYNAMIC_IMPORT_NONLITERAL",
+  "files": {
+    "src/ui/r.ts": "export const l = (n: string) => import(`${n}`);\n"
+  }
+}

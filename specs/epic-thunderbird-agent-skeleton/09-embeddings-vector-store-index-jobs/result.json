@@ -1,0 +1,451 @@
+{
+  "story_id": "S9",
+  "status": "done",
+  "remediation_rounds": 4,
+  "architect_skipped": false,
+  "completed_at": "2026-12-14",
+  "modules_touched": [
+    "domain",
+    "application",
+    "adapters/indexeddb",
+    "adapters/embeddings",
+    "adapters/thunderbird",
+    "composition",
+    "background"
+  ],
+  "files_created": [
+    "src/domain/{jobs,vector-math}.ts",
+    "src/adapters/indexeddb/{connection,vector-store,job-store}.ts",
+    "src/adapters/embeddings/{provider,index}.ts",
+    "src/application/{content-hash,execution-log,job-runner,indexing-service,search-service,job-messages}.ts",
+    "scripts/bench/{vitest.config,vectors.bench}.ts",
+    "docs/architecture.md",
+    "tests/doubles/{vector-store,job-store}.ts",
+    "tests/contracts/{vector-store,job-store}.contract.ts",
+    "tests/application/{vector-job-stores,index-rig,indexing,job-runner,index-composition,search-service}.test.ts (index-rig.ts is a helper)",
+    "tests/adapters/embeddings/provider.test.ts",
+    "tests/application/indexing-gates.test.ts",
+    "tests/application/indexing-selection.test.ts (round 2)",
+    "tests/application/indexing-identity.test.ts (round 3)",
+    "tests/application/job-quarantine.test.ts (round 3)",
+    "tests/application/lifecycle-invariants.test.ts (round 4: 29 tests, the four lifecycle invariants)"
+  ],
+  "files_modified": [
+    "src/domain/{search,index,mail}.ts",
+    "src/adapters/indexeddb/{database,record-store}.ts",
+    "src/adapters/thunderbird/mail-access.ts",
+    "src/application/{policy,module-registration,index}.ts",
+    "src/composition.ts",
+    "src/background/index.ts",
+    "package.json (script bench:vectors)",
+    "docs/compatibility.md",
+    "docs/capabilities.md",
+    "specs/epic-thunderbird-agent-skeleton/architecture.md (seam row index-jobs, residual risk)",
+    "specs/epic-thunderbird-agent-skeleton/stories.json (index-jobs seam invariants only)",
+    "tests/application/composition.test.ts",
+    "tests/adapters/thunderbird/mail-access.test.ts",
+    "src/application/{indexing-service,job-messages}.ts",
+    "tests/application/index-rig.ts (helper: records, provider option)",
+    "tests/application/index-composition.test.ts",
+    "src/domain/jobs.ts (JobRecord.epoch, round 2)",
+    "src/application/{job-runner,indexing-service,search-service}.ts (round 2)",
+    "src/adapters/embeddings/provider.ts (round 2)",
+    "src/composition.ts (provider resolution takes a signal, round 2)",
+    "tests/adapters/embeddings/provider.test.ts, tests/application/index-rig.ts (wrapJobStore option) (round 2)",
+    "scripts/bench/vectors.bench.ts (100,000-item selection case, round 2)",
+    "docs/compatibility.md, docs/capabilities.md (round 2)",
+    "src/application/indexing-service.ts (round 3: parseIndexScope, jobIdentity, identity/sweep hooks, backfill plan, scan re-key set)",
+    "src/application/job-runner.ts (round 3: JobParamsMismatchError, identity check in submit, quarantine, sweep at first resumeAll)",
+    "src/application/job-messages.ts (round 3: scope parsed at the boundary, message on invalid_request)",
+    "src/application/execution-log.ts (round 3: prune at an instance's first append)",
+    "docs/architecture.md (round 3: index job scope and resume)",
+    "tests/application/job-runner.test.ts (round 3: invalid_request now carries a message)",
+    "src/application/job-runner.ts (round 4: invariant block at the top; start write for every run with JobRecord.runAttempts, MAX_RUNS_WITHOUT_PROGRESS, no_progress failure, hold on a failed start write, quarantine forgotten on restart/recovery/clearAll, resumeAll({startup}) with user operations waiting for the sweep)",
+    "src/application/indexing-service.ts (round 4: generation + #egress gate before embed, vector write/delete/re-key and selection write; direct calls and scans tracked and aborted by clear(); backfill by VectorStore.idsInSpace; sweep by RecordStore.listKeys + deleteIf)",
+    "src/domain/{jobs,records,search}.ts (round 4: JobRecord.runAttempts; RecordStore.listKeys and deleteIf; VectorStore.idsInSpace: additive contract changes)",
+    "src/adapters/indexeddb/{record-store,vector-store}.ts (round 4: listKeys and idsInSpace by getAllKeys, one read-only transaction; deleteIf in one read-write transaction)",
+    "src/adapters/embeddings/provider.ts (round 4: canonicalQuery stable sort by name only)",
+    "src/background/index.ts (round 4: runtime.onStartup listener calling jobs.resumeAll({ startup: true }))",
+    "tests/doubles/{record-store,vector-store}.ts, tests/contracts/{record-store,vector-store}.contract.ts, tests/application/{vector-job-stores,index-rig,indexing-identity,composition}.test.ts (and index-rig.ts), tests/adapters/embeddings/provider.test.ts (round 4)",
+    "scripts/bench/vectors.bench.ts (round 4: backfill lookup case over 100,000 indexed items)",
+    "docs/architecture.md (round 4: job lifecycle invariants, backfill measurement)"
+  ],
+  "adjacent_fixes": [
+    {
+      "what": "tests/application/composition.test.ts: the three background-page browser stubs gained runtime.onMessage.",
+      "why": "The background now registers the job-message listener synchronously.",
+      "files": [
+        "tests/application/composition.test.ts"
+      ],
+      "test": "tests/application/composition.test.ts"
+    },
+    {
+      "what": "src/adapters/indexeddb/record-store.ts now opens its connection and runs transactions through the shared createConnection/runTransaction helper.",
+      "why": "One strict-durability path for all three stores instead of a copy per store; behaviour unchanged.",
+      "files": [
+        "src/adapters/indexeddb/record-store.ts"
+      ],
+      "test": "tests/application (all RecordStore contract and strict-durability tests unchanged and green)"
+    },
+    {
+      "what": "tests/application/composition.test.ts: the four background-page browser stubs gained runtime.onStartup.",
+      "why": "The background now registers the start-up sweep listener synchronously with the other listeners.",
+      "files": [
+        "tests/application/composition.test.ts"
+      ],
+      "test": "tests/application/composition.test.ts"
+    },
+    {
+      "by": "lead",
+      "after": "codex round 4 P1",
+      "fixes": [
+        "indexing-service.ts: start() runs as a tracked operation and re-checks the operation generation before submit (denied \"cleared\"); clear() awaits in-flight work before jobs.clearAll, so no job is persisted after local data was cleared"
+      ],
+      "tests": "tests/application/indexing-gates.test.ts \"local data cleared while the provider is being resolved\" (fails with the fix reverted)",
+      "verification": "typecheck clean; 2029 passed / 14 skipped; check-deps OK; ESR smoke ran_pass 11/11"
+    }
+  ],
+  "tests_added": {
+    "integration": "Index job end to end over the fixture mailbox with the real policy and GuardedActions; compose-level two-provider run with a fetch spy (destinations and keys per role) for an HTTPS and an Ollama embedding endpoint; a new composition over the same IndexedDB resumes a running job, leaves a paused one, clears the alarm; start-up touches no mail API.",
+    "property": "AC-INV-1 (suspend/resume at any batch boundary embeds each input once and yields the uninterrupted result), job state machine (random action sequences: only table transitions, paused only after a user pause, cancel starts no further batch), embedding input truncation, idempotent re-index, cosine kernel properties in the store contracts.",
+    "unit": "Provider space and dimension probe, SearchService ranking against hand-computed cosines, scan (delete, move, ambiguous kept), execution-log whitelist, message trust (isExtensionPage), checkpoint compare-and-set against a handler that ignores abort, countCopies option, v1 to v2 upgrade, strict durability spy.",
+    "contract": "VectorStore and JobStore contract suites run against the in-memory doubles and the fake-indexeddb implementations.",
+    "remediation": "indexing-gates.test.ts (11 tests) plus 2 in index-composition.test.ts and 1 in composition.test.ts",
+    "round4": "lifecycle-invariants.test.ts (29 tests: store breaks after the first embed and 6 fresh wakes send nothing; unwritable store never reaches runBatch; no_progress after 5 runs across instances; checkpoint resets the counter; quarantine forgotten on rebuild/resume/submit/cancel+start/clearAll/recovery; permission withdrawn while reading, between answer and write, and during scan resolution (delete, move, move onto an existing vector); abort and revocation during scan resolution; clear() with a pending direct embed, a pending scan re-key, a directly run batch, a registered job, and a slow provider; backfill O(1) reads and resume after an interrupted backfill; sweep reads no values, runs only at start-up, keeps a rebuilt generation's selection; user operations wait for the sweep). Contract tests: RecordStore.listKeys and deleteIf, VectorStore.idsInSpace; IndexedDB transaction-count test; provider.test.ts repeated-parameter order."
+  },
+  "test_counts": {
+    "baseline": 2006,
+    "final": 2042,
+    "passed": 2028,
+    "skipped": 14,
+    "note": "baseline 1853 passed + 14 skipped; after round 1 1966 passed + 14 skipped; after round 2 1980 passed + 14 skipped (+14 in round 2: 12 in indexing-selection.test.ts, 2 in provider.test.ts); after round 3 1992 passed + 14 skipped (+12 new in indexing-identity.test.ts and job-quarantine.test.ts); round 4 baseline 1992 passed + 14 skipped, after round 4 2028 passed + 14 skipped (+36: 29 in lifecycle-invariants.test.ts, 2 contract cases x 2 implementations for RecordStore, 1 x 2 for VectorStore, 1 IndexedDB transaction-count test, 0 net in provider.test.ts (one test extended))"
+  },
+  "mocks": [],
+  "baseline": {
+    "tests": "1853 passing, 14 skipped",
+    "lint": "NO_LINT",
+    "typecheck": "clean"
+  },
+  "verification": {
+    "chain": "round 2: npm ci && typecheck && npm test && build && package && verify:reproducible && check:deps -> all exit 0; reproducible hash equal (1b19de8309ce09de865dd598b734efd1357dbda674678366bd22fdfde391f98e)",
+    "tests": "94 files passed + 1 skipped; 1980 passed, 14 skipped",
+    "lint": "NO_LINT",
+    "typecheck": "clean",
+    "mutation_checks": "29 mutation runs over the AC tests (checkpoint CAS on finish and on checkpoint, paused->running and running->queued transitions, per-batch revocation and policy checks, revocation per message and before the provider call, wake alarm never cancelled, paused job resumed on start, dedupe by hash, ambiguous deleted, moved not re-keyed, space isolation, strict durability, untrusted sender trusted, subject dropped, surrogate split, truncated flag, body in metadata, workflow failure not logged, empty space not reindex_required): all killed after tests were added for four survivors (CAS against a handler that ignores abort; revocation mid-read and before the provider call called without an abort signal).",
+    "bench": "npm run bench:vectors: see docs/architecture.md Search limits. 10,000 x 768 exact search: kernel 5.6 ms median; IndexedDB VectorStore over fake-indexeddb 17,369 ms median, which is fake-indexeddb's own index-cursor cost (a bare index.openCursor over the same 10,000 records takes 17.6 s there; a primary cursor 42 ms). Environment: Node v22.24.0, linux arm64, 1 core, 7.7 GiB RAM.",
+    "round2_mutation_checks": "8 mutations, each reverted from a copy and each failing at least one new test, then restored: selection used only with a checkpoint (4 failures: crash, suspension, pause, cancel); selection epoch ignored; no deletion on done; query left out of the space; raw scope in the job id; signal dropped in the job's provider resolution, in search, and in the dimension probe.",
+    "bench_round2": "npm run bench:vectors (Node v22.24.0, linux arm64, 1 core, fake-indexeddb): 100,000-item selection, 13.0 MiB JSON: put median 176.4 ms (min 164.3, max 235.6), get median 205.1 ms (min 200.2, max 209.5). Existing rows unchanged (10,000 x 768 kernel 5.9 ms; store 17,085 ms). Thunderbird timing is not measured (docs/compatibility.md).",
+    "round3_chain": "npm ci && typecheck && npm test && build && package && verify:reproducible && check:deps -> all exit 0; 96 files passed + 1 skipped; 1992 passed, 14 skipped; reproducible hash equal (05ae71ec73de7ce638168d3a01e1c7102973f3c7d4092dbd706c4dd844c3fa79)",
+    "round4_chain": "npm ci && typecheck && npm test && build && package && verify:reproducible && check:deps -> all exit 0; 97 files passed + 1 skipped; 2028 passed, 14 skipped; reproducible hash equal (90fa52c7881c52ce6afcb69458b6a947237fbddcbdf66cc5b668ea3dba472b13); lint NO_LINT, typecheck clean",
+    "round4_bench": "npm run bench:vectors (Node v22.24.0, linux arm64, 1 core, fake-indexeddb): existing rows unchanged (10,000 x 768: kernel 5.5 ms, store 18,300 ms; 100,000-item selection put 175.5 ms, get 206.4 ms). New: backfill lookup over 100,000 already-indexed items, idsInSpace + membership of every candidate: 1 read-only transaction, median 124.3 ms (min 119.3, max 125.3); the replaced per-item get: 100,000 transactions, about 1,928 ms extrapolated from 2,000 gets at 0.019 ms. fake-indexeddb is in memory: code-path cost, not Thunderbird's.",
+    "round4_mutation_checks": "25 mutations applied to copies of the source, run against the new tests, restored; each failed at least one new test: start write skipped for a running job; no_progress bound removed; runAttempts not reset by a checkpoint; failed start write not held (re-pumped until the worker ran out of memory); quarantine not forgotten on rebuild, resume, submit, clearAll, success; embed not gated; vector upsert not gated; scan delete, re-key upsert and re-key delete not gated; clear() reverted; generation check removed (killed by the directly-run batch test); abort loop in clear() removed; clear() not waiting; backfill by per-item get; sweep reading values; sweep on every wake; sweep with a plain delete; submit not waiting for the sweep; canonicalQuery sorting by value. One mutation survived and was resolved: forgetting the quarantine in #control was redundant with the restart paths and was removed."
+  },
+  "smoke_status": "ran_pass",
+  "smoke": {
+    "host": "Thunderbird ESR 153.9.0",
+    "command": "node scripts/smoke/run-smoke.mjs --variant scripting --idle-wait-ms 60000 (default TMPDIR)",
+    "probe_steps": "11 passed, 0 failed, 0 skipped (round 4 run, default TMPDIR, no /tmp/tbas-* left)",
+    "productionBackgroundStarted": true,
+    "modelStream": true,
+    "toolCall": true,
+    "mcpInitializeAndToolsList": true,
+    "noCspViolation": true,
+    "production_xpi_sha256": "90fa52c7881c52ce6afcb69458b6a947237fbddcbdf66cc5b668ea3dba472b13",
+    "round4": {
+      "command": "node scripts/smoke/run-smoke.mjs --variant scripting --idle-wait-ms 60000",
+      "status": "ran_pass",
+      "hashes": {
+        "productionXpiSha256": "90fa52c7881c52ce6afcb69458b6a947237fbddcbdf66cc5b668ea3dba472b13",
+        "smokeBuildSha256": "2cb6e1b4e006725c3210a2c2cc8ab2fe645f9e153f023d8c5715e8c2a67884ff",
+        "testedXpiSha256": "c12eb2c80cafbf9b8689276e37f9e3e5497df3f0065faa35682c9d6e16051237"
+      }
+    }
+  },
+  "live_checks": "none",
+  "implementation_summary": "Embeddings, a vector store and resumable index jobs. An embedding provider wraps the embedding role's own client (never the generative one; AC-SEC-4); the IndexedDB database grows to version 2 with jobs and vectors stores (strict durability on every readwrite transaction); VectorStore does exact cosine over one embedding space; JobRunner persists a checkpoint after every batch with compare-and-set, resumes running jobs at start-up and keeps one wake alarm while any job runs; IndexingService indexes a user-defined scope under the background workflow scope index-job (allow-list mail_search, mail_read, index_embed), dedupes by content hash, scans for deleted and moved messages; SearchService embeds the query and ranks; an execution log records job and workflow start, finish and failure by code only; tbas.jobs.* messages expose status and control, control only from extension pages.",
+  "decisions": [
+    "Implemented directly rather than delegating to base:dev subagents.",
+    "Background embedding egress is not gated by the spec's policy table, so S9 adds the policy action index_embed (no interactive entry) and the allow-listed workflow index-job; a job also needs live interactive actions, a defined scope and a configured embedding provider to start (spec 11.1). Recorded as a residual risk for S12 next to promptExecutor and AgentAccess.",
+    "The wake alarm is a schedule on the existing AlarmScheduler (id jobs:wake, 1 minute), so there is still exactly one onAlarm listener. The Thunderbird alarms documentation gives no minimum period, so the extension uses the scheduler's one-minute floor and claims nothing shorter.",
+    "Revocation, a missing policy entry and a lost mail permission fail the job (revoked, policy_denied, permission_denied); only a user pause enters paused. A suspension leaves the job running and the next runner continues from the checkpoint; the in-flight batch is sent again (at most one batch, at least once).",
+    "Vector id is the JSON of [accountId, folderPath, messageId|null, fingerprint]; the scan re-keys a moved message and keeps an ambiguous one (copy-deletion limitation, spec Amendment 2026-12-14).",
+    "MailAccess.search gained countCopies (default true); enumeration passes false and copies are counted when a message is read for indexing.",
+    "Embedding dimension: configuration, else a cache in RecordStore, else one probe request with a fixed mail-free input.",
+    "VectorStore, JobStore and EmbeddingProvider grew additively; ModuleContext is unchanged (S11/S12 add what they need).",
+    "RecordStore moved onto the shared connection helper; behaviour unchanged.",
+    "Job control and start-index messages are honoured only from extension pages (sender id plus a URL under the extension base URL); status and list answer any extension sender.",
+    "VectorStore.search rejects unreadOnly and lastDays (not stored properties) instead of answering wrongly.",
+    "bench:vectors is a separate vitest config under scripts/bench, never matched by npm test.",
+    "Round 4: job lifecycle invariants (a)-(d) are written at the top of job-runner.ts and every fix satisfies them. Bounded runs without progress: MAX_RUNS_WITHOUT_PROGRESS = 5, counted in the store (JobRecord.runAttempts); after the first embedding request the store breaking can cost one further batch inside the same run (the batch after the last proven write), never one per wake. The wake alarm is kept while a held job remains: a held wake is egress-free and costs one failed write. Backfill needs no persisted position: it is derived from the vectors (one keys-only read per run), so an interrupted backfill resumes by construction. clear() waits for the direct calls and scans it aborted (a provider that ignores the abort delays it, never the integrity of the stores: the generation check stops its writes either way). Stale selections are swept at runtime.onStartup only, by key listing and compare-and-delete on the epoch."
+  ],
+  "seams": [
+    {
+      "name": "index-jobs",
+      "cross_story": true,
+      "consumed_by": [
+        "S10",
+        "S11",
+        "S12"
+      ]
+    },
+    {
+      "name": "guarded-actions",
+      "cross_story": true,
+      "consumed_by": [
+        "S12"
+      ]
+    },
+    {
+      "name": "mail-adapters",
+      "cross_story": true,
+      "consumed_by": [
+        "S11",
+        "S12",
+        "S13"
+      ]
+    }
+  ],
+  "escalation_history": [],
+  "open_questions": [
+    "Real-host search latency and strict-durability write cost are not measured (the bench runs on fake-indexeddb, whose index cursor is superlinear); settle with the real-host harness.",
+    "An index job crossing the event-page idle timeout (MV-4) is not exercised in a real Thunderbird; the smoke covers startup only.",
+    "S10 decides how future indexing is triggered; it must start jobs through IndexingService.start with interactive actions captured at the user's opt-in.",
+    "Thunderbird's cost of writing and reading the 13 MB selection record of a 100,000-item limited job (strict durability, on-disk IndexedDB) is not measured; needs a real-host check.",
+    "Thunderbird's idsInSpace (getAllKeys over bySpace) latency at 100,000 vectors and the cost of the extra permissions.has call per effect are not measured in a real Thunderbird."
+  ],
+  "deferred_review_findings": [
+    {
+      "source": "opus S9 r4 sev-3",
+      "file": "src/application/job-runner.ts:482",
+      "finding": "no_progress can permanently fail a job whose batch outlasts the ~30 s event-page lifetime on a slow provider; keep the page alive during a batch or shrink the batch on retry",
+      "target_story": "S16",
+      "required": true
+    },
+    {
+      "source": "codex S9 r4 P2",
+      "file": "src/adapters/thunderbird/identity-resolver.ts:57-60",
+      "finding": "accept a move only with ref.copies === 1; reject non-positive copy counts at input boundaries (parseRef, chat tool schema)",
+      "target_story": "S16",
+      "required": true
+    },
+    {
+      "source": "codex S9 r4 P2",
+      "file": "src/application/indexing-service.ts:443-446",
+      "finding": "dedupe explicit refs consistently with the job identity before applying the limit",
+      "target_story": "S16"
+    },
+    {
+      "source": "codex S9 r4 P2",
+      "file": "src/adapters/thunderbird/mail-actions.ts:88-91",
+      "finding": "createFolder cannot use an account root as parent (realFolders excludes roots)",
+      "target_story": "S16"
+    },
+    {
+      "source": "architect S9",
+      "finding": "S10 must start index jobs via IndexingService.start with interactive actions captured at opt-in; surface start outcomes (invalid, not_configured, denied revoked/cleared)",
+      "target_story": "S10",
+      "required": true
+    }
+  ],
+  "xpi_sha256": "4cbf005b4f1e446c87486d105eefff63119584eb2c5ffda3d7eaab8a136a9486",
+  "retrospective": {
+    "skipped": false,
+    "harder_than_needed": "fake-indexeddb's index cursor is quadratic in the number of records (17.6 s for a bare cursor over 10,000 records, 42 ms over the primary store), so the first benchmark ran for minutes with no output and looked like a hang; vitest also hides stdout of a passing test, so the result table had to go to stderr. Two redundant-looking authority checks survived mutation until tests were written that call the batch without an abort signal, because the runner's signal masks the batch's own check.",
+    "surprised_by": "A policy cannot be changed after a workflow is declared, so a re-check of the index_embed entry right before the provider call is dead code; it was removed and the liveness check kept.",
+    "scope": "project_specific",
+    "outcome": "planning_only",
+    "commits_made": [],
+    "absorbed_from": [],
+    "lead_clarifications": []
+  },
+  "remediation": [
+    {
+      "round": 1,
+      "findings": [
+        {
+          "id": 1,
+          "fix": "composition.ts: the embedding provider's client is built from the same config snapshot as its space (PiModelClient(config)), not from a second settings read.",
+          "test": "index-composition.test.ts: settings alternate old/new on every read; job fails space_changed, old space never filled by the new endpoint"
+        },
+        {
+          "id": 2,
+          "fix": "IndexingService.indexBatch is now module-private (#indexBatch); only runBatch/indexMessages (both behind #ready) reach it and it never takes a caller-supplied provider.",
+          "test": "index-composition.test.ts: no indexBatch on the composed service (ts-expect-error + runtime); live but policy-denied actions get policy_denied from indexMessages and runBatch, no mail read, no embed request"
+        },
+        {
+          "id": 3,
+          "fix": "A job with a limit persists its selection once (RecordStore collection index-selection, compact tuples ~120 B each, <= ~12 MB at 100,000, written once, not per batch); resumes read it back, gone messages are skipped, arrivals cannot displace; missing selection fails selection_lost; clear() removes it. A crash before the first checkpoint re-selects (nothing counted yet).",
+          "test": "indexing-gates.test.ts: limit 20, batch of 16 deleted, resume processes 4 of the original set; gone message skipped; selection stored/cleared; selection_lost"
+        },
+        {
+          "id": 4,
+          "fix": "A record that will be written for an already-indexed message is re-read with countCopies true, so its ref carries copy evidence.",
+          "test": "indexing-gates.test.ts: index, change body, re-index, move, scan -> moved 1, one vector"
+        },
+        {
+          "id": 5,
+          "fix": "scan checks the mail permissions at start and before every record (permission_denied). Test (a) passes against the old code too; it is a guard (verified by mutation: swallowing the resolver error fails it).",
+          "test": "indexing-gates.test.ts: resolver throws -> rejects, count 3; permission revoked before / mid-scan -> rejects, nothing deleted"
+        },
+        {
+          "id": 6,
+          "fix": "signal?.throwIfAborted() before vectors.upsert.",
+          "test": "indexing-gates.test.ts: abort after the provider answered -> AbortError, store empty"
+        },
+        {
+          "id": 7,
+          "fix": "firstIndexAfter: binary search for the checkpoint position; counts.total and done computed from indices; no per-batch rescan or filter.",
+          "test": "indexing-gates.test.ts: property over a 10,000-item plan, same position as linear scan in <= ceil(log2(n+1)) comparisons"
+        },
+        {
+          "id": 8,
+          "fix": "start re-checks actions.isLive() right before jobs.submit.",
+          "test": "indexing-gates.test.ts: revoked during provider resolution -> denied revoked, no job persisted"
+        },
+        {
+          "id": 9,
+          "fix": "background onMessage listener returns undefined synchronously unless isJobMessage (tbas.jobs.*); Promise only for own messages.",
+          "test": "composition.test.ts: unrelated messages -> undefined, own -> Promise"
+        }
+      ],
+      "revert_check": "each fix reverted in a copy of the source, its test(s) failed, source restored (diff identical)"
+    },
+    {
+      "round": 2,
+      "findings": [
+        {
+          "id": 1,
+          "source": "Codex P1 + Opus sev-4",
+          "fix": "IndexingService.#buildPlan: a limited job uses its stored selection whenever one exists for the job's generation; a checkpoint without one fails selection_lost; otherwise it selects and persists BEFORE the first embedding request. Rebuild is a new generation: JobRecord.epoch (bumped by JobRunner.rebuild) stamps the stored selection, a selection of another epoch is stale and is made afresh. Misleading comments fixed.",
+          "test": "indexing-selection.test.ts: limit 20, batch 16, first checkpoint write intercepted after the vector write (crash, suspension, pause, cancel); 10 newer messages; resume embeds 6..25 only (20 distinct, 4 in the second run). Rebuild of a cancelled limited job selects the 2 newer messages."
+        },
+        {
+          "id": 2,
+          "source": "Opus sev-3",
+          "fix": "JobHandler.completed(job), called by JobRunner after the done write is stored (never for cancelled, failed or paused), deletes the selection; clear() still removes it. A failure of the hook is logged only.",
+          "test": "indexing-selection.test.ts: record present midway, gone at done; cancelled and failed jobs keep it and resume from it; clear() removes it."
+        },
+        {
+          "id": 3,
+          "source": "Codex P1",
+          "fix": "embeddingProviderId is async and appends #query-sha256=<32 hex of SHA-256 over the canonical (sorted) query> when the endpoint has a query; the plaintext query never appears. The id feeds the dimension cache key and sameSpace. Upgrade: a query-bearing endpoint is a new space and needs a reindex (nothing shipped); documented in provider.ts and docs/capabilities.md.",
+          "test": "provider.test.ts: ids differ per query, no plaintext, pair order irrelevant, two dimension cache entries and two probes; indexing-selection.test.ts: a running job fails space_changed when only the query changes and sends nothing."
+        },
+        {
+          "id": 4,
+          "source": "Codex P2",
+          "fix": "canonicalScope(): sorted, de-duplicated accountIds and folderPaths; refs reduced to [accountId, folderPath, messageId, fingerprint] and sorted (lastNumericId dropped). Used only for the job id; the original params are kept for execution.",
+          "test": "indexing-selection.test.ts: canonicalScope unit test; same scope with reordered refs, other lastNumericId and other folder order is one job; a start after cancel resumes the checkpoint and does not resend batch 1; other folder set or limit is another job."
+        },
+        {
+          "id": 5,
+          "source": "Codex P2",
+          "fix": "The provider resolver takes { signal }: createEmbeddingProvider passes it to the dimension probe; SearchService, IndexingService.#ready and start pass theirs; composition forwards it.",
+          "test": "provider.test.ts: abort during the probe, fetch sees the aborted signal, build rejects aborted, nothing cached; indexing-selection.test.ts: cancelling a job aborts its provider resolution; search hands its signal to the resolver and rejects aborted."
+        },
+        {
+          "id": 6,
+          "source": "Opus sev-2",
+          "fix": "scripts/bench/vectors.bench.ts: second case writes and reads a 100,000-item selection through the IndexedDB RecordStore (fake-indexeddb) and prints the timings; docs/compatibility.md records them and states that the Thunderbird timing is unmeasured (needs a real-host check). No smoke probe step added (the smoke has no cheap way to write 13 MB within its time budget).",
+          "test": "npm run bench:vectors (not npm test)"
+        }
+      ],
+      "mutation_checks": "each fix's tests were shown to fail with the fix reverted (see verification.round2_mutation_checks)"
+    },
+    {
+      "round": 3,
+      "source": "Codex P1/P2 and Opus sev-2 review findings",
+      "fixes": [
+        {
+          "finding": "Codex P1 job-messages.ts:66-70 / canonicalScope",
+          "fix": "parseIndexScope accepts only accountIds, folderPaths and refs (typed, copied); unreadOnly, lastDays and unknown fields are rejected in IndexingService.start (status invalid) and at the message boundary (invalid_request with a message). Job identity = jobIdentity(params) (space, canonical scope, limit); canonicalScope includes any filter present. JobHandler.identity lets submit compare a stored job of the same id and throw JobParamsMismatchError on a difference instead of resuming it.",
+          "tests": "indexing-identity.test.ts: unread-only/lastDays start after a cancelled job rejected and job untouched; unknown and malformed scopes rejected at start and boundary; filters change canonical form; damaged stored record throws JobParamsMismatchError"
+        },
+        {
+          "finding": "Codex P1 job-runner.ts:404-408",
+          "fix": "A run whose checkpoint write and failed write both fail is quarantined in memory: the pump never restarts it; resumeAll (wake alarm, runner start) retries after 1, 2, 4 minutes, at most QUARANTINE_MAX_ATTEMPTS (3) times per instance; a new runner instance starts fresh.",
+          "tests": "job-quarantine.test.ts: a failing store gives 1 batch, no re-pump, exactly 3 attempts however often resumeAll runs, 1 more in a new instance; bounded embedding calls with an indexing job. Without the fix the worker runs out of memory (unbounded re-pump)."
+        },
+        {
+          "finding": "Codex P2 indexing-service.ts:216-219",
+          "fix": "A resumed unlimited job finds items behind its checkpoint with no vector of its space (one VectorStore.get per item, in chunks of 64, once per run) and indexes them first (plan.backfill); the vector id carries the fingerprint and the batch still compares content hashes, so nothing is embedded twice. Limited jobs keep their fixed selection. Comment on #plan updated. Known cost: a message that can never be read is retried by each resume and counted again in processed.",
+          "tests": "indexing-identity.test.ts: index, pause, add a newer message, resume: done, 21 processed, 21 distinct inputs embedded, vector present; resume with nothing new embeds nothing extra"
+        },
+        {
+          "finding": "Codex P2 indexing-service.ts:442-447",
+          "fix": "scan keeps the set of ids it re-keyed and skips them when its paging reaches them.",
+          "tests": "indexing-identity.test.ts: message moved from /Archive to /Inbox (later id) gives checked 1, moved 1"
+        },
+        {
+          "finding": "Codex P2 execution-log.ts:55-56",
+          "fix": "prune at an instance's first append and every 50th; the log holds at most limit + 49 entries after an append (EXECUTION_LOG_PRUNE_EVERY exported).",
+          "tests": "job-quarantine.test.ts: 40 instances x 20 appends = 800 entries stay within 500..549"
+        },
+        {
+          "finding": "Opus sev-2 job-runner.ts:397",
+          "fix": "At a runner instance's first resumeAll, handlers' sweep hook runs; IndexingService.sweep lists selection keys first, then the jobs, and deletes selections of done or vanished jobs (one pass over a collection with one entry per unfinished limited job).",
+          "tests": "indexing-identity.test.ts: leftover selection of a done job and of a missing job removed at the next runner start; a paused job's selection kept"
+        }
+      ],
+      "mutation_checks": "11 mutations, each applied to a copy of the source, run against the new tests (each failed at least one) and restored: parse accepts unreadOnly/lastDays; parse accepts unknown fields; canonical form ignores filters; submit skips the identity check; quarantine disabled (worker out of memory); unbounded recovery attempts; no backfill; scan revisits re-keyed; log prunes by counter only; no sweep; sweep keeps done selections; sweep keeps vanished selections.",
+      "decisions": [
+        "unreadOnly and lastDays are rejected rather than added to the identity: an index job covers whole accounts, folders or messages; canonicalScope still includes them if a stored record carries one, so such a record cannot be mistaken for the unfiltered job.",
+        "The sweep and the identity check are optional JobHandler hooks, so the runner stays kind-agnostic.",
+        "Backfill uses vector presence by id as the 'has current vector' test (cheap) and leaves the content-hash comparison to the batch."
+      ]
+    },
+    {
+      "round": 4,
+      "source": "Opus sev-5/4/3/2 and Codex P1/P2 review findings",
+      "invariants": "job-runner.ts header block: (a) egress requires persisted progress, (b) every effect gated immediately before it, (c) clear() invalidates all in-flight work, (d) per-wake work bounded and resumable across instances",
+      "fixes": [
+        {
+          "finding": "Opus sev-5 job-runner.ts:482",
+          "fix": "#run writes at the start of every run, a job already running included, counting JobRecord.runAttempts in the same update; a failed start write holds the job and never calls runBatch; MAX_RUNS_WITHOUT_PROGRESS (5) runs in a row without a checkpoint fail the job persistently (no_progress); a checkpoint, resume and rebuild reset the counter. The wake alarm is kept (a held wake is egress-free).",
+          "tests": "lifecycle-invariants.test.ts: store breaks after the first embed, 6 fresh runners: embed called once; unwritable store never reaches runBatch; no_progress after 5 runs across instances; checkpoint resets the counter"
+        },
+        {
+          "finding": "Codex P2 job-runner.ts:343-346",
+          "fix": "The in-memory quarantine entry is deleted by submit/resume/rebuild when they restart a job, when the store takes a checkpoint or finish write, and by clearAll.",
+          "tests": "lifecycle-invariants.test.ts: maxed out, store recovers, restart by rebuild / resume / submit / cancel+start / clearAll, the job runs; a recovered store counts the next failure from one"
+        },
+        {
+          "finding": "Codex P1 indexing-service.ts:512-516",
+          "fix": "provider.embed goes through IndexingService#egress: the mail permission is awaited, then signal, liveness and generation are checked synchronously and embed is called in the same step; a withdrawn permission fails permission_denied.",
+          "tests": "lifecycle-invariants.test.ts: permission withdrawn while the batch reads, for indexMessages and for a job: embed reached 0 times; withdrawn between the answer and the write: nothing written"
+        },
+        {
+          "finding": "Codex P2 indexing-service.ts:573-579",
+          "fix": "scan: every delete, re-key upsert and old-record delete goes through #egress after resolver.resolve.",
+          "tests": "lifecycle-invariants.test.ts: permission withdrawn, scan cancelled, authority revoked during the resolution of the last record: no delete; withdrawn during a moved message's resolution (with and without an existing destination vector): no mutation"
+        },
+        {
+          "finding": "Codex P1 indexing-service.ts:280-283",
+          "fix": "IndexingService keeps a generation that clear() moves first; direct indexMessages calls and scans are tracked with their AbortControllers, aborted and awaited by clear(); every write, delete, embed and selection write checks the generation in #egress.",
+          "tests": "lifecycle-invariants.test.ts: pending direct embed then clear(): 0 vectors; pending scan re-key then clear(): 0 vectors; a batch run directly (nobody aborts it) cannot write after clear(); registered job in flight; clear() does not wait for a provider that honours the abort"
+        },
+        {
+          "finding": "Opus sev-4 indexing-service.ts:397",
+          "fix": "VectorStore.idsInSpace (additive contract, doubles and IndexedDB: getAllKeys on bySpace, one read-only transaction) replaces one get per candidate; the backfill is derived from the vectors, so an interrupted backfill resumes by construction and needs no persisted position. Bench case with 100,000 indexed items added.",
+          "tests": "lifecycle-invariants.test.ts: one idsInSpace and gets only for the messages the batches handle; interrupted backfill continued by the next instance, no message embedded twice; contract test idsInSpace on both stores; IndexedDB test: one read-only transaction"
+        },
+        {
+          "finding": "Opus sev-3 indexing-service.ts:338",
+          "fix": "RecordStore.listKeys (additive contract, getAllKeys) replaces list in the sweep; the sweep runs only at runtime.onStartup (resumeAll({ startup: true }), once per instance), not on wake alarms or plain page starts.",
+          "tests": "lifecycle-invariants.test.ts: sweep uses listKeys and never get/list; no sweep on 4 plain resumeAll calls, one on start-up; contract test listKeys on both stores"
+        },
+        {
+          "finding": "Opus sev-2 sweep race",
+          "fix": "RecordStore.deleteIf (compare-and-delete in one transaction): an orphan selection is removed only if its epoch is not newer than the epoch of the job the sweep saw; submit, resume and rebuild wait for the sweep.",
+          "tests": "lifecycle-invariants.test.ts: a rebuild between the listing and the delete keeps the new selection; user operations wait for the start-up sweep; contract test deleteIf"
+        },
+        {
+          "finding": "Codex P2 provider.ts:16-18",
+          "fix": "canonicalQuery sorts stably by parameter name only: repeated values keep their order (documented), different names do not matter.",
+          "tests": "provider.test.ts: ?d=A&d=B and ?d=B&d=A are different spaces; different names in any order are the same"
+        }
+      ],
+      "mutation_checks": "25 mutations applied to copies of the source, run against the new tests, restored; each failed at least one new test: start write skipped for a running job; no_progress bound removed; runAttempts not reset by a checkpoint; failed start write not held (re-pumped until the worker ran out of memory); quarantine not forgotten on rebuild, resume, submit, clearAll, success; embed not gated; vector upsert not gated; scan delete, re-key upsert and re-key delete not gated; clear() reverted; generation check removed (killed by the directly-run batch test); abort loop in clear() removed; clear() not waiting; backfill by per-item get; sweep reading values; sweep on every wake; sweep with a plain delete; submit not waiting for the sweep; canonicalQuery sorting by value. One mutation survived and was resolved: forgetting the quarantine in #control was redundant with the restart paths and was removed."
+    }
+  ]
+}

@@ -1,0 +1,8 @@
+{
+  "description": "a reference module `export * as app from` the application, type-only form included",
+  "expect": "REFERENCE_NAMESPACE_IMPORT",
+  "files": {
+    "src/reference/chat/index.ts": "export type * as app from \"../../application/policy\";\nexport const m = 1;\n",
+    "src/composition.ts": "// <module:chat>\nimport { m } from \"./reference/chat\";\nconsole.log(m);\n// </module:chat>\n"
+  }
+}

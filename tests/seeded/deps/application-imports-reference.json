@@ -1,0 +1,7 @@
+{
+  "description": "application imports a reference module",
+  "expect": "FORBIDDEN_LAYER_IMPORT",
+  "files": {
+    "src/application/s.ts": "import { chat } from \"../reference/chat\";\nexport { chat };\n"
+  }
+}

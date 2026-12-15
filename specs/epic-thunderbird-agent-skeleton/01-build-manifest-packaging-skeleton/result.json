@@ -1,0 +1,206 @@
+{
+  "story_id": "S1",
+  "status": "done",
+  "completed_at": "2026-12-14",
+  "remediation_rounds": 5,
+  "architect_skipped": false,
+  "modules_touched": [
+    "build"
+  ],
+  "files_created": [
+    "package.json",
+    "package-lock.json",
+    "tsconfig.json",
+    "vite.config.ts",
+    "manifest.json",
+    "LICENSE",
+    "THIRD-PARTY-NOTICES.txt",
+    ".gitignore",
+    "README.md",
+    "docs/compatibility.md",
+    "docs/build-and-distribution.md",
+    "src/background/index.ts",
+    "src/ui/pages/space.html",
+    "scripts/check-xpi.mjs",
+    "scripts/check-notices.mjs",
+    "scripts/check-bundle.mjs",
+    "scripts/package.mjs",
+    "scripts/verify-reproducible.mjs",
+    "scripts/lib/xpi.mjs",
+    "scripts/lib/compat.mjs",
+    "scripts/lib/notices.mjs",
+    "tests/build/helpers.ts",
+    "tests/build/xpi.test.ts",
+    "tests/build/check-xpi.test.ts",
+    "tests/build/real-artifact.test.ts",
+    "tests/build/notices.test.ts",
+    "tests/build/verify-reproducible.test.ts",
+    "tests/build/manifest.test.ts",
+    "tests/seeded/xpi/*.json (23 seeds: 22 negatives, 1 positive)",
+    "tests/seeded/compat/*.md (2)",
+    "tests/seeded/notices/* (4)",
+    "scripts/lib/chunk-map.mjs",
+    "tests/build/compat.test.ts",
+    "tests/fixtures/eval-pkg/**",
+    "tests/fixtures/nolicense-pkg/**",
+    "tests/seeded/compat/eval-allowlist-evalpkg.md",
+    "tests/seeded/compat/eval-allowlist-no-reason.md",
+    "tests/seeded/notices/{packages,notices}-unknown-license.*",
+    "tests/seeded/notices/{packages,notices}-no-license-text.*",
+    "tests/seeded/xpi/{eval-own-after-vendor,eval-forged-marker,eval-indirect,eval-indirect-handwritten,eval-allowlist-no-reason,csp-default-src-remote,csp-default-src-unsafe-eval,csp-wasm-unsafe-eval,dynamic-import-http-uppercase,remote-script-xhtml}.json",
+    "scripts/lib/build-meta.mjs",
+    "tests/fixtures/const-pkg/**",
+    "tests/build/gitignore.test.ts",
+    "tests/seeded/notices/{notices-license-mismatch,notices-truncated}.txt",
+    "tests/seeded/xpi/{csp-attr-default-remote,csp-elem-default-remote,csp-elem-with-self-default}.json",
+    "tests/seeded/xpi/manifest-not-object-{null,false,zero,array,string}.json",
+    "tests/seeded/xpi/{csp-worker-src-remote,csp-child-src-remote,csp-default-src-governs-workers,csp-default-src-self-passes}.json",
+    ".gitattributes",
+    "tests/seeded/notices/notices-complete-crlf.txt",
+    "tests/seeded/xpi/{manifest-background-missing,manifest-background-page-missing,manifest-service-worker-missing,manifest-options-page-missing,manifest-popup-missing,manifest-web-accessible-missing,manifest-declared-files-present,chunk-map-stale-no-eval,chunk-map-chunk-missing}.json"
+  ],
+  "files_modified": [
+    "scripts/check-xpi.mjs",
+    "scripts/package.mjs",
+    "scripts/verify-reproducible.mjs",
+    "scripts/check-notices.mjs",
+    "scripts/lib/notices.mjs",
+    "scripts/lib/compat.mjs",
+    "scripts/lib/xpi.mjs",
+    "vite.config.ts",
+    "docs/compatibility.md",
+    "docs/build-and-distribution.md",
+    "tests/build/helpers.ts",
+    "tests/build/check-xpi.test.ts",
+    "tests/build/real-artifact.test.ts",
+    "tests/build/notices.test.ts",
+    "tests/build/verify-reproducible.test.ts",
+    "tests/seeded/xpi/allowlisted-eval-passes.json",
+    "tests/seeded/xpi/eval-package-not-allowlisted.json",
+    "tests/seeded/compat/tested-below-min.md",
+    "specs/epic-thunderbird-agent-skeleton/01-build-manifest-packaging-skeleton/architecture.json (verify-reproducible signature only)",
+    ".gitignore",
+    "tests/build/gitignore.test.ts",
+    "scripts/lib/build-meta.mjs",
+    "tests/build/xpi.test.ts",
+    "scripts/lib/chunk-map.mjs"
+  ],
+  "adjacent_fixes": [],
+  "tests_added": {
+    "property": 1,
+    "integration": 7,
+    "seeded_negative": 40,
+    "unit_and_config": 6
+  },
+  "test_counts": {
+    "baseline": 0,
+    "final": 101
+  },
+  "mocks": [],
+  "baseline": {
+    "tests": "NO_TESTS",
+    "lint": "NO_LINT",
+    "typecheck": "NO_TYPECHECK"
+  },
+  "verification": {
+    "ac_build_1_chain": "rm -rf node_modules build dist build-meta; npm ci && npm run typecheck && npm test && npm run build && npm run package -> all exit 0; 81 tests pass; one XPI dist/thunderbird-agent-skeleton-0.1.0.xpi",
+    "xpi_sha256": "03dd6df05a65b5bf84f2d4a2c959a4a5f7c6cbe57800365e0efe0ae191f3a812",
+    "verify_reproducible": "npm run verify:reproducible (no shortcut flag; two temp copies, each its own npm ci): both sha256 03dd6df05a65b5bf84f2d4a2c959a4a5f7c6cbe57800365e0efe0ae191f3a812, 'hashes equal', exit 0",
+    "sentinel_scan": "grep for sk-test-SENTINEL / tbas-bearer-SENTINEL over build/ and dist/ finds nothing (AC-SEC-1)",
+    "lint_typecheck": "lint=NO_LINT (none configured; not in S1 scope), typecheck=clean (tsc 7.0.2)"
+  },
+  "implementation_summary": "Vite 8.4.2 ES build (root=src, unminified, un-hashed names; background.js + ui/pages/space.html) with two small plugins: copyRootFiles (manifest.json, LICENSE) and noticesPlugin (generateBundle module-id scan -> THIRD-PARTY-NOTICES.txt in build/ and repo root, plus build-meta/bundled-packages.json sidecar read by check:notices). package.mjs zips build/ via fflate with sorted entries, fixed 1980-01-01 local-component mtime (TZ-independent), level 9, os=3, attrs 0100644, then runs check-xpi, check-notices, check-bundle and scans build/ for sentinels. check-xpi is a pure checkXpi(entries, compatMarkdown) -> {code,message}[] with a thin CLI; it reads machine-parsed tables from docs/compatibility.md (Target ESR, Tested versions, Eval allowlist, Permission table). Seeded negatives live as JSON mutation recipes in tests/seeded/xpi (applied to a clean file set derived from the real manifest and LICENSE) so no binary XPIs are committed; tests assert both the library and the CLI exit code/violation code for each.",
+  "decisions": [
+    "Gecko id: thunderbird-agent-skeleton@example.invalid (.invalid TLD cannot collide; documented in docs/build-and-distribution.md, forks must change it).",
+    "engines.node: '>=22.12.0 <23' (Vite 8 needs >=22.12); the identical string is asserted present in docs/build-and-distribution.md by a test.",
+    "Dev-only tooling, no production dependencies: vite 8.4.2, vitest 5.1.2, typescript 7.0.2, @types/node 22.20.8, fflate 0.8.4, fast-check 4.11.0, @types/thunderbird-webext-browser 127.0.0 (all exact-pinned; package-lock.json in working tree).",
+    "Vitest config lives in vite.config.ts (imports defineConfig from vitest/config; test.root overrides the build root 'src'), so no extra vitest.config.ts file.",
+    "tests/ never depends on build/ or dist/ existing: real-artifact.test.ts builds into a temp dir through the Vite API, so 'npm test' passes before 'npm run build' as AC-BUILD-1 orders them.",
+    "check:notices compares THIRD-PARTY-NOTICES.txt against the build-meta/bundled-packages.json sidecar written by the plugin; it fails (exit 2) if the build has not been run. With zero bundled packages the notices say so; the mechanism is proven in notices.test.ts by a real Vite build that bundles fflate.",
+    "check:bundle is a skeleton (asserts build/manifest.json exists; seeded negative: missing build dir). S2 adds forbidden-import rules in checkBundle().",
+    "Permission-table comparison against the manifest (spec Decision 15) is NOT implemented in check-xpi: the table is empty until S2 and S1's ACs do not require it. The section heading and column order are fixed so S2 can add the rule.",
+    "Eval attribution uses the build's chunk map (build-meta/chunk-modules.json), not comments; S2 must keep chunkMapPlugin in vite.config.ts if it changes bundling.",
+    "'wasm-unsafe-eval' rejected by decision of the lead (no chosen dependency needs WASM); fork opt-in documented."
+  ],
+  "seams": [
+    {
+      "name": "build-surface",
+      "cross_story": true,
+      "consumed_by": [
+        "S2",
+        "S3",
+        "S15",
+        "S16"
+      ],
+      "contract": "npm script names; docs/compatibility.md '##' headings and column order; checkXpi / checkBundle entry points; THIRD-PARTY-NOTICES generation via noticesPlugin"
+    }
+  ],
+  "retrospective": {
+    "skipped": true,
+    "reason": "clean_run"
+  },
+  "files_deleted": [
+    "tests/seeded/compat/eval-allowlist-foo.md"
+  ],
+  "remediation": [
+    "R1 eval attribution: chunkMapPlugin records per-chunk vendor spans (from the bundler's per-module rendered code) + SHA-256 in build-meta/chunk-modules.json; check-xpi looks positions up there (own code after vendor, forged markers in template literals are not fooled); stale chunk -> EVAL_ATTRIBUTION_STALE; fallback (no map) parses real '// <path>' comment lines taking the last node_modules/<pkg>/ segment. Seeds rebuilt from a real Vite build of tests/fixtures/eval-pkg. Empty allowlist reason -> EVAL_ALLOWLIST_NO_REASON. docs/compatibility.md marker text fixed.",
+    "R2 --reuse-node-modules removed; both verify-reproducible tests use the real per-copy npm ci.",
+    "R3 CSP: default-src governs when no script-src* directive exists (seeds csp-default-src-remote, csp-default-src-unsafe-eval).",
+    "R4 NOTICE_LICENSE_UNKNOWN for UNKNOWN/empty license or missing license text (static seeds + real build of a license-less fixture package).",
+    "R5 'wasm-unsafe-eval' stays rejected, now with its own code CSP_WASM_UNSAFE_EVAL and message naming the decision and fork opt-in (CSP_EXTRA_ALLOWED_SOURCES in check-xpi.mjs); documented in docs/compatibility.md 'CSP and WebAssembly'.",
+    "R6 package.mjs: sentinel scan before zipping, stage to .<name>-<version>.xpi.tmp, rename only after all checks pass, no XPI in dist/ on failure; accepts --root for tests.",
+    "R7 TBAS_NOTICES_FILE / TBAS_BUILD_META_DIR env vars in vite.config.ts; real-artifact test points them at its temp dir and asserts the repo copies are untouched.",
+    "R8 verify-reproducible copies only `git ls-files -co --exclude-standard` files (.env never copied); cleanup in try/finally.",
+    "R9 compat.mjs tableRows stops at the end of the first table (tests/build/compat.test.ts).",
+    "Extra gaps: indirect (0, eval)( detection, case-insensitive import(\"HTTPS://\"), .xhtml remote script scan; each with a seed.",
+    "R2.1 noticesPlugin derives the package set from the module graph (this.getModuleIds() filtered to modules with loaded code, unioned with chunk.modules) so packages whose exports are fully inlined still get a notice; fixture tests/fixtures/const-pkg + real Vite build test. R2.2 check-xpi fails closed: comment fallback removed; no/partial chunk map -> eval is own code; --chunk-map with missing file -> CHUNK_MAP_MISSING exit 1; shared scripts/lib/build-meta.mjs resolves TBAS_BUILD_META_DIR for vite.config.ts and package.mjs (empty value = unset); docs/compatibility.md and build-and-distribution.md updated. R2.3 package.mjs runs check-notices on build/THIRD-PARTY-NOTICES.txt and on the copy extracted from the staged XPI, with --packages from TBAS_BUILD_META_DIR. Tests: 87 pass (was 81).",
+    "R3.1 .gitignore root-output patterns anchored (/build/, /dist/, /build-meta/, /node_modules/): unanchored build/ ignored tests/build/; tests/build/gitignore.test.ts asserts every file under tests/ is listed by `git ls-files -co --exclude-standard`. R3.2 package.mjs clears dist/*.xpi and *.xpi.tmp (clearDist in lib/xpi.mjs) before the first preflight; test starts with a stale XPI and asserts it is gone after sentinel / missing build / version-mismatch failures. R3.3 CSP: each script context (script-src-elem, script-src-attr) resolves its own effective list by fallback to script-src then default-src, every distinct effective directive validated; seeds csp-attr-default-remote, csp-elem-default-remote, csp-elem-with-self-default. R3.4 NOTICE_LICENSE_MISMATCH when notice license != bundled-packages license (seed notices-license-mismatch). R3.5 single parseNoticeEntries parser shared by findMissingNotices and findLicenseProblems; a truncated final entry (no body) is a license problem (seed notices-truncated). R3.6 non-object manifest.json (null/false/0/array/string) -> MANIFEST_INVALID (5 manifest-not-object-* seeds, XpiSeed.manifestRaw). R3.7 bare check-xpi CLI default chunk-map path via buildMetaDir() (honours TBAS_BUILD_META_DIR).",
+    "R4 CSP worker chain: cspViolations also validates the first directive present in worker-src -> child-src -> script-src -> default-src (seeds csp-worker-src-remote, csp-child-src-remote, csp-default-src-governs-workers, positive csp-default-src-self-passes; fallback test updated: default-src with only script-src-elem/attr now fails). .gitignore node_modules/ unanchored again (any depth); /build/, /dist/, /build-meta/ stay anchored; gitignore.test.ts asserts nested node_modules ignored and tests/ files not ignored. Both tests verified to fail with the fix reverted.",
+    "R5 Codex re-review: (1) check-xpi MANIFEST_FILE_MISSING for background.scripts/page/service_worker, options_ui.page/options_page, *action default_popup, plain-path web_accessible_resources (globs/URLs skipped; seeds manifest-{background,background-page,service-worker,options-page,popup,web-accessible}-missing, positive manifest-declared-files-present). (2) every mapped JS chunk's sha256 validated once before the eval scan (EVAL_ATTRIBUTION_STALE, reported once, independent of eval), mapped-but-absent chunk -> CHUNK_MAP_CHUNK_MISSING (seeds chunk-map-stale-no-eval, chunk-map-chunk-missing). (3) check-notices CLI defaults use shared buildMetaDir() and new noticesFile() in scripts/lib/build-meta.mjs (also used by vite.config.ts); explicit flags win. (4) verify-reproducible runs npm via exported npmCommand(): process.execPath + npm_execpath, else npm.cmd (win32) / npm, shell:false; unit-tested. (5) parseNoticeEntries normalizes CRLF to LF (seed notices-complete-crlf.txt, .gitattributes marks it -text). (6) xpi.test.ts timezone subprocess imports via pathToFileURL(...).href. Each fix's test verified to fail with the fix reverted (item 6 is Windows-only; its test asserts the file: URL form of the specifier). Consequence of (2): the chunk map listed ui/pages/space.js, an empty HTML-entry chunk Vite prunes after generateBundle, so the real XPI failed CHUNK_MAP_CHUNK_MISSING; chunkMapPlugin now writes the map in writeBundle filtered to chunks actually in the bundle (real-artifact test asserts every mapped chunk is in the XPI; verified to fail without the filter)."
+  ],
+  "deferred_review_findings": [
+    {
+      "source": "codex",
+      "severity": "P2",
+      "file": "scripts/check-xpi.mjs:53",
+      "text": "default-src 'unsafe-eval' not checked when elem/attr/worker directives all present (eval policy chain)",
+      "target_story": "S16"
+    },
+    {
+      "source": "codex",
+      "severity": "P2",
+      "file": "scripts/check-xpi.mjs:209",
+      "text": "remote dynamic import with intervening comment, e.g. import(/* @vite-ignore */ \"https://...\") not detected",
+      "target_story": "S16"
+    },
+    {
+      "source": "codex",
+      "severity": "P2",
+      "file": "scripts/check-xpi.mjs:64",
+      "text": "manifest page paths with query strings skip MANIFEST_FILE_MISSING",
+      "target_story": "S16",
+      "resolved_in": "S2"
+    },
+    {
+      "source": "codex",
+      "severity": "P2",
+      "file": "scripts/check-xpi.mjs:202",
+      "text": "sentinel strings in archive entry names not scanned (AC-SEC-1 hardening)",
+      "target_story": "S16"
+    },
+    {
+      "source": "codex",
+      "severity": "P3",
+      "file": "scripts/verify-reproducible.mjs:23",
+      "text": "npm.cmd fallback with shell:false cannot launch on Windows without npm_execpath",
+      "target_story": "S16"
+    }
+  ],
+  "review": {
+    "opus_rounds": 5,
+    "codex_rounds": 3,
+    "final_opus_verdict": "needs_review (sev2 nit fixed by lead)",
+    "final_codex": "no P0/P1; 4xP2+1xP3 deferred to S16",
+    "acceptance_rule": "lead bound: accept when no P0/P1 remain after round 5"
+  }
+}

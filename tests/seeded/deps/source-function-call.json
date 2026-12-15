@@ -1,0 +1,7 @@
+{
+  "description": "Function(...) without new",
+  "expect": "SOURCE_EVAL",
+  "files": {
+    "src/background/e.ts": "export const f = Function(\"return 1\");\n"
+  }
+}

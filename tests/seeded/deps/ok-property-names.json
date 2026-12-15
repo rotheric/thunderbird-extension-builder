@@ -1,0 +1,7 @@
+{
+  "description": "properties and keys named browser, eval or Function are not the globals",
+  "expect": null,
+  "files": {
+    "src/application/x.ts": "export const o = { browser: 1, eval: 2 };\nexport const a = o.browser + o.eval;\nexport const isFn = (v: unknown) => typeof v === 'function' && v instanceof Function;\nexport const re = /browser\\.x/;\nexport type T = { messenger: string };\n"
+  }
+}

@@ -1,0 +1,8 @@
+{
+  "description": "a reference module takes a raw MailActions (AC-POL-5)",
+  "expect": "REFERENCE_RAW_PORT",
+  "files": {
+    "src/reference/filter/index.ts": "import type { MailActions } from \"../../domain\";\nexport const run = (m: MailActions) => m;\n",
+    "src/composition.ts": "// <module:filter>\n// </module:filter>\n"
+  }
+}

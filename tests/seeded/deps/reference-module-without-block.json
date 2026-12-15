@@ -1,0 +1,7 @@
+{
+  "description": "a reference module with no block in the composition root",
+  "expect": "MODULE_BLOCK_MISSING",
+  "files": {
+    "src/reference/briefing/index.ts": "export {};\n"
+  }
+}

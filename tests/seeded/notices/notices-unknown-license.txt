@@ -1,0 +1,8 @@
+THIRD-PARTY NOTICES
+
+========================================================================
+Package: gamma
+Version: 3.0.0
+License: UNKNOWN
+
+some text

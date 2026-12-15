@@ -1,0 +1,8 @@
+{
+  "description": "a reference module takes `import * as app` of the application index, hiding privileged names",
+  "expect": "REFERENCE_NAMESPACE_IMPORT",
+  "files": {
+    "src/reference/chat/index.ts": "import * as app from \"../../application\";\nexport const m = () => app;\n",
+    "src/composition.ts": "// <module:chat>\nimport { m } from \"./reference/chat\";\nconsole.log(m);\n// </module:chat>\n"
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "description": "domain imports a concrete adapter",
+  "expect": "FORBIDDEN_LAYER_IMPORT",
+  "files": {
+    "src/domain/x.ts": "import { createJsonSchemaValidator } from \"../adapters/pi\";\nexport const v = createJsonSchemaValidator;\n"
+  },
+  "also": [
+    "ADAPTER_IMPORT_OUTSIDE_COMPOSITION"
+  ]
+}

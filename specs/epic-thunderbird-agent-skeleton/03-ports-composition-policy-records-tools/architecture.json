@@ -1,0 +1,160 @@
+{
+  "module_name": "domain",
+  "purpose": "Domain types and ports (promoting the S2 candidate ports), the application services over them (ExecutionPolicy, GuardedActions, ToolRegistryImpl, ModuleHost/ModuleRegistration, Logger, AlarmScheduler), the composition root with Decision-10 module blocks, the IndexedDB RecordStore, and check:deps.",
+  "public_api": [
+    {
+      "name": "domain ports",
+      "signature": "MailAccess, MailActions, MailIdentityResolver, MailRef, MailScope, ModelClient, AgentRuntime, JsonSchemaValidator, RecordStore, ExecutionPolicy, UserConfirmation, ToolRegistry, ToolSpec, McpClient, AlarmsPort, Scheduler, Clock, Logger, PermissionGate, EmbeddingProvider, VectorStore, JobStore, ResultView (src/domain/*)",
+      "description": "Plain types; no Pi/MCP/idb/browser. MailActions has addTag, removeTag, move, createFolder only (no delete/send/forward)."
+    },
+    {
+      "name": "DefaultExecutionPolicy",
+      "signature": "new DefaultExecutionPolicy({interactive?}); decide({action, context}) => 'allow'|'confirm'|'deny'; allowWorkflow(id, actions)",
+      "description": "mail_search/mail_read/search_semantic allow; mail_tag and mcp:* confirm; background = declared allow-list else deny; unknown deny."
+    },
+    {
+      "name": "createGuardedActions",
+      "signature": "(deps:{policy, confirmation, mail: MailActions, mcp: McpClient, logger?}) => GuardedActionsHost {interactive(), forWorkflow(id), interactiveScope(), workflowScope(id), delegate(actions)}; ActionsScope {actions, revoke(), child()}; GuardedActions {mail:{addTag,removeTag,move,createFolder} (each with optional {signal}), mcp:{callTool}, decide(action)}",
+      "description": "The only holder of raw MailActions/McpClient. One confirmation per call; declined/denied returns {status:'denied'} with zero port calls."
+    },
+    {
+      "name": "toolGate",
+      "signature": "(actions, registry, provider) => ToolGate",
+      "description": "Policy gate for the agent loop (deny blocks; confirm-class tools confirm at the guarded effect)."
+    },
+    {
+      "name": "ToolRegistryImpl",
+      "signature": "new ToolRegistryImpl({validator, constraints}); register, get, list, invoke, wireName, resolveWireName, toAgentTools",
+      "description": "Duplicate names throw; invoke requires the caller's actions (type level; absent => no_authority, zero handler calls, no interactive fallback) and validates before the handler (invalid_input, zero handler calls); per-provider wire names one-to-one."
+    },
+    {
+      "name": "PROVIDER_WIRE_CONSTRAINTS / toWireName / namespacedToolName",
+      "signature": "WireNameConstraint[]",
+      "description": "Code copy of docs/compatibility.md 'Tool name constraints' table (a test pins equality)."
+    },
+    {
+      "name": "ModuleHost / ModuleRegistration / ModuleContext / ModuleFactory",
+      "signature": "ModuleHost.register(reg); ModuleContext {mail: MailAccess, resolver, guarded: GuardedActionsHost, records, scheduler, clock, logger}",
+      "description": "No raw port in ModuleContext (AC-POL-5)."
+    },
+    {
+      "name": "AlarmScheduler",
+      "signature": "new AlarmScheduler({alarms, clock, logger?}); schedule(id, everyMinutes, fn); cancel(id); isScheduled(id); idle()",
+      "description": "Off by default; re-uses the existing alarm after a fresh instance; fn at most once per elapsed period."
+    },
+    {
+      "name": "createLogger / redact",
+      "signature": "createLogger({sink, minLevel?}) => Logger",
+      "description": "Redacts credentials by key name and shape."
+    },
+    {
+      "name": "createIndexedDbRecordStore",
+      "signature": "({indexedDB?, keyRange?, dbName?}) => RecordStore",
+      "description": "Database 'tbas', object store 'records', keys [collection, key]."
+    },
+    {
+      "name": "createBrowserAlarms",
+      "signature": "(api?) => AlarmsPort",
+      "description": "browser.alarms adapter."
+    },
+    {
+      "name": "compose",
+      "signature": "(overrides?) => Composition",
+      "description": "The composition root; only module importing adapters."
+    },
+    {
+      "name": "scripts/check-deps.mjs#checkDeps",
+      "signature": "(root) => Violation[]",
+      "description": "AC-ARCH-1/2, Boundary 4, AC-POL-5, Decision 10, AC-SEC-3 source scan."
+    }
+  ],
+  "private_files": [
+    "src/application/wire-names.ts internals (hash53)",
+    "src/adapters/indexeddb/database.ts",
+    "tests/doubles/**",
+    "tests/contracts/**"
+  ],
+  "owned_data": [
+    "IndexedDB database tbas / object store records",
+    "docs/compatibility.md 'Tool name constraints' table",
+    "tests/seeded/deps/*.json"
+  ],
+  "dependencies_allowed": [
+    "src/domain",
+    "src/application",
+    "@earendil-works/pi-schema (adapters/pi/schema-validator only)",
+    "fake-indexeddb (tests)"
+  ],
+  "dependencies_forbidden": [
+    "domain/application -> adapters|ui|background|reference|composition",
+    "domain/application -> @earendil-works/*, @modelcontextprotocol/*, idb, typebox, browser/messenger globals",
+    "adapters imported outside src/composition.ts (src/feasibility exempt)",
+    "reference/A -> reference/B",
+    "reference -> MailActions|McpClient"
+  ],
+  "external_ports": [
+    "browser.alarms (via AlarmsPort)",
+    "IndexedDB (via RecordStore)"
+  ],
+  "events_emitted": [],
+  "events_consumed": [
+    "browser.alarms.onAlarm"
+  ],
+  "test_targets": [
+    "tests/application/*.test.ts",
+    "tests/domain/*.test.ts",
+    "tests/build/check-deps.test.ts",
+    "tests/adapters/pi/schema-validator.test.ts (parity)"
+  ],
+  "seams": [
+    {
+      "name": "ports",
+      "cross_story": true,
+      "consumed_by": [
+        "S4",
+        "S5",
+        "S6",
+        "S7",
+        "S8",
+        "S9",
+        "S10",
+        "S11",
+        "S12",
+        "S13"
+      ]
+    },
+    {
+      "name": "guarded-actions",
+      "cross_story": true,
+      "consumed_by": [
+        "S4",
+        "S6",
+        "S7",
+        "S8",
+        "S9",
+        "S12"
+      ]
+    },
+    {
+      "name": "tool-registry",
+      "cross_story": true,
+      "consumed_by": [
+        "S7",
+        "S8"
+      ]
+    },
+    {
+      "name": "module-registration",
+      "cross_story": true,
+      "consumed_by": [
+        "S6",
+        "S7",
+        "S10",
+        "S11",
+        "S12",
+        "S13",
+        "S14"
+      ]
+    }
+  ]
+}

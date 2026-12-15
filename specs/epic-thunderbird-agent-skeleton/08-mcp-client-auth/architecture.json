@@ -1,0 +1,134 @@
+{
+  "module_name": "adapters/mcp (+ application MCP service, dedup, tools, transfer example)",
+  "purpose": "MCP client over Streamable HTTP with header, bearer and OAuth (PKCE) authentication; server configuration and credentials in storage.local; server-namespaced, confirm-class tool registration with untrusted-description framing; at-most-once workflow calls through a persisted deduplication key; a direct attachment-transfer workflow example.",
+  "public_api": [
+    {
+      "name": "createMcpClient",
+      "signature": "(options: {servers, credentials, webAuth, fetch?, logger?, clock?, requestTimeoutMs?}) => McpConnector",
+      "description": "src/adapters/mcp: connect, listTools (all cursor pages), callTool, authorize (interactive), close. Errors are McpError (connect_failed | unauthorized | tool_error) with delivery 'no' | 'maybe'."
+    },
+    {
+      "name": "McpError / McpConnector / McpServerConfig / McpCredentialStore / WebAuthFlow",
+      "signature": "src/domain/mcp.ts",
+      "description": "Port types; a tool result with isError is McpError(tool_error), never a resolved value."
+    },
+    {
+      "name": "createBoundFetch",
+      "signature": "({server, serverUrl, fetch, credentials, trace, logger}) => fetch",
+      "description": "Credentials only to the server origin; redirect:'manual' (redirect_blocked); shares identical in-flight refresh-token requests."
+    },
+    {
+      "name": "TbasOAuthProvider",
+      "signature": "src/adapters/mcp/oauth.ts implements OAuthClientProvider",
+      "description": "State check, issuer-stamped tokens and client information in the credential store, interactive-only consent."
+    },
+    {
+      "name": "createBrowserWebAuthFlow",
+      "signature": "(api?) => WebAuthFlow",
+      "description": "src/adapters/thunderbird/web-auth-flow.ts: lazy browser.identity.getRedirectURL / launchWebAuthFlow."
+    },
+    {
+      "name": "McpService",
+      "signature": "save, test, authorize, discover({enable}), setEnabledTools, restore, disconnect, remove, registeredTools",
+      "description": "src/application/mcp-service.ts; Composition.mcp. restore() reads storage only."
+    },
+    {
+      "name": "McpServerStore / createMcpCredentialStore / validateMcpServerConfig",
+      "signature": "src/application/mcp-servers.ts",
+      "description": "Configuration (tbas.mcp.servers) and credentials (tbas.credentials.mcp.<id>) over SettingsStorage; endpoint rule of endpointUrlProblem. The credential store runs set, delete and update (atomic read-modify-write) of one server one at a time."
+    },
+    {
+      "name": "mcpToolSpec / untrustedDescription / untrustedResult",
+      "signature": "src/application/mcp-tools.ts",
+      "description": "Registry entry for an MCP tool: namespaced name, server schema unchanged, policyAction mcpAction(server, tool), untrusted framing."
+    },
+    {
+      "name": "McpDedupStore (McpDedup)",
+      "signature": "{peek, begin, finish}",
+      "description": "src/application/mcp-dedup.ts; RecordStore collection 'mcp-dedup'; no arguments, results or credentials stored."
+    },
+    {
+      "name": "GuardedMcp.callToolOnce",
+      "signature": "(server, tool, args, {dedupKey, signal?}) => Promise<Guarded<McpToolResult> | {status:'duplicate', prior}>",
+      "description": "Key persisted before the call; same key again: zero calls and no prompt; background callTool is denied dedup_required."
+    },
+    {
+      "name": "ToolRegistry.unregister / replace",
+      "signature": "(name) => boolean ; (remove: string[], add: ToolSpec[]) => void",
+      "description": "Atomic replace used by discovery refresh."
+    },
+    {
+      "name": "createAttachmentTransfer",
+      "signature": "(deps: {mail, resolver, logger?, extract?}, policy: {servers, mimeTypes, maxBytes}) => {run(actions, request, {signal?}) => TransferOutcome}",
+      "description": "AC-MCP-3 example: validate server, reconciled message identity and part, MIME allow-list and size, then one callToolOnce."
+    }
+  ],
+  "private_files": [
+    "src/adapters/mcp/mcp-client.ts",
+    "src/adapters/mcp/bound-fetch.ts",
+    "src/adapters/mcp/oauth.ts",
+    "src/adapters/mcp/index.ts",
+    "src/application/mcp-dedup.ts",
+    "src/application/mcp-servers.ts",
+    "src/application/mcp-service.ts",
+    "src/application/mcp-tools.ts",
+    "src/application/mcp-transfer.ts"
+  ],
+  "owned_data": [
+    "MCP server configuration (storage.local tbas.mcp.servers)",
+    "MCP credentials namespace (storage.local tbas.credentials.mcp.<server id>)",
+    "MCP discovery cache (tbas.mcp.tools.<server id>)",
+    "deduplication records (RecordStore collection mcp-dedup)"
+  ],
+  "dependencies_allowed": [
+    "domain",
+    "application (adapters/mcp consumes none; application consumes domain)",
+    "@modelcontextprotocol/client via src/adapters/mcp/client.ts only (after ./zod-jitless)"
+  ],
+  "dependencies_forbidden": [
+    "@modelcontextprotocol/server (devDependency, tests only)",
+    "stdio or Node transports",
+    "src/adapters/mcp importing application",
+    "reference modules naming McpClient"
+  ],
+  "external_ports": [
+    "MCP servers over HTTP(S) (fetch)",
+    "browser.identity.launchWebAuthFlow / getRedirectURL via WebAuthFlow",
+    "browser.storage.local via SettingsStorage"
+  ],
+  "events_emitted": [],
+  "events_consumed": [],
+  "test_targets": [
+    "tests/adapters/mcp/client.test.ts",
+    "tests/adapters/mcp/oauth.test.ts",
+    "tests/adapters/mcp/credentials.test.ts",
+    "tests/application/mcp-service.test.ts",
+    "tests/application/mcp-workflow.test.ts",
+    "tests/mock-mcp-server/index.ts",
+    "tests/mock-mcp-server/oauth.ts"
+  ],
+  "seams": [
+    {
+      "name": "guarded-actions",
+      "cross_story": true,
+      "consumed_by": [
+        "S9",
+        "S12"
+      ]
+    },
+    {
+      "name": "tool-registry",
+      "cross_story": true,
+      "consumed_by": [
+        "S12"
+      ]
+    },
+    {
+      "name": "mcp-service",
+      "cross_story": true,
+      "consumed_by": [
+        "S10"
+      ]
+    }
+  ]
+}

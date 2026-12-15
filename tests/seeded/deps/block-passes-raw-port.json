@@ -1,0 +1,7 @@
+{
+  "description": "a block hands a raw port to a module (AC-POL-5)",
+  "expect": "MODULE_BLOCK_RAW_PORT",
+  "files": {
+    "src/composition.ts": "const rawMailActions = {};\n// <module:chat>\nmoduleFactories.push(() => create({ mail: rawMailActions }));\n// </module:chat>\n"
+  }
+}

@@ -1,0 +1,9 @@
+{
+  "description": "an optional host permission with no row in the table",
+  "expect": "PERMISSION_NOT_IN_TABLE",
+  "manifestPatch": {
+    "optional_host_permissions": [
+      "https://example.invalid/*"
+    ]
+  }
+}

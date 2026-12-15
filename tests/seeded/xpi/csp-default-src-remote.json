@@ -1,0 +1,9 @@
+{
+  "description": "no script-src: default-src allows a remote source",
+  "expect": "CSP_NON_SELF_SCRIPT",
+  "manifestPatch": {
+    "content_security_policy": {
+      "extension_pages": "default-src 'self' https://cdn.example.com;"
+    }
+  }
+}

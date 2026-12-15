@@ -1,0 +1,11 @@
+{
+  "description": "no gecko id",
+  "expect": "GECKO_ID_MISSING",
+  "manifestPatch": {
+    "browser_specific_settings": {
+      "gecko": {
+        "id": null
+      }
+    }
+  }
+}

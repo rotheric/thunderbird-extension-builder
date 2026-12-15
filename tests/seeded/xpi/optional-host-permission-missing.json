@@ -1,0 +1,11 @@
+{
+  "description": "optional host permissions that omit one of the four the table lists (S10: the set is exact)",
+  "expect": "OPTIONAL_HOST_PERMISSION_MISSING",
+  "manifestPatch": {
+    "optional_host_permissions": [
+      "https://*/*",
+      "http://localhost/*",
+      "http://127.0.0.1/*"
+    ]
+  }
+}

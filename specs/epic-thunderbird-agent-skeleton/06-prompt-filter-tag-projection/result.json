@@ -1,0 +1,288 @@
+{
+  "story_id": "S6",
+  "status": "done",
+  "remediation_rounds": 3,
+  "architect_skipped": false,
+  "completed_at": "2026-12-14",
+  "modules_touched": [
+    "domain",
+    "application",
+    "adapters/thunderbird",
+    "reference/filter",
+    "composition",
+    "build"
+  ],
+  "files_created": [
+    "src/application/projection-service.ts",
+    "src/reference/filter/{index,prompts,filter,view}.ts",
+    "src/adapters/thunderbird/{selection,permissions}.ts",
+    "tests/doubles/{projection,filter-model}.ts",
+    "tests/application/{projection-service,guarded-tag-folder}.test.ts",
+    "tests/reference/filter/{filter,view}.test.ts",
+    "tests/adapters/thunderbird/selection.test.ts",
+    "src/application/permission-requests.ts",
+    "tests/adapters/models/budget-delimiters.test.ts"
+  ],
+  "files_modified": [
+    "src/domain/mail.ts (MailOpener.showTagFolder, MailSelection)",
+    "src/application/{guarded-actions,policy,module-registration,unavailable,index}.ts",
+    "src/adapters/thunderbird/{api,mail-actions,index}.ts",
+    "src/composition.ts",
+    "manifest.json (optional permissions messagesUpdate, messagesTags, messagesTagsList)",
+    "package.json, package-lock.json (jsdom 31.3.0, devDependency)",
+    "docs/compatibility.md",
+    "docs/capabilities.md",
+    "tests/doubles/{mailbox,ports}.ts",
+    "tests/adapters/thunderbird/{mail-actions,mail-access}.test.ts",
+    "tests/application/{composition,authority,mail-registry,policy}.test.ts",
+    "tests/build/{mail-permissions,startup-permissions}.test.ts",
+    "specs/epic-thunderbird-agent-skeleton/{architecture.md,stories.json}",
+    "src/application/{projection-service,guarded-actions,module-registration}.ts (round 1: cancellation, DenialStage, accumulated counts, requestReadAccess moved out, ModuleContext.requestReadAccess)",
+    "src/application/index.ts, src/composition.ts (round 1)",
+    "src/domain/{mail,policy}.ts (round 1: MailAccess.read options, tag namespace without $)",
+    "src/adapters/thunderbird/{mail-access,mail-actions,selection}.ts (round 1)",
+    "src/reference/filter/{filter,view,index}.ts (round 1)",
+    "tests/doubles/{mailbox,projection}.ts (round 1)",
+    "tests/application/{projection-service,mail-reconcile,policy,authority,composition,mail-registry}.test.ts (round 1)",
+    "tests/reference/filter/{filter,view}.test.ts, tests/adapters/thunderbird/{selection,mail-actions,mail-access}.test.ts (round 1)",
+    "docs/compatibility.md (round 1: tag namespace note, S6 smoke hashes)",
+    "specs/epic-thunderbird-agent-skeleton/{architecture.md,acceptance-criteria.md,stories.json}, 06-prompt-filter-tag-projection/architecture.json (round 1: seam rows, tag key decision)",
+    "src/adapters/thunderbird/{mail-access,selection,api}.ts, src/application/projection-service.ts (round 2: attachment disposition, per-group body selection, query-based no-mail-tab detection, cancelled-after-cleanup message, comment)",
+    "tests/doubles/mailbox.ts (round 2: structure/listedAttachments fixtures, mailTabs.query, alternative group)",
+    "tests/adapters/thunderbird/{mail-access,selection}.test.ts, tests/reference/filter/filter.test.ts, tests/application/projection-service.test.ts (round 2)",
+    "docs/compatibility.md (round 2: selection and body-part notes, S6 smoke hashes)",
+    "src/domain/model.ts (ChatMessage.opening)",
+    "src/application/{prompt-executor,projection-service,permission-requests}.ts (opening delimiter; busy outcome, sync-throw handling, async isEnabled)",
+    "src/adapters/models/budget.ts (opening kept, MIN_CONTENT_CHARS, tooLarge)",
+    "src/adapters/thunderbird/mail-access.ts (case-insensitive header keys)",
+    "src/reference/filter/{filter,view}.ts (partial evaluation, folder-scope dedup, ambiguous errors, exclusive projection controls, guarded permission clicks)",
+    "tests/application/projection-service.test.ts",
+    "tests/reference/filter/{filter,view}.test.ts",
+    "tests/adapters/thunderbird/mail-access.test.ts",
+    "docs/compatibility.md (smoke hashes)",
+    "specs/epic-thunderbird-agent-skeleton/stories.json (S14 notes)"
+  ],
+  "adjacent_fixes": [
+    {
+      "what": "recordingActions (the 'zero GuardedActions calls' meter) wrapped the frozen actions.mail in a Proxy whose get trap returns a different value than the frozen property, which throws a TypeError on first use; it now wraps a plain copy.",
+      "why": "A meter that throws when a method is called makes 'calls == []' assertions vacuous: found while writing the pre-aborted projection test, where the removeTag call was swallowed by cleanup's own error handling.",
+      "files": [
+        "tests/doubles/projection.ts"
+      ],
+      "test": "tests/application/projection-service.test.ts (aborting during cleanup counts exactly one mail.removeTag call)"
+    },
+    {
+      "by": "lead",
+      "after": "remediation round 2",
+      "fixes": [
+        "tests/global-setup.ts + vite.config.ts test.globalSetup: one TMPDIR root per test run, removed at teardown (the suite had leaked ~35k /tmp/tbas-* dirs, ~8 GB, filling the disk)"
+      ],
+      "verification": "full suite 1407 passed / 14 skipped; 0 /tmp/tbas-* dirs remain after the run",
+      "note": "the leaked directories were all created by this run's test executions on 2026-12-14 and were removed"
+    }
+  ],
+  "tests_added": {
+    "property": "3 (AC-INV-2 projection ledger and cleanup under a crash at any point incl. a crash in cleanup, 200 runs; cleanup idempotence, 60; namespace enforcement over arbitrary keys, 80)",
+    "integration": "projection service over the real adapters, resolver, GuardedActions and the fixture mailbox; filter run with the real PromptExecutor and a keyword model double; composition has the filter and no background model call",
+    "unit": "tag adapter, tag-folder display, selection, permission gate, guarded showTagFolder and tag key rules, view in jsdom (AC-FILT-2/3, AC-PERM-3, AC-TAG-2/5)",
+    "seeded": "none",
+    "live": "none",
+    "remediation_round_1": "23 (cancelled projection and cleanup x4, post-confirm denial x3, accumulated counts x1, read_failed x1, no copy probe x1 + adapter x1, 200-message cancelled count x1, view warning x2, real PermissionGate in the view x2, missing mailTabs in view x1 + selection x1, tag race x4, requestReadAccess x1); each fix reverted against its test and fails without it (the recordingActions fix by the vacuous-meter finding)",
+    "remediation_round_2": "10 (attachment disposition x2 + filter model input x1, mixed plain+HTML x1, alternative once x1, alternative inside mixed x1, decodeHeaders request x1, selection no-tab/tab id/propagated failures x3 replacing 1, cancelled-after-cleanup message asserted); each fix reverted against its tests and fails without it (disposition ignored: 3 fail; old plain-wins body: 2; alternative concatenated: 2; selection swallows: 1; always 'nothing changed': 1)"
+  },
+  "test_counts": {
+    "baseline": 1421,
+    "final": 1449,
+    "passed": 1435,
+    "skipped": 14,
+    "note": "round 3: baseline = round 2 final (1407 passed, 14 skipped); +28 passed"
+  },
+  "mocks": [],
+  "baseline": {
+    "tests": "1295 passing, 14 skipped",
+    "lint": "NO_LINT",
+    "typecheck": "clean"
+  },
+  "verification": {
+    "chain": "npm ci && npm run typecheck && npm test && npm run build && npm run package && npm run verify:reproducible && npm run check:deps -> OK (round 3, per-run TMPDIR from tests/global-setup.ts, default TMPDIR, no /tmp/tbas-* left)",
+    "tests": "58 files passed + 1 skipped (live); 1435 tests passed, 14 skipped",
+    "lint": "NO_LINT",
+    "typecheck": "clean",
+    "check_deps": "OK",
+    "check_xpi": "OK",
+    "check_bundle": "OK",
+    "check_notices": "OK",
+    "reproducible": "00d0401b8169bd96798bf7e5c6563dec5b3d30e71bb2cf79ce37e5d6409c565d (A == B)",
+    "mutation_checks": "31 mutations of the implementation (tag replace/remove-all, no tag definition, ledger after tagging, no cleanup first, no tag folder, displayedFolder, request after an await, grant on denial, no permission check, no notice check/ack/view notice, no per-message fallback, ambiguous dropped, ledger kept, namespace not enforced, guarded key rules, policy entry, model/scope/condition ignored, errors as non-matches, dry run touching actions, innerHTML, cancel, manifest permission, filter workflow, serialisation) each fail at least one test; one survivor, 'no pre-reconcile of matches', is behaviourally equivalent (the retry loop reconciles on the first denial)",
+    "mutation_checks_round_1": "15 mutations of the round 1 fixes (pre-abort check, signal into cleanup, between-chunk check, read failure propagates, post_confirm retry, counts reset, view message only, cancelled from readable, filter copy count, adapter ignores option, $ allowed, request after an await, selection swallows, no re-read) each fail at least one test; two (pre-abort check, between-chunk check) first survived and the tests were strengthened (record writes, removeTag call count)",
+    "revert_checks_round_3": "each fix reverted temporarily: R3.1 service (2 tests fail) and view (3), R3.2 (4), R3.3 (3), R3.4 enable/read/view catch (2/1/1), R3.5 (2), R3.6 case (1); sources restored and identical afterwards"
+  },
+  "smoke_status": "ran_pass",
+  "smoke": {
+    "host": "Thunderbird ESR 153.9.0",
+    "probe_steps": "11 passed, 0 failed, 0 skipped",
+    "productionBackgroundStarted": true,
+    "production_xpi_sha256": "00d0401b8169bd96798bf7e5c6563dec5b3d30e71bb2cf79ce37e5d6409c565d",
+    "smoke_build_sha256": "7a7dc77408e4100203cb4d98ff584d06ef0a2bb3e561f1ee50c5d75d920624f9",
+    "patched_xpi_sha256": "a549384e0f647ae3ccec0d49d3ee7f1e06122fa7826c9e24674260ff1dcaa0a5",
+    "recorded_in": "docs/compatibility.md",
+    "round": "re-run in gate-remediation round 3 (production background changed), default TMPDIR: 11 probe steps passed, 0 failed, 0 skipped, productionBackgroundStarted true"
+  },
+  "live_checks": "none",
+  "implementation_summary": "Prompt filter module (view, batch run over PromptExecutor, dry run by construction) and ProjectionService (ledger persisted before the first tag, cleanup of exactly the ledger in chunks with per-message fallback, previous run cleaned first, one confirmation, tag-folder display, persisted IMAP tag-sync acknowledgement, tag permission request inside the click). MailActions.addTag/removeTag, MailOpener.showTagFolder, MailSelection and a browser PermissionGate adapter implemented; GuardedMail.showTagFolder added.",
+  "decisions": [
+    "Implemented directly rather than delegating to base:dev subagents.",
+    "ProjectionService lives in application and is exposed as ModuleContext.projection and Composition.projection; its mail effects take the caller's GuardedActions (authority is bound at dispatch), so the seam's cleanup(): Promise<void> became cleanup(actions): Promise<CleanupReport>.",
+    "Tag-folder display is MailOpener.showTagFolder behind GuardedMail.showTagFolder (policy action mail_show_tag_folder, interactive allow, extension-owned keys only), not a new port: the opener already is the display port held only by GuardedActions.",
+    "Ledger is one RecordStore record projection/ledger {runId, tagKey, phase, refs} holding the reconciled matches, written before the first tag; leftovers of a previous cleanup (ambiguous, failed) are carried into the next ledger, and a different tag key is refused while leftovers exist.",
+    "Cleanup removes in chunks of 50 and falls back to one message at a time when a chunk is denied (missing is dropped and counted; ambiguous and failures stay in the ledger). Projection reconciles its matches first and retries up to 3 times when a message vanishes between check and call (the guard denies before any prompt in that case).",
+    "The adapter defines the tag (messages.tags.create) when list does not know the key, then writes each message's current tags plus/minus the key and only when they change; messages.tags.delete is never called.",
+    "Default result key stays tbas_result (the S2 smoke accepted both forms); projection accepts any key of the extension namespace, nothing else.",
+    "Filter output parser is hand-written in prompts.ts (no Zod import), keeping Zod's eval probe out of the production bundle.",
+    "Scope 'selected messages' / 'current folder' go through a new read-only MailSelection port (mailTabs.getSelectedMessages/getSelectedFolders), ModuleContext.selection; S7's mail_selected can reuse it.",
+    "Permissions: optional_permissions gained messagesUpdate, messagesTags, messagesTagsList (accountsRead/messagesRead were already optional); enabling projection requests all five in one request, the filter's read access is a separate 'Allow reading mail' request (accountsRead, messagesRead).",
+    "jsdom 31.3.0 added as a devDependency for the DOM tests (the epic's testing stack names it); view tests opt in with a per-file @vitest-environment docblock.",
+    "Filter run limit: newest 200 messages per run (DEFAULT_LIMIT), the result says when it was cut; 8000 body characters per message before the executor's own budget fitting."
+  ],
+  "seams": [
+    {
+      "name": "projection-service",
+      "cross_story": true,
+      "consumed_by": [
+        "S10",
+        "S12"
+      ]
+    },
+    {
+      "name": "guarded-actions",
+      "cross_story": true,
+      "consumed_by": [
+        "S7",
+        "S8",
+        "S12"
+      ]
+    },
+    {
+      "name": "module-registration",
+      "cross_story": true,
+      "consumed_by": [
+        "S7",
+        "S10",
+        "S11",
+        "S12",
+        "S13",
+        "S14"
+      ]
+    },
+    {
+      "name": "mail-adapters",
+      "cross_story": true,
+      "consumed_by": [
+        "S9",
+        "S11",
+        "S12",
+        "S13"
+      ]
+    }
+  ],
+  "escalation_history": [],
+  "open_questions": [
+    "The filter view has no production host: the Space shell that mounts registered views is S14 (space.html is still a placeholder), so the feature is reachable only through ModuleHost.views() until then.",
+    "Real Thunderbird behaviour of messages.update with tags (replace semantics, unknown keys), getTagFolder, mailTabs.update with no mail tab and IMAP keyword sync is unobserved: MV-2.",
+    "permissions.request needing a user gesture is taken from MDN; the Thunderbird page does not state it.",
+    "MV-2: selection treats only an empty mailTabs.query({active, currentWindow}) result as 'no mail tab'; whether getSelectedMessages/getSelectedFolders and an unnamed attachment-disposition text part in listAttachments behave as the docs imply is unobserved.",
+    "REQUIRED for S14 (from S6 review): the filter's 'Selected messages' / 'Current folder' scopes use mailTabs.query({active:true,currentWindow:true}); if the filter view is hosted in a Space/content tab, the active tab is the view itself and the scopes find no mail tab. Pick the host and, if it is a tab, select the window's most recently active mail tab (or first) and tell the user which tab the scope came from; cover with MV-2."
+  ],
+  "deferred_review_findings": [
+    {
+      "source": "codex S6 r1 P1",
+      "file": "manifest.json",
+      "finding": "no optional_host_permissions for configured model/MCP origins",
+      "target_story": "S10",
+      "required": true
+    },
+    {
+      "source": "opus S6 r2 sev4",
+      "file": "src/adapters/thunderbird/selection.ts:16",
+      "finding": "active-tab query finds no mail tab when the view is hosted in a Space tab",
+      "target_story": "S14",
+      "required": true
+    },
+    {
+      "source": "codex S6 r3 P2",
+      "file": "src/reference/filter/view.ts:209-213",
+      "finding": "projection reads the latest `last` result after async permission/ack steps; a rerun completing meanwhile changes the projected set. Capture the initiating result and invalidate on a new run, or block reruns during projection",
+      "target_story": "S16",
+      "required": true,
+      "resolved_in": "S7"
+    },
+    {
+      "source": "codex S6 r3 P2",
+      "file": "src/reference/filter/filter.ts:80-83",
+      "finding": "selected-scope ambiguous refs are skipped silently by MailAccess.search({refs}); report them as per-item errors",
+      "target_story": "S16",
+      "resolved_in": "S7"
+    },
+    {
+      "source": "codex S6 r3 P2",
+      "file": "src/adapters/thunderbird/mail-access.ts:28-32",
+      "finding": "copy-probe pool keeps dequeuing after one worker fails; stop on first failure and settle workers",
+      "target_story": "S16",
+      "resolved_in": "S7"
+    },
+    {
+      "source": "opus S6 r3 sev2",
+      "file": "tests/application/projection-service.test.ts:521",
+      "finding": "no test that #projecting clears when project() rejects",
+      "target_story": "S16",
+      "resolved_in": "S7"
+    },
+    {
+      "source": "opus S6 r3 sev2",
+      "file": "src/reference/filter/filter.ts:160",
+      "finding": "same-folder copy just outside the limit window reported as gone instead of ambiguous",
+      "target_story": "S16",
+      "resolved_in": "S7"
+    }
+  ],
+  "carry_overs_resolved": [
+    "S5 open question: tag cleanup tolerates vanished messages (chunked removal with per-message fallback, missing recorded)"
+  ],
+  "retrospective": {
+    "skipped": false,
+    "harder_than_needed": "The spec seam says cleanup(): Promise<void>, but authority is bound per dispatch, so a service that outlives dispatches can only act through actions its caller passes; the seam had to change. Also, no DOM library was installed although AC-FILT-3 requires a DOM test (jsdom is named only in the architecture's testing stack), and the Thunderbird tag docs do not say what messages.update does with an undefined tag key.",
+    "surprised_by": "",
+    "scope": "project_specific",
+    "outcome": "planning_only",
+    "commits_made": [],
+    "absorbed_from": [],
+    "lead_clarifications": []
+  },
+  "xpi_sha256": "00d0401b8169bd96798bf7e5c6563dec5b3d30e71bb2cf79ce37e5d6409c565d",
+  "remediation": [
+    "R1.1 [Codex P1] projection cancellation: project() checks the signal before cleanup of the previous run (zero removeTag/addTag/ledger writes); cleanup(actions, {signal}) passes the signal to every guarded removeTag, stops between chunks and per message, and keeps the unprocessed entries in the ledger (CleanupReport.cancelled, remaining includes them); a cancel during project's cleanup returns denied/cancelled and tags nothing. Tests: pre-aborted project, pre-aborted cleanup, abort mid-cleanup (second chunk never reaches the guard), abort during a projection's cleanup.",
+    "R1.2 [Opus 5 + Codex P2] filter: a throwing mail.read is a FilterError {kind: read_failed, message: 'The message could not be read.'}, logged by error class name only; the other messages are still judged.",
+    "R1.3 [Codex P2] AC-POL-2: Guarded denial carries stage 'pre_confirm' | 'post_confirm'. Decision: after a post_confirm missing/ambiguous denial the projection STOPS and reports ('a message changed while you were deciding, nothing was tagged, run the filter again'); it does not tag the rest without asking, because the approved set is exactly the set the guard just refused and GuardedActions would need a second prompt for any other set. pre_confirm denials are still retried (nothing was shown). Tests: vanish and ambiguous while the dialog is open (confirmation.requests length 1, zero updates, ledger restored), pre_confirm still retried, stage asserted in mail-reconcile.",
+    "R1.4 [Codex P2] missing/ambiguous counts accumulate over all reconcile passes (test: one missing initially, one vanishing before tagging, missing 2).",
+    "R1.5 [Codex P2] view: describeProjection adds the missing and ambiguous counts and, when cleanup.remaining > 0, the count of earlier entries and the warning that the tag folder may include earlier results (tests with and without stale entries).",
+    "R1.6 [Codex P2] filter: cancelled = summaries without a verdict or an error, never-started items included (summaries.length - verdicts - errors) in both exits; test: 200 messages, abort in the first reads, cancelled == 200 - finished.",
+    "R1.7 [Opus 4] MailAccess.read(ref, {countCopies?}); countCopies:false returns the resolver's ref and issues no account-wide probe; the filter passes it. Tests: adapter (exactly one query fewer) and filter (no account-wide Message-ID query during the reads).",
+    "R1.8 [Opus 4] EXTENSION_TAG_KEY is ^tbas_[a-z0-9_]+$ (no $); the mailbox double's tags.create rule is ^[a-z0-9_]+$ while $label1..5 stay preexisting built-ins; the property's owned regex and policy.test follow. Other $tbas_ uses checked: src/feasibility/probe.ts and scripts/smoke/run-smoke.mjs only observe both forms (kept), docs/compatibility.md S2 rows record the observation (kept, with a note that the extension does not use it), architecture.md and acceptance-criteria.md updated.",
+    "R1.9 [Opus 3] view test installs globalThis.browser.permissions {contains, request} with the real createBrowserPermissionGate and asserts request ran before the click returned with exactly TAG_PERMISSIONS (and the read permissions for Allow reading mail). Mutation (request after an await) fails it.",
+    "R1.10 [Opus 3] selection rethrows MailApiUnavailableError; only other failures (no mail tab) are an empty selection. Tests: adapter with the mailTabs namespace absent, and the view shows the Allow reading mail hint.",
+    "R1.11 [Opus 2] requestReadAccess/READ_PERMISSIONS moved to src/application/permission-requests.ts (requestReadAccess(gate)); ProjectionService keeps the tag permissions only; ModuleContext.requestReadAccess (READ_PERMISSIONS only) feeds the view via FilterViewDeps; seam rows, stories.json and architecture.json updated.",
+    "R1.12 [Opus 2] mail-actions: rewriteTags documents the get->update race, re-reads the tags right before the write and retries once from the fresh tags; if they change again the call fails with the message untouched. Tests: add and remove with a tag set between the reads, a list that keeps changing, no write when the key is already there.",
+    "R2.1 [Codex P2] mail-access: body walk drops a part that has a filename OR Content-Disposition: attachment (headers['content-disposition'], case-insensitive, parameters tolerated); TbPart.headers added and getFull asks decodeHeaders (MessagePart has no disposition field; MessageAttachment.contentDisposition is TB 135 and listAttachments-only). listAttachments is the host's list passed through; the docs only exclude inline text/*, so the unnamed attachment text part is expected there but unobserved. Tests: unnamed text/plain attachment not in read().text and listed by listAttachments, case/parameter/inline variants, decodeHeaders request, filter model input never contains the attachment text.",
+    "R2.2 [Codex P2] mail-access: body representation chosen per multipart/alternative group (first plain rendering, else HTML converted), other multiparts concatenate children in MIME order. Tests: mixed with plain intro + HTML body (both), alternative plain+HTML once in both orders, alternative inside mixed followed by related HTML. The mailbox double now wraps text+html in multipart/alternative.",
+    "R2.3 [Codex P2] selection: empty selection only when mailTabs.query({active:true,currentWindow:true}) returns no tab (new TbMailTab query in the API type; no selection call is made then); the selection calls get that tab id; every other error propagates. Tests: no-tab, tab id/query args, continueList failure on a 2-page selection, getSelectedFolders failure, query failure surfaced.",
+    "R2.4 [Codex P2] projection: a cancel after cleanup removed chunks reports 'Cancelled; N earlier tags were removed, M remain.'; 'Cancelled; no message was changed.' only when cleanup removed nothing. Tests: both messages asserted (pre-aborted; abort after the first chunk).",
+    "R2.5 [Opus 2] projection-service comment now reads 'revoked or denied by policy: keep them for the next cleanup'.",
+    "R3.1 [Codex P1] overlapping projections: the view disables Tag matches and the tag-sync acknowledgement while a request or acknowledgement is pending (one `exclusively` wrapper, restored in finally: success, decline, error, notice shown, failed acknowledgement) and ignores a start while one is pending; ProjectionServiceImpl.project() refuses a second call while one is in flight with status 'busy' ('A projection is already running.') instead of queueing a cleanup of the just-approved projection (cleanup() still serialises). Tests: double click = one confirmation, one projection, tags stay; control off while pending and back after approve/decline/throw/notice/failed ack; double click on the acknowledgement; service-level refusal and recovery; the old 'run one after the other' test became sequential projections.",
+    "R3.2 [Codex P2] truncation reporting: FilterResult.partlyEvaluated counts messages whose body was cut at MAX_BODY_CHARS or whose item the executor cut (result.truncated); FilterMatch.partial; `truncated` stays the message-count limit only. The view's status says 'N message(s) were only partly evaluated (too long)' and marks affected matches. Tests: body cut, executor flag, per-match mark, count limit independent, view.",
+    "R3.3 [Codex P2] folder scope: only a folder listed twice is collapsed (by account+path); headers are kept distinct by the session-local numeric id during that listing only; the limit applies after merging and sets `truncated` when messages were left out; identical same-folder copies (same account, folder, Message-ID, fingerprint) are reported as one 'ambiguous' per-item error each and are not asked about. Tests: twins, repeated folder, limit after dedup.",
+    "R3.4 [Codex P2] permission requests: requestReadAccess and ProjectionServiceImpl.enable() catch a synchronous throw from gate.request() as well as a rejection (the request is still issued synchronously inside the gesture); isEnabled() is async so a throwing has() rejects instead of throwing; the view also guards its two click handlers. Tests: service, requestReadAccess, the view with the real gate and no `browser.permissions`, a dependency that throws.",
+    "R3.5 [Codex P2, S4] budget.fitToBudget: ChatMessage.opening (the executor sets '<item>\\n') is kept whole when the newest message is cut; when the room cannot hold opening + marker + closing + MIN_CONTENT_CHARS (16) of content the result is tooLarge (context_exceeded), never a partial <item> tag. Tests: boundary budgets, a fit at the minimum, property over arbitrary budgets (1000 runs) that every successful fit keeps complete delimiters.",
+    "R3.6 [Opus 3] mail-access: structure tests for a message/rfc822 root with one text/plain child, an inline unnamed message/rfc822 part inside multipart/mixed (text appears) and the same part named fwd.eml (text does not appear); the Content-Disposition lookup is case-insensitive over header keys (test with 'Content-Disposition').",
+    "R3.7 [Opus 4] no code change: the S14 requirement (host/tab choice for the Selected messages and Current folder scopes) is recorded in stories.json (S14 notes) and in open_questions."
+  ]
+}

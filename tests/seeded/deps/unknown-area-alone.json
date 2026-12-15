@@ -1,0 +1,7 @@
+{
+  "description": "a directory under src/ outside the closed set of areas",
+  "expect": "UNKNOWN_AREA",
+  "files": {
+    "src/shared/util.ts": "export const x = 1;\n"
+  }
+}

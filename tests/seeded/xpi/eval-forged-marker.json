@@ -1,0 +1,6 @@
+{
+  "description": "a module-boundary comment spelled inside a template literal does not re-attribute own eval() to the allowlisted package",
+  "expect": "EVAL_USE",
+  "fixture": "forged-marker",
+  "compat": "tests/seeded/compat/eval-allowlist-evalpkg.md"
+}

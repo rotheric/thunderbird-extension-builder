@@ -1,0 +1,7 @@
+{
+  "description": "names that merely contain or approximate Prompt are fine",
+  "expect": null,
+  "files": {
+    "src/application/p.ts": "export class PromptExecutorImpl {}\nexport const promptTemplate = 1;\nexport const prompts = 2;\nexport const PROMPTS = 3;\nexport function prompter() {}\nexport const Prompt_ = 4;\n"
+  }
+}

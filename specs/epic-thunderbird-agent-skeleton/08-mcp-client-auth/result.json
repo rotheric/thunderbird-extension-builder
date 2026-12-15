@@ -1,0 +1,312 @@
+{
+  "story_id": "S8",
+  "status": "done",
+  "remediation_rounds": 3,
+  "architect_skipped": false,
+  "completed_at": "2026-12-14",
+  "modules_touched": [
+    "domain",
+    "application",
+    "adapters/mcp",
+    "adapters/thunderbird",
+    "composition",
+    "background"
+  ],
+  "files_created": [
+    "src/adapters/mcp/{bound-fetch,oauth,mcp-client,index}.ts",
+    "src/adapters/thunderbird/web-auth-flow.ts",
+    "src/application/{mcp-dedup,mcp-servers,mcp-service,mcp-tools,mcp-transfer}.ts",
+    "tests/mock-mcp-server/{index,oauth}.ts",
+    "tests/adapters/mcp/{harness,client.test,oauth.test,credentials.test}.ts",
+    "tests/application/{mcp-service,mcp-workflow}.test.ts",
+    "tests/adapters/mcp/generations.test.ts",
+    "tests/application/mcp-service-lifecycle.test.ts",
+    "tests/application/mcp-dedup-stop.test.ts",
+    "tests/adapters/mcp/credential-writes.test.ts",
+    "tests/adapters/mcp/operation-tag.test.ts",
+    "tests/application/mcp-service-teardown.test.ts",
+    "tests/adapters/mcp/{closing-connection,discovery-and-waiters,expected-binding}.test.ts (remediation round 3)",
+    "tests/application/{mcp-service-discovery-order,mcp-approval-binding}.test.ts (remediation round 3)"
+  ],
+  "files_modified": [
+    "src/domain/{mcp,tools}.ts",
+    "src/application/{tool-registry,guarded-actions,index,unavailable}.ts",
+    "src/adapters/mcp/client.ts (more re-exports)",
+    "src/adapters/thunderbird/index.ts",
+    "src/composition.ts",
+    "src/background/index.ts",
+    "manifest.json (permissions: identity)",
+    "docs/{compatibility,capabilities}.md",
+    "specs/epic-thunderbird-agent-skeleton/{architecture.md,stories.json} (seam rows only)",
+    "tests/application/composition.test.ts",
+    "tests/build/{manifest,real-artifact}.test.ts",
+    "tests/smoke/smoke.test.ts",
+    "src/domain/mail.ts (MailSelection.selectedRefs takes {signal}), src/adapters/thunderbird/selection.ts, src/reference/filter/filter.ts, src/reference/chat/tools.ts (remediation round 1, item 7)",
+    "src/adapters/mcp/{bound-fetch,oauth,mcp-client,index}.ts, src/application/{mcp-service,mcp-transfer}.ts, src/domain/mcp.ts (doc comments) (remediation round 1)",
+    "tests/adapters/mcp/{credentials,oauth}.test.ts, tests/application/mcp-workflow.test.ts, tests/adapters/thunderbird/{selection,mail-access}.test.ts, tests/reference/{chat/tools,filter/filter}.test.ts, tests/doubles/mailbox.ts (remediation round 1)",
+    "src/application/guarded-actions.ts, src/adapters/mcp/{oauth,mcp-client,bound-fetch}.ts, src/application/{mcp-servers,mcp-service,mcp-tools}.ts, src/domain/mcp.ts (McpCredentialStore.update) (remediation round 2)",
+    "tests/adapters/mcp/credentials.test.ts, tests/application/{mcp-service,mcp-service-lifecycle,mcp-workflow}.test.ts (remediation round 2)",
+    "src/adapters/mcp/{mcp-client,oauth,bound-fetch}.ts, src/domain/{mcp,policy}.ts, src/application/{guarded-actions,mcp-service,unavailable}.ts, src/composition.ts (remediation round 3)",
+    "src/adapters/models/embeddings.ts (round 3 item 6, S4 code, boy-scout), src/adapters/pi/models.ts (comment only)",
+    "tests/mock-mcp-server/index.ts (listTtlMs option), tests/doubles/ports.ts (RecordingMcpClient.bind), tests/application/{policy,mail-reconcile,mcp-dedup-stop,mcp-service-lifecycle}.test.ts, tests/domain/endpoint.test.ts, tests/adapters/models/model-client.test.ts (remediation round 3)"
+  ],
+  "adjacent_fixes": [
+    {
+      "what": "tests/application/composition.test.ts: the MCP stand-in assertion now expects McpError(connect_failed, unknown_server, delivery no) from the real client, and the composition helper passes an in-memory settings storage.",
+      "why": "The composition now wires the real McpClient; the stand-in's PortUnavailableError no longer exists on that path.",
+      "files": [
+        "tests/application/composition.test.ts"
+      ],
+      "test": "tests/application/composition.test.ts"
+    },
+    {
+      "what": "tests/build/manifest.test.ts, tests/smoke/smoke.test.ts and tests/build/real-artifact.test.ts: permissions now alarms, identity, storage; the real bundle must contain the MCP client and core, and still no server package, stdio, ajv, feasibility probe or tests/ module.",
+      "why": "The shipping manifest and bundle legitimately changed with S8 (the identity permission the Permission table already listed as required; the MCP client in the composition root).",
+      "files": [
+        "tests/build/manifest.test.ts",
+        "tests/smoke/smoke.test.ts",
+        "tests/build/real-artifact.test.ts"
+      ],
+      "test": "tests/build/real-artifact.test.ts"
+    },
+    {
+      "what": "src/application/unavailable.ts comment no longer says S8 wires the McpClient stand-in.",
+      "why": "Stale comment.",
+      "files": [
+        "src/application/unavailable.ts"
+      ]
+    },
+    {
+      "what": "tests/doubles/mailbox.ts: the standard report.pdf attachment now starts with the real PDF signature (%PDF-, bytes 37 80 68 70 45 255 instead of 37 80 68 70 0 255); the two assertions that name those bytes (tests/adapters/thunderbird/mail-access.test.ts, tests/application/mcp-workflow.test.ts) follow.",
+      "why": "The transfer now checks that bytes begin the way their declared type says; a fixture declared application/pdf must be one.",
+      "files": [
+        "tests/doubles/mailbox.ts",
+        "tests/adapters/thunderbird/mail-access.test.ts",
+        "tests/application/mcp-workflow.test.ts"
+      ],
+      "test": "tests/application/mcp-workflow.test.ts"
+    },
+    {
+      "what": "tests/adapters/mcp/credentials.test.ts: the wrapper test builds its trace with createTrace() (the trace is now two append-only lists).",
+      "why": "FetchTrace changed shape for per-operation evidence.",
+      "files": [
+        "tests/adapters/mcp/credentials.test.ts"
+      ]
+    },
+    {
+      "what": "tests/adapters/mcp/credentials.test.ts: the round-1 test that pinned 'a 401 on one call's POST is maybe while another call is in flight' now expects 'no' for the refused call (its own POST) and still 'maybe' for the unanswered one.",
+      "why": "Delivery evidence is attributed per operation (request tag) now; the connection-wide 'safe side' that test encoded was the defect.",
+      "files": [
+        "tests/adapters/mcp/credentials.test.ts"
+      ],
+      "test": "tests/adapters/mcp/credentials.test.ts"
+    },
+    {
+      "what": "tests/application/mcp-service-lifecycle.test.ts: the same-origin endpoint edit test now expects the edit to reset the cache, registry and enabledTools instead of keeping the earlier discovery. tests/application/mcp-service.test.ts: the tool-failure regexp spans lines.",
+      "why": "A new path on the same origin is another server's tool list (item 5); the failure text is now the classification line plus the framed message (item 6).",
+      "files": [
+        "tests/application/mcp-service-lifecycle.test.ts",
+        "tests/application/mcp-service.test.ts"
+      ],
+      "test": "tests/application/mcp-service-lifecycle.test.ts"
+    },
+    {
+      "what": "tests/application/policy.test.ts: the cancel-while-pending test waited one microtask for the confirmation to be asked; it now waits for the request (vi.waitFor). tests/application/{mail-reconcile,mcp-dedup-stop,mcp-service-lifecycle}.test.ts and tests/doubles/ports.ts: their McpClient/McpConnector stand-ins gained `bind`; the two policy expectations of an MCP confirmation request carry the new `origin`.",
+      "why": "McpClient.bind and ConfirmationRequest.origin are new in round 3 (approval bound to the confirmed server configuration); binding to the server before asking adds an async hop.",
+      "files": [
+        "tests/application/policy.test.ts",
+        "tests/application/mail-reconcile.test.ts",
+        "tests/application/mcp-dedup-stop.test.ts",
+        "tests/application/mcp-service-lifecycle.test.ts",
+        "tests/doubles/ports.ts"
+      ],
+      "test": "tests/application/mcp-approval-binding.test.ts"
+    },
+    {
+      "by": "lead",
+      "after": "codex round 3 P1",
+      "fixes": [
+        "src/adapters/indexeddb/record-store.ts: read-write transactions request durability \"strict\" (MCP dedup keys and the projection ledger must be on disk before an external effect starts)"
+      ],
+      "tests": "tests/application/record-store.test.ts (new; fails with the fix reverted)",
+      "verification": "typecheck clean; 1853 passed / 14 skipped; check-deps OK; ESR smoke ran_pass 11/11"
+    }
+  ],
+  "tests_added": {
+    "integration": "McpClient against the mock server in JSON and SSE modes (sessions, cursor pages, DELETE on close, stateless server); OAuth against a local authorization server (discovery from 401, DCR or configured client_id, PKCE S256 + resource, state mismatch/absent, denied, cancelled, refresh once, failed refresh, no consent in the background, token-free logs and errors); credentials only to the server origin (307 on list and on call, tool-result URL, wrapper); error kinds; session expiry; service (namespacing, untrusted descriptions, enable, replace, disconnect, restore, origin change); chat tool behind one confirmation with snapshotted inputs; attachment-transfer validation and dedup.",
+    "property": "1 fast-check property (AC-INV-3): random sequences of success, tool error, timeout before send, timeout after send, network error after send and a crash before the record, against the real client and the mock server; at most one tools/call ever reaches the server for a key and no re-run after a blocking outcome sends",
+    "unit": "endpoint rule table",
+    "remediation_round_1": "+37 tests (1770 -> 1807 passed, 14 skipped). Client: per-operation delivery evidence (redirect on the response stream, failed sign-in of an earlier request, 401 on the call POST vs on another request, concurrent call), configuration generations (changed endpoint during initialization, close() during initialization, config saved without close()), interactive connection not kept after authorize(). Service: stale discovery against remove, disable, endpoint edit on another and the same origin, disconnect; per-server serialization. Transfer: signature table and an executable declared as PDF. Selection: signal through the port, the filter's selected scope and chat's mail_selected.",
+    "remediation_round_2": "+19 tests (1807 -> 1826 passed, 14 skipped). callToolOnce: revoke and abort while begin() is pending (zero callTool, key freed, matching denial), revoke after dispatch keeps success and unknown outcomes. Credentials: stale write dropped when a Disconnect begins during its read (per-server lock), when its connection is superseded during its read (commit-time check), when issued after the Disconnect; per-server lock order across two stores, update that returns undefined or throws. Teardown: a DELETE that is accepted and never answered (disconnect, remove, close() complete within the bound; credentials and tools gone while it is still unanswered; the next save and connection work). Operation tag: recorded per tools/call and stripped from every request. Concurrent calls: 401 on a call's own POST gives delivery no and frees its key while another call is unanswered and then succeeds. Service: /team-a/mcp to /team-b/mcp resets cache, registry and enabledTools and keeps credentials. Tool errors: a tool's error content and a JSON-RPC error message are framed and escaped, classification outside.",
+    "remediation_round_3": "+26. Regression for item 1 as specified: callTool gets 401 with the refresh held at the authorization server, disconnect (close + delete credentials), refresh released: credentials.get is undefined, no tools/call repeated, next connect is authorization_required. Closing connection: provider reads but cannot write (5 write paths), no refresh and no second tools/call from a closing connection that got a 401 (credentials kept), bound fetch gets the method. Approval binding: edit, remove+recreate (other endpoint, same endpoint) while confirmation pending on the chat path (zero requests to either endpoint after approval, zero to the new one), callTool and callToolOnce denials, change during dedup.begin, connector refusal mapped to denial. Discover tickets: out-of-order, older-first, unknown server takes no ticket. Discovery refresh on a reused connection with server ttlMs; waiters cancel independently in both directions, last waiter aborts, close abandons for all. Embeddings URL with query (and fragment, no path)."
+  },
+  "test_counts": {
+    "baseline": 1709,
+    "final": 1866,
+    "passed": 1852,
+    "skipped": 14,
+    "note": "baseline 1695 passed + 14 skipped; after remediation round 3: 1852 passed + 14 skipped (+157 over baseline; +37 round 1, +19 round 2, +26 round 3)"
+  },
+  "mocks": [],
+  "baseline": {
+    "tests": "1695 passing, 14 skipped",
+    "lint": "NO_LINT",
+    "typecheck": "clean"
+  },
+  "verification": {
+    "chain": "round 1: npm ci && typecheck && npm test && build && package && verify:reproducible && check:deps -> all OK; reproducible hash equal (d539686748b4...); check:xpi OK; default TMPDIR smoke run ran_pass (productionBackgroundStarted, mcpInitializeAndToolsList, 11 probe steps passed); no /tmp/tbas-* left, no mock server left listening",
+    "tests": "77 files passed + 1 skipped (live); 1807 passed, 14 skipped",
+    "mutation_checks": "25 mutations, all killed after two test additions: pagination cap 1; description wrapper off; policyAction not mcp; namespacing off; size check (declared, actual); MIME check (declared, actual); server allow-list off; reconcile off; redirect handling off; credentials to any origin; state check off; disconnect keeps credentials; refresh replace uses stale ids; unauthorized mapped to connect_failed; unknown mapped to not_sent; peek skipped; key not persisted before the call. First run: declared-size and declared-MIME checks and the stale-registry mutation survived (shadowed by later checks); tests added (bytes never fetched after a declared rejection; lying adapter; replace of the stored ids) and re-run killed them. Not mutable here: PKCE S256, the resource parameter and DCR are done by the SDK (asserted against the authorization server, which verifies them).",
+    "remediation_round_1_mutation_checks": "Each fix reverted temporarily, its tests failed, restored: selection drain without signal / no throwIfAborted / filter and chat not passing the signal; signature check removed from the transfer; delivery lowering removed; unauthorized mapped 'no' regardless; blocked evidence taken connection-wide; provider failures taken connection-wide; pending connection reused for another configuration; credential read not bound to the generation; close() not abandoning the pending attempt; interactive connection cached by authorize(); stale discovery committed from the captured configuration; generation check removed; per-server serialization removed. Surviving mutation noted: removing only the generation check of McpService.discover is caught by the fresh configuration read for remove/enabled-tools-omitted cases and by the generation check for the rest.",
+    "remediation_round_2": "npm ci && typecheck && npm test (81 files passed + 1 skipped; 1826 passed, 14 skipped) && build && package && verify:reproducible (A = B = 68d103d49900...) && check:deps -> all OK; check:notices and check:bundle OK inside build and package; default TMPDIR smoke run ran_pass (productionBackgroundStarted, mcpInitializeAndToolsList, noCspViolation, 11 probe steps passed, 0 failed); no /tmp/tbas-* left, no mock server left listening",
+    "remediation_round_2_revert_checks": "Each fix reverted temporarily from copies (the repo has no commits), its test failed, restored and diffed identical: no re-check after begin (revoke and abort tests fail); per-server lock removed (Disconnect-during-read test and lock-order tests fail); commit-time currency check moved before the read (superseded-during-read test fails); end() back to an unbounded terminateSession (all four teardown tests time out); #forget back to close-first (the 'does not wait for the network' test fails); operation filter removed from mapError (the concurrent-401 connector test and the workflow key-freeing test fail); tag strip removed from the bound fetch (both tag tests fail); same-origin endpoint change not resetting discovery (both endpoint tests fail); error text outside the frame (both framing tests fail).",
+    "remediation_round_3": "npm ci && typecheck && npm test (86 files passed + 1 skipped; 1852 passed, 14 skipped) && build && package && verify:reproducible (A = B = 97746a8a4866...) && check:deps -> all OK; check:xpi, check:notices, check:bundle OK. ESR smoke (default TMPDIR): ran_pass, 11 probe steps passed, productionBackgroundStarted, mcpInitializeAndToolsList, noCspViolation. No tbas-* left in /tmp after removing 6 empty tbas-run-* dirs left by vitest runs of this round that were killed on a hang (global-setup teardown skipped); no mock server listening.",
+    "remediation_round_3_revert_checks": "Each fix reverted temporarily on a copy, its test failed, restored: writes allowed while closing (regression test fails); closing connection served any method (refresh/retry test fails); discover ticket check off (2 of 3 fail); cacheMode refresh removed (reused-connection test fails); old shared-attempt cancellation (2 tests fail); attempt not aborted by last waiter (1 fails); guard binder always ok (6 fail); connector `expected` check off (2 fail); embeddings string append (endpoint + model-client tests fail)."
+  },
+  "smoke_status": "ran_pass",
+  "smoke": {
+    "host": "Thunderbird ESR 153.9.0",
+    "probe_steps": "11 passed, 0 failed, 0 skipped",
+    "productionBackgroundStarted": true,
+    "mcpInitializeAndToolsList": true,
+    "production_xpi_sha256": "97746a8a4866e3b7bb8b5c20078e88474c93ca9d961e0219d74078d80e63061f",
+    "smoke_build_sha256": "b4d75e10fc809419b1fd5fac6483ff0207be40f7fc4ffcd09a638e9b8d176e86",
+    "tested_xpi_sha256": "79f7738547d1763a21cd86a89480ca888fc9a5166ae07f635ec3bff84a2f97a6"
+  },
+  "live_checks": "none",
+  "implementation_summary": "Shipping McpClient over StreamableHTTP (@modelcontextprotocol/client 2.5.0, only via adapters/mcp/client.ts) with none, header, bearer and OAuth authentication; a fetch wrapper that attaches credentials only to the server origin, never follows redirects and shares identical in-flight refreshes; an OAuth provider (state check, issuer-stamped tokens, interactive-only consent) over an injectable WebAuthFlow (browser.identity); McpService (configuration, credentials, discovery with atomic replace of a server's registry entries, enable list, restore at start-up from a cache with no network, disconnect that deletes credentials); namespaced, confirm-class tools with untrusted-description framing; GuardedMcp.callToolOnce with a persisted key before the call (at most once, unknown on ambiguity, zero calls on re-run); an attachment-transfer workflow example; a mock MCP server and a mock authorization server for the tests.",
+  "decisions": [
+    "Implemented directly rather than delegating to base:dev subagents.",
+    "Used the SDK's OAuthClientProvider flow (discovery, DCR, PKCE, resource) and added what it lacks: the state check, issuer stamping, credential-store persistence, interactive gating, and a shared in-flight refresh (the SDK refreshes from concurrent requests and a rotating server rejects the second).",
+    "MCP tools are offered only after the user enables them (enabledTools starts empty).",
+    "Dedup is structural in GuardedActions: a background context cannot call MCP except through callToolOnce, so every workflow-invoked call persists its key. A not_sent outcome (request provably never left) frees the key; unknown, tool_error, success and an interrupted pending record block it. A user decline leaves no record.",
+    "Spec reading on background MCP: AC-MCP-3's example is interactive-triggered (S7's AgentAccess is interactive-only) and confirm-class; no workflow is registered by default, so no background MCP path ships. A workflow allow-listing an MCP action still has to use callToolOnce.",
+    "Added the 'identity' permission to the manifest permissions (the Permission table already lists it as required; it shows no prompt). Host permissions (optional_host_permissions and the save/test request) stay S10's; no PermissionGate hook was needed.",
+    "401/403 are delivery 'no' (rejected before processing); other HTTP errors on a tools/call are 'maybe'; on connect/list they follow the trace (no tools/call left, so 'no').",
+    "McpError.cause is a scrubbed copy of the SDK error, because SDK errors quote response bodies.",
+    "Credentials: one record per server under tbas.credentials.mcp.<id>; a changed origin for an id drops them.",
+    "Tool results are returned to the model inside an untrusted-result frame; descriptions inside an untrusted-description frame with delimiter look-alikes defused.",
+    "Remediation round 1: delivery evidence is per operation (append-only trace lists plus a mark taken when the operation starts); a `tools/call` was dispatched means every failure is `maybe` unless every dispatched POST was answered 401/403 (404 for a dropped session). A 401 met while another call of the connection is unanswered is therefore `maybe` for both: the fetch wrapper cannot tell which request a thrown error belongs to, so the safe side wins. Connections carry a generation (raised by close and by supersession) and are bound to their configuration signature: every request re-checks both before and after reading credentials, so a stale connection sends nothing; a connection being closed may still send its DELETE while its configuration is unchanged. authorize() never keeps its interactive connection. McpService serializes lifecycle operations per server and a discovery commits only under the generation it started with (it rejects McpConfigError when dropped). Attachment transfer checks the leading bytes against a signature table for types that have one (pdf, png, jpeg, gif, gzip, zip and the OOXML/ODF/legacy Office types); text and other types without a reliable signature are not inspected.",
+    "Remediation round 2: (1) callToolOnce re-checks revocation and the caller's signal after begin() resolves and settles the claim not_sent (key freed); after the call is handed over nothing changes. (2) The credential store serialises set, delete and the new update per server (shared by every store over one storage); the OAuth provider's read-modify-write runs inside update and checks currency after the read, right before the write, so a write that began before a Disconnect lands before it and one that is stale at commit is dropped. (3) The session DELETE is bounded by min(request timeout, 5 s), then client.close() aborts the transport; McpService.#forget ends the connection's generation first (close() does it synchronously and starts the best-effort DELETE), deletes credentials, drops the cache and tools, and only then awaits the bounded close. This differs from the briefed order (credentials, tools, generation, close) on one point: the generation must end before the credential delete, or a write queued behind the delete would still find its generation current and restore the record. The DELETE carries whatever the credential store holds when it is sent: after a Disconnect or origin change that is nothing, so it goes to the old origin without credentials (it may be sent with the old credentials if it wins the race with the deletion; never anything newer). (4) A tools/call is tagged with a random operation id as a per-request header (x-tbas-operation, a RequestOptions.headers entry of the SDK) that the bound fetch records on the trace entry and strips from every request; mapError counts only entries of its own operation plus untagged ones, so a request that cannot be attributed still counts for everyone (maybe). (5) A changed endpoint URL on the same origin keeps the credentials but drops the cache, the registry entries and enabledTools. (6) An McpError reaches the model as a classification line (kind, code, server, tool) outside, the message inside the untrusted-result frame (look-alike delimiters defused), the hint outside."
+  ],
+  "seams": [
+    {
+      "name": "guarded-actions",
+      "cross_story": true,
+      "consumed_by": [
+        "S9",
+        "S12"
+      ]
+    },
+    {
+      "name": "tool-registry",
+      "cross_story": true,
+      "consumed_by": [
+        "S12"
+      ]
+    },
+    {
+      "name": "mcp-service",
+      "cross_story": true,
+      "consumed_by": [
+        "S10"
+      ]
+    }
+  ],
+  "escalation_history": [],
+  "open_questions": [
+    "browser.identity.launchWebAuthFlow in an MV3 Thunderbird ESR 153 extension is documented but not exercised against a real authorization server; settle in S15.",
+    "Without S10's optional_host_permissions request, a browser fetch to a non-granted server is refused; S10 must request the origin on save and test, and clear the MCP credential namespace on 'clear all'.",
+    "The Pi and MCP validators are two (pi-schema and cfworker); unifying is a follow-up."
+  ],
+  "deferred_review_findings": [
+    {
+      "source": "codex S8 r3 P2",
+      "file": "src/application/projection-service.ts:305-310",
+      "finding": "reconcile ignores cancellation between refs and does not pass the signal to resolver.resolve; an empty-after-cancel run returns projected instead of cancelled",
+      "target_story": "S16",
+      "required": true
+    },
+    {
+      "source": "codex S8 r3 P2 (repeat)",
+      "file": "src/adapters/pi/agent-runtime.ts:173-178",
+      "finding": "stopReason length reported as completed (already REQUIRED in S16 via S7)",
+      "target_story": "S16"
+    },
+    {
+      "source": "codex S8 r3 P2 (repeat)",
+      "file": "src/adapters/pi/payload.ts:229-233",
+      "finding": "allOf object branch closure (already deferred from S4)",
+      "target_story": "S16"
+    },
+    {
+      "source": "architect S8",
+      "finding": "S10 must request optional host permission on MCP save/test and clear tbas.credentials.mcp.* / tbas.mcp.* in clear-all; settings UI must surface McpConfigError for dropped discovery",
+      "target_story": "S10",
+      "required": true
+    },
+    {
+      "source": "architect S8",
+      "finding": "identity.launchWebAuthFlow on MV3 ESR 153 unconfirmed against a real AS",
+      "target_story": "S15"
+    }
+  ],
+  "carry_overs_for_S10": [
+    "Request the optional host permission for the server origin on save and test (final pattern list in the S10 notes); the settings UI calls McpService.save/test/authorize/discover/setEnabledTools/disconnect/remove and Composition.mcp.",
+    "'Clear all data' must also clear tbas.credentials.mcp.* and tbas.mcp.* keys (McpService.remove(id) does it per server)."
+  ],
+  "xpi_sha256": "93c8b8c0a361a99eef076740484eb9bf7b3d445b206ce85d1f50ffb576ec22e4",
+  "retrospective": {
+    "skipped": false,
+    "harder_than_needed": "The SDK's transport refreshes OAuth tokens per request with no coalescing, so the standalone response stream and a tool call that meet one expired token spend the same refresh token and a rotating server answers invalid_grant on the second; the SDK then silently invalidates the stored tokens and restarts consent. It surfaced only as an unrelated 'needs you to sign in' and took bisecting the authorization server's log to find. Also, the AC text for background MCP calls versus the policy table (confirm-class interactively, denied unless allow-listed) leaves open how a workflow may call MCP at all; I resolved it by making callToolOnce the only background path.",
+    "surprised_by": "A mock that records requests with their status was necessary to see the double refresh; and a Web-standard transport in stateless mode cannot be reused across requests (it must be created per request).",
+    "scope": "project_specific",
+    "outcome": "planning_only",
+    "commits_made": [],
+    "absorbed_from": [],
+    "lead_clarifications": []
+  },
+  "remediation": [
+    {
+      "round": 1,
+      "findings": [
+        "Codex P1 + Opus 6 (delivery and redirect evidence per connection, not per operation)",
+        "Opus 3 (401/403 always mapped to delivery 'no')",
+        "Codex P1 (pending connections survive close() and a configuration change; credentials not bound to the connection's origin)",
+        "Codex P1 (stale discovery resurrects, re-enables or overwrites a server)",
+        "Codex P2 (authorize() caches the interactive connection)",
+        "Opus 2 (attachment MIME check trusts the declared type; comment inaccurate)",
+        "Codex P2 (selectedRefs ignores the caller's signal; S7 carry-over pulled forward from S16)"
+      ],
+      "summary": "1. FetchTrace is two append-only lists (tools/call POSTs with their HTTP status; refused redirects) and OAuthProvider keeps its failures as a list; each operation takes a mark when it starts and mapError reads only what was appended after it, so a redirect on the response stream or a sign-in that failed for an earlier request no longer decides a later call's delivery (a call that times out after dispatch is maybe / unknown and its key stays spent). 2. Delivery 'no' for 401/403 only when no tools/call was dispatched in the operation or every dispatched POST was itself answered 401/403 (404 for a dropped session); otherwise maybe, also for a known error raised by the provider or the wrapper. 3. Each server has a generation (raised by close() and supersession); a pending attempt carries its configuration signature and generation and is reused only on a match, otherwise aborted and replaced; close() aborts it (waiters fail connect_failed/superseded). Every request of a connection checks generation and current configuration signature before and after reading credentials and the OAuth provider checks before reading or writing the credential record, so a connection made for an old endpoint sends nothing with newer credentials and cannot overwrite them. 4. McpService runs lifecycle operations per server one at a time and discover commits only if the generation it started under still holds and the server still exists (else McpConfigError, nothing stored, enabled or registered); restore re-reads the configuration under the same queue. 5. authorize() ends its interactive connection in every case and reopens a background one. 6. The transfer checks leading bytes against signatures for pdf, png, jpeg, gif, gzip, zip, OOXML, ODF and legacy Office types (reason mime_not_allowed); other types are not inspected (documented). 7. MailSelection.selectedRefs({signal}) passes the signal to drain (and checks it first); the filter's selected scope and chat's mail_selected pass theirs. S7's deferred selection.ts finding is marked resolved_in S8.",
+      "tests": "+37 tests (1770 -> 1807 passed, 14 skipped). Each fix reverted temporarily and its tests failed (see verification.remediation_round_1_mutation_checks).",
+      "superseded_tests": "tests/doubles/mailbox.ts fixture bytes (%PDF-) and the two assertions naming them; the wrapper test's trace literal."
+    },
+    {
+      "round": 2,
+      "findings": [
+        "Codex P1 (guarded-actions callToolOnce: revocation and cancellation not re-checked after dedup.begin)",
+        "Codex P1 (oauth #save: a stale write restores credentials a Disconnect deleted)",
+        "Codex P1 + Opus sev-4 (terminateSession unbounded: a DELETE that is never answered holds disconnect, remove and the per-server queue)",
+        "Codex P2 (delivery evidence polluted by concurrent calls on one connection)",
+        "Codex P2 (cached discovery and enabled tools survive a changed endpoint path on the same origin)",
+        "Codex P2 (server-supplied error text reaches the agent outside the untrusted frame)"
+      ],
+      "summary": "1. After begin() resolves, callToolOnce checks the scope's liveness and the signal; either settles the claim not_sent (key free) and returns the revoked or cancelled denial; no callTool. 2. McpCredentialStore gained update(); set, delete and update of one server run one at a time (a per-storage WeakMap of per-key tails, so two stores share it); the OAuth #save runs read, currency check and write inside update; McpService's delete goes through the same lock. 3. end() races terminateSession against min(request timeout, 5 s) then calls client.close(); #forget invalidates the generation, deletes credentials and discovery, and awaits the bounded close last. 4. The client tags each tools/call with an operation id (header stripped by the bound fetch before sending); the trace entry records it and mapError filters on it, keeping untagged entries for everyone. 5. save() compares the full endpoint URL: a change on the same origin keeps credentials and clears cache, registry entries and enabledTools. 6. McpToolSpec frames error.message like a result and leaves kind, code, server, tool and hint outside.",
+      "tests_added": "+19, see tests_added.remediation_round_2"
+    },
+    {
+      "round": 3,
+      "findings": [
+        "Opus sev-5 (mcp-client.ts:224: a closing connection is exempt from staleness for credential writes too, so a refresh pending at Disconnect stores tokens after the credentials were deleted)",
+        "Codex P1 (guarded-actions.ts:333: an MCP approval is not bound to the server configuration that was confirmed)",
+        "Codex P2 (mcp-service.ts:118-125: overlapping discoveries; an older one finishing later overwrites the newer)",
+        "Codex P2 (mcp-client.ts:321: explicit discovery may be answered from the SDK's tools/list cache)",
+        "Codex P2 (mcp-client.ts:269-276: waiters of a shared connection attempt share the first caller's cancellation)",
+        "Codex P2, S4 code (embeddings.ts:27: /embeddings appended to the string, so a base URL with a query breaks)"
+      ],
+      "summary": "1. The connection's currency check is split: reads (`assertReadable`, provider #load, the bound fetch's credential read) are allowed while closing as long as the configuration is the one it was built for; every write (`assertCurrent`: saveTokens, saveClientInformation, saveDiscoveryState, invalidateCredentials and, now async, saveCodeVerifier; also re-checked inside the store lock) is refused once `closing` is set or the generation moved. The bound fetch tells the credential source each request's HTTP method, and a closing connection is served only for its session DELETE: a refresh or a retried tools/call fails `superseded` before reading a secret. 2. `McpClient.bind(server)` returns {generation, signature (url+auth), origin}; GuardedActions captures it before the confirmation (the request carries `origin`), re-checks after the approval (denied `server_changed`, stage `post_confirm`), again in callToolOnce after `dedup.begin` (settled `not_sent`, key free) and passes it as `expected` to the connector, whose `open()` refuses a different signature or generation (`McpError connect_failed/server_changed`, delivery no) before it reuses, abandons or sends anything; the guard turns that error into the same denial. Covers callTool, callToolOnce and the chat tool path. 3. `discover` takes a ticket (per server) when it starts; only the latest started may commit, an older result (before or after the newer one) is dropped as McpConfigError. 4. `listTools` passes `cacheMode: \"refresh\"` (SDK 2.5.0 CacheableRequestOptions); the SDK only serves its cache while the server sent `ttlMs`. 5. A connection attempt keeps a waiter count; each waiter has its own signal and is rejected `connect_failed/aborted` alone; the attempt's own AbortController is aborted (and the attempt forgotten) only when the last waiter leaves, or by close/supersession. 6. `embeddingsUrl` extends the parsed URL's pathname and keeps the query, dropping the fragment. Pi (the chat path) already builds `.../v1/chat/completions?api-version=1` from the same base URL; that is pinned by a test and noted in pi/models.ts.",
+      "tests_added": "+26 (1826 -> 1852 passed, 14 skipped): closing-connection 4, discovery-and-waiters 5, expected-binding 4, mcp-service-discovery-order 3, mcp-approval-binding 9, model-client 1 (embeddings query asserted in endpoint.test.ts)"
+    }
+  ]
+}

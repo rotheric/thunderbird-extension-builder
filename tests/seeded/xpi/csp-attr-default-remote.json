@@ -1,0 +1,9 @@
+{
+  "description": "script-src-attr does not suppress validation of default-src, which governs script-src-elem",
+  "expect": "CSP_NON_SELF_SCRIPT",
+  "manifestPatch": {
+    "content_security_policy": {
+      "extension_pages": "default-src https://example.org; script-src-attr 'self'"
+    }
+  }
+}

@@ -1,0 +1,7 @@
+{
+  "description": "manifest.json nested in a subdirectory",
+  "expect": "MANIFEST_NOT_AT_ROOT",
+  "rename": {
+    "manifest.json": "ext/manifest.json"
+  }
+}

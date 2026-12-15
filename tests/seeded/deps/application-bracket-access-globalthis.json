@@ -1,0 +1,7 @@
+{
+  "description": "application reads browser by bracket access on globalThis",
+  "expect": "BROWSER_GLOBAL",
+  "files": {
+    "src/application/x.ts": "export const b = (globalThis as any)[\"browser\"];\n"
+  }
+}

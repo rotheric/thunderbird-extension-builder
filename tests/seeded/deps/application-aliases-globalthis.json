@@ -1,0 +1,7 @@
+{
+  "description": "application aliases globalThis then reads browser",
+  "expect": "BROWSER_GLOBAL",
+  "files": {
+    "src/application/x.ts": "const g: any = globalThis;\nexport const b = g.browser;\n"
+  }
+}

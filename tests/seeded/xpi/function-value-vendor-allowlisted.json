@@ -1,0 +1,6 @@
+{
+  "description": "the Function constructor used as a value inside an allowlisted package (real Vite build) is attributed through the chunk map and passes",
+  "expect": null,
+  "fixture": "vendor-function-value",
+  "compat": "tests/seeded/compat/eval-allowlist-evalpkg.md"
+}

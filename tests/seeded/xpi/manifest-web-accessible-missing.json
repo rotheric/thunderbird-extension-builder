@@ -1,0 +1,5 @@
+{
+  "description": "a plain-path web_accessible_resources entry is not in the archive",
+  "expect": "MANIFEST_FILE_MISSING",
+  "manifestPatch": { "web_accessible_resources": [{ "resources": ["ui/pages/panel.html"], "matches": ["<all_urls>"] }] }
+}

@@ -1,0 +1,8 @@
+{
+  "description": "a reference module that takes GuardedActions and read-only MailAccess",
+  "expect": null,
+  "files": {
+    "src/reference/filter/index.ts": "import type { GuardedActions } from \"../../application\";\nimport type { MailAccess } from \"../../domain\";\nexport const f = (g: GuardedActions, m: MailAccess) => [g, m];\n",
+    "src/composition.ts": "// <module:filter>\n// </module:filter>\n"
+  }
+}

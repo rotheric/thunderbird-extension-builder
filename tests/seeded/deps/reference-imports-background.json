@@ -1,0 +1,9 @@
+{
+  "description": "a reference module imports the background event page",
+  "expect": "REFERENCE_FORBIDDEN_IMPORT",
+  "files": {
+    "src/background/index.ts": "export const start = () => 1;\n",
+    "src/reference/chat/index.ts": "import { start } from \"../../background\";\nexport const f = start;\n",
+    "src/composition.ts": "// <module:chat>\n// </module:chat>\n"
+  }
+}

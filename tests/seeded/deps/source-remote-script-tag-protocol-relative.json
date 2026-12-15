@@ -1,0 +1,7 @@
+{
+  "description": "an HTML page loading a protocol-relative script",
+  "expect": "SOURCE_REMOTE_SCRIPT",
+  "files": {
+    "src/ui/pages/p.html": "<script type=module src=//cdn.example/x.js></script>\n"
+  }
+}

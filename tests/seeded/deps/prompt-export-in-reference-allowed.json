@@ -1,0 +1,8 @@
+{
+  "description": "the same names are the point of src/reference/<id>/prompts.ts",
+  "expect": null,
+  "files": {
+    "src/reference/chat/prompts.ts": "export const SYSTEM_PROMPT = \"x\";\nexport const filterPrompt = \"y\";\n",
+    "src/composition.ts": "// <module:chat>\n// </module:chat>\n"
+  }
+}

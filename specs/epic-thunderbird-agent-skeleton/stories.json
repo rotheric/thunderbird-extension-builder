@@ -1,0 +1,1297 @@
+{
+  "epic_name": "thunderbird-agent-skeleton",
+  "created_at": "2026-12-14T08:55:57Z",
+  "total_stories": 19,
+  "stories": [
+    {
+      "id": "S1",
+      "name": "build-manifest-packaging-skeleton",
+      "title": "Build, manifest and packaging skeleton",
+      "description": "MV3 manifest, Vite multi-entry build, deterministic XPI packaging, check-xpi lint, reproducible build, license notices.",
+      "acceptance_criteria": [
+        "AC-BUILD-1",
+        "AC-BUILD-2",
+        "AC-BUILD-3",
+        "AC-BUILD-4",
+        "AC-BUILD-5",
+        "AC-SEC-1"
+      ],
+      "scope": {
+        "includes": [
+          "manifest.json",
+          "vite.config.ts",
+          "package.json",
+          "scripts/check-xpi.mjs",
+          "scripts/package.mjs",
+          "scripts/verify-reproducible.mjs",
+          "LICENSE",
+          "THIRD-PARTY-NOTICES.txt (generated)",
+          "check:bundle skeleton",
+          "package-lock.json",
+          "tsconfig.json",
+          ".gitignore",
+          "README.md (stub)",
+          "scripts/** (check scripts, packaging, notices)",
+          "tests/** (tests for build scripts)",
+          "tests/seeded/** (seeded negatives)",
+          "docs/compatibility.md (initial: target ESR row 153.9.0esr / strict_min_version 153.0, empty eval-allowlist and permission-table sections)",
+          "docs/build-and-distribution.md (initial: node version, commands)",
+          "src/background/index.ts (minimal placeholder event page only)",
+          "src/ui/pages/*.html (placeholder page shells only)"
+        ],
+        "excludes": [
+          "any src/ feature code",
+          "Pi/MCP bundling (S2)"
+        ]
+      },
+      "complexity": "high",
+      "mock_dependencies": [],
+      "introduces_mocks": [],
+      "status": "done",
+      "owning_module": "build",
+      "creates_seam": false,
+      "lighter_path": false,
+      "is_integration_story": false,
+      "consumes_seams": [],
+      "dependencies": [],
+      "notes": ""
+    },
+    {
+      "id": "S2",
+      "name": "feasibility-gate",
+      "title": "Feasibility gate",
+      "description": "Bundle and exercise Pi and the MCP client under extension CSP; record versions, signing and permission findings in docs/compatibility.md and an ADR; provide in-VM smoke script.",
+      "acceptance_criteria": [
+        "AC-FEAS-1",
+        "AC-FEAS-2",
+        "AC-FEAS-3",
+        "AC-FEAS-4",
+        "AC-FEAS-5"
+      ],
+      "scope": {
+        "includes": [
+          "docs/compatibility.md",
+          "docs/adr/",
+          "scripts/smoke/",
+          "candidate src/adapters/pi/ spike",
+          "check:bundle forbidden-import rules",
+          "tests driving candidate AgentRuntime/ModelClient"
+        ],
+        "excludes": [
+          "shipping adapters (S4)",
+          "UI"
+        ]
+      },
+      "complexity": "high",
+      "mock_dependencies": [],
+      "introduces_mocks": [],
+      "status": "done",
+      "owning_module": "adapters/pi",
+      "creates_seam": false,
+      "lighter_path": false,
+      "is_integration_story": false,
+      "consumes_seams": [],
+      "dependencies": [
+        "S1"
+      ],
+      "notes": "Shares build tooling with S1; owning_module is the primary new code location (candidate Pi adapters). Depends on: S1."
+    },
+    {
+      "id": "S3",
+      "name": "ports-composition-policy-records-tools",
+      "title": "Domain ports, composition root, policy, records and tools",
+      "description": "Domain types and ports, composition root, check:deps, ExecutionPolicy and GuardedActions, ToolRegistry, RecordStore contract suite and impls, schedule primitive, source eval ban.",
+      "acceptance_criteria": [
+        "AC-SEC-3",
+        "AC-ARCH-1",
+        "AC-ARCH-2",
+        "AC-ARCH-3",
+        "AC-ARCH-5",
+        "AC-ARCH-6",
+        "AC-POL-1",
+        "AC-POL-2",
+        "AC-POL-5",
+        "AC-WF-1"
+      ],
+      "scope": {
+        "includes": [
+          "src/domain/",
+          "src/application/ (policy, GuardedActions, ToolRegistryImpl, ModuleRegistration, Logger)",
+          "src/composition.ts",
+          "src/adapters/indexeddb/RecordStore",
+          "scripts/check-deps.mjs",
+          "contract suite for RecordStore",
+          "schedule primitive"
+        ],
+        "excludes": [
+          "MailAccess impl (S5)",
+          "JobStore/VectorStore (S9)"
+        ]
+      },
+      "complexity": "high",
+      "mock_dependencies": [],
+      "introduces_mocks": [],
+      "status": "done",
+      "owning_module": "domain",
+      "creates_seam": true,
+      "lighter_path": false,
+      "is_integration_story": false,
+      "consumes_seams": [],
+      "dependencies": [
+        "S1"
+      ],
+      "notes": "Application services and the IndexedDB RecordStore are folded into this story; owning_module is the primary module (ports). Fixed by the user-decided 16-story order, so owning_module is shared across stories. Depends on: S1. REQUIRED carry-over from S2: align JsonSchemaValidator with pi-schema formats registry (02-feasibility-gate/result.json#deferred_review_findings)."
+    },
+    {
+      "id": "S4",
+      "name": "model-access-prompt-execution",
+      "title": "Model access and prompt execution",
+      "description": "Shipping ModelClient and AgentRuntime adapters (Ollama, OpenAI-compatible, Anthropic), capability handling, retry, and PromptExecutor with batching, cancel, timeout.",
+      "acceptance_criteria": [
+        "AC-MODEL-1",
+        "AC-MODEL-2",
+        "AC-MODEL-3",
+        "AC-MODEL-4",
+        "AC-MODEL-6",
+        "AC-MODEL-5",
+        "AC-PROMPT-1",
+        "AC-PROMPT-2",
+        "AC-PROMPT-3",
+        "AC-PROMPT-4",
+        "AC-PROMPT-5"
+      ],
+      "scope": {
+        "includes": [
+          "src/adapters/pi/",
+          "src/adapters/models/",
+          "src/application/PromptExecutor",
+          "check:deps prompts.ts-location rule"
+        ],
+        "excludes": [
+          "chat UI (S7)",
+          "embeddings (S9)"
+        ]
+      },
+      "complexity": "high",
+      "mock_dependencies": [],
+      "introduces_mocks": [],
+      "status": "done",
+      "owning_module": "application",
+      "creates_seam": true,
+      "lighter_path": false,
+      "is_integration_story": false,
+      "consumes_seams": [
+        "ports",
+        "guarded-actions"
+      ],
+      "dependencies": [
+        "S2",
+        "S3"
+      ],
+      "notes": "Depends on: S2, S3. REQUIRED carry-overs from S3 (03-ports-composition-policy-records-tools/result.json#deferred_review_findings, target_story S4): agent-runtime cancel with unresponsive tool (P1), schema meta-validation, sync workflow revocation, module id single read."
+    },
+    {
+      "id": "S5",
+      "name": "mail-adapters-identity-resolver",
+      "title": "Mail adapters and identity resolver",
+      "description": "MailAccess, MailActions, MailIdentityResolver over Thunderbird API doubles; identity reconcile-before-act; attachments; no-destructive-op enumeration.",
+      "acceptance_criteria": [
+        "AC-MAIL-1",
+        "AC-MAIL-2",
+        "AC-MAIL-3",
+        "AC-MAIL-4",
+        "AC-MAIL-5",
+        "AC-POL-3",
+        "AC-MAIL-6"
+      ],
+      "scope": {
+        "includes": [
+          "src/adapters/thunderbird/",
+          "fixture mailbox and browser/messenger doubles",
+          "identity resolver tests",
+          "registry enumeration tests"
+        ],
+        "excludes": [
+          "tag projection (S6)",
+          "UI"
+        ]
+      },
+      "complexity": "high",
+      "mock_dependencies": [],
+      "introduces_mocks": [],
+      "status": "done",
+      "owning_module": "adapters/thunderbird",
+      "creates_seam": true,
+      "lighter_path": false,
+      "is_integration_story": false,
+      "consumes_seams": [
+        "ports"
+      ],
+      "dependencies": [
+        "S3"
+      ],
+      "notes": "Depends on: S3."
+    },
+    {
+      "id": "S6",
+      "name": "prompt-filter-tag-projection",
+      "title": "Prompt filter with native tag-folder projection",
+      "description": "Prompt filter view and batch run, projection ledger, tag permissions, tag-folder open, cleanup.",
+      "acceptance_criteria": [
+        "AC-FILT-1",
+        "AC-FILT-2",
+        "AC-FILT-3",
+        "AC-PERM-3",
+        "AC-TAG-1",
+        "AC-TAG-2",
+        "AC-TAG-3",
+        "AC-TAG-4",
+        "AC-TAG-5"
+      ],
+      "scope": {
+        "includes": [
+          "src/reference/filter/",
+          "src/application/ProjectionService",
+          "tag-sync notice UI",
+          "permission request for tag permissions"
+        ],
+        "excludes": [
+          "classifier (S12)",
+          "clear-all-data flow (S10)"
+        ]
+      },
+      "complexity": "high",
+      "mock_dependencies": [],
+      "introduces_mocks": [],
+      "status": "done",
+      "owning_module": "reference/filter",
+      "creates_seam": true,
+      "lighter_path": false,
+      "is_integration_story": false,
+      "consumes_seams": [
+        "ports",
+        "guarded-actions",
+        "prompt-executor",
+        "module-registration",
+        "mail-adapters"
+      ],
+      "dependencies": [
+        "S3",
+        "S4",
+        "S5"
+      ],
+      "notes": "Depends on: S3, S4, S5."
+    },
+    {
+      "id": "S7",
+      "name": "agent-chat",
+      "title": "Agent chat",
+      "description": "Chat view with streaming, stop, tool wiring, error rendering, multi-turn context.",
+      "acceptance_criteria": [
+        "AC-CHAT-1",
+        "AC-CHAT-2",
+        "AC-CHAT-4",
+        "AC-CHAT-5"
+      ],
+      "scope": {
+        "includes": [
+          "src/reference/chat/"
+        ],
+        "excludes": [
+          "MCP tool discovery (S8)"
+        ]
+      },
+      "complexity": "medium",
+      "mock_dependencies": [],
+      "introduces_mocks": [],
+      "status": "done",
+      "owning_module": "reference/chat",
+      "creates_seam": false,
+      "lighter_path": false,
+      "is_integration_story": false,
+      "consumes_seams": [
+        "ports",
+        "guarded-actions",
+        "prompt-executor",
+        "tool-registry",
+        "module-registration"
+      ],
+      "dependencies": [
+        "S3",
+        "S4",
+        "S5"
+      ],
+      "notes": "Depends on: S3, S4, S5. Done: fitTurn pins the first and the latest user message; chat starts one agent run per turn with prior turns as history; ModuleContext.agent (AgentAccess) gives modules a run whose tools come from the registry under the caller's own actions; read tools mail_search, mail_read, mail_selected. The chat view has no production host until S14 (in the Space tab mail_selected finds no active mail tab and says so)."
+    },
+    {
+      "id": "S8",
+      "name": "mcp-client-auth",
+      "title": "MCP client and auth",
+      "description": "McpClient over StreamableHTTP, mock MCP server, namespaced tool registration, credentials, OAuth, error kinds, dedup keys, chat MCP invocation.",
+      "acceptance_criteria": [
+        "AC-MCP-1",
+        "AC-MCP-2",
+        "AC-MCP-3",
+        "AC-MCP-4",
+        "AC-MCP-5",
+        "AC-MCP-6",
+        "AC-MCP-7",
+        "AC-MCP-8",
+        "AC-CHAT-3"
+      ],
+      "scope": {
+        "includes": [
+          "src/adapters/mcp/",
+          "tests/mock-mcp-server",
+          "credential handling",
+          "direct workflow example",
+          "workflow dedup persistence via RecordStore"
+        ],
+        "excludes": [
+          "settings UI (S10)"
+        ]
+      },
+      "complexity": "high",
+      "mock_dependencies": [],
+      "introduces_mocks": [],
+      "status": "done",
+      "owning_module": "adapters/mcp",
+      "creates_seam": false,
+      "lighter_path": false,
+      "is_integration_story": false,
+      "consumes_seams": [
+        "ports",
+        "guarded-actions",
+        "tool-registry"
+      ],
+      "dependencies": [
+        "S3",
+        "S4",
+        "S7"
+      ],
+      "notes": "Depends on: S3, S4, S7."
+    },
+    {
+      "id": "S9",
+      "name": "embeddings-vector-store-index-jobs",
+      "title": "Embeddings, vector store and index jobs",
+      "description": "EmbeddingProvider, exact-cosine VectorStore, JobStore, JobRunner with checkpoint/resume, wake alarm, execution log, bench:vectors.",
+      "acceptance_criteria": [
+        "AC-EMB-1",
+        "AC-EMB-2",
+        "AC-EMB-3",
+        "AC-EMB-4",
+        "AC-EMB-5",
+        "AC-EMB-6",
+        "AC-SEC-4",
+        "AC-ARCH-3b",
+        "AC-JOB-1",
+        "AC-JOB-2",
+        "AC-JOB-3",
+        "AC-JOB-5",
+        "AC-JOB-4",
+        "AC-DOC-7"
+      ],
+      "scope": {
+        "includes": [
+          "src/adapters/embeddings/",
+          "src/adapters/indexeddb/VectorStore, JobStore",
+          "src/application/JobRunner, IndexingService",
+          "background resume on start",
+          "bench:vectors script",
+          "docs/architecture.md search-limits section"
+        ],
+        "excludes": [
+          "search UI (S11)",
+          "onboarding (S10)"
+        ]
+      },
+      "complexity": "high",
+      "mock_dependencies": [],
+      "introduces_mocks": [],
+      "status": "done",
+      "owning_module": "adapters/indexeddb",
+      "creates_seam": true,
+      "lighter_path": false,
+      "is_integration_story": false,
+      "consumes_seams": [
+        "ports",
+        "guarded-actions",
+        "mail-adapters"
+      ],
+      "dependencies": [
+        "S3",
+        "S4",
+        "S5"
+      ],
+      "notes": "Depends on: S3, S4, S5."
+    },
+    {
+      "id": "S10",
+      "name": "onboarding-wizard-settings",
+      "title": "Onboarding wizard and settings",
+      "description": "Onboarding on install, endpoint config/test, account/folder selection, indexing choices, permissions flow, settings page, clear-all-local-data.",
+      "acceptance_criteria": [
+        "AC-ONB-1",
+        "AC-ONB-2",
+        "AC-ONB-7",
+        "AC-ONB-3",
+        "AC-ONB-4",
+        "AC-ONB-5",
+        "AC-ONB-6",
+        "AC-PERM-1",
+        "AC-PERM-2",
+        "AC-SET-1",
+        "AC-SEC-5"
+      ],
+      "scope": {
+        "includes": [
+          "src/ui/onboarding",
+          "src/ui/settings",
+          "src/background/onInstalled",
+          "permission flow"
+        ],
+        "excludes": [
+          "feature modules"
+        ]
+      },
+      "complexity": "high",
+      "mock_dependencies": [],
+      "introduces_mocks": [],
+      "status": "done",
+      "owning_module": "ui",
+      "creates_seam": false,
+      "lighter_path": false,
+      "is_integration_story": false,
+      "consumes_seams": [
+        "ports",
+        "index-jobs",
+        "projection-service",
+        "module-registration"
+      ],
+      "dependencies": [
+        "S3",
+        "S4",
+        "S5",
+        "S6",
+        "S8",
+        "S9"
+      ],
+      "notes": "Depends on: S3, S4, S5, S6, S8, S9. REQUIRED carry-over from S6 Codex r1 P1: manifest.json declares no optional_host_permissions, so configured model/embedding/MCP origins cannot be requested; declare the documented optional origin patterns (docs/compatibility.md permission table; the final pattern list is exactly: https://*/*, http://localhost/*, http://127.0.0.1/*, http://[::1]/*; src/domain/endpoint.ts allows plain http only for localhost, 127.0.0.1 and [::1]) and request the exact origin from the save/test click (AC-PERM-1); update check-xpi permission rules and the startup-permissions test. From S6: ProjectionService.project() returns `busy` when a projection is in flight; handle it. S8 carry-over (REQUIRED): request optional host permission on MCP save/test; clear-all removes tbas.credentials.mcp.* and tbas.mcp.*; surface McpConfigError (dropped discovery) and server_changed denials; show the confirmation origin. S9 carry-over (REQUIRED): start indexing via IndexingService.start with interactive actions at opt-in; show start outcomes; clear-all goes through IndexingService.clear."
+    },
+    {
+      "id": "S11",
+      "name": "semantic-search",
+      "title": "Semantic search",
+      "description": "Search view over active embedding space with ranked results, empty and reindex states, result open via identity resolver.",
+      "acceptance_criteria": [
+        "AC-SRCH-1",
+        "AC-SRCH-2",
+        "AC-SRCH-3",
+        "AC-ARCH-4"
+      ],
+      "scope": {
+        "includes": [
+          "src/reference/semantic-search/"
+        ],
+        "excludes": [
+          "indexing (S9)"
+        ]
+      },
+      "complexity": "medium",
+      "mock_dependencies": [],
+      "introduces_mocks": [],
+      "status": "done",
+      "owning_module": "reference/semantic-search",
+      "creates_seam": false,
+      "lighter_path": false,
+      "is_integration_story": false,
+      "consumes_seams": [
+        "ports",
+        "index-jobs",
+        "module-registration",
+        "mail-adapters"
+      ],
+      "dependencies": [
+        "S5",
+        "S9",
+        "S10"
+      ],
+      "notes": "Depends on: S5, S9, S10. REQUIRED carry-over from S10 round 10 (Opus sev 3): IndexingService.scan (AC-EMB-5: delete vectors of missing messages, re-key moved ones) has no production caller, so a moved or deleted message keeps its stale vector until someone calls it. S11 is the first story that serves the index to the user, so it must schedule the scan (for example on wake and then periodically through the existing AlarmScheduler/alarm wake path, under the index-job workflow scope, honouring the E4 clearing latch and the mail permission) and show search results only after reconciling each hit (AC-SEARCH reconcile). The scan re-keys through the atomic VectorStore.replace, so an interrupted scan is safe to repeat."
+    },
+    {
+      "id": "S12",
+      "name": "automatic-classification",
+      "title": "Automatic classification",
+      "description": "Optional new-mail classifier into bounded queue with caching, allow-list, injection tests, monitorAllFolders scope.",
+      "acceptance_criteria": [
+        "AC-WF-2",
+        "AC-CLS-1",
+        "AC-PERM-4",
+        "AC-CLS-2",
+        "AC-CLS-5",
+        "AC-CLS-3",
+        "AC-CLS-4",
+        "AC-POL-4"
+      ],
+      "scope": {
+        "includes": [
+          "src/reference/classification/",
+          "src/background new-mail listener",
+          "classification cache"
+        ],
+        "excludes": [
+          "briefing (S13)"
+        ]
+      },
+      "complexity": "high",
+      "mock_dependencies": [],
+      "introduces_mocks": [],
+      "status": "pending",
+      "owning_module": "reference/classification",
+      "creates_seam": true,
+      "lighter_path": false,
+      "is_integration_story": false,
+      "consumes_seams": [
+        "ports",
+        "guarded-actions",
+        "prompt-executor",
+        "index-jobs",
+        "projection-service",
+        "module-registration",
+        "mail-adapters"
+      ],
+      "dependencies": [
+        "S3",
+        "S4",
+        "S5",
+        "S6",
+        "S9",
+        "S10",
+        "S18"
+      ],
+      "notes": "Depends on: S3, S4, S5, S6, S9, S10. Model egress is not gated by GuardedActions and has two paths: ModuleContext.promptExecutor and ModuleContext.agent (AgentAccess.start). S12 (classification) MUST gate BOTH background paths behind explicit activation and a defined scope (spec §11.1). AgentAccess.start currently refuses every non-interactive dispatch (AgentRefusedError, no_authority: workflow and background actions cannot start an agent run); lifting that interactive-only rule is part of S12's work, together with the gate. From S6: ProjectionService.project() returns `busy` when a projection is in flight; handle it. S9: background embedding egress (index_embed / index-job workflow) is a third model egress path; S12 workflows must declare their own authority and not reuse index-job. REQUIRED (E3'): module views mounted in a page must reach records/projection/model via a background module host over trusted messages (E3'). A page composition instantiates modules over read-only records and projection and refused model/agent paths (pageModuleServices); do not widen that, build the host. S10 note: MCP tools are off after first discovery (the user ticks each); MV-5 needs one tick first. Consider an 'Enable all' control. Course correction 2026-12-15: build on the S18 primitives (lifecycle scope, egress authorization, versioned command, conditional transaction) and the S18 background module host; a new ad-hoc change-detection or cancellation mechanism is a review finding (lead rule R3)."
+    },
+    {
+      "id": "S13",
+      "name": "inbox-briefing",
+      "title": "Inbox briefing",
+      "description": "Briefing workflow over unread/recent scopes with budgeted map-reduce synthesis, source references, read-only.",
+      "acceptance_criteria": [
+        "AC-BRF-1",
+        "AC-BRF-2",
+        "AC-BRF-3",
+        "AC-BRF-4",
+        "AC-BRF-6",
+        "AC-BRF-5"
+      ],
+      "scope": {
+        "includes": [
+          "src/reference/briefing/",
+          "SummaryCache"
+        ],
+        "excludes": [
+          "inline panel (S14)"
+        ]
+      },
+      "complexity": "medium",
+      "mock_dependencies": [],
+      "introduces_mocks": [],
+      "status": "pending",
+      "owning_module": "reference/briefing",
+      "creates_seam": false,
+      "lighter_path": false,
+      "is_integration_story": false,
+      "consumes_seams": [
+        "ports",
+        "prompt-executor",
+        "module-registration",
+        "result-cache",
+        "mail-adapters"
+      ],
+      "dependencies": [
+        "S4",
+        "S5",
+        "S9",
+        "S10",
+        "S18"
+      ],
+      "notes": "Depends on: S4, S5, S9, S10. Course correction 2026-12-15: build on the S18 primitives (lifecycle scope, egress authorization, versioned command, conditional transaction) and the S18 background module host; a new ad-hoc change-detection or cancellation mechanism is a review finding (lead rule R3)."
+    },
+    {
+      "id": "S14",
+      "name": "ui-integrations",
+      "title": "UI integrations (Space, toolbar, context menu, inline panel)",
+      "description": "Standard-API UI registrations, context menu, message-display inline panel in shadow root, axe checks.",
+      "acceptance_criteria": [
+        "AC-UI-1",
+        "AC-UI-2",
+        "AC-UI-3",
+        "AC-UI-4"
+      ],
+      "scope": {
+        "includes": [
+          "src/background/ registrations",
+          "src/ui/message-display/",
+          "manifest UI entries",
+          "axe tests"
+        ],
+        "excludes": [
+          "docs (S15)"
+        ]
+      },
+      "complexity": "medium",
+      "mock_dependencies": [],
+      "introduces_mocks": [],
+      "status": "pending",
+      "owning_module": "background",
+      "creates_seam": false,
+      "lighter_path": false,
+      "is_integration_story": false,
+      "consumes_seams": [
+        "module-registration",
+        "result-cache"
+      ],
+      "dependencies": [
+        "S6",
+        "S7",
+        "S11",
+        "S12",
+        "S13"
+      ],
+      "notes": "Depends on: S6, S7, S11, S12, S13. REQUIRED (from S6 review): the filter's 'Selected messages' / 'Current folder' scopes use mailTabs.query({active:true,currentWindow:true}); if the filter view is hosted in a Space/content tab, the active tab is the view itself and the scopes find no mail tab. Pick the host and, if it is a tab, select the window's most recently active mail tab (or first) and tell the user which tab the scope came from; cover with MV-2. S7 note: the chat view (renderChatView) needs a host; mail_selected reads the ACTIVE mail tab selection, which a Space-tab page does not have, so S14 must decide how the selection reaches the chat. REQUIRED (E3'): module views mounted in a page must reach records/projection/model via a background module host over trusted messages (E3'). A page composition instantiates modules over read-only records and projection and refused model/agent paths (pageModuleServices); do not widen that, build the host."
+    },
+    {
+      "id": "S15",
+      "name": "agent-facing-docs-skills-catalogue",
+      "title": "Agent-facing docs, skills and UI catalogue",
+      "description": "AGENTS.md, docs/, skills/, examples, ui-catalog, and check:docs lint script.",
+      "acceptance_criteria": [
+        "AC-DOC-1",
+        "AC-DOC-2",
+        "AC-DOC-3",
+        "AC-DOC-4",
+        "AC-DOC-5",
+        "AC-DOC-6",
+        "AC-DOC-8"
+      ],
+      "scope": {
+        "includes": [
+          "AGENTS.md",
+          "docs/",
+          "skills/",
+          "examples/",
+          "fixtures/",
+          "scripts/check-docs.mjs"
+        ],
+        "excludes": [
+          "code changes beyond the lint script"
+        ]
+      },
+      "complexity": "medium",
+      "mock_dependencies": [],
+      "introduces_mocks": [],
+      "status": "pending",
+      "owning_module": "docs-skills",
+      "creates_seam": false,
+      "lighter_path": false,
+      "is_integration_story": false,
+      "consumes_seams": [],
+      "dependencies": [
+        "S14"
+      ],
+      "notes": "Includes a check:docs script, so not lighter_path. Depends on: S14. S8: confirm identity.launchWebAuthFlow on MV3 ESR 153 with a real AS."
+    },
+    {
+      "id": "S16",
+      "name": "release-removal-matrix-xpi",
+      "title": "Release: module-removal matrix, compatibility record, release XPI",
+      "description": "check:removal matrix, final checks, Checklist, committed reproducible release XPI.",
+      "acceptance_criteria": [
+        "AC-REL-1",
+        "AC-FEAS-6",
+        "AC-PROMPT-6",
+        "AC-SEC-2",
+        "AC-REL-2",
+        "AC-REL-3"
+      ],
+      "scope": {
+        "includes": [
+          "scripts/check-removal.mjs",
+          "check-xpi call-coverage rule",
+          "check:deps prompts rule",
+          "dist/<name>-<version>.xpi",
+          "Release Checklist"
+        ],
+        "excludes": [
+          "manual validations (MV-*)"
+        ]
+      },
+      "complexity": "high",
+      "mock_dependencies": [],
+      "introduces_mocks": [],
+      "status": "pending",
+      "owning_module": "build",
+      "creates_seam": false,
+      "lighter_path": false,
+      "is_integration_story": false,
+      "consumes_seams": [],
+      "dependencies": [
+        "S15"
+      ],
+      "notes": "owning_module build shared with S1 by fixed story order. Depends on: S15. Carry S1 deferred check-xpi review findings (01-build-manifest-packaging-skeleton/result.json#deferred_review_findings). Also carry S2 deferred smoke findings (02-feasibility-gate/result.json#deferred_review_findings). S4 carry-overs (Codex r4 P2): prompt-executor late failure from an abandoned call must not mutate batch fallback state; #holdSlot must release once all items are done; anthropicSchema allOf-of-objects closure conflict must fall back. S5 carry-overs (Codex): logger QUOTED escaped-quote in doubly-serialized credentials; URL_USERINFO empty username; errors.scrub short secrets; run-smoke partitionCspLines specificity; run-smoke default XPI selection. S6 carry-overs: REQUIRED bind projection to the initiating filter result (view.ts rerun race); selected-scope ambiguous refs as per-item errors; copy-probe pool stop-on-failure; test that #projecting clears on rejection; boundary same-folder copy error text. S7 carry-overs: REQUIRED agent-runtime stopReason \"length\" must surface an incomplete answer (not \"Done\"); MailSelection.selectedRefs must accept and honour an abort signal. S8 carry-over: REQUIRED projection reconcile must honour cancellation (between refs, signal into resolver, cancelled before ledger persist). S9 carry-overs: REQUIRED no_progress vs slow providers (keep-alive or shrinking batch); REQUIRED identity-resolver move needs copies===1 and boundary rejection of non-positive copies; dedupe refs before limit; createFolder under account root. S10 carry-overs (REQUIRED): stale-tab Remove model/Remove server/Disconnect must bind to the displayed revision or signature; MCP tool selection must survive concurrent per-tool edits (revision includes enabledTools, or deltas). Other S10 items: unshown model overrides need a visible note and reset; the wizard rechecks mail access on the mail step; tool-toggle out-of-order reconcile; mcpAffected captures the submitted id; orphan sweep also on onInstalled update. Course correction 2026-12-15: S19 re-triages the deferred findings that target S16; S16 should start with at most 10 release-related items (AC-CONS-12)."
+    },
+    {
+      "id": "S17",
+      "name": "cross-cutting-property-invariants",
+      "title": "Cross-cutting property invariants (integration)",
+      "description": "Final integration story verifying whole-flow property invariants AC-INV-1..5 with fast-check against real, already-implemented producers.",
+      "acceptance_criteria": [
+        "AC-INV-1",
+        "AC-INV-2",
+        "AC-INV-3",
+        "AC-INV-4",
+        "AC-INV-5"
+      ],
+      "scope": {
+        "includes": [
+          "tests/properties/ (fast-check generators and assertions for INV-1..5)"
+        ],
+        "excludes": [
+          "re-implementing any module logic; mocks"
+        ]
+      },
+      "complexity": "high",
+      "mock_dependencies": [],
+      "introduces_mocks": [],
+      "status": "pending",
+      "creates_seam": false,
+      "lighter_path": false,
+      "is_integration_story": true,
+      "consumes_seams": [],
+      "dependencies": [
+        "S3",
+        "S5",
+        "S6",
+        "S8",
+        "S9",
+        "S12"
+      ],
+      "notes": "Spans modules by design; omits owning_module. Real producers only. Depends on: S3, S5, S6, S8, S9, S12."
+    },
+    {
+      "id": "S18",
+      "name": "platform-primitives-consolidation",
+      "title": "Platform primitives consolidation",
+      "description": "Course correction (2026-12-15, course-correction-2026-12-15.md). Behaviour-preserving refactor: replace the ad-hoc mechanisms of families A-D (lifecycle invalidation, egress authorization, stale view / concurrent command, multi-step atomicity) with four primitives (lifecycle scope, egress authorization, versioned command, conditional transaction); extract a reusable background module host from S11 SearchHost; split indexing-service.ts.",
+      "acceptance_criteria": [
+        "AC-CONS-1",
+        "AC-CONS-2",
+        "AC-CONS-3",
+        "AC-CONS-4",
+        "AC-CONS-5",
+        "AC-CONS-6"
+      ],
+      "scope": {
+        "includes": [
+          "src/application/ (primitives, call-site migration, indexing-service split, module host)",
+          "call-site adaptations in src/adapters and src/ui, recorded as adjacent_fixes",
+          "tests for the primitives and the host",
+          "docs/architecture.md sections for the primitives"
+        ],
+        "excludes": [
+          "new features",
+          "UI changes beyond the shared stale-refusal path",
+          "S12 classification work",
+          "test renaming and architecture.md restructuring (S19)"
+        ]
+      },
+      "complexity": "high",
+      "mock_dependencies": [],
+      "introduces_mocks": [],
+      "status": "pending",
+      "owning_module": "application",
+      "creates_seam": true,
+      "lighter_path": false,
+      "is_integration_story": false,
+      "consumes_seams": [
+        "ports",
+        "guarded-actions",
+        "prompt-executor",
+        "index-jobs",
+        "mail-adapters",
+        "module-registration"
+      ],
+      "dependencies": [
+        "S11"
+      ],
+      "notes": "First deliverable: inventory of every family A-D mechanism (file:line, family, race it closes, target primitive) in result.json. No features in remediation rounds (lead rule R1). Known gaps a primitive closes are listed with their own test; candidates: the S11 round-7 egress-during-clear sweep list and the deferred A-D items in S9/S10/S11 result.json. Mutation testing over the primitive modules (base:mutation-testing). Open process decisions D1-D4 (course-correction-2026-12-15.md section 5.3) must be settled with the user before this story starts. Carry-overs from S11 (result.json deferred_review_findings, all target S18): REQUIRED resume recount of skipped messages (indexing-service.ts:872), REQUIRED new-mail pagination before consent/folder check (new-mail.ts:47), REQUIRED chat/agent/MCP tool calls not stopped by a clear; optional: otherSpaceVectors single-transaction count, surrogate-safe query truncation, ExecutionLog.append vs latch."
+    },
+    {
+      "id": "S19",
+      "name": "codebase-hygiene-architecture-doc",
+      "title": "Codebase hygiene and agent-readable architecture",
+      "description": "Course correction (2026-12-15). Behaviour-preserving: tests named by behaviour (no round-named files), docs/architecture.md restructured into a normative part (<=300 lines) plus a defect-class checklist and a history document, comments name primitives instead of class numerals, file-size budget (600 lines) with a check, unused-code check, re-triage of all deferred review findings so S16 keeps only release items.",
+      "acceptance_criteria": [
+        "AC-CONS-7",
+        "AC-CONS-8",
+        "AC-CONS-9",
+        "AC-CONS-10",
+        "AC-CONS-11",
+        "AC-CONS-12"
+      ],
+      "scope": {
+        "includes": [
+          "tests/ (moves and merges)",
+          "docs/architecture.md and a history document",
+          "source comments",
+          "file splits for the size budget (settings-view.ts by section)",
+          "size and unused-code checks",
+          "deferred_review_findings re-triage across result.json files and stories.json notes"
+        ],
+        "excludes": [
+          "behaviour changes",
+          "new features",
+          "the primitives themselves (S18)"
+        ]
+      },
+      "complexity": "medium",
+      "mock_dependencies": [],
+      "introduces_mocks": [],
+      "status": "pending",
+      "owning_module": "application",
+      "creates_seam": false,
+      "lighter_path": false,
+      "is_integration_story": false,
+      "consumes_seams": [],
+      "dependencies": [
+        "S18"
+      ],
+      "notes": "Deliberate exception to one-module-per-story: touches test files in every directory and docs/architecture.md; source changes limited to comments, file splits and removal of unused code. Runs after S18 so tests, docs and the unused-code check are done once, after the old mechanisms are gone."
+    }
+  ],
+  "story_order": [
+    "S1",
+    "S2",
+    "S3",
+    "S4",
+    "S5",
+    "S6",
+    "S7",
+    "S8",
+    "S9",
+    "S10",
+    "S11",
+    "S18",
+    "S19",
+    "S12",
+    "S13",
+    "S14",
+    "S15",
+    "S16",
+    "S17"
+  ],
+  "dependency_notes": "Order follows spec section Stories S1..S16; S17 is the FR-A7 integration story appended last. Each story's `dependencies` field lists prerequisite stories (extra field beyond schema; also repeated in notes). Stories use test doubles at the Thunderbird boundary only; no temporary mocks, producers precede consumers.",
+  "mock_resolution_plan": "No temporary mocks. Cross-story consumers run against real producers, which precede them in story_order.",
+  "seams": [
+    {
+      "data": "Mail access, mutation and identity ports",
+      "source": {
+        "story": "S3",
+        "artifact": "src/domain/ (MailAccess, MailActions, MailIdentityResolver, MailRef)"
+      },
+      "destination": {
+        "story": "S5",
+        "artifact": "src/adapters/thunderbird/"
+      },
+      "contract": {
+        "type_name": "ports",
+        "fields": [
+          {
+            "name": "MailRef",
+            "type": "{headerMessageId,folder,fingerprint}"
+          },
+          {
+            "name": "resolve",
+            "type": "(ref)=>resolved|missing|ambiguous"
+          }
+        ],
+        "invariants": [
+          "consumers S6,S9,S11,S12,S13,S14 import only the port",
+          "actions execute only on resolved"
+        ]
+      }
+    },
+    {
+      "data": "Policy gateway for mutations and MCP calls",
+      "source": {
+        "story": "S3",
+        "artifact": "src/application/guarded-actions.ts (GuardedActions, GuardedActionsHost) + ExecutionPolicy"
+      },
+      "destination": {
+        "story": "S6",
+        "artifact": "reference modules (also S7,S8,S12)"
+      },
+      "contract": {
+        "type_name": "guarded-actions",
+        "fields": [
+          {
+            "name": "policyDecision",
+            "type": "allow|confirm|deny"
+          },
+          {
+            "name": "allowList",
+            "type": "string[]"
+          }
+        ],
+        "invariants": [
+          "handler not invoked on decline/deny",
+          "modules never hold raw MailActions/McpClient",
+          "modules receive GuardedActions only as a dispatch argument, never fetched by an id the module chooses",
+          "actions are per dispatch and revoked after it (menu click on settle, a tool call's child scope on settle, view on unmount, workflow when run settles): a revoked call is denied with reason \"revoked\", zero raw calls and no prompt",
+          "tag removal only for extension-owned keys; an unattended workflow adds only extension-owned keys",
+          "toolGate(actions, ...) and toAgentTools(provider, actions) decide and run under the actions they are given (forWorkflow(id) for a workflow-driven agent); GuardedMail mutations take an optional {signal} and a cancelled call never prompts or reaches a raw port",
+          "S8: GuardedMcp.callToolOnce(server, tool, args, {dedupKey, signal?}) persists the key through McpDedup (RecordStore) BEFORE the call; a blocking prior outcome (success, tool_error, unknown, an interrupted run) returns {status:\"duplicate\", prior} with zero calls and no prompt; an ambiguous failure records \"unknown\" and is never re-sent; a BACKGROUND context cannot use callTool (denied \"dedup_required\"), only callToolOnce"
+        ]
+      }
+    },
+    {
+      "data": "Tool registry",
+      "source": {
+        "story": "S3",
+        "artifact": "src/application/ToolRegistryImpl"
+      },
+      "destination": {
+        "story": "S7",
+        "artifact": "chat tools wiring (also S8,S12)"
+      },
+      "contract": {
+        "type_name": "tool-registry",
+        "fields": [
+          {
+            "name": "register",
+            "type": "(tool)=>void"
+          },
+          {
+            "name": "wireName",
+            "type": "string"
+          },
+          {
+            "name": "unregister / replace",
+            "type": "(name)=>boolean ; (remove: string[], add: ToolSpec[])=>void (atomic)"
+          }
+        ],
+        "invariants": [
+          "register throws on duplicate name",
+          "wire names satisfy per-provider regex",
+          "invoke(name, args, {actions, signal?}) and toAgentTools(provider, actions) require actions at the type level: callers must pass the actions of their own dispatch; absent => no_authority (zero handler calls, zero raw calls, no interactive fallback)",
+          "S8: replace(remove, add) is atomic (all or nothing); a refreshed MCP discovery replaces that server's entries so no stale tool survives"
+        ]
+      }
+    },
+    {
+      "data": "Module registration",
+      "source": {
+        "story": "S3",
+        "artifact": "src/application/module-registration.ts (ModuleRegistration types, ModuleHost) + composition.ts blocks ; ModuleContext.agent: AgentAccess (src/application/agent-access.ts, S7)"
+      },
+      "destination": {
+        "story": "S6",
+        "artifact": "reference module registration (also S7,S10,S11,S12,S13,S14)"
+      },
+      "contract": {
+        "type_name": "module-registration",
+        "fields": [
+          {
+            "name": "id",
+            "type": "string"
+          },
+          {
+            "name": "views / settingsSections / wizardSteps",
+            "type": "ViewContribution[]: mount(target, actions /* interactive, revoked when the returned unmount runs; a view stays live while mounted */)"
+          },
+          {
+            "name": "menus",
+            "type": "MenuContribution[]: onClick(actions /* interactive, revoked when the returned promise settles */)"
+          },
+          {
+            "name": "tools",
+            "type": "ToolContribution[]: handler(args, ctx & {actions /* a revocable child of the actions the dispatching caller passed to invoke / toAgentTools(provider, actions): same context and authority, revoked when the handler settles, the parent stays live */}); callers must pass the actions of their own dispatch; absent => no_authority"
+          },
+          {
+            "name": "handlers",
+            "type": "EventHandlerSpec[]: handle(payload) (no actions)"
+          },
+          {
+            "name": "workflows",
+            "type": "WorkflowSpec[]: {id, allowedActions, run(actions /* forWorkflow(id), revoked when run settles */, input /* JSON, structuredClone'd */)}"
+          },
+          {
+            "name": "ModuleContext",
+            "type": "{mail, resolver, workflows: WorkflowRunner, records, clock, logger, promptExecutor, selection, projection} (no raw scheduler; periodic work is workflows.schedule)"
+          },
+          {
+            "name": "WorkflowRunner",
+            "type": "{run(workflowId, input?: unknown), schedule(workflowId, everyMinutes), cancel(workflowId)}: resolves only the module's own workflow ids"
+          }
+        ],
+        "invariants": [
+          "one delimited // <module:ID> block per module in composition.ts",
+          "registration is atomic: nothing is registered when any check fails",
+          "WorkflowRunner resolves only the module's own workflow ids; a module cannot run, schedule or cancel another module's workflow",
+          "a module has no raw Scheduler, MailActions, McpClient, GuardedActions host or id-choosing factory",
+          "workflow properties (id, allowedActions, run) are captured exactly once at registration",
+          "reference modules cannot import composition, background, feasibility, ui, or the privileged createGuardedActions / ModuleHost (check:deps REFERENCE_FORBIDDEN_IMPORT), and take no namespace import or star re-export of the application (REFERENCE_NAMESPACE_IMPORT)",
+          "residual risk (accepted for the MVP): a mounted view's interactive authority lasts for its mount; confirm-class actions still prompt and silent effects are limited to extension-owned tag removal (architecture.md, Residual risks)",
+          "S10: settings page mounts ModuleHost.settingsSections() after the built-in sections; wizardSteps are not mounted yet"
+        ]
+      }
+    },
+    {
+      "data": "Prompt execution service",
+      "source": {
+        "story": "S4",
+        "artifact": "src/application/PromptExecutor ; agent run fit: src/adapters/pi/context-fit.ts fitTurn pins the first and the latest user message (S7)"
+      },
+      "destination": {
+        "story": "S6",
+        "artifact": "filter, classifier, briefing"
+      },
+      "contract": {
+        "type_name": "prompt-executor",
+        "fields": [
+          {
+            "name": "run",
+            "type": "(prompt,schema,items,opts)=>ItemResult[]"
+          },
+          {
+            "name": "ItemResult",
+            "type": "{status:ok|timeout|error,value?}"
+          }
+        ],
+        "invariants": [
+          "in-flight calls <= concurrency",
+          "cancel aborts in-flight via AbortSignal",
+          "timeout affects only the item",
+          "a timed-out call keeps its slot until it settles (abandonGraceMs), so in-flight calls <= concurrency still holds",
+          "ModuleContext.promptExecutor egress is not gated by GuardedActions; S12 (classification) MUST gate background model calls behind explicit activation and a defined scope (spec §11.1).",
+          "agent-runtime fit: `fitTurn` (src/adapters/pi/context-fit.ts, used by the agent runtime) pins the FIRST user message only. A multi-turn chat (S7) must start one agent run per turn, or extend `fitTurn` to pin the latest user message as well; otherwise the newest turn's question can be cut or dropped once the transcript outgrows the context budget."
+        ]
+      }
+    },
+    {
+      "data": "Index jobs and indexing service",
+      "source": {
+        "story": "S9",
+        "artifact": "src/application/JobRunner, IndexingService, JobStore"
+      },
+      "destination": {
+        "story": "S11",
+        "artifact": "search, onboarding, classifier queue (also S10,S12)"
+      },
+      "contract": {
+        "type_name": "index-jobs",
+        "fields": [
+          {
+            "name": "Job",
+            "type": "{id,status,checkpoint}"
+          },
+          {
+            "name": "status",
+            "type": "queued|running|paused|cancelled|done|failed"
+          }
+        ],
+        "invariants": [
+          "checkpoint persisted after each batch (compare-and-set; a cancel or pause is never overwritten)",
+          "paused is entered only by the user and never auto-resumed; a suspended or failed-over running job is resumed from its checkpoint",
+          "cancel within one batch",
+          "runs under the index-job workflow scope (mail_search, mail_read, index_embed); revocation fails the job revoked within one batch",
+          "S10: MailScope.folders pairs; JobRunner.failRunning(failure); IndexingService.indexMessages(refs,{actions}) used by NewMailIndexer under a per-event index-job scope gated by onboarding completion, the future-indexing opt-in and the chosen folders; tbas.setup.* messages (extension pages only) for clear-index, clear-all and mcp-changed"
+        ]
+      }
+    },
+    {
+      "data": "Projection ledger service",
+      "source": {
+        "story": "S6",
+        "artifact": "src/application/projection-service.ts (ProjectionService, ProjectionServiceImpl)"
+      },
+      "destination": {
+        "story": "S10",
+        "artifact": "clear-all-local-data cleanup (also S12)"
+      },
+      "contract": {
+        "type_name": "projection-service",
+        "fields": [
+          {
+            "name": "cleanup",
+            "type": "(actions: GuardedActions)=>Promise<CleanupReport>"
+          },
+          {
+            "name": "project",
+            "type": "(actions, {refs, tagKey?, signal?})=>Promise<ProjectOutcome>"
+          },
+          {
+            "name": "ledger",
+            "type": "()=>Promise<MailRef[]>"
+          },
+          {
+            "name": "enable / isEnabled",
+            "type": "permission request for TAG_PERMISSIONS (request is the first statement of the click handler); the read-access request is requestReadAccess(gate) in permission-requests.ts, exposed as ModuleContext.requestReadAccess"
+          },
+          {
+            "name": "tagSyncAcknowledged / acknowledgeTagSync",
+            "type": "persisted IMAP tag-sync notice acknowledgement"
+          }
+        ],
+        "invariants": [
+          "ledger persisted before first tag applied",
+          "cleanup removes result tag from exactly ledger messages; a message outside the ledger and every non-result tag is untouched",
+          "a new projection cleans up the previous run first; zero move or copy calls",
+          "tag calls are all-or-nothing on identity: cleanup falls back per message, missing is dropped and counted, ambiguous and failed entries stay in the ledger",
+          "result tag key must be extension-owned (isExtensionTagKey)",
+          "calls are serialised; ModuleContext.projection / Composition.projection; mail effects take the caller's GuardedActions",
+          "S10: LocalDataCleaner runs cleanup(interactive actions) after IndexingService.clear() and before deleting the ledger; leftover entries stop the clear unless forced; project() busy is told as wait-and-retry (describeProjectOutcome)"
+        ]
+      }
+    },
+    {
+      "data": "Result and summary cache",
+      "source": {
+        "story": "S12",
+        "artifact": "classification cache + SummaryCache entries"
+      },
+      "destination": {
+        "story": "S14",
+        "artifact": "inline panel reader (also S13)"
+      },
+      "contract": {
+        "type_name": "result-cache",
+        "fields": [
+          {
+            "name": "key",
+            "type": "contentHash+promptVersion+modelConfig"
+          },
+          {
+            "name": "value",
+            "type": "ResultView"
+          }
+        ],
+        "invariants": [
+          "panel reads cache only, never calls model",
+          "rendered via textContent"
+        ]
+      }
+    },
+    {
+      "data": "Compatibility permission table",
+      "source": {
+        "story": "S2",
+        "artifact": "docs/compatibility.md permission table"
+      },
+      "destination": {
+        "story": "S16",
+        "artifact": "check-xpi call-coverage rule AC-FEAS-6"
+      },
+      "contract": {
+        "type_name": "compat-permission-table",
+        "fields": [
+          {
+            "name": "row",
+            "type": "namespace.method -> permission"
+          }
+        ],
+        "invariants": [
+          "every browser.*/messenger.* call in adapters/thunderbird and background has a row"
+        ]
+      }
+    },
+    {
+      "data": "Mail adapters: read-only MailAccess, MailActions (move, createFolder), MailIdentityResolver and the message opener over the Thunderbird API",
+      "source": {
+        "story": "S5",
+        "artifact": "src/adapters/thunderbird/ (createMailAccess, createMailActions, createIdentityResolver, createMailOpener, createBrowserMailApi) + composition.ts wiring"
+      },
+      "destination": {
+        "story": "S6",
+        "artifact": "tag adapter (MailActions.addTag/removeTag), reference modules (also S9,S10,S11,S12,S13,S14)"
+      },
+      "contract": {
+        "type_name": "mail-adapters",
+        "fields": [
+          {
+            "name": "MailAccess",
+            "type": "listFolders, search, read, listAttachments, getAttachment: read-only; reads by ref reconcile first (read -> null, attachment reads throw MailUnresolvedError)"
+          },
+          {
+            "name": "MailIdentityResolver.resolve",
+            "type": "(ref)=>resolved(ref, moved?)|missing|ambiguous(candidates)"
+          },
+          {
+            "name": "GuardedMail.open / move / addTag / removeTag",
+            "type": "reconcile before the policy asks and again right before the effect; denied reason missing|ambiguous with a user-visible message; the raw port receives the resolved refs"
+          },
+          {
+            "name": "MailRef.copies",
+            "type": "number? real-folder copies at issue time (resolver input)"
+          },
+          {
+            "name": "ThunderbirdMailApi",
+            "type": "structural slice of browser.accounts/folders/messages/messageDisplay; looked up per call, never at start-up; injectable (CompositionOverrides.mailApi)"
+          }
+        ],
+        "invariants": [
+          "MailAccess has no mutating method; modules receive only MailAccess (ModuleHost.contexts() is iterated by the registry test)",
+          "MailActions and MailOpener are held only by GuardedActions; every method that names a message reconciles first, on missing or ambiguous makes zero raw calls",
+          "no delete, send, forward or upload operation exists on any port, tool or default workflow; move and createFolder are adapter-only (no tool, no policy entry, no default workflow)",
+          "virtual (saved-search), tag and unified folders are never enumerated as sources, move targets or matches",
+          "lists follow continueList to the end",
+          "the numeric id is never used to find a message; a ref issued with copies>1 resolves only while the account holds that many copies",
+          "tag operations (MailActions.addTag/removeTag) are S6's: the adapter rejects with MailActionNotImplementedError until then",
+          "the mail permissions (accountsRead, messagesRead, messagesMove, accountsFolders) are optional; start-up touches none",
+          "S6: MailActions.addTag/removeTag implemented (define the tag, read current tags, write only changes); MailOpener.showTagFolder (getTagFolder + mailTabs.update displayedFolderId); MailSelection (mailTabs.getSelectedMessages/getSelectedFolders) is read-only"
+        ]
+      }
+    }
+  ],
+  "cross_cutting_acs": [
+    {
+      "ac_id": "AC-INV-1",
+      "spanned_by": [
+        "S3",
+        "S9"
+      ]
+    },
+    {
+      "ac_id": "AC-INV-2",
+      "spanned_by": [
+        "S3",
+        "S5",
+        "S6"
+      ]
+    },
+    {
+      "ac_id": "AC-INV-3",
+      "spanned_by": [
+        "S3",
+        "S8"
+      ]
+    },
+    {
+      "ac_id": "AC-INV-4",
+      "spanned_by": [
+        "S3",
+        "S9",
+        "S12"
+      ]
+    },
+    {
+      "ac_id": "AC-INV-5",
+      "spanned_by": [
+        "S3",
+        "S5"
+      ]
+    }
+  ],
+  "updated_at": "2026-12-15T17:45:54Z"
+}

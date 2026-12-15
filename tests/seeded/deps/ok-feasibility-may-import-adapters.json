@@ -1,0 +1,7 @@
+{
+  "description": "src/feasibility is exempt from the adapter rule",
+  "expect": null,
+  "files": {
+    "src/feasibility/probe.ts": "import { x } from \"../adapters/pi\";\nexport { x };\n"
+  }
+}

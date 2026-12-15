@@ -1,0 +1,9 @@
+{
+  "description": "messages.send (the Thunderbird name) requested",
+  "expect": "PERMISSION_FORBIDDEN",
+  "manifestPatch": {
+    "optional_permissions": [
+      "messages.send"
+    ]
+  }
+}

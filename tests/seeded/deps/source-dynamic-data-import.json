@@ -1,0 +1,7 @@
+{
+  "description": "import() of a data: URL",
+  "expect": "SOURCE_REMOTE_IMPORT",
+  "files": {
+    "src/ui/r.ts": "export const l = () => import(\"data:text/javascript,export default 1\");\n"
+  }
+}

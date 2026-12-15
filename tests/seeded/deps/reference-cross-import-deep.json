@@ -1,0 +1,9 @@
+{
+  "description": "a deep import into a sibling module's file",
+  "expect": "REFERENCE_CROSS_IMPORT",
+  "files": {
+    "src/reference/chat/a/b.ts": "import { f } from \"../../filter/prompts\";\nexport { f };\n",
+    "src/reference/filter/prompts.ts": "export const f = 1;\n",
+    "src/composition.ts": "// <module:chat>\n// </module:chat>\n// <module:filter>\n// </module:filter>\n"
+  }
+}

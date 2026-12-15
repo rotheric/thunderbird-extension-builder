@@ -1,0 +1,9 @@
+{
+  "description": "no script-src: default-src contains 'unsafe-eval'",
+  "expect": "CSP_UNSAFE_EVAL",
+  "manifestPatch": {
+    "content_security_policy": {
+      "extension_pages": "default-src 'self' 'unsafe-eval';"
+    }
+  }
+}

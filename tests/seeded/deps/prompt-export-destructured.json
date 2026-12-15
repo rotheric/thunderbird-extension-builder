@@ -1,0 +1,7 @@
+{
+  "description": "a destructured binding named ...Prompt",
+  "expect": "PROMPT_NAMED_EXPORT",
+  "files": {
+    "src/application/p.ts": "declare const source: { p: string };\nexport const { p: filterPrompt } = source;\n"
+  }
+}

@@ -1,0 +1,7 @@
+{
+  "description": "a .env file",
+  "expect": "DOTENV_FILE",
+  "set": {
+    ".env": "A=1"
+  }
+}

@@ -1,0 +1,9 @@
+{
+  "description": "a platform required-only permission (menus) listed as optional",
+  "expect": "PERMISSION_CANNOT_BE_OPTIONAL",
+  "manifestPatch": {
+    "optional_permissions": [
+      "menus"
+    ]
+  }
+}

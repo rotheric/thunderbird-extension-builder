@@ -1,0 +1,259 @@
+{
+  "story_id": "S7",
+  "status": "done",
+  "remediation_rounds": 3,
+  "architect_skipped": false,
+  "completed_at": "2026-12-14",
+  "modules_touched": [
+    "domain",
+    "application",
+    "adapters/pi",
+    "reference/chat",
+    "composition"
+  ],
+  "files_created": [
+    "src/application/agent-access.ts",
+    "src/reference/chat/{index,prompts,errors,tools,session,view}.ts",
+    "tests/reference/chat/{harness,chat-session,session-contract,chat-view,chat-properties,errors,tools,source-rules}(.test).ts",
+    "tests/application/agent-access.test.ts",
+    "tests/adapters/pi/{context-fit-latest,agent-history}.test.ts",
+    "tests/reference/chat/tool-correlation.test.ts"
+  ],
+  "files_modified": [
+    "src/domain/{model,agent}.ts (ModelError.detail; AgentHistoryMessage, AgentRunRequest.history, AgentFailure)",
+    "src/adapters/pi/{agent-runtime,context-fit}.ts",
+    "src/application/{index,policy,guarded-actions,module-registration}.ts",
+    "src/composition.ts (chat block, bindAgent, ModuleContext.agent)",
+    "tests/application/{composition,authority,mail-registry}.test.ts",
+    "docs/compatibility.md (smoke note)",
+    "specs/epic-thunderbird-agent-skeleton/{architecture.md,stories.json}",
+    "src/domain/agent.ts (toolCallId on tool_start/tool_end; history doc)",
+    "src/adapters/pi/{agent-runtime,context-fit}.ts (round 1: toolCallId, Q/A units)",
+    "src/application/agent-access.ts (round 1: AgentRefusedError, interactive-only start)",
+    "src/domain/mail.ts, src/adapters/thunderbird/{mail-access,mail-model}.ts (round 1: optional abort signal on search/read)",
+    "src/reference/chat/{session,view,tools}.ts (round 1: call-id correlation, closing tool entries, signal pass-through)",
+    "tests (round 1): adapters/pi/{agent-runtime,context-fit-latest,agent-history,recorded}, adapters/thunderbird/mail-access, application/agent-access, reference/chat/{chat-session,tools}",
+    "docs/capabilities.md (fit wording)",
+    "specs/epic-thunderbird-agent-skeleton/ownership-ledger.json (agent-context-fit name)",
+    "src/application/{agent-access,guarded-actions}.ts (round 2: liveness check before/after binding, cancel on revoke; GuardedActions.isLive/onRevoked, read-only)",
+    "src/domain/{endpoint.ts (new),index.ts,mail.ts} (round 2: endpoint URL policy; MailIdentityResolver.resolve options.signal)",
+    "src/application/model-settings.ts, src/adapters/models/embeddings.ts, src/adapters/pi/models.ts (round 2: https unless loopback, no userinfo)",
+    "src/adapters/thunderbird/{mail-access,identity-resolver,mail-model}.ts (round 2: caller's signal into locate/reconciliation, checked before messages.get)",
+    "tests (round 2): domain/endpoint (new), application/agent-access, adapters/thunderbird/mail-access, adapters/models/model-client (LAN endpoint now https), doubles/projection (recording proxy forwards isLive/onRevoked)",
+    "docs/compatibility.md (endpoint rule enforced in code)",
+    "src/application/agent-access.ts, src/reference/chat/session.ts (round 3: AgentStart.signal checked after the binding and before runtime.run; each turn has an AbortController that stop() fires)",
+    "src/domain/endpoint.ts, docs/compatibility.md (round 3: plain http only for localhost, 127.0.0.1 and [::1]; http://[::1]/* added to the documented optional host permission row)",
+    "src/domain/mail.ts, src/adapters/thunderbird/mail-access.ts (round 3: search options.onUnresolved, read options.throwUnresolved, runBounded stops dequeuing on first failure and settles active workers)",
+    "src/reference/filter/{filter,view}.ts (round 3: S6 carry-overs pulled forward from S16: signal into inScope and reads, cancellation not read_failed, unresolved selected refs and ambiguity across the limit boundary reported, projection bound to the result shown at click)",
+    "tests (round 3): domain/endpoint, application/{agent-access,projection-service}, adapters/thunderbird/mail-access, reference/chat/chat-session, reference/filter/{filter,view}",
+    "specs/epic-thunderbird-agent-skeleton/{stories.json (S10 notes: final optional host pattern list), 06-prompt-filter-tag-projection/result.json (resolved_in S7)}"
+  ],
+  "adjacent_fixes": [
+    {
+      "what": "tests/application/composition.test.ts, authority.test.ts and mail-registry.test.ts assumed an empty tool registry, the module list [filter, probe-a, probe-b] and a fixed ModuleContext key list; they now expect the chat module, its three read tools and the new agent key, and the composition tag-tool test selects mail_tag by name instead of by position.",
+      "why": "These are enumeration tests whose expectations the new module legitimately changes; selecting by name removes an order dependence.",
+      "files": [
+        "tests/application/composition.test.ts",
+        "tests/application/authority.test.ts",
+        "tests/application/mail-registry.test.ts"
+      ],
+      "test": "tests/application/composition.test.ts"
+    },
+    {
+      "by": "lead",
+      "after": "codex round 3",
+      "fixes": [
+        "reference/filter/view.ts: \"Not now\" always drops the pending projection, also while the tag-sync acknowledgement is being saved (previously the ack handler could proceed and clean/tag after the user declined)"
+      ],
+      "tests": "tests/reference/filter/view.test.ts (new; fails with the fix reverted)",
+      "note": "XPI rebuilt; smoke not re-run (view-only change, not in the background bundle path exercised by the smoke)"
+    }
+  ],
+  "tests_added": {
+    "property": "7 (delta ordering under arbitrary byte chunking and per-frame; stop after any number of deltas leaves no later update and aborts the request; newest question survives with its head floor in any served conversation; fitTurn latest-pin and order preserved)",
+    "integration": "chat session, view and tools over the real stack (compose, Pi runtime, recorded provider streams, fixture mailbox) across the 4 providers",
+    "unit": "error classification matrix (model kinds x providers, real tool-error producers), scripted-run session contract, AgentAccess, source rules (no markup APIs)"
+  },
+  "test_counts": {
+    "baseline": 1449,
+    "final": 1708,
+    "passed": 1694,
+    "skipped": 14,
+    "note": "round 1: 1592 -> 1611 passed (+19); round 2: 1611 -> 1670 passed (+59); round 3: 1670 -> 1694 passed (+24)",
+    "lead_post_review": {
+      "passed": 1695,
+      "skipped": 14
+    }
+  },
+  "mocks": [],
+  "baseline": {
+    "tests": "1435 passing, 14 skipped",
+    "lint": "NO_LINT",
+    "typecheck": "clean"
+  },
+  "verification": {
+    "chain": "round 3: npm ci && npm run typecheck && npm test && npm run build && npm run package && npm run verify:reproducible && npm run check:deps -> all OK; reproducible hash equal (e61637...); default TMPDIR smoke run ran_pass; no /tmp/tbas-* left",
+    "tests": "70 files passed + 1 skipped (live); 1694 tests passed, 14 skipped",
+    "mutation_checks": "26 mutations (fitTurn pin off, pin order, history dropped in session and in runtime, stop flag, no cancel, liveness re-check, delta order, innerHTML, provider name / hint / detail missing, failure not propagated, in-stream context_exceeded, mail_selected interactive check, tool offer filter, no gate, failed/empty turn kept in history, final text not reconciled, tools not registered, tool call not shown, success shown for failure, stop status, log carries the question, agent missing from the context, limit unbounded, MAIL_SELECTED policy row); every one killed by at least one test after adding tests for the five that first survived (stop flag, no gate, failed/empty history, delta order, final reconcile).",
+    "round3_reverts": "Each round 3 fix reverted temporarily and its tests failed: signal after the binding (agent-access unit, chat stop-during-bind), plain-http host set, view pending/notice/Run-off (3 view tests), signal into inScope searches and mail.read, onUnresolved reporting, runBounded stop-on-first-failure (2), throwUnresolved read, abort classified as cancellation (separate revert), project() in-flight flag."
+  },
+  "smoke_status": "ran_pass",
+  "smoke": {
+    "host": "Thunderbird ESR 153.9.0",
+    "probe_steps": "11 passed, 0 failed, 0 skipped (round 3 re-run, default TMPDIR)",
+    "productionBackgroundStarted": true,
+    "production_xpi_sha256": "e6163714a25b5e12388234f1a4b23bcdb6905363939befef71af4f83f6a5910c",
+    "smoke_build_sha256": "b52c9d4b800bc6cac02921431b13027b48ae02ab2002bf2a5cc1d3fe6226eee0",
+    "tested_xpi_sha256": "df29ca6e5a46cd3daf020b81bef398dddc3d2f88af36b2e220729c52df1743f9"
+  },
+  "live_checks": "none",
+  "implementation_summary": "Agent chat: ChatSession (one agent run per turn, completed earlier turns passed as history) with streaming, stop (cancels the run, no later update reaches a listener), tool call and result entries, and structured error rendering; vanilla-DOM view (textContent only); read tools mail_search, mail_read, mail_selected (the last only on user-started turns); AgentAccess seam (ModuleContext.agent) so a module can start a run with the registry's tools under its own dispatch's actions; fitTurn pins the latest user message as well as the first; model failures reach the view as structured AgentFailure (provider, kind, status, hint, detail).",
+  "decisions": [
+    "Implemented directly rather than delegating to base:dev subagents.",
+    "Multi-turn = one agent run per turn with history (user/assistant text), AND fitTurn pins the latest user message (both fixes from the seam note).",
+    "New seam ModuleContext.agent (AgentAccess.start); named start because the AC-MAIL-1 enumeration forbids 'open' on context fields, and its type does not mention GuardedActions (MODULE_CONTEXT_AUTHORITY).",
+    "AgentAccess offers only tools the supplied actions do not deny and gates every call with the same actions; the chat registers read tools only, so mutating tools never appear (move/createFolder stay unregistered; no delete/send/forward/upload tool).",
+    "Structured AgentFailure added to the agent port instead of parsing message strings; ModelError.detail added for the raw message.",
+    "Tool errors are classified from the text of the real producers (registry, gate, deniedToolResult, Pi), tested against those producers.",
+    "Session re-checks that the turn is live before every emit/status change, so a listener that calls stop() inside an update ends delivery immediately (found by the property test).",
+    "mail_selected is allowed by the interactive policy table only and refuses non-interactive dispatches itself; subjects never go to the model from the background.",
+    "Round 1: the Q/A-unit fit keeps leading system messages and treats anything before the first user message as the oldest droppable unit; earlier units are kept as a contiguous newest-first suffix (no gaps).",
+    "Round 1: AgentRefusedError is checked before the model binding is read; the refusal logs the context kind only.",
+    "Round 2: GuardedActions gained read-only isLive() and onRevoked(listener) (observing the end of an authority, never causing it); a child scope is notified when any ancestor is revoked.",
+    "Round 2: AgentAccess.start checks isLive before reading the binding and again after it, refusing with AgentRefusedError (reason 'revoked'); once the run exists, revoking the dispatch cancels it, and the listener is withdrawn when the run settles.",
+    "Round 2: one endpoint policy (domain/endpoint.ts endpointUrlProblem) used by the settings store, bindModel and the embeddings URL; also refuses userinfo in any endpoint URL. A stored record that violates it reads as not configured. The adapter-level LAN test now uses https.",
+    "Round 2: MailIdentityResolver.resolve takes an optional signal; MailAccess.locate passes it and re-checks before messages.get. Other resolver callers (guarded-actions, projection-service) are unchanged."
+  ],
+  "seams": [
+    {
+      "name": "prompt-executor",
+      "cross_story": true,
+      "consumed_by": [
+        "S12",
+        "S13"
+      ]
+    },
+    {
+      "name": "module-registration",
+      "cross_story": true,
+      "consumed_by": [
+        "S8",
+        "S10",
+        "S11",
+        "S12",
+        "S13",
+        "S14"
+      ]
+    },
+    {
+      "name": "guarded-actions",
+      "cross_story": true,
+      "consumed_by": [
+        "S8",
+        "S12"
+      ]
+    },
+    {
+      "name": "tool-registry",
+      "cross_story": true,
+      "consumed_by": [
+        "S8",
+        "S12"
+      ]
+    }
+  ],
+  "escalation_history": [],
+  "open_questions": [
+    "The chat view has no production host until S14; in a Space-tab page mailTabs.query({active}) finds no mail tab, so mail_selected answers that nothing is selected until S14 decides how the selection reaches the chat.",
+    "Real Thunderbird behaviour of the chat against a live model is not observed (MV-2); the smoke covers the production background start-up only."
+  ],
+  "deferred_review_findings": [
+    {
+      "source": "codex S7 r3 P2",
+      "file": "src/adapters/thunderbird/selection.ts:18-21",
+      "finding": "selectedRefs drains selection pages without the caller signal; pass it through the MailSelection port",
+      "target_story": "S16",
+      "resolved_in": "S8"
+    },
+    {
+      "source": "codex S7 r3 P2",
+      "file": "src/adapters/pi/agent-runtime.ts:173-178",
+      "finding": "stopReason \"length\" is treated as a completed run; surface an incomplete answer instead of \"Done\"",
+      "target_story": "S16",
+      "required": true
+    },
+    {
+      "source": "codex S7 r3 P2 (repeat of S4 r4 deferral)",
+      "file": "src/adapters/pi/payload.ts:225-233",
+      "finding": "allOf object branches closed independently -> unsatisfiable schema",
+      "target_story": "S16"
+    },
+    {
+      "source": "codex S6/S7 P1 (repeat)",
+      "file": "manifest.json",
+      "finding": "optional_host_permissions not declared",
+      "target_story": "S10",
+      "required": true
+    }
+  ],
+  "carry_overs_resolved": [
+    "S4 seam note: fitTurn pinned only the first user message (now pins the latest too; multi-turn chat starts one run per turn)"
+  ],
+  "retrospective": {
+    "skipped": false,
+    "harder_than_needed": "No module could obtain an AgentRuntime: ModuleContext offered the PromptExecutor only, so the seam 'chat consumes ports, guarded-actions, tool-registry' was not actually satisfiable and a new context field (AgentAccess) had to be designed against three check:deps/enumeration rules (name 'open' forbidden, GuardedActions may not appear in a context type, tools need the caller's actions). Model failures also reached the UI only as a message string, so provider/kind/status/hint rendering required adding a structured failure to the agent port.",
+    "surprised_by": "A re-entrancy bug in the session (a listener calling stop() inside an update still let the same event deliver one more update) surfaced only through the stop-at-any-point property test.",
+    "scope": "project_specific",
+    "outcome": "merged",
+    "commits_made": [],
+    "absorbed_from": [],
+    "lead_clarifications": []
+  },
+  "xpi_sha256": "ba9a19bddfac322c7a7234202f6b4cb660573cdd636a797986fec07073e3b9a5",
+  "remediation": [
+    {
+      "round": 1,
+      "findings": [
+        "Codex P1 (tool start/end correlation)",
+        "Opus 5 (context-fit orphaned answers)",
+        "Opus 4 (non-interactive agent start; LEAD DECISION)",
+        "Codex P2 (tool entries left running after stop/fail)",
+        "Opus 2 (stop does not reach MailAccess)"
+      ],
+      "summary": "Tool start/end events carry Pi's toolCallId (AgentEvent, PiAgentRuntime) and the session pairs results with calls by it, so parallel calls that finish in reverse order are each shown under their own arguments. fitTurn: with history, only the latest user message is pinned and earlier turns are question/answer units dropped whole, oldest first (no kept suffix opens with an orphaned assistant message); a run without history keeps its first-message pin. AgentAccess.start refuses non-interactive actions with AgentRefusedError (code no_authority) before the model binding is read, so workflow and background callers cause zero model fetches until S12's activation gate exists; architecture.md residual risk and the S12 note in stories.json now name both egress paths (promptExecutor and agent) and make lifting the interactive-only rule part of S12. The chat view closes outstanding tool entries as stopped/failed and clears its tracking state. MailAccess.search/read take an optional signal, checked before every folder, page, ref and copy-probe job and rejecting with the abort error; the chat tools pass it and answer cancelled.",
+      "tests": "+19 tests (1592 -> 1611 passed, 14 skipped). Each fix reverted temporarily and its tests failed: toolCallId (runtime pairing test, session and view reverse-order tests), closeTools / tracking clear (stop and fail view tests), fitTurn exchanges (probe at budgets 300 and 1100, Q/A-suffix property), the interactive check in AgentAccess (unit + composition egress test), page/folder/ref checks in MailAccess and the signal pass-through in the chat tools. The check inside runBounded (between probe jobs) is covered by the same reject-before-host-call behaviour of queryAll/listFolder, so removing it alone is an equivalent mutation.",
+      "superseded_tests": "Tests that encoded the replaced behaviour were updated: context-fit-latest (first message no longer pinned in a conversation), agent-history and chat-session tight-budget tests (the older question leaves with its answer), agent-access (workflow runs are refused, not offered an allow-list)."
+    },
+    {
+      "round": 2,
+      "findings": [
+        "Codex P1 (revoked interactive authority can still start a run)",
+        "Codex P1 (S4 code: plain http accepted for any host)",
+        "Codex P2 (signal not passed into locate / identity reconciliation)"
+      ],
+      "summary": "AgentAccess.start refuses a revoked dispatch (AgentRefusedError, reason revoked) before the model binding and again after it, and cancels the run when the dispatch is revoked mid-run; GuardedActions exposes read-only isLive/onRevoked for this. Model and embedding endpoints must be https unless the host is localhost, 127.0.0.0/8 or [::1], and carry no userinfo; enforced in the settings store, bindModel and embeddingsUrl via domain endpointUrlProblem. MailAccess passes its signal into the resolver (own-folder and account scans, realFolders) and checks it before messages.get.",
+      "tests": "+59 tests (1611 -> 1670 passed, 14 skipped). Reverted temporarily, each failed its tests: first and second liveness check, cancel on revoke (and via a delegated child), http-any-host, userinfo, embeddings check, bindModel check, signal to the resolver, post-resolve check, resolver account-scan signal.",
+      "deferred": [
+        "filter.ts signal propagation (S6 code)",
+        "selected-scope ambiguous refs",
+        "binding projection to the displayed result (recorded by the lead for S16)"
+      ]
+    },
+    {
+      "round": 3,
+      "findings": [
+        "Codex P2 (stop during the model binding still sent the model request)",
+        "Opus 3 (loopback rule wider than the documented host-permission set)",
+        "S6 Codex P1 re-flag (projection read the latest result after async permission/ack steps)",
+        "S6 Codex P2 (filter.ts: signal not forwarded into inScope searches and mail.read; aborts classified read_failed)",
+        "S6 Codex P2 (filter.ts: unresolved selected refs skipped silently)",
+        "Codex P2 (copy-probe pool kept dequeuing after a failure)",
+        "S6 Codex P2 / Opus S6 r3 (same-folder copy outside the limit window reported gone, not ambiguous)",
+        "Opus S6 r3 (no test that the projection in-flight flag clears when project() rejects)"
+      ],
+      "summary": "AgentStart.signal: AgentAccessImpl.start checks it after the binding and before runtime.run (also before the binding), and each ChatSession turn passes a signal that stop() aborts; a stop during the bind sends no model request and the status is stopped. Endpoint rule: plain http only for localhost, 127.0.0.1 and [::1], exactly the origins of the documented optional_host_permissions row (http://[::1]/* added to docs/compatibility.md; 127.0.0.2 and the rest of 127/8 refused; docstring cites the doc table). Filter view: the projection is bound to the result shown at the Tag matches click (`pending`); a new run drops it, hides the notice and re-enables the controls, steps that find it replaced do nothing, Run stays off during the whole projection flow, and Not now drops it. filter.ts: the request signal reaches every inScope search and mail.read, an abort is a cancellation (no read_failed, no logged failure), unresolved selected refs come back through MailAccess.search options.onUnresolved and are reported as per-item errors (a selection of only identical copies is a completed result with ambiguous errors, not nothing in scope), and read uses throwUnresolved so ambiguous is told from missing (a copy outside the limit window is ambiguous). runBounded: first failure stops dequeuing, active workers settle, then it rejects.",
+      "tests": "+24 tests (1670 -> 1694 passed, 14 skipped). Each fix reverted temporarily; its tests failed. ProjectionServiceImpl in-flight flag: new test with one failing ledger put, the next project() runs (fails when the flag is not cleared on rejection).",
+      "decisions": "onUnresolved (callback option) and throwUnresolved (read option) keep both MailAccess return types and default behaviour unchanged. Selected refs that never resolve have no subject: the error shows \"(selected message)\". A projection click binds to the shown result and a rerun drops it (not a retarget); Run is disabled during the projection flow as well."
+    }
+  ]
+}

@@ -1,0 +1,35 @@
+{
+  "module_name": "build",
+  "purpose": "Vite multi-entry build, deterministic XPI packaging, XPI lint (check-xpi), reproducibility verification, and third-party notices. Owns build/, dist/ and THIRD-PARTY-NOTICES.txt. Extended by later stories (S2 adds check:bundle rules and fills docs/compatibility.md sections).",
+  "public_api": [
+    { "name": "npm run typecheck | test | build | package | verify:reproducible | check:notices | check:xpi | check:bundle", "signature": "package.json scripts", "description": "Stable command surface that later stories extend. package runs package.mjs then check-xpi on the produced XPI." },
+    { "name": "scripts/lib/xpi.mjs#createXpiBytes", "signature": "(files: Record<string, Uint8Array|string>) => Uint8Array", "description": "Deterministic zip: entries sorted bytewise, fixed mtime 1980-01-01, fixed level/os/attrs. Output independent of input key order." },
+    { "name": "scripts/lib/xpi.mjs#readXpiEntries", "signature": "(bytes: Uint8Array) => Map<string, Uint8Array>", "description": "Unzip into path -> bytes." },
+    { "name": "scripts/lib/xpi.mjs#packageBuildDir", "signature": "(opts: {buildDir, distDir, pkg}) => string", "description": "Zip build/ into dist/<name>-<version>.xpi, clearing stale XPIs so exactly one exists." },
+    { "name": "scripts/lib/compat.mjs#parseCompatibility", "signature": "(markdown: string) => {targetEsr, strictMinVersion, testedVersions, evalAllowlist}", "description": "Parses the machine-read sections of docs/compatibility.md." },
+    { "name": "scripts/check-xpi.mjs#checkXpi", "signature": "(entries: Map<string,Uint8Array>, compatMarkdown: string) => Violation[]  where Violation = {code: string, message: string}", "description": "Pure XPI lint; CLI wrapper `node scripts/check-xpi.mjs <xpi> [--compat <file>]` exits non-zero and prints each violation code." },
+    { "name": "scripts/lib/notices.mjs", "signature": "collectBundledPackages(moduleIds), renderNotices(packages), findMissingNotices(packages, text), noticesPlugin(opts)", "description": "generateBundle module-id scan -> THIRD-PARTY-NOTICES.txt + bundled-package sidecar; check:notices re-verifies." },
+    { "name": "scripts/verify-reproducible.mjs", "signature": "node scripts/verify-reproducible.mjs [--inject-timestamp] [--keep]", "description": "Two fresh temp copies of the git-committable files, each npm ci + build + package; fails unless SHA-256 hashes are equal." },
+    { "name": "docs/compatibility.md machine-read sections", "signature": "## Target ESR | ## Tested versions | ## Eval allowlist | ## Permission table", "description": "Markdown tables parsed by scripts/lib/compat.mjs. S2 fills allowlist and permission table." }
+  ],
+  "private_files": [
+    "scripts/lib/*.mjs",
+    "vite.config.ts",
+    "tests/build/*.test.ts",
+    "tests/seeded/**"
+  ],
+  "owned_data": ["build/", "dist/", "build-meta/", "THIRD-PARTY-NOTICES.txt", "manifest.json", "package-lock.json"],
+  "dependencies_allowed": ["vite", "vitest", "typescript", "fflate", "fast-check", "@types/node", "@types/thunderbird-webext-browser"],
+  "dependencies_forbidden": ["src/domain", "src/application", "src/adapters", "src/reference (build never imports feature code; it only names entry files)", "any runtime dependency (production dependencies stay empty until S2/S4)"],
+  "external_ports": ["filesystem", "npm (verify:reproducible runs npm ci)", "child_process"],
+  "events_emitted": [],
+  "events_consumed": [],
+  "test_targets": [
+    "tests/build/xpi.test.ts (deterministic zip, property tests)",
+    "tests/build/check-xpi.test.ts (real-shaped good fixture passes; every AC-BUILD-2/5 and AC-SEC-1 seeded negative rejected)",
+    "tests/build/notices.test.ts (generation via real vite build, seeded missing entry rejected)",
+    "tests/build/verify-reproducible.test.ts (seeded timestamp injection rejected; clean run passes)",
+    "tests/build/manifest.test.ts (manifest agrees with package.json and docs/compatibility.md)"
+  ],
+  "seam": { "cross_story": true, "consumed_by": ["S2", "S3", "S15", "S16"], "note": "package.json script names, docs/compatibility.md section headings, and check-xpi/check:bundle entry points are the surface later stories extend." }
+}

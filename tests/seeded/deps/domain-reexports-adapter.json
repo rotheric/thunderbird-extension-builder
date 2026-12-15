@@ -1,0 +1,10 @@
+{
+  "description": "domain re-exports from an adapter",
+  "expect": "FORBIDDEN_LAYER_IMPORT",
+  "files": {
+    "src/domain/x.ts": "export * from \"../adapters/pi\";\n"
+  },
+  "also": [
+    "ADAPTER_IMPORT_OUTSIDE_COMPOSITION"
+  ]
+}

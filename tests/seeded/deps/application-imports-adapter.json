@@ -1,0 +1,10 @@
+{
+  "description": "application imports an adapter",
+  "expect": "FORBIDDEN_LAYER_IMPORT",
+  "files": {
+    "src/application/s.ts": "import { createIndexedDbRecordStore } from \"../adapters/indexeddb/record-store\";\nexport const s = createIndexedDbRecordStore;\n"
+  },
+  "also": [
+    "ADAPTER_IMPORT_OUTSIDE_COMPOSITION"
+  ]
+}

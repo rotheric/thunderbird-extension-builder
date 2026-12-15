@@ -1,0 +1,7 @@
+{
+  "description": "the Function constructor returned and chosen in a conditional",
+  "expect": "EVAL_USE",
+  "set": {
+    "background.js": "const pick = (a) => (a ? Function : Object);\n"
+  }
+}

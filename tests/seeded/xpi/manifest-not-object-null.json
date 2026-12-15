@@ -1,0 +1,5 @@
+{
+  "description": "manifest.json parses to null",
+  "expect": "MANIFEST_INVALID",
+  "manifestRaw": "null"
+}

@@ -1,0 +1,260 @@
+{
+  "story_id": "S5",
+  "status": "done",
+  "remediation_rounds": 2,
+  "architect_skipped": false,
+  "completed_at": "2026-12-14",
+  "modules_touched": [
+    "domain",
+    "application",
+    "adapters/thunderbird",
+    "composition",
+    "build"
+  ],
+  "files_created": [
+    "src/adapters/thunderbird/{api,html-text,identity-resolver,index,mail-access,mail-actions,mail-model}.ts",
+    "tests/doubles/mailbox.ts",
+    "tests/adapters/thunderbird/{identity-resolver,mail-access,mail-actions}.test.ts",
+    "tests/application/{mail-reconcile,mail-registry}.test.ts",
+    "tests/build/mail-permissions.test.ts",
+    "tests/adapters/thunderbird/html-text.test.ts"
+  ],
+  "files_modified": [
+    "src/domain/{mail,policy}.ts",
+    "src/application/{guarded-actions,module-registration,policy,unavailable}.ts",
+    "src/composition.ts",
+    "manifest.json",
+    "scripts/smoke/run-smoke.mjs",
+    "docs/compatibility.md",
+    "docs/capabilities.md",
+    "tests/doubles/ports.ts",
+    "tests/domain/mail-actions.test.ts",
+    "tests/application/{composition,policy,tool-registry}.test.ts",
+    "tests/build/startup-permissions.test.ts",
+    "tests/smoke/smoke.test.ts",
+    "specs/epic-thunderbird-agent-skeleton/{architecture.md,stories.json}",
+    "src/adapters/thunderbird/{identity-resolver,mail-access,mail-model}.ts",
+    "src/domain/mail.ts",
+    "src/adapters/models/budget.ts",
+    "tests/adapters/thunderbird/{identity-resolver,mail-access}.test.ts",
+    "tests/application/mail-reconcile.test.ts",
+    "tests/adapters/models/{budget,remediation-r2}.test.ts",
+    "specs/epic-thunderbird-agent-skeleton/{spec,acceptance-criteria}.md",
+    "src/adapters/thunderbird/{html-text,mail-access}.ts; tests/adapters/thunderbird/mail-access.test.ts; tests/application/mail-reconcile.test.ts; specs/epic-thunderbird-agent-skeleton/{spec,acceptance-criteria}.md (AC-INV-5 amendment sentence); docs/compatibility.md (S5 hashes)"
+  ],
+  "adjacent_fixes": [
+    {
+      "what": "docs/compatibility.md Permission table rows corrected to the documented permissions",
+      "why": "messages.list also needs accountsRead+messagesRead, messages.move also messagesRead, folders.create also accountsRead",
+      "files": [
+        "docs/compatibility.md"
+      ],
+      "test": "tests/build/mail-permissions.test.ts"
+    },
+    {
+      "what": "scripts/smoke/run-smoke.mjs patchManifest drops permissions it makes required from optional_permissions",
+      "why": "the shipping manifest now has optional_permissions; a name listed in both is risky",
+      "files": [
+        "scripts/smoke/run-smoke.mjs"
+      ],
+      "test": "tests/smoke/smoke.test.ts"
+    },
+    {
+      "by": "lead",
+      "after": "opus round 2",
+      "fixes": [
+        "html-text.ts tokenizer: per-name no-close cache removes O(N*len) rescans of unclosed skipped elements",
+        "html-text.ts tokenizer: unclosed <title> is raw text to end of input (matches DOMParser path)",
+        "AC-INV-5 + spec Amendments: move-then-copy explicitly covered by the accepted limitation (user decision 2026-12-14, second question)"
+      ],
+      "tests": "tests/adapters/thunderbird/html-text.test.ts (4 new; all fail with the fixes reverted)",
+      "note": "XPI rebuilt; smoke not re-run (tokenizer path is not used in the production background, which has DOMParser)"
+    }
+  ],
+  "tests_added": {
+    "property": "3 (pagination yields every message for any page size and folder split; identity reconciliation under move/delete/restart sequences, 150 runs; AC-INV-5)",
+    "integration": "reconcile-first through GuardedActions over the real adapters and the fixture mailbox; composition with the mailbox",
+    "unit": "resolver outcome table, MailAccess, MailActions, opener, registry enumeration with sensitivity checks, manifest/permission-table checks",
+    "seeded": "none (check-deps and check-xpi rules unchanged; the permission table is data)",
+    "live": "none"
+  },
+  "test_counts": {
+    "baseline": 1192,
+    "final": 1305,
+    "passed": 1291,
+    "skipped": 14,
+    "lead_post_review": {
+      "passed": 1295,
+      "skipped": 14
+    }
+  },
+  "mocks": [],
+  "baseline": {
+    "tests": "1178 passing, 14 skipped",
+    "lint": "NO_LINT",
+    "typecheck": "clean"
+  },
+  "verification": {
+    "chain": "npm ci && npm run typecheck && npm test && npm run build && npm run package && npm run verify:reproducible && npm run check:deps -> exit 0",
+    "tests": "52 files passed + 1 skipped (live); 1291 tests passed, 14 skipped",
+    "lint": "NO_LINT",
+    "typecheck": "clean",
+    "check_deps": "OK",
+    "check_xpi": "OK",
+    "check_bundle": "OK",
+    "check_notices": "OK",
+    "reproducible": "55bb114192e905a914761229562f446593ca0748f961f454737b9d0af056ecb3 (A == B)",
+    "mutation_checks": "11+ mutations (no continueList, virtual folders enumerated, copies rule, same-folder count rule, fingerprint ignored, numeric-id match, no reconcile, no second reconcile, caller's ref used, open unreconciled, attachment bytes/metadata, mutating MailAccess method, delete op, policy mail_move allow, manifest permissions) each fail at least one test"
+  },
+  "smoke_status": "ran_pass",
+  "smoke": {
+    "host": "Thunderbird ESR 153.9.0",
+    "probe_steps": "11 passed, 0 failed, 0 skipped",
+    "productionBackgroundStarted": true,
+    "production_xpi_sha256": "55bb114192e905a914761229562f446593ca0748f961f454737b9d0af056ecb3",
+    "smoke_build_sha256": "844f3b23805a90f5e468222520398d3ff99e7aa9d80f4499fb36eeabdb8dfd89",
+    "patched_xpi_sha256": "602fb08cfe8d144307b2f9d03ecf6f1aeed4c8d537c9d9d9748652d6961f65c7",
+    "recorded_in": "docs/compatibility.md"
+  },
+  "live_checks": "none",
+  "implementation_summary": "Mail adapters over a structural Thunderbird API with a per-call lookup; identity resolver by Message-ID and fingerprint with a copy count recorded in MailRef.copies; GuardedActions reconciles every ref (move, open, addTag, removeTag) after the policy and again after any confirmation, passing the resolved refs to the raw port; MailOpener port and GuardedMail.open; mail_open policy action; optional manifest permissions; fixture mailbox double; registry enumeration tests (AC-MAIL-1, AC-POL-3, AC-MAIL-6).",
+  "decisions": [
+    "Implemented directly rather than delegating to base:dev subagents.",
+    "MailRef.copies (optional) added to the domain: AC-MAIL-2 rows 2 and 7 cannot both hold from mailbox state alone; refs issued by MailAccess record real-folder copies, and a lone survivor after a folder miss is a move only when copies was 1. A ref with copies>1 also resolves in its own folder only while the account still holds that many copies.",
+    "Domain additions: MailAccess.getAttachment, MailAttachmentContent, MailUnresolvedError, MailOpener, MailResolution.resolved.moved, ConfirmationRequest kind open. GuardedActionsDeps requires resolver and opener (fail closed at compile time); tests use rawExtras().",
+    "GuardedActions reconciles after the policy decision and before confirmation (nobody confirms an action on a vanished message), and again after approval, right before the effect. Denial reasons missing|ambiguous carry a user-visible message with no mail content. A resolver failure rejects with zero raw calls.",
+    "Tag operations reconcile all refs and are all-or-nothing; the adapter's addTag/removeTag reject MailActionNotImplementedError until S6.",
+    "mail_open is an interactive allow policy action; mail_move and mail_create_folder stay without entry (denied).",
+    "Manifest: optional_permissions accountsRead, messagesRead, messagesMove, accountsFolders (the Permission table marks them optional). Adapters never touch browser.* at start-up; the startup test asserts it with and without the grants.",
+    "ModuleHost.contexts() exposes each module's received context so the AC-MAIL-1 test iterates registered modules.",
+    "CompositionOverrides.mailApi is the test seam for the fixture mailbox.",
+    "AC-INV-5 generator (amended 2026-12-14): fingerprint-only messages, copies before issue, moves of multi-copy messages, post-issue copies and restarts are generated; excluded is exactly a copy made after issue together with the deletion of an original (spec.md Amendments)."
+  ],
+  "seams": [
+    {
+      "name": "mail-adapters",
+      "cross_story": true,
+      "consumed_by": [
+        "S6",
+        "S9",
+        "S11",
+        "S12",
+        "S13"
+      ]
+    },
+    {
+      "name": "ports",
+      "cross_story": true,
+      "consumed_by": [
+        "S6",
+        "S9",
+        "S11",
+        "S12",
+        "S13",
+        "S14"
+      ]
+    }
+  ],
+  "escalation_history": [],
+  "open_questions": [
+    "Real Thunderbird behaviour of the mail calls (virtual-folder entry ids, messages.move copying, query pagination) is unobserved; MV-2.",
+    "Release 162.0 smoke row not re-run.",
+    "S6's tag cleanup must tolerate vanished messages: GuardedMail tag calls are all-or-nothing on identity."
+  ],
+  "deferred_review_findings": [
+    {
+      "source": "codex S5 r2 P2",
+      "file": "src/application/logger.ts:51",
+      "finding": "URL_USERINFO misses empty-username passwords (https://:pw@host)",
+      "target_story": "S16"
+    },
+    {
+      "source": "codex S5 r2 P2",
+      "file": "src/adapters/models/errors.ts:17-20",
+      "finding": "scrub skips secrets shorter than 4 chars while settings accept any length; redact every non-empty credential or enforce a minimum",
+      "target_story": "S16"
+    },
+    {
+      "source": "codex S5 r2 P2",
+      "file": "scripts/smoke/run-smoke.mjs:207-211",
+      "finding": "partitionCspLines treats every violation after the control marker as intentional; match the control source/directive specifically",
+      "target_story": "S16"
+    },
+    {
+      "source": "codex S5 r2 P3",
+      "file": "scripts/smoke/run-smoke.mjs:249-252",
+      "finding": "default XPI selection picks the first dist entry; require exactly one candidate or select by name+version",
+      "target_story": "S16"
+    },
+    {
+      "source": "codex S5 r2 P1 (logger free-text, standing S16 deferral)",
+      "file": "src/application/logger.ts:35",
+      "finding": "QUOTED escaped-string branch stops at an escaped quote inside a doubly-serialized credential",
+      "target_story": "S16"
+    }
+  ],
+  "carry_overs_resolved": [],
+  "retrospective": {
+    "skipped": false,
+    "harder_than_needed": "AC-MAIL-2 rows 2 (a single account-wide match is a move) and 7 (a surviving copy must not be taken for a deleted one) cannot both hold from mailbox state, and AC-INV-5 as worded is unsatisfiable (copies made after a ref was issued, duplicates swapping folders); resolving it needed a domain change (MailRef.copies) and a narrowed generator. The S3 ports also lacked getAttachment, an open port and the moved flag, so S3 files and about a dozen S3 test call sites changed.",
+    "surprised_by": "webextension-api.thunderbird.net has no ESR-specific paths; the 162 MV3 reference lives at /en/mv3/.",
+    "scope": "project_specific",
+    "outcome": "planning_only",
+    "commits_made": [],
+    "absorbed_from": [],
+    "lead_clarifications": []
+  },
+  "remediation": [
+    {
+      "round": 1,
+      "findings": [
+        "Opus 7 + Codex P1: fingerprint-only refs got no copy count and a ref without copies resolved as moved",
+        "Opus 7: AC-INV-5 generator excluded fingerprint-only messages, copies before issue and moves of multi-copy messages",
+        "Opus 3: copy counting latency",
+        "Codex P2: scope.refs ignored the accountIds and folderPaths filters",
+        "Codex P2: push(...x) on whole folders (RangeError on very large folders)",
+        "Codex P2 (S4 code): fitToBudget clamped a reserve >= budget to a one-token prompt"
+      ],
+      "fixes": [
+        "MailAccess counts fingerprint-only copies at issue (one scan of the account's real folders per account, matching accountMatches); the resolver fails closed when ref.copies is undefined (folder miss is ambiguous, never moved)",
+        "AC-INV-5 generator: fingerprint-only messages, copies before issue then delete, moves of multi-copy messages, copy ops and restarts; excludes exactly copy-after-issue together with deletion of an original (either order). Property asserts: the touched message has the ref's own identity (exactly the ref's message when the identity has one member), nothing is touched when the ref's message is gone. Amendments in spec.md, AC-MAIL-2 row 7, AC-INV-5, architecture.md Residual risks, docs/compatibility.md (user decision 2026-12-14)",
+        "Copy probes cover only the returned summaries (after limit), run at most 4 at a time (COPY_PROBE_CONCURRENCY); cost documented on MailAccess.search",
+        "scope.refs applies accountIds and folderPaths to the resolved header's current account and folder",
+        "appendAll / listAll append iteratively (drain, listAll, search); audit of src/adapters/thunderbird found no other push(...x) or Math.max(...x) on unbounded arrays",
+        "fitToBudget returns tooLarge (context_exceeded) when reserveTokens >= budgetTokens"
+      ],
+      "tests": [
+        "tests/adapters/thunderbird/identity-resolver.test.ts (fingerprint-only copy deleted, no-copies ref folder miss)",
+        "tests/adapters/thunderbird/mail-access.test.ts (fingerprint-only counts, limit 1 probes at most 1, concurrency <= 4, refs filters, 200k-header folder)",
+        "tests/application/mail-reconcile.test.ts (AC-INV-5 generator, 300 runs, plus the excluded case)",
+        "tests/adapters/models/budget.test.ts, tests/adapters/models/remediation-r2.test.ts (budget 1024, reserve 2048: context_exceeded, nothing sent)"
+      ],
+      "verified_by_revert": "each fix reverted in turn: the resolver fail-closed, fingerprint-only counting, concurrency bound, refs filters, iterative append and the budget check each fail at least one new test (the limit-1 probe test is a regression guard and passes on the lazy baseline)",
+      "verification": "npm ci && typecheck && test (1272 passed, 14 skipped, 51 files + 1 skipped) && build && package && verify:reproducible (A == B) && check:deps -> exit 0; ESR smoke (scripting, idle 60s): ran_pass, 11 probe steps passed"
+    },
+    {
+      "round": 2,
+      "findings": [
+        "Codex P1: copy-probe race (TOCTOU) in mail-access: a message deleted between listing and probe got copies:1 from the surviving copy and later resolved to it as a move",
+        "Opus 5: AC-INV-5 identity check only compared classes",
+        "Opus 3: docs/compatibility.md S5 smoke rows needed this round's hashes",
+        "Codex P2: html-text.ts regex tag stripper broke `2 < 3 and 5 > 4` and `>` in quoted attributes"
+      ],
+      "fixes": [
+        "copyCounts keys counts by the header's numeric id and records one only when the probe saw the message itself (its id, or its folder plus fingerprint), for both the Message-ID probe and the fingerprint scan; otherwise the ref has no copies and fails closed (ambiguous on a folder miss)",
+        "AC-INV-5: when an action touches a message other than the ref's own, it must sit in ref.folderPath at action time and the class's live copy count must equal ref.copies (for a class that gained a copy after issue the count differs by definition, so only the folder condition applies: a counterexample found by the tightened property, resolver steps 1 acts on the post-issue copy in the ref's folder while the original moved). Amendment sentence added to AC-INV-5 and the 2026-12-14 spec.md entry",
+        "html-text.ts: DOMParser (text/html, inert: no script execution, no subresource loads; available because background.scripts yields an auto-generated HTML background page) walked with block line breaks; a tokenizer fallback (quoted attributes, comments, bogus comments, raw-text script/style, head/template/title/noscript, pre, entities) for realms without it. Both feed one TextBuilder",
+        "docs/compatibility.md S5 rows: production 55bb1141..., smoke build 844f3b23..., patched XPI 602fb08c..."
+      ],
+      "tests": [
+        "tests/adapters/thunderbird/mail-access.test.ts: 'copy probe races a deletion' (3 tests: by Message-ID, by fingerprint, sibling keeps its count)",
+        "tests/application/mail-reconcile.test.ts: tightened AC-INV-5 property (300 runs)",
+        "tests/adapters/thunderbird/html-text.test.ts: 16 tests (comparisons, quoted >, comments, script/style, entities, block newlines, pre, DOM path with a hand-built tree, DOMParser selection and no fetch)"
+      ],
+      "verified_by_revert": "race fix reverted (settle always records): the 3 race tests fail; html-text reverted to the regex version: 12 of 16 tests fail. Mutations of the resolver: resolving to an identical copy in another folder while the original exists fails the folder check; dropping the copy-count guard fails the count check",
+      "verification": "npm ci && typecheck && test (1291 passed, 14 skipped) && build && package && verify:reproducible (A == B, 55bb1141...) && check:deps -> exit 0; ESR 153.9.0 smoke (scripting, idle 60s): ran_pass, 11 probe steps passed, patched XPI 602fb08c...",
+      "notes": "DOMParser availability rests on the Thunderbird/MDN docs (background.scripts generates an HTML background page); the DOM path itself is covered with a structural tree double, not a real DOM, since no jsdom/happy-dom is installed. Deferred S16 carry-overs untouched: payload.ts allOf closure, prompt-executor #holdSlot."
+    }
+  ],
+  "xpi_sha256": "91b6275f889c0ac653d761b9c74a208fed400f99acfab5606cb0bedef6e0efa5"
+}

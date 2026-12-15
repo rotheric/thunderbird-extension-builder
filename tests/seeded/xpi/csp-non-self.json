@@ -1,0 +1,9 @@
+{
+  "description": "CSP allows a remote script source",
+  "expect": "CSP_NON_SELF_SCRIPT",
+  "manifestPatch": {
+    "content_security_policy": {
+      "extension_pages": "script-src 'self' https://cdn.example.com;"
+    }
+  }
+}

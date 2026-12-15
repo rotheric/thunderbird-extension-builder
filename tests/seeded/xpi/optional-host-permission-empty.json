@@ -1,0 +1,7 @@
+{
+  "description": "an empty optional_host_permissions list, while the table lists four optional hosts",
+  "expect": "OPTIONAL_HOST_PERMISSION_MISSING",
+  "manifestPatch": {
+    "optional_host_permissions": []
+  }
+}

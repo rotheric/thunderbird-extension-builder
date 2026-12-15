@@ -1,0 +1,8 @@
+{
+  "description": "a reference module imports from application/module-registration (path, no privileged name)",
+  "expect": "REFERENCE_FORBIDDEN_IMPORT",
+  "files": {
+    "src/reference/chat/index.ts": "import type { ModuleRegistration } from \"../../application/module-registration\";\nexport const f = (r: ModuleRegistration) => r;\n",
+    "src/composition.ts": "// <module:chat>\n// </module:chat>\n"
+  }
+}

@@ -1,0 +1,7 @@
+{
+  "description": "eval after a regex literal that contains a quote",
+  "expect": "SOURCE_EVAL",
+  "files": {
+    "src/ui/e.ts": "const re = /[\"']/;\nexport const r = [re, eval(\"1\")];\n"
+  }
+}

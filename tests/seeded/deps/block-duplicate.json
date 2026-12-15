@@ -1,0 +1,7 @@
+{
+  "description": "two blocks for one module",
+  "expect": "MODULE_BLOCK_MALFORMED",
+  "files": {
+    "src/composition.ts": "// <module:chat>\n// </module:chat>\n// <module:chat>\n// </module:chat>\n"
+  }
+}

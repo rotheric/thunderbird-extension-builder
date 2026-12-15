@@ -1,0 +1,9 @@
+{
+  "description": "one reference module imports another",
+  "expect": "REFERENCE_CROSS_IMPORT",
+  "files": {
+    "src/reference/chat/index.ts": "import { f } from \"../filter\";\nexport { f };\n",
+    "src/reference/filter/index.ts": "export const f = 1;\n",
+    "src/composition.ts": "// <module:chat>\n// </module:chat>\n// <module:filter>\n// </module:filter>\n"
+  }
+}

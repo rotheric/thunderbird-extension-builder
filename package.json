@@ -1,0 +1,44 @@
+{
+  "name": "thunderbird-agent-skeleton",
+  "version": "0.1.0",
+  "description": "Skeleton for AI-agent Thunderbird MailExtensions (standalone MV3 XPI).",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "engines": {
+    "node": ">=22.12.0 <23"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "vitest run",
+    "build": "vite build",
+    "build:smoke": "vite build --mode smoke",
+    "package": "node scripts/package.mjs",
+    "verify:reproducible": "node scripts/verify-reproducible.mjs",
+    "check:notices": "node scripts/check-notices.mjs",
+    "check:deps": "node scripts/check-deps.mjs",
+    "check:xpi": "node scripts/check-xpi.mjs",
+    "check:bundle": "node scripts/check-bundle.mjs",
+    "smoke": "node scripts/smoke/run-smoke.mjs",
+    "bench:vectors": "vitest run --config scripts/bench/vitest.config.ts"
+  },
+  "dependencies": {
+    "@earendil-works/pi-agent-core": "1.10.0",
+    "@earendil-works/pi-ai": "1.10.0",
+    "@earendil-works/pi-schema": "1.10.0",
+    "@modelcontextprotocol/client": "2.5.0",
+    "zod": "4.6.7"
+  },
+  "devDependencies": {
+    "@modelcontextprotocol/server": "2.5.0",
+    "@types/node": "22.20.8",
+    "@types/thunderbird-webext-browser": "127.0.0",
+    "fake-indexeddb": "6.2.9",
+    "fast-check": "4.11.0",
+    "fflate": "0.8.4",
+    "jsdom": "31.3.0",
+    "typescript": "7.0.2",
+    "vite": "8.4.2",
+    "vitest": "5.1.2"
+  }
+}

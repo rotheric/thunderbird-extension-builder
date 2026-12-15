@@ -1,0 +1,7 @@
+{
+  "description": "the Function constructor passed as the only argument (`(Function)`)",
+  "expect": "EVAL_USE",
+  "set": {
+    "background.js": "register(Function);\n"
+  }
+}

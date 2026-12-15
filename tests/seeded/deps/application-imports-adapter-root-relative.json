@@ -1,0 +1,7 @@
+{
+  "description": "application imports an adapter through a root-relative specifier (Vite resolves it against src/)",
+  "expect": "SOURCE_ROOT_RELATIVE_IMPORT",
+  "files": {
+    "src/application/s.ts": "import { createSchemaValidator } from \"/adapters/pi/schema-validator.ts\";\nexport const s = createSchemaValidator;\n"
+  }
+}

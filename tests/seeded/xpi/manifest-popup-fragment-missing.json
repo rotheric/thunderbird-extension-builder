@@ -1,0 +1,5 @@
+{
+  "description": "action.default_popup carries a #fragment suffix and the page it names is not in the archive",
+  "expect": "MANIFEST_FILE_MISSING",
+  "manifestPatch": { "action": { "default_popup": "ui/pages/popup.html#compose" } }
+}

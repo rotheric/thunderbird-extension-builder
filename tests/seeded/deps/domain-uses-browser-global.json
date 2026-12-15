@@ -1,0 +1,7 @@
+{
+  "description": "domain calls the browser global",
+  "expect": "BROWSER_GLOBAL",
+  "files": {
+    "src/domain/x.ts": "export const t = () => browser.tabs.query({});\n"
+  }
+}

@@ -1,0 +1,8 @@
+{
+  "description": "ModuleContext grows a MailActions field (AC-POL-5)",
+  "expect": "MODULE_CONTEXT_RAW_PORT",
+  "files": {
+    "src/application/ctx.ts": "import type { MailActions } from \"../domain\";\nexport interface ModuleContext {\n  mail: MailActions;\n}\n",
+    "src/domain/index.ts": "export type MailActions = {};\n"
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "description": "a file under a src/composition/ directory imports an adapter: the exemption is the one file src/composition.ts",
+  "expect": "UNKNOWN_AREA",
+  "files": {
+    "src/composition/helper.ts": "import { createIndexedDbRecordStore } from \"../adapters/indexeddb/record-store\";\nexport const h = createIndexedDbRecordStore;\n"
+  },
+  "also": [
+    "ADAPTER_IMPORT_OUTSIDE_COMPOSITION"
+  ]
+}

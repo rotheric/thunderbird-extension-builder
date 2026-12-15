@@ -1,0 +1,8 @@
+{
+  "description": "ModuleContext with a workflow runner and plain services is fine; GuardedActions in a comment or as an entry-point argument is fine",
+  "expect": null,
+  "files": {
+    "src/application/ctx.ts": "import type { GuardedActions } from \"./guarded\";\n// authority is a GuardedActionsHost held by the host, never a field here\nexport interface ModuleContext {\n  workflows: { run(id: string): Promise<void> };\n}\nexport interface Contribution {\n  mount(target: Element, actions: GuardedActions): void;\n}\n",
+    "src/application/guarded.ts": "export interface GuardedActions {}\n"
+  }
+}

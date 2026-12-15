@@ -1,0 +1,8 @@
+{
+  "description": "a reference module may use a namespace import of the domain (only the application is closed)",
+  "expect": null,
+  "files": {
+    "src/reference/chat/index.ts": "import * as domain from \"../../domain\";\nexport const m = () => domain;\n",
+    "src/composition.ts": "// <module:chat>\nimport { m } from \"./reference/chat\";\nconsole.log(m);\n// </module:chat>\n"
+  }
+}

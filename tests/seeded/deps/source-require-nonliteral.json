@@ -1,0 +1,7 @@
+{
+  "description": "require() of a computed specifier",
+  "expect": "SOURCE_DYNAMIC_IMPORT_NONLITERAL",
+  "files": {
+    "src/ui/r.ts": "declare const require: (n: string) => unknown;\nexport const l = (n: string) => require(n);\n"
+  }
+}

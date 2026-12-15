@@ -1,0 +1,7 @@
+{
+  "description": "the Function constructor first in a list (`Function,`)",
+  "expect": "EVAL_USE",
+  "set": {
+    "background.js": "const kinds = [Function, Array];\n"
+  }
+}

@@ -1,0 +1,7 @@
+{
+  "description": "a comment inside import() does not hide the concatenation",
+  "expect": "SOURCE_DYNAMIC_IMPORT_NONLITERAL",
+  "files": {
+    "src/ui/r.ts": "export const l = (file: string) => import(/* webpackIgnore */ \"./\" + file);\n"
+  }
+}

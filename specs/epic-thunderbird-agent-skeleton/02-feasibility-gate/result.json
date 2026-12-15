@@ -1,0 +1,278 @@
+{
+  "story_id": "S2",
+  "status": "done",
+  "completed_at": "2026-12-14",
+  "remediation_rounds": 3,
+  "architect_skipped": false,
+  "modules_touched": [
+    "adapters/pi",
+    "adapters/mcp",
+    "build",
+    "feasibility"
+  ],
+  "smoke_status": "ran_pass",
+  "files_created": [
+    "docs/adr/ADR-001-pi-and-mcp-client-feasibility.md",
+    "licenses/earendil-works-pi.LICENSE",
+    "licenses/supplemental.json",
+    "src/adapters/pi/{candidate-ports,models,model-client,agent-runtime,async-queue,schema-validator,index}.ts",
+    "src/adapters/mcp/zod-jitless.ts",
+    "src/feasibility/{csp-watch,probe}.ts",
+    "scripts/smoke/{mock-model,mock-mcp,run-smoke}.mjs",
+    "scripts/lib/bundle-modules.mjs",
+    "tests/adapters/pi/{recorded.ts,agent-runtime.test.ts,imports.test.ts,probe.test.ts,schema-validator.test.ts}",
+    "tests/build/check-bundle.test.ts",
+    "tests/smoke/smoke.test.ts",
+    "tests/seeded/bundle/*.json (35 recipes)",
+    "tests/seeded/xpi/{permission-*,host-permission-*,optional-host-permission-unlisted,permissions-optional-ok}.json (17)",
+    "tests/seeded/compat/no-permission-table.md",
+    "specs/epic-thunderbird-agent-skeleton/02-feasibility-gate/{architecture,baseline,result}.json",
+    "src/adapters/mcp/client.ts",
+    "src/feasibility/entry.ts",
+    "tests/build/check-bundle-real.test.ts",
+    "tests/fixtures/eval-pkg/evalpkg/function-value.js",
+    "tests/seeded/bundle/{pi-edge-*,zod-order-*,feasibility-*,record-no-importers,record-chunk-without-modules}.json (17)",
+    "tests/seeded/xpi/function-value-*.json (8)",
+    "tests/seeded/xpi/{manifest-options-page-query-missing,manifest-popup-fragment-missing}.json",
+    "tests/seeded/bundle/{feasibility-marker-in-production,feasibility-word-in-production-passes}.json"
+  ],
+  "files_modified": [
+    "package.json",
+    "package-lock.json",
+    "src/background/index.ts",
+    "vite.config.ts",
+    "scripts/check-bundle.mjs (rewritten: AC-FEAS-2)",
+    "scripts/check-xpi.mjs (permission rules)",
+    "scripts/package.mjs (passes --modules)",
+    "scripts/lib/compat.mjs (permissionTable)",
+    "scripts/lib/notices.mjs (supplemental licenses)",
+    "scripts/lib/chunk-map.mjs (S1 file: hash/spans computed in writeBundle)",
+    "docs/compatibility.md",
+    "docs/build-and-distribution.md",
+    "tests/build/check-xpi.test.ts",
+    "tests/build/manifest.test.ts (S1 skeleton test replaced by fail-closed BUNDLE_MODULES_MISSING)",
+    "tests/build/real-artifact.test.ts (S1 check-xpi expectation now fail-closed EVAL_USE without a chunk map; check-bundle real-artifact test; bundle-modules.json stamp)",
+    "tests/seeded/compat/{eval-allowlist-evalpkg,eval-allowlist-no-reason,tested-below-min}.md (real Permission table injected)",
+    "vite.config.ts (function config; --mode smoke)",
+    "package.json (build:smoke)",
+    "scripts/check-bundle.mjs (edge allowlist, ZOD_JITLESS_ORDER, FEASIBILITY_IN_PRODUCTION, --allow-feasibility)",
+    "scripts/check-xpi.mjs (Function-as-value)",
+    "scripts/lib/bundle-modules.mjs (importers, per-chunk order)",
+    "scripts/smoke/run-smoke.mjs (smoke build, hashes, skipped steps, --install)",
+    "src/feasibility/probe.ts",
+    "src/feasibility/csp-watch.ts (comment)",
+    "src/background/index.ts",
+    "src/adapters/pi/{agent-runtime,async-queue,models}.ts",
+    "src/adapters/mcp/zod-jitless.ts (comment)",
+    "licenses/supplemental.json",
+    "docs/adr/ADR-001-pi-and-mcp-client-feasibility.md",
+    "tests/{adapters/pi/{imports,probe,agent-runtime},build/{check-bundle,check-xpi,compat,notices,real-artifact,helpers},smoke/smoke}.test.ts|ts",
+    "src/adapters/pi/{models,agent-runtime,async-queue,candidate-ports}.ts (round 2: baseUrl clone, cancel races the gate, cancel after producer settled; ToolGate gets an optional {signal})",
+    "src/feasibility/probe.ts (round 2: dispatches tbas-feasibility-done)",
+    "scripts/check-xpi.mjs (round 2: ?query/#fragment stripped before the glob test)",
+    "scripts/check-bundle.mjs (round 2: reserved-literal text backstop, FEASIBILITY_TEXT_IN_PRODUCTION)",
+    "scripts/smoke/{mock-model,run-smoke}.mjs (round 2: explicit CORS headers, completion-signalled CSP control, partitionCspLines, createLineSplitter, checkSmokeXpi)",
+    "docs/build-and-distribution.md (Reserved probe tokens), docs/compatibility.md (Automated smoke hashes)",
+    "specs/epic-thunderbird-agent-skeleton/01-build-manifest-packaging-skeleton/result.json (deferred finding 'manifest page paths with query strings' resolved_in S2)",
+    "tests/seeded/bundle/feasibility-text-in-production.json (expect FEASIBILITY_TEXT_IN_PRODUCTION)",
+    "tests/{adapters/pi/agent-runtime,smoke/smoke,build/check-bundle,build/real-artifact}.test.ts",
+    "scripts/lib/bundle-modules.mjs (dynamicImporters in builtinStubImporters)",
+    "src/feasibility/probe.ts (evaluateMcpCallResult)",
+    "scripts/smoke/run-smoke.mjs (lazy XPI default, stopProfileProcesses)",
+    "tests/build/check-bundle-real.test.ts (9 dynamic-import real-build cases)",
+    "tests/adapters/pi/probe.test.ts (evaluateMcpCallResult)",
+    "tests/smoke/smoke.test.ts (XPI path, profile cleanup)",
+    "docs/compatibility.md (round 3 smoke hashes)"
+  ],
+  "adjacent_fixes": [
+    {
+      "what": "chunk-map hashes and spans computed in writeBundle instead of generateBundle",
+      "why": "Vite rewrites chunk code (preload-deps) after plugins' generateBundle hooks, so the recorded SHA-256 never matched the written chunk once lazy chunks existed; S1's EVAL_ATTRIBUTION_STALE check would have failed on any real dependency with a dynamic import. Fail-closed behaviour is unchanged.",
+      "files": [
+        "scripts/lib/chunk-map.mjs"
+      ],
+      "test": "tests/build/real-artifact.test.ts"
+    },
+    {
+      "what": "package.json key order: dependencies before devDependencies",
+      "why": "cosmetic; added production dependencies for the first time",
+      "files": [
+        "package.json"
+      ]
+    }
+  ],
+  "tests_added": {
+    "property": 3,
+    "integration": 11,
+    "seeded_negative": "35 bundle + 17 xpi permission + 1 compat",
+    "unit_and_config": "smoke helpers (7), imports discipline, probe in Node (11)"
+  },
+  "test_counts": {
+    "baseline": 121,
+    "final": 312
+  },
+  "mocks": [],
+  "baseline": {
+    "tests": "121 passing",
+    "lint": "NO_LINT",
+    "typecheck": "clean"
+  },
+  "verification": {
+    "chain": "npm ci && npm run typecheck && npm test && npm run build && npm run package && npm run verify:reproducible -> exit 0",
+    "tests": "15 files, 312 tests passed (round 3)",
+    "lint": "NO_LINT",
+    "typecheck": "clean (tsc 7.0.2)",
+    "check_bundle": "OK",
+    "check_xpi": "OK",
+    "check_notices": "OK",
+    "xpi_sha256": "03dd6df05a65b5bf84f2d4a2c959a4a5f7c6cbe57800365e0efe0ae191f3a812",
+    "verify_reproducible": "build A and B sha256 equal (03dd6df0...f3a812)",
+    "smoke": "ran_pass round 3 on ESR 153.9.0esr (rev 1361); 11 probe steps passed, 0 failed, 0 skipped; smoke build sha256 62b3cb9e17d14bded8607032923180940e6deb41245a69adf4aa1f61c5040e31; patched XPI f65fa135ddf261d865f784f610deecc69b07f55aab837ba0a5c24723fbd42b9d; production XPI 03dd6df0...f3a812 unchanged; 162.0 not re-run (round 1 figures kept, labelled)"
+  },
+  "implementation_summary": "Candidate Pi-backed ModelClient and AgentRuntime behind Pi-free ports, pi-schema as the CSP-safe validator, zod jitless guard, a probe that runs inside the event page, and a smoke runner that sideloads a patched copy of the real XPI into a snap Thunderbird under xvfb against local mock model and MCP servers. check:bundle audits a module graph recorded at build time (bound to chunks by SHA-256, fail closed). check:xpi enforces the Permission table from docs/compatibility.md. ADR-001 records go for Pi 1.10.0 and MCP client 2.5.0.",
+  "decisions": [
+    "Go for Pi 1.10.0 and @modelcontextprotocol/client 2.5.0; no replacement adapter.",
+    "Validator: @earendil-works/pi-schema (coerce) for our own tool validation; MCP client keeps cfworker internally (browser export condition); two validators ship, unification deferred to S8.",
+    "zod: z.config({jitless:true}) imported first (src/adapters/mcp/zod-jitless.ts); one eval-allowlist row with reason. 'wasm-unsafe-eval' stays rejected; nothing needed it.",
+    "pi-ai authContext replaced with a no-op so the Bun-only provider-env path is never reached; that one stub importer is allowlisted in check-bundle with a reason.",
+    "Optional-host-permission model: model/MCP origins are never in host_permissions; the smoke grants them as required in a patched copy only.",
+    "Pi tarballs ship no LICENSE: licenses/supplemental.json + licenses/earendil-works-pi.LICENSE (copied from upstream) so check:notices keeps attesting.",
+    "Tool-start events carry raw model args; the gate and execute see validated/coerced args.",
+    "Smoke environment: Thunderbird snap (no Mozilla aarch64 tarball); profile under $HOME (snap confinement); xpinstall.signatures.required=false by default, with --default-signing control showing the unsigned XPI loads either way.",
+    "Smoke outputs go to $HOME/tbas-smoke-out (outside the repo); figures were copied into docs/compatibility.md.",
+    "Tag key: '$tbas_result' accepted (and 'tbas_result'); messagesModify not needed for scripting.messageDisplay.registerScripts."
+  ],
+  "seams": [
+    {
+      "name": "compat-permission-table",
+      "cross_story": true,
+      "consumed_by": [
+        "S16"
+      ],
+      "contract": "docs/compatibility.md '## Permission table' columns: API call | permission(s) | required/optional/never | can be optional; parsed by scripts/lib/compat.mjs#parseCompatibility.permissionTable"
+    },
+    {
+      "name": "candidate-agent-ports",
+      "cross_story": true,
+      "consumed_by": [
+        "S3",
+        "S4",
+        "S7"
+      ],
+      "contract": "src/adapters/pi/candidate-ports.ts"
+    }
+  ],
+  "smoke": {
+    "status": "ran_pass",
+    "note": "Automated smoke only; no manual-validation (MV) result was authored (Decision 21)."
+  },
+  "open_questions": [
+    "Display script execution on a displayed message with scripting+messagesRead",
+    "optional host grant vs required for fetch",
+    "live Anthropic/Ollama",
+    "virtual folders",
+    "Windows/macOS",
+    "UI-driven install"
+  ],
+  "retrospective": {
+    "skipped": false,
+    "harder_than_needed": "Vite rewrites chunk code after plugins' generateBundle hooks, so S1's chunk-map hashes silently went stale once real dependencies with dynamic imports arrived; the S1 fixtures never had a lazy chunk, so only a real bundle exposed it. The Pi tarballs ship no LICENSE file, which check:notices (correctly) rejected, and the Thunderbird console prints the probe report as a JSON-escaped string, which cost a parse fix in the smoke runner. Installing and driving a snap Thunderbird under xvfb needed several trial runs (profile must live under $HOME, leftover Xvfb/profiles).",
+    "surprised_by": "zod's allowsEval probe is itself a CSP violation event even though it is try/caught; the clean smoke result was only trustworthy after adding a deliberate CSP-violation control, because 'no violations' could otherwise mean 'nothing was watching'.",
+    "scope": "project_specific",
+    "outcome": "planning_only",
+    "commits_made": [],
+    "absorbed_from": [],
+    "lead_clarifications": []
+  },
+  "scope_amendment": {
+    "ratified_by": "lead, round 1 (finding 1)",
+    "paths": [
+      "src/feasibility/**",
+      "src/adapters/mcp/zod-jitless.ts",
+      "licenses/**",
+      "src/background/index.ts"
+    ],
+    "condition": "The shipping XPI contains no feasibility code: the probe and CSP watcher are built only by `vite build --mode smoke` (entry src/feasibility/entry.ts); check:bundle fails (FEASIBILITY_IN_PRODUCTION) if any src/feasibility module or probe text is in the production bundle; run-smoke builds the smoke bundle and adds it to a copy of the production XPI. src/background/index.ts no longer imports anything from feasibility.",
+    "additional_paths_touched": [
+      "src/adapters/mcp/client.ts (new)",
+      "src/feasibility/entry.ts (new)",
+      "tests/fixtures/eval-pkg/evalpkg/function-value.js (new)",
+      "docs/adr/ADR-001-pi-and-mcp-client-feasibility.md"
+    ]
+  },
+  "remediation": [
+    {
+      "round": 1,
+      "findings": {
+        "1": "probe/CSP watcher moved to smoke-only build (vite --mode smoke, build:smoke); production bundle verified free of it (check-bundle rule + real-artifact tests + imports test)",
+        "2": "check-bundle Pi rule is an import-edge allowlist (PI_IMPORT_EDGE_FORBIDDEN); record has importers/dynamicImporters; deny-list kept; seeds for session-resources, utils/hash, providers/faux, api/anthropic-messages, root-as-value, dynamic, third-party importer; comments fixed",
+        "3": "src/adapters/mcp/client.ts imports zod-jitless first; imports.test forbids other MCP client imports; per-chunk module order recorded and ZOD_JITLESS_ORDER rule",
+        "4": "check-xpi flags the Function constructor as a value (assigned/argument/comma/ternary/return), not typeof/instanceof/member/isFunction; chunk-map attribution with real-build fixtures; allowlist row `openai` (reads the binding, never calls it) added; residual limitation documented",
+        "5": "tests/build/check-bundle-real.test.ts: real builds via vite.config.ts with TBAS_* redirected and an injected entry: node:fs, MCP stdio, MCP validators/ajv, @modelcontextprotocol/server, pi-ai /compat, providers/faux and root edge cases, MCP client without guard",
+        "6": "smoke-result.json records productionXpiSha256, smokeBuildSha256, testedXpiSha256; hashes recorded in docs/compatibility.md; smoke re-run on final tree (ESR 153.9.0 and 162.0)",
+        "7": "empty manual checklist rows for 153.9.0esr and 162.0 x Linux/Windows/macOS (+ test)",
+        "8": "skipped probe steps are ok:null, skipped:true; run-smoke lists them separately and never counts them as passes",
+        "9": "run-smoke --install esr/stable|latest/candidate (sudo snap install/refresh), channels validated; both commands documented as preconditions",
+        "10": "AsyncQueue.drop; PiAgentRuntime.cancel() drops queued non-terminal events; test with pre-filled queue",
+        "11": "supplemental.json pinned to tag v1.10.0 (exists upstream, commit 23b38e60...; LICENSE byte-identical); test forbids branch URLs"
+      },
+      "revert_verification": "each fix was temporarily reverted (mutation) and the new tests failed; originals restored"
+    },
+    {
+      "round": 2,
+      "findings": {
+        "1 [P1] models.ts baseUrl": "bindModel clones the catalog model with config.baseUrl for openai/anthropic; Pi builds request URLs from model.baseUrl, so the request goes to the configured endpoint. Tests for both providers plus the no-override default.",
+        "2 [P2] cancel vs pending gate": "cancel() aborts a per-run AbortController; the gate receives its signal (ToolGate context) and is raced against it, so a never-resolving gate yields terminal cancelled and run.result settles; a late gate rejection is swallowed.",
+        "3 [P2] cancel after producer settled": "cancel() with undelivered events after settle replaces them (final/error included) with a single cancelled (AsyncQueue.hasPending/replacePending); a no-op once everything was consumed. run.result keeps reporting how the producer ended.",
+        "4 [P2] check-xpi query/fragment": "suffix stripped before the glob/URL test; seeds manifest-options-page-query-missing and manifest-popup-fragment-missing. S1 deferred finding marked resolved_in S2.",
+        "5 [P2] CSP control trigger": "probe dispatches tbas-feasibility-done (catch+finally); trigger starts the control on it, no timer; runner waits for the control line; partitionCspLines attributes only lines from the control marker on to the control.",
+        "6 [P2] mock-model CORS": "Access-Control-Allow-Headers is 'authorization, content-type, *'.",
+        "7 [P3] line buffers": "createLineSplitter, one per stream (stdout/stderr), keeps the unterminated tail, handles CRLF and multi-byte splits, flushed at exit.",
+        "8 [sev3] text backstop": "FEASIBILITY_RESERVED_TEXT narrowed to the probe's exact literals (quoted event names, TBAS_SMOKE_RESULT/CSP_VIOLATION/FATAL, three TBAS_SMOKE lines), reported as FEASIBILITY_TEXT_IN_PRODUCTION; documented in docs/build-and-distribution.md; console.log(\"TBAS_SMOKE is just a word\") passes (seeded positive).",
+        "9 [sev3] smoke xpi audit": "checkSmokeXpi(production entries + smoke files, smoke chunk map) runs in buildSmokeBundle; violations become problems and the runner exits 2 before install."
+      },
+      "revert_verification": "fixes 1, 2, 3, 4, 6, 7, 8, 5 (trigger) and 9 were each temporarily reverted and the new tests failed; originals restored"
+    },
+    {
+      "round": 3,
+      "findings": {
+        "1": "scripts/lib/bundle-modules.mjs: builtinStubImporters now reads info.importers AND info.dynamicImporters (a dynamic import(\"node:fs\")/import(\"path\") was invisible to the stub audit). Other rules audited for the same gap: MCP forbidden modules, ajv and Pi deny-list rules read module identity (importer-independent); the Pi edge rule already iterates importers + dynamicImporters; ZOD_JITLESS_ORDER reads per-chunk order. Real-build tests (project vite.config.ts, TBAS_* redirected) for dynamic node:fs+path, MCP stdio, ajv, MCP server, pi-ai /compat, providers/faux edge, pi-ai root edge, MCP client without guard: only the built-in case failed before the fix.",
+        "2": "src/feasibility/probe.ts: evaluateMcpCallResult(called, expected) fails the mcp-initialize-list-call step on isError: true or a missing/wrong structuredContent.echoed; unit-tested in tests/adapters/pi/probe.test.ts",
+        "3": "scripts/smoke/run-smoke.mjs: default XPI resolved lazily (defaultXpiPath/resolveXpiPath), only when --xpi is absent; test with --xpi and no dist/",
+        "4": "scripts/smoke/run-smoke.mjs: stopProfileProcesses uses pkill -f -- <pattern>, verifies with pgrep, retries and escalates to SIGKILL; the profile is deleted only when no match survives, otherwise a warning is printed and the profile kept; unit-tested with injected runner"
+      },
+      "verification": "each fix's new tests failed with the fix temporarily reverted (3 probe, 6 smoke, 2 bundle-real) and pass with it; npm ci, typecheck, npm test (15 files, 312 tests), build, package, verify:reproducible all exit 0; ESR 153.9.0 smoke --variant scripting --idle-wait-ms 60000: ran_pass, 11 passed, 0 failed, 0 skipped"
+    }
+  ],
+  "deferred_review_findings": [
+    {
+      "source": "codex",
+      "severity": "P2",
+      "file": "src/adapters/pi/schema-validator.ts:5",
+      "text": "standalone JsonSchemaValidator lacks pi-schema formats registry; format:uuid accepted here but rejected by Pi validateToolArguments",
+      "target_story": "S3",
+      "required": true,
+      "resolved_in": "S3"
+    },
+    {
+      "source": "codex",
+      "severity": "P2",
+      "file": "scripts/smoke/run-smoke.mjs:204",
+      "text": "partitionCspLines treats all post-control CSP violations as intentional; exempt only the control's source/directive",
+      "target_story": "S16"
+    },
+    {
+      "source": "codex",
+      "severity": "P3",
+      "file": "scripts/smoke/run-smoke.mjs:229",
+      "text": "default XPI selection picks first of several; require exactly one or --xpi",
+      "target_story": "S16"
+    }
+  ],
+  "review": {
+    "opus_rounds": 2,
+    "codex_rounds": 3,
+    "final_codex": "no P0/P1; 2xP2+1xP3 deferred",
+    "acceptance_rule": "accept when a Codex pass returns no P0/P1"
+  }
+}

@@ -1,0 +1,7 @@
+{
+  "description": "domain passes window around bare, in a conditional",
+  "expect": "BROWSER_GLOBAL",
+  "files": {
+    "src/domain/x.ts": "export const w = Math.random() > 0.5 ? window : self;\n"
+  }
+}

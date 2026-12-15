@@ -1,0 +1,7 @@
+{
+  "description": "eval() call",
+  "expect": "SOURCE_EVAL",
+  "files": {
+    "src/application/e.ts": "export const r = eval(\"1+1\");\n"
+  }
+}

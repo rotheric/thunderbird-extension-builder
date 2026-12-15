@@ -1,0 +1,6 @@
+{
+  "description": "own eval() placed after an allowlisted vendor module is not excused by the vendor entry",
+  "expect": "EVAL_USE",
+  "fixture": "own-after-vendor",
+  "compat": "tests/seeded/compat/eval-allowlist-evalpkg.md"
+}

@@ -1,0 +1,5 @@
+{
+  "description": "a tested version in the record is lower than strict_min_version",
+  "expect": "TESTED_VERSION_BELOW_MIN",
+  "compat": "tests/seeded/compat/tested-below-min.md"
+}

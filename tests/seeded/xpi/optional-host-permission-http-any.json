@@ -1,0 +1,13 @@
+{
+  "description": "http for any host as an optional host permission (plain http is allowed to loopback only)",
+  "expect": "OPTIONAL_HOST_PERMISSION_TOO_BROAD",
+  "manifestPatch": {
+    "optional_host_permissions": [
+      "https://*/*",
+      "http://*/*",
+      "http://localhost/*",
+      "http://127.0.0.1/*",
+      "http://[::1]/*"
+    ]
+  }
+}

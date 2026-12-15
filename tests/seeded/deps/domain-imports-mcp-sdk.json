@@ -1,0 +1,7 @@
+{
+  "description": "domain imports the MCP SDK",
+  "expect": "FORBIDDEN_PACKAGE_IMPORT",
+  "files": {
+    "src/domain/x.ts": "import { Client } from \"@modelcontextprotocol/client\";\nexport { Client };\n"
+  }
+}

@@ -1,0 +1,10 @@
+{
+  "description": "a table-optional permission (messagesRead) is listed as required",
+  "expect": "PERMISSION_OPTIONAL_AS_REQUIRED",
+  "manifestPatch": {
+    "permissions": [
+      "storage",
+      "messagesRead"
+    ]
+  }
+}

@@ -1,0 +1,207 @@
+// The chat view: vanilla DOM, no framework. Every piece of model output and mail text is shown with `textContent` (or a text
+// node), never as markup: there is no innerHTML and no markdown-to-HTML step, so a reply that contains `<img onerror=...>`
+// is displayed as those characters. `mount` receives interactive `GuardedActions`; the view hands them to the session, which
+// runs every tool call of a turn under them (an explicit user action starts every turn: nothing here runs in the background).
+import type { AgentAccess, GuardedActions } from "../../application";
+import type { Logger } from "../../domain";
+import type { ErrorView } from "./errors";
+import { ChatSession, type ChatUpdate } from "./session";
+
+export interface ChatViewDeps {
+  agent: AgentAccess;
+  /** Requests `READ_PERMISSIONS` (the read tools need them; the user grants them with a click, so the gesture is live). */
+  requestReadAccess: () => Promise<{ granted: boolean; message: string }>;
+  logger?: Logger;
+}
+
+type El = HTMLElement;
+
+function el<K extends keyof HTMLElementTagNameMap>(doc: Document, tag: K, attrs: Record<string, string> = {}, text?: string): HTMLElementTagNameMap[K] {
+  const node = doc.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) node.setAttribute(k, v);
+  if (text !== undefined) node.textContent = text;
+  return node;
+}
+
+/** What a tool call's arguments and result show of themselves: enough to follow the run, not a dump of a whole message. */
+const MAX_SHOWN_CHARS = 1_500;
+const shown = (text: string): string => (text.length > MAX_SHOWN_CHARS ? `${text.slice(0, MAX_SHOWN_CHARS)}...` : text);
+
+export function renderChatView(target: Element, deps: ChatViewDeps, actions: GuardedActions): () => void {
+  const doc = target.ownerDocument;
+  const session = new ChatSession({ agent: deps.agent, actions, ...(deps.logger ? { logger: deps.logger } : {}) });
+
+  const root = el(doc, "section", { "aria-labelledby": "chat-title" });
+  const status = el(doc, "p", { id: "chat-status", role: "status", "aria-live": "polite", "data-status": "idle" }, "Ready.");
+  const log = el(doc, "div", { id: "chat-log", role: "log", "aria-label": "Conversation" });
+  const input = el(doc, "textarea", { id: "chat-input", rows: "3", cols: "60" });
+  const send = el(doc, "button", { id: "chat-send", type: "button" }, "Send");
+  const stop = el(doc, "button", { id: "chat-stop", type: "button" }, "Stop");
+  stop.setAttribute("disabled", "");
+  const fresh = el(doc, "button", { id: "chat-new", type: "button" }, "New chat");
+  const allowRead = el(doc, "button", { id: "chat-allow-read", type: "button" }, "Allow reading mail");
+  const readStatus = el(doc, "p", { id: "chat-read-status", role: "status", "aria-live": "polite" });
+  const inputField = el(doc, "div");
+  inputField.append(el(doc, "label", { for: "chat-input" }, "Message (Ctrl+Enter sends)"), doc.createTextNode(" "), input);
+
+  root.append(el(doc, "h2", { id: "chat-title" }, "Agent chat"), status, log, inputField, send, doc.createTextNode(" "), stop, doc.createTextNode(" "), fresh, doc.createTextNode(" "), allowRead, readStatus);
+  target.replaceChildren(root);
+
+  let alive = true;
+  /** The text node of each streaming assistant message, so a delta is appended in place. */
+  const streaming = new Map<number, { entry: El; text: Text }>();
+  /** The tool entries still waiting for a result, by the session's entry id (which the session derives from the model's tool call id). */
+  const tools = new Map<number, { entry: El; result: El }>();
+
+  /** A turn that ends as stopped or failed leaves no tool entry "running": each is closed with the turn's outcome and forgotten, so the next turn starts clean. */
+  const closeTools = (outcome: "stopped" | "failed"): void => {
+    for (const open of tools.values()) {
+      open.entry.setAttribute("data-state", outcome);
+      open.result.textContent = outcome === "stopped" ? "Stopped before it finished." : "Failed: the turn ended before it finished.";
+    }
+    tools.clear();
+  };
+
+  const entry = (role: string, who: string, state?: string): { node: El; body: El } => {
+    const node = el(doc, "div", { class: `chat-entry chat-${role}`, "data-role": role, ...(state ? { "data-state": state } : {}) });
+    const body = el(doc, "div", { class: "chat-text" });
+    node.append(el(doc, "strong", { class: "chat-who" }, who), doc.createTextNode(" "), body);
+    log.append(node);
+    return { node, body };
+  };
+
+  const renderError = (error: ErrorView): void => {
+    const node = el(doc, "div", { class: "chat-entry chat-error", "data-role": "error", role: "alert" });
+    node.append(
+      el(doc, "strong", { class: "chat-who" }, `${error.source === "tool" ? "Tool" : error.source === "model" ? "Model provider" : "Problem"}: ${error.name}`),
+      el(doc, "div", { class: "chat-cause" }, `What went wrong: ${error.cause}`),
+      el(doc, "div", { class: "chat-hint" }, `What to do: ${error.hint}`),
+    );
+    log.append(node);
+  };
+
+  const setControls = (): void => {
+    const busy = session.busy;
+    if (busy) {
+      send.setAttribute("disabled", "");
+      stop.removeAttribute("disabled");
+      fresh.setAttribute("disabled", "");
+    } else {
+      send.removeAttribute("disabled");
+      stop.setAttribute("disabled", "");
+      fresh.removeAttribute("disabled");
+    }
+    log.setAttribute("aria-busy", String(busy));
+  };
+
+  const apply = (update: ChatUpdate): void => {
+    if (!alive) return;
+    switch (update.type) {
+      case "status":
+        status.setAttribute("data-status", update.status);
+        status.textContent = update.detail;
+        if (update.status === "stopped" || update.status === "failed") closeTools(update.status);
+        break;
+      case "user":
+        entry("user", "You").body.textContent = update.text;
+        break;
+      case "assistant_start": {
+        const { node, body } = entry("assistant", "Assistant", "streaming");
+        const text = doc.createTextNode("");
+        body.append(text);
+        streaming.set(update.id, { entry: node, text });
+        break;
+      }
+      case "assistant_delta":
+        streaming.get(update.id)?.text.appendData(update.text);
+        break;
+      case "assistant_end": {
+        const open = streaming.get(update.id);
+        if (open) {
+          if (open.text.data !== update.text) open.text.data = update.text;
+          open.entry.setAttribute("data-state", update.outcome);
+          streaming.delete(update.id);
+        }
+        break;
+      }
+      case "tool_start": {
+        const { node, body } = entry("tool", `Tool ${update.name}`, "running");
+        const args = el(doc, "div", { class: "chat-args" }, `Arguments: ${shown(JSON.stringify(update.args))}`);
+        const result = el(doc, "div", { class: "chat-result" }, "Running...");
+        body.append(args, result);
+        tools.set(update.id, { entry: node, result });
+        break;
+      }
+      case "tool_end": {
+        const open = tools.get(update.id);
+        if (open) {
+          open.entry.setAttribute("data-state", update.ok ? "ok" : "error");
+          open.result.textContent = `${update.ok ? "Result" : "Failed"}: ${shown(update.text)}`;
+          tools.delete(update.id);
+        }
+        // A failed tool says which tool, why and what to do, like a failed model call.
+        if (update.failure) renderError(update.failure);
+        break;
+      }
+      case "error":
+        renderError(update.error);
+        break;
+      case "reset":
+        log.replaceChildren();
+        streaming.clear();
+        tools.clear();
+        break;
+    }
+    setControls();
+  };
+  const unsubscribe = session.subscribe(apply);
+
+  const submit = (): void => {
+    const text = (input as HTMLTextAreaElement).value;
+    if (text.trim() === "" || session.busy) return;
+    (input as HTMLTextAreaElement).value = "";
+    void session.send(text).then(setControls, (error: unknown) => {
+      deps.logger?.error("chat turn failed unexpectedly", { error });
+      setControls();
+    });
+    setControls();
+  };
+  send.addEventListener("click", submit);
+  input.addEventListener("keydown", (e) => {
+    const k = e as KeyboardEvent;
+    if (k.key === "Enter" && (k.ctrlKey || k.metaKey)) {
+      k.preventDefault();
+      submit();
+    }
+  });
+  stop.addEventListener("click", () => {
+    session.stop();
+    setControls();
+  });
+  fresh.addEventListener("click", () => session.reset());
+  // The permission request is the first thing the click does: it needs the user gesture. An unavailable permissions API is
+  // an answer the user is told about, never a throw out of the click.
+  allowRead.addEventListener("click", () => {
+    let asked: Promise<{ message: string }>;
+    try {
+      asked = deps.requestReadAccess();
+    } catch {
+      asked = Promise.resolve({ message: "Reading mail could not be requested here, so the mail tools cannot work." });
+    }
+    void asked.then(
+      (r) => {
+        if (alive) readStatus.textContent = r.message;
+      },
+      () => {
+        if (alive) readStatus.textContent = "Reading mail could not be requested here, so the mail tools cannot work.";
+      },
+    );
+  });
+
+  return () => {
+    alive = false;
+    unsubscribe();
+    session.stop();
+    target.replaceChildren();
+  };
+}

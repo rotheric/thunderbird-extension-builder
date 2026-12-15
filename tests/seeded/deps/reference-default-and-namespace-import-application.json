@@ -1,0 +1,8 @@
+{
+  "description": "a reference module combines a default and a namespace import of the application",
+  "expect": "REFERENCE_NAMESPACE_IMPORT",
+  "files": {
+    "src/reference/chat/index.ts": "import d, * as app from \"../../application\";\nexport const m = [d, app];\n",
+    "src/composition.ts": "// <module:chat>\nimport { m } from \"./reference/chat\";\nconsole.log(m);\n// </module:chat>\n"
+  }
+}

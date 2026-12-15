@@ -1,0 +1,7 @@
+{
+  "description": "an adapter exports a const named ...Prompt",
+  "expect": "PROMPT_NAMED_EXPORT",
+  "files": {
+    "src/adapters/models/p.ts": "export const systemPrompt = \"You are helpful.\";\n"
+  }
+}

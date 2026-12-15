@@ -1,0 +1,9 @@
+{
+  "description": "a module block with its import and registration inside, and a directory per block",
+  "expect": null,
+  "files": {
+    "src/composition.ts": "const f: unknown[] = [];\n// <module:chat>\nimport { chatModule } from \"./reference/chat\";\nf.push(chatModule);\n// </module:chat>\n\n// <module:semantic-search>\n// </module:semantic-search>\n",
+    "src/reference/chat/index.ts": "export const chatModule = 1;\n",
+    "src/reference/semantic-search/index.ts": "export {};\n"
+  }
+}

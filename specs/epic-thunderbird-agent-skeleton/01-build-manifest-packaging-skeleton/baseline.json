@@ -1,0 +1,10 @@
+{
+  "story_id": "S1",
+  "captured_at": "2026-12-14",
+  "repo_state": "greenfield: no package.json, no sources, no commits",
+  "tests": { "status": "NO_TESTS", "total": 0 },
+  "lint": "NO_LINT",
+  "typecheck": "NO_TYPECHECK",
+  "node": "v22.24.0",
+  "npm": "10.9.9"
+}

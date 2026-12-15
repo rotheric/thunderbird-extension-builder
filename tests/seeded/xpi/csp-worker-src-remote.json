@@ -1,0 +1,9 @@
+{
+  "description": "worker-src allowing a remote origin is validated even when script-src is self",
+  "expect": "CSP_NON_SELF_SCRIPT",
+  "manifestPatch": {
+    "content_security_policy": {
+      "extension_pages": "script-src 'self'; worker-src https://evil"
+    }
+  }
+}

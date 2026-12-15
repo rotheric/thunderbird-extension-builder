@@ -1,0 +1,7 @@
+{
+  "description": "import.meta.url is fine; comments and strings that mention import.meta.glob are not code",
+  "expect": null,
+  "files": {
+    "src/ui/u.ts": "// import.meta.glob(\"./*.ts\") is banned\nexport const here = new URL(\"./a.json\", import.meta.url);\nexport const note = \"import.meta.glob\";\n"
+  }
+}

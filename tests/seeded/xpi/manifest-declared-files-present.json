@@ -1,0 +1,9 @@
+{
+  "description": "every declared page is present; globs and absolute URLs are not paths",
+  "expect": null,
+  "manifestPatch": {
+    "options_ui": { "page": "/ui/pages/space.html" },
+    "action": { "default_popup": "ui/pages/space.html?x=1" },
+    "web_accessible_resources": [{ "resources": ["ui/pages/space.html", "assets/*"], "matches": ["<all_urls>"] }]
+  }
+}

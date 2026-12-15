@@ -1,0 +1,7 @@
+{
+  "description": "eval inside a template expression",
+  "expect": "SOURCE_EVAL",
+  "files": {
+    "src/ui/e.ts": "export const s = `x ${eval(\"1\")} y`;\n"
+  }
+}

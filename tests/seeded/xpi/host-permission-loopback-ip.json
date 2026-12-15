@@ -1,0 +1,9 @@
+{
+  "description": "a model/MCP origin (127.0.0.1) in required host_permissions",
+  "expect": "HOST_PERMISSION_MODEL_ORIGIN",
+  "manifestPatch": {
+    "host_permissions": [
+      "http://127.0.0.1/*"
+    ]
+  }
+}

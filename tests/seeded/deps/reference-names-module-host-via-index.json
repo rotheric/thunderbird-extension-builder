@@ -1,0 +1,8 @@
+{
+  "description": "a reference module takes ModuleHost from the application index (by name, not path)",
+  "expect": "REFERENCE_FORBIDDEN_IMPORT",
+  "files": {
+    "src/reference/chat/index.ts": "import { ModuleHost } from \"../../application\";\nexport const f = (h: ModuleHost) => h;\n",
+    "src/composition.ts": "// <module:chat>\n// </module:chat>\n"
+  }
+}

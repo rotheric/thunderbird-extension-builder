@@ -1,0 +1,7 @@
+{
+  "description": "new Function",
+  "expect": "SOURCE_EVAL",
+  "files": {
+    "src/ui/e.ts": "export const f = new Function(\"return 1\");\n"
+  }
+}

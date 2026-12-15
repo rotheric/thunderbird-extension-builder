@@ -1,0 +1,10 @@
+{
+  "story_id": "S8",
+  "captured_at": "2026-12-14",
+  "repo_state": "S1-S7 landed uncommitted (no commits in repo); S8 starts from that tree",
+  "tests": { "status": "PASS", "total": 1709, "passed": 1695, "skipped": 14 },
+  "lint": "NO_LINT",
+  "typecheck": "clean",
+  "typecheck_tool": "tsc --noEmit",
+  "xpi_sha256": "ba9a19bddfac322c7a7234202f6b4cb660573cdd636a797986fec07073e3b9a5"
+}

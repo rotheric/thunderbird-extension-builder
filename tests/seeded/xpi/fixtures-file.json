@@ -1,0 +1,7 @@
+{
+  "description": "a file from fixtures/",
+  "expect": "FORBIDDEN_PATH",
+  "set": {
+    "fixtures/mail/a.eml": "Subject: x"
+  }
+}

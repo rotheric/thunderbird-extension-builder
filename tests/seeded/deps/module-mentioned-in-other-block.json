@@ -1,0 +1,9 @@
+{
+  "description": "a block mentions another module",
+  "expect": "MODULE_BLOCK_LEAK",
+  "files": {
+    "src/composition.ts": "// <module:chat>\nimport { f } from \"./reference/filter\";\n// </module:chat>\n// <module:filter>\n// </module:filter>\n",
+    "src/reference/filter/index.ts": "export const f = 1;\n",
+    "src/reference/chat/index.ts": "export {};\n"
+  }
+}

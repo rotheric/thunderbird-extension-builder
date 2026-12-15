@@ -1,0 +1,7 @@
+{
+  "description": "a file from examples/",
+  "expect": "FORBIDDEN_PATH",
+  "set": {
+    "examples/hello/index.js": "1"
+  }
+}

@@ -1,0 +1,7 @@
+{
+  "description": "the Function constructor as a later argument (`,Function`)",
+  "expect": "EVAL_USE",
+  "set": {
+    "background.js": "register(a,Function);\n"
+  }
+}

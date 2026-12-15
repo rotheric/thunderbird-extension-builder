@@ -1,0 +1,7 @@
+{
+  "description": "a block id that is not lower-case kebab",
+  "expect": "MODULE_BLOCK_MALFORMED",
+  "files": {
+    "src/composition.ts": "// <module:Chat_1>\n// </module:Chat_1>\n"
+  }
+}

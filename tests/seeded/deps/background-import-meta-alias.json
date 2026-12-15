@@ -1,0 +1,7 @@
+{
+  "description": "import.meta aliased, then globbed",
+  "expect": "SOURCE_IMPORT_META_GLOB",
+  "files": {
+    "src/background/g.ts": "const meta = import.meta;\nexport const m = (meta as any).glob(\"../adapters/*.ts\");\n"
+  }
+}

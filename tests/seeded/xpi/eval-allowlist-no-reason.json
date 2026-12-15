@@ -1,0 +1,6 @@
+{
+  "description": "allowlist row without a reason is rejected",
+  "expect": "EVAL_ALLOWLIST_NO_REASON",
+  "fixture": "vendor",
+  "compat": "tests/seeded/compat/eval-allowlist-no-reason.md"
+}

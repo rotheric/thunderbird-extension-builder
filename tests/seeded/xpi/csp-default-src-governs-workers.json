@@ -1,0 +1,9 @@
+{
+  "description": "default-src governs workers when no worker-src, child-src or script-src exists, even with script-src-elem/attr set",
+  "expect": "CSP_NON_SELF_SCRIPT",
+  "manifestPatch": {
+    "content_security_policy": {
+      "extension_pages": "script-src-elem 'self'; script-src-attr 'self'; default-src https://evil"
+    }
+  }
+}

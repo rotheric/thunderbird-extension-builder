@@ -1,0 +1,7 @@
+{
+  "description": "a manifest with no optional_host_permissions key at all, while the table lists four optional hosts (S10: the set is exact, and absence is not 'left alone')",
+  "expect": "OPTIONAL_HOST_PERMISSION_MISSING",
+  "manifestPatch": {
+    "optional_host_permissions": null
+  }
+}

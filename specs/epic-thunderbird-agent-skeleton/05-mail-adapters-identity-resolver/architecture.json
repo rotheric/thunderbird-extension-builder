@@ -1,0 +1,100 @@
+{
+  "module_name": "adapters/thunderbird (mail)",
+  "purpose": "Read-only MailAccess, MailActions (move, createFolder; tags are S6), MailIdentityResolver and the message opener over a structural, per-call-lookup Thunderbird API; GuardedActions reconciles every ref before move/open/addTag/removeTag.",
+  "public_api": [
+    {
+      "name": "createMailAccess",
+      "signature": "(api: ThunderbirdMailApi, {resolver, clock?, logger?, probeCopies?}) => MailAccess",
+      "description": "listFolders (real folders only), search, read, listAttachments, getAttachment; follows continueList; issues refs with MailRef.copies."
+    },
+    {
+      "name": "createIdentityResolver",
+      "signature": "(api) => MailIdentityResolver",
+      "description": "resolve(ref): resolved (moved?) | missing | ambiguous; by Message-ID + fingerprint, never by numeric id."
+    },
+    {
+      "name": "createMailActions",
+      "signature": "(api, {logger?}) => MailActions",
+      "description": "move, createFolder; addTag/removeTag reject MailActionNotImplementedError (S6). No delete/send/forward/upload."
+    },
+    {
+      "name": "createMailOpener",
+      "signature": "(api) => MailOpener",
+      "description": "messageDisplay.open by numeric id; held only by GuardedActions."
+    },
+    {
+      "name": "createBrowserMailApi",
+      "signature": "() => ThunderbirdMailApi",
+      "description": "Looks browser.<ns> up per call; start-up touches nothing."
+    },
+    {
+      "name": "GuardedMail.open / reconcile-first",
+      "signature": "open(ref, {signal?}) => Promise<Guarded<void>>; denied reason missing|ambiguous + message",
+      "description": "src/application/guarded-actions.ts: GuardedActionsDeps gains resolver and opener."
+    },
+    {
+      "name": "ModuleHost.contexts",
+      "signature": "() => ReadonlyMap<string, ModuleContext>",
+      "description": "What each module's factory received; AC-MAIL-1 iterates it."
+    }
+  ],
+  "private_files": [
+    "src/adapters/thunderbird/mail-model.ts",
+    "src/adapters/thunderbird/html-text.ts"
+  ],
+  "owned_data": [],
+  "dependencies_allowed": [
+    "domain"
+  ],
+  "dependencies_forbidden": [
+    "application",
+    "reference",
+    "ui",
+    "Pi/MCP/idb",
+    "delete/send/forward/upload operations"
+  ],
+  "external_ports": [
+    "browser.accounts",
+    "browser.folders",
+    "browser.messages",
+    "browser.messageDisplay (all optional permissions, looked up per call)"
+  ],
+  "events_emitted": [],
+  "events_consumed": [],
+  "test_targets": [
+    "tests/adapters/thunderbird",
+    "tests/application/mail-reconcile.test.ts",
+    "tests/application/mail-registry.test.ts",
+    "tests/build/mail-permissions.test.ts",
+    "tests/build/startup-permissions.test.ts"
+  ],
+  "seams": [
+    {
+      "name": "mail-adapters",
+      "seam": {
+        "cross_story": true,
+        "consumed_by": [
+          "S6",
+          "S9",
+          "S11",
+          "S12",
+          "S13"
+        ]
+      }
+    },
+    {
+      "name": "ports",
+      "seam": {
+        "cross_story": true,
+        "consumed_by": [
+          "S6",
+          "S9",
+          "S11",
+          "S12",
+          "S13",
+          "S14"
+        ]
+      }
+    }
+  ]
+}

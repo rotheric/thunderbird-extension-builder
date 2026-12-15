@@ -1,0 +1,9 @@
+{
+  "description": "default-src 'self' alone governs every script context and workers, and is clean",
+  "expect": null,
+  "manifestPatch": {
+    "content_security_policy": {
+      "extension_pages": "default-src 'self'"
+    }
+  }
+}

@@ -1,0 +1,6 @@
+{
+  "description": "own code in a real Vite build assigns the Function constructor next to an allowlisted vendor package",
+  "expect": "EVAL_USE",
+  "fixture": "own-function-value",
+  "compat": "tests/seeded/compat/eval-allowlist-evalpkg.md"
+}

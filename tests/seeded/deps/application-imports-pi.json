@@ -1,0 +1,7 @@
+{
+  "description": "application imports a Pi package",
+  "expect": "FORBIDDEN_PACKAGE_IMPORT",
+  "files": {
+    "src/application/s.ts": "import { Agent } from \"@earendil-works/pi-agent-core\";\nexport { Agent };\n"
+  }
+}

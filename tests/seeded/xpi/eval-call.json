@@ -1,0 +1,7 @@
+{
+  "description": "bundle calls eval(",
+  "expect": "EVAL_USE",
+  "set": {
+    "background.js": "eval(\"1+1\");"
+  }
+}

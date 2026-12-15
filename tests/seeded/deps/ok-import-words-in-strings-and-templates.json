@@ -1,0 +1,7 @@
+{
+  "description": "`import (`, `require (` and `from \"x\"` prose inside strings and templates is not an import",
+  "expect": null,
+  "files": {
+    "src/ui/prose.ts": "export const a = \"Please import (optional) data\";\nexport const b = `Then require (\"x\" + y) and import ('z') from \"nowhere\"`;\nexport const c = 'export { q } from \"../adapters/pi\"';\nexport const d = 'import \"../adapters/pi\"';\n"
+  }
+}

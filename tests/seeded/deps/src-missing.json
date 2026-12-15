@@ -1,0 +1,5 @@
+{
+  "description": "no src directory",
+  "expect": "SRC_MISSING",
+  "files": {}
+}

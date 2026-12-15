@@ -1,0 +1,11 @@
+{
+  "description": "manifest strict_min_version disagrees with the record",
+  "expect": "STRICT_MIN_VERSION_MISMATCH",
+  "manifestPatch": {
+    "browser_specific_settings": {
+      "gecko": {
+        "strict_min_version": "152.0"
+      }
+    }
+  }
+}

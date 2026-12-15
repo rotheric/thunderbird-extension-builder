@@ -1,0 +1,8 @@
+{
+  "description": "domain imports application",
+  "expect": "DOMAIN_IMPORTS_APPLICATION",
+  "files": {
+    "src/domain/x.ts": "import { ModuleHost } from \"../application/module-registration\";\nexport type H = ModuleHost;\n",
+    "src/application/module-registration.ts": "export class ModuleHost {}\n"
+  }
+}

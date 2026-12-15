@@ -1,0 +1,6 @@
+{
+  "description": "eval inside an allowlisted package (real Vite build of tests/fixtures/eval-pkg) passes",
+  "expect": null,
+  "fixture": "vendor",
+  "compat": "tests/seeded/compat/eval-allowlist-evalpkg.md"
+}

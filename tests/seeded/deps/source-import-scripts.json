@@ -1,0 +1,7 @@
+{
+  "description": "importScripts of a remote script",
+  "expect": "SOURCE_REMOTE_IMPORT",
+  "files": {
+    "src/background/w.ts": "importScripts(\"https://cdn.example/x.js\");\n"
+  }
+}
