@@ -77,6 +77,11 @@ async function hostWorld(options: { provider?: EmbeddingProvider; planned?: JobS
 }
 
 describe("SearchHost: authority is re-established for every request (S2; vii, x)", () => {
+  it("coverage cannot use matching stored vectors until dimensions are known", async () => {
+    const w = await hostWorld({ planned: { providerId: SPACE.providerId, modelId: SPACE.modelId } });
+    expect(await w.host.coverage()).toMatchObject({ status: "ok", coverage: { state: "reindex_required", indexed: 0, inIndex: 0 } });
+  });
+
   it("each request mints its own interactive scope, revoked when the request ends", async () => {
     const w = await hostWorld();
     expect((await w.host.search({ space: KEY, query: "a" })).status).toBe("ok");
@@ -518,7 +523,7 @@ describe("a clear that starts AND finishes during a request still answers cleari
 it("settles a stalled coverage request on timeout and clear", async () => {
   const latch = new ClearLatch();
   const w = await hostWorld({ latch, timeoutMs: 25 });
-  w.vectors.count = () => new Promise(() => {});
+  w.vectors.countSpaces = () => new Promise(() => {});
   expect(await w.host.coverage()).toMatchObject({ status: "failed", message: expect.stringMatching(/timed out/) });
   const result = w.host.coverage();
   latch.hold("index")();

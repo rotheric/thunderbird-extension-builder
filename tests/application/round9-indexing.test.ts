@@ -38,7 +38,7 @@ describe("an unchanged message that moved: its vector follows it", () => {
 });
 
 describe("the rate-limit wait runs under the keep-alive", () => {
-  it("a 429 with a long Retry-After: the sleep happens inside the keep-alive and the keep-alive is over when the retry is sent", async () => {
+  it("a 429 with a long Retry-After: the sleep happens inside the keep-alive and the batch stays alive through the retry", async () => {
     const events: string[] = [];
     const r = rig({
       sleep: async (ms) => void events.push(`sleep ${ms}`),
@@ -60,7 +60,7 @@ describe("the rate-limit wait runs under the keep-alive", () => {
     await r.indexing.start({ scope: { folders: [{ accountId: "acct", path: "/Inbox" }] } }, r.interactive());
     await r.jobs.idle();
     await r.flush();
-    expect(events).toEqual(["keep-alive start", "sleep 25000", "keep-alive end", "send"]);
+    expect(events).toEqual(["keep-alive start", "sleep 25000", "send", "keep-alive end"]);
     expect(await r.vectors.count()).toBe(1);
   });
 });

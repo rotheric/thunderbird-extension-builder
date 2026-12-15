@@ -885,3 +885,16 @@ operation under `BackgroundModuleHost` with a fresh authority and a deadline. Se
 for consumers of index data. Race external waits against the operation signal, track
 cooperating workers through settlement and check the signal again at effects. Return only a
 read-only page client. Search uses this path and validates its displayed space separately.
+
+## Indexing components
+
+`IndexingService` owns job registration, activation and checkpoint commits. It delegates to
+`IndexSelection` for plans, `IndexBatch` for embedding, `IndexScanner` for reconciliation,
+and `IndexMaintenance` for retired spaces. They share the generation, cancellation and
+conditional write checks of `IndexRuntime`. Coverage derives from stored jobs and counts.
+`VectorStore.countSpaces` reads total and active counts in one transaction.
+
+An unlimited job records skipped message keys with its checkpoint. On resume the selection
+excludes those occurrences when finding backfill. Rebuilding retries them. Storage grows
+with skipped messages. A checkpoint made before this change has no individual skip history.
+Explicit targets use the same set of message keys for job identity and selection.

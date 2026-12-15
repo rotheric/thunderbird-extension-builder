@@ -23,7 +23,7 @@ const REF_SCHEMA = {
     messageId: { type: "string" },
     fingerprint: { type: "string" },
     lastNumericId: { type: "integer" },
-    copies: { type: "integer" },
+    copies: { type: "integer", minimum: 0 },
   },
   required: ["accountId", "folderPath", "fingerprint", "lastNumericId"],
   additionalProperties: false,

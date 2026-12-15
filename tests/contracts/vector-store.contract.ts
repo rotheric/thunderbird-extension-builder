@@ -97,6 +97,28 @@ export function vectorStoreContract(name: string, newFixture: () => VectorStoreF
       expect(await store.count()).toBe(4);
     });
 
+    it("counts matching spaces across lengths only when dimensions are omitted", async () => {
+      const store = fresh();
+      const model = { providerId: s2.providerId, modelId: s2.modelId };
+      await store.upsert([
+        record("a", s2, [1, 0]), record("b", s2, [0, 1]), record("c", space(3), [1, 0, 0]),
+        record("d", { ...s2, revision: "r2" }, [1, 0]), record("e", space(2, "p2"), [1, 0]), record("f", space(2, "p1", "m2"), [1, 0]),
+      ]);
+      expect(await store.countSpaces(s2)).toEqual({ total: 6, active: 2 });
+      expect(await store.countSpaces(model)).toEqual({ total: 6, active: 3 });
+      expect(await store.countSpaces({ ...model, revision: "r2" })).toEqual({ total: 6, active: 1 });
+    });
+
+    it("a concurrent clear cannot split the active and total counts across snapshots", async () => {
+      const store = fresh();
+      for (const target of [s2, { providerId: s2.providerId, modelId: s2.modelId }]) {
+        await store.upsert([record("a", s2, [1, 0]), record("b", space(2, "p2"), [1, 0])]);
+        const [snapshot] = await Promise.all([store.countSpaces(target), store.clear()]);
+        expect([{ total: 2, active: 1 }, { total: 0, active: 0 }]).toContainEqual(snapshot);
+        expect(await store.countSpaces(target)).toEqual({ total: 0, active: 0 });
+      }
+    });
+
     it("property: a search never returns a record of another space, whatever the spaces and vectors", async () => {
       await fc.assert(
         fc.asyncProperty(fc.array(fc.tuple(fc.constantFrom("p1", "p2", "p3"), fc.constantFrom("m1", "m2"), fc.integer({ min: 1, max: 9 }), fc.integer({ min: 1, max: 9 })), { minLength: 1, maxLength: 15 }), fc.constantFrom("p1", "p2", "p3"), fc.constantFrom("m1", "m2"), async (rows, pid, mid) => {

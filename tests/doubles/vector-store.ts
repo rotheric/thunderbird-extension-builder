@@ -75,6 +75,13 @@ export function createInMemoryVectorStore(backing: VectorBacking = new Map()): V
     },
     idsInSpace: async (space) => new Set(inSpace(space).map((r) => r.id)),
     count: async (space) => (space === undefined ? backing.size : inSpace(space).length),
+    async countSpaces(space) {
+      let active = 0;
+      for (const record of backing.values()) {
+        if (spaceKey(record.space) === spaceKey({ ...space, dimensions: space.dimensions ?? record.space.dimensions })) active++;
+      }
+      return { total: backing.size, active };
+    },
     clear: async () => void backing.clear(),
   };
 }

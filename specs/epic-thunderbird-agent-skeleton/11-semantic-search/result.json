@@ -494,7 +494,9 @@
       "file": "src/application/indexing-service.ts:872",
       "finding": "An unlimited job that skips an unreadable or ambiguous message advances its checkpoint without a vector; on resume #missingBefore treats it as new backfill and tally re-increments processed and skipped. Counts inflate and batches are spent on the same skipped messages. Persist skipped progress. No egress, no data loss (routed under user decision D2/D3, 2026-12-15).",
       "target_story": "S24",
-      "required": true
+      "required": true,
+      "resolved_in": "S24",
+      "evidence": "npm ci, typecheck, check:deps, full suite 2918 passed 15 skipped, build, package, XPI, bundle, notices, reproducibility and ESR smoke 11/11 passed. Production SHA-256 2fef5f95f6e2632fe8a6b691cf6e53a8021ff254a04e45be8ee374645a484cd4. index-recovery.test.ts covers skip/backfill on three runs, keepalive, duplicate refs and distinct copy evidence. vector-store.contract.ts exercises concurrent snapshots. Reverting the copy evidence key fails recovery."
     },
     {
       "source": "codex S11 r7 P2",
@@ -510,7 +512,9 @@
       "file": "src/application/indexing-service.ts:1488",
       "finding": "otherSpaceVectors reads total and active counts in separate transactions; a batch between them can make the result negative or hide an old index. Count in one transaction.",
       "target_story": "S24",
-      "required": false
+      "required": false,
+      "resolved_in": "S24",
+      "evidence": "npm ci, typecheck, check:deps, full suite 2918 passed 15 skipped, build, package, XPI, bundle, notices, reproducibility and ESR smoke 11/11 passed. Production SHA-256 2fef5f95f6e2632fe8a6b691cf6e53a8021ff254a04e45be8ee374645a484cd4. index-recovery.test.ts covers skip/backfill on three runs, keepalive, duplicate refs and distinct copy evidence. vector-store.contract.ts exercises concurrent snapshots. Reverting the copy evidence key fails recovery."
     },
     {
       "source": "codex S11 r7 P3",

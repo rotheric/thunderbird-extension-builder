@@ -194,3 +194,10 @@ describe("mail_selected", () => {
     expect((await w.run(MAIL_SELECTED, {})).text).toMatch(/No messages are selected/);
   });
 });
+
+it("rejects negative copy counts on a mail_read reference", async () => {
+  const w = await world();
+  const ref = w.rows((await w.run(MAIL_SEARCH, { query: "hello" })).text)[0]!.ref;
+  const bad = await w.c.registry.invoke(MAIL_READ, { ref: { ...ref, copies: -1 } }, { actions: w.actions });
+  expect(bad).toMatchObject({ ok: false, error: { code: "invalid_input" } });
+});

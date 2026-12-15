@@ -1,0 +1,6 @@
+{
+  "story_id": "S24",
+  "captured_at": "2026-12-15T19:44:34Z",
+  "head": "4660810ee8141599ab796ccecb04b082da57ccef",
+  "verification": "Typecheck and 425 tests passed with one skip across indexing, jobs, clear, search and storage."
+}

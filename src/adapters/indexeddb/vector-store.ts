@@ -191,6 +191,37 @@ export function createIndexedDbVectorStore(options: IndexedDbOptions = {}): Vect
         request.onsuccess = () => done(request.result);
       }),
 
+    countSpaces: (space) =>
+      tx<{ total: number; active: number }>("readonly", (store, done, fail) => {
+        // runTransaction returns the accumulated counts only after all requests in this snapshot complete.
+        const counts = { total: 0, active: 0 };
+        done(counts);
+        const total = store.count();
+        total.onsuccess = () => { counts.total = total.result; };
+        const index = store.index(VECTORS_BY_SPACE);
+        const countKey = (key: IDBValidKey) => {
+          const request = index.count(key);
+          request.onsuccess = () => { counts.active += request.result; };
+        };
+        if (space.dimensions !== undefined) {
+          countKey(spaceKey({ ...space, dimensions: space.dimensions }));
+          return;
+        }
+        // Until dimensions are known, inspect each distinct space key once, without loading vector values.
+        const cursor = index.openKeyCursor(undefined, "nextunique");
+        cursor.onsuccess = () => {
+          const at = cursor.result;
+          if (!at) return;
+          try {
+            const [, , dimensions] = JSON.parse(at.key as string) as [string, string, number, string];
+            if (at.key === spaceKey({ ...space, dimensions })) countKey(at.key);
+            at.continue();
+          } catch (error) {
+            fail(error);
+          }
+        };
+      }),
+
     clear: () =>
       tx<void>("readwrite", (store) => {
         store.clear();

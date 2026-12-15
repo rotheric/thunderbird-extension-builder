@@ -1010,6 +1010,13 @@
       "owning_module": "application",
       "type": "public_contract",
       "added_by_story": "S23"
+    },
+    {
+      "id": "index-components",
+      "name": "Indexing service decomposition",
+      "owning_module": "application",
+      "type": "public_contract",
+      "added_by_story": "S24"
     }
   ],
   "stories": [
@@ -1251,10 +1258,35 @@
         "tests/application/search-access.test.ts",
         "tests/application/search-service.test.ts"
       ]
+    },
+    {
+      "story_id": "S24",
+      "surfaces_touched": [
+        "src/application/index-batch.ts",
+        "src/application/index-contracts.ts",
+        "src/application/index-coverage.ts",
+        "src/application/index-maintenance.ts",
+        "src/application/index-runtime.ts",
+        "src/application/index-scanner.ts",
+        "src/application/index-selection.ts",
+        "tests/application/index-recovery.test.ts",
+        "docs/architecture.md",
+        "src/adapters/indexeddb/vector-store.ts",
+        "src/adapters/thunderbird/identity-resolver.ts",
+        "src/application/indexing-service.ts",
+        "src/application/search-access.ts",
+        "src/domain/search.ts",
+        "src/reference/chat/tools.ts",
+        "tests/application/round9-indexing.test.ts",
+        "tests/application/search-access.test.ts",
+        "tests/contracts/vector-store.contract.ts",
+        "tests/doubles/vector-store.ts",
+        "tests/reference/chat/tools.test.ts"
+      ]
     }
   ],
   "reviewer_state": {
-    "last_story_reviewed": "S23",
-    "round": 1
+    "last_story_reviewed": "S24",
+    "round": 2
   }
 }

@@ -218,21 +218,27 @@
       "source": "opus S9 r4 sev-3",
       "file": "src/application/job-runner.ts:482",
       "finding": "no_progress can permanently fail a job whose batch outlasts the ~30 s event-page lifetime on a slow provider; keep the page alive during a batch or shrink the batch on retry",
-      "target_story": "S16",
-      "required": true
+      "target_story": "S24",
+      "required": true,
+      "resolved_in": "S24",
+      "evidence": "tests/application/index-recovery.test.ts keeps the event page alive through a slow embedding response. The retry test verifies coverage through backoff."
     },
     {
       "source": "codex S9 r4 P2",
       "file": "src/adapters/thunderbird/identity-resolver.ts:57-60",
       "finding": "accept a move only with ref.copies === 1; reject non-positive copy counts at input boundaries (parseRef, chat tool schema)",
-      "target_story": "S16",
-      "required": true
+      "target_story": "S24",
+      "required": true,
+      "resolved_in": "S24",
+      "evidence": "tests/application/index-recovery.test.ts requires exactly one observed copy before following a move. tests/reference/chat/tools.test.ts rejects negative counts. Zero remains the explicit unobserved sentinel under AC-MAIL-2, covered by tests/application/scan-copies-zero.test.ts."
     },
     {
       "source": "codex S9 r4 P2",
       "file": "src/application/indexing-service.ts:443-446",
       "finding": "dedupe explicit refs consistently with the job identity before applying the limit",
-      "target_story": "S16"
+      "target_story": "S24",
+      "resolved_in": "S24",
+      "evidence": "tests/application/index-recovery.test.ts covers duplicate targets, retained copy evidence in both input orders and moved references before applying the limit."
     },
     {
       "source": "codex S9 r4 P2",

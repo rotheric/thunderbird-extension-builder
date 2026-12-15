@@ -79,7 +79,7 @@ export function createIdentityResolver(api: ThunderbirdMailApi): MailIdentityRes
       if (elsewhere.length > 1) return { status: "ambiguous", candidates: elsewhere };
       // Fail closed: a ref without a copy count (issued with `probeCopies: false`, or stored before `copies` existed) cannot
       // tell a move from "a copy was deleted and another remains", exactly like a ref issued with other copies.
-      if (ref.copies === undefined || ref.copies > 1) return { status: "ambiguous", candidates: elsewhere };
+      if (ref.copies !== 1) return { status: "ambiguous", candidates: elsewhere };
       return { status: "resolved", ref: { ...elsewhere[0]!, copies: 1 }, moved: true };
     }
   }

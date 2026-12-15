@@ -74,7 +74,7 @@ export interface SearchAccess {
 
 export interface SearchHostDeps {
   search: SearchService;
-  vectors: Pick<VectorStore, "count">;
+  vectors: Pick<VectorStore, "count" | "countSpaces">;
   /** The stored jobs (the job store's `list`): coverage reads their counts and spaces. */
   jobs: () => Promise<JobRecord[]>;
   /** The active space with no request (the composition's `plannedSpace`); rejects `ModelNotConfiguredError` when none is configured. */
@@ -168,10 +168,10 @@ export class SearchHost implements SearchAccess {
   }
 
   async #coverageOf(space: JobSpace, signal: AbortSignal): Promise<IndexCoverage> {
-    const active = space.dimensions === undefined ? 0 : await this.#d.vectors.count({ providerId: space.providerId, modelId: space.modelId, dimensions: space.dimensions, ...(space.revision === undefined ? {} : { revision: space.revision }) });
+    // Search needs a known length before any stored vector can be compared with the query.
+    const { total, active } = space.dimensions === undefined ? { total: await this.#d.vectors.count(), active: 0 } : await this.#d.vectors.countSpaces(space);
     signal.throwIfAborted();
-    const [all, jobs] = await Promise.all([this.#d.vectors.count(), this.#d.jobs()]);
-    return indexCoverage({ space, activeVectors: active, allVectors: all, jobs });
+    return indexCoverage({ space, activeVectors: active, allVectors: total, jobs: await this.#d.jobs() });
   }
 
   async search(request: { query: string; limit?: number; space: string }, options: { signal?: AbortSignal } = {}): Promise<SearchViewOutcome> {

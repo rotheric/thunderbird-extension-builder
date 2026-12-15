@@ -1,0 +1,42 @@
+{
+  "story_id": "S24",
+  "status": "done",
+  "remediation_rounds": 2,
+  "files_created": [
+    "src/application/index-batch.ts",
+    "src/application/index-contracts.ts",
+    "src/application/index-coverage.ts",
+    "src/application/index-maintenance.ts",
+    "src/application/index-runtime.ts",
+    "src/application/index-scanner.ts",
+    "src/application/index-selection.ts",
+    "tests/application/index-recovery.test.ts"
+  ],
+  "files_modified": [
+    "docs/architecture.md",
+    "src/adapters/indexeddb/vector-store.ts",
+    "src/adapters/thunderbird/identity-resolver.ts",
+    "src/application/indexing-service.ts",
+    "src/application/search-access.ts",
+    "src/domain/search.ts",
+    "src/reference/chat/tools.ts",
+    "tests/application/round9-indexing.test.ts",
+    "tests/application/search-access.test.ts",
+    "tests/contracts/vector-store.contract.ts",
+    "tests/doubles/vector-store.ts",
+    "tests/reference/chat/tools.test.ts"
+  ],
+  "modules_touched": [
+    "application"
+  ],
+  "mocks": [],
+  "retrospective": {
+    "skipped": true,
+    "reason": "routine"
+  },
+  "verification": "npm ci, typecheck, check:deps, full suite 2918 passed 15 skipped, build, package, XPI, bundle, notices, reproducibility and ESR smoke 11/11 passed. Production SHA-256 2fef5f95f6e2632fe8a6b691cf6e53a8021ff254a04e45be8ee374645a484cd4. index-recovery.test.ts covers skip/backfill on three runs, keepalive, duplicate refs and distinct copy evidence. vector-store.contract.ts exercises concurrent snapshots. Reverting the copy evidence key fails recovery.",
+  "deferred_review_findings": [],
+  "completed_at": "2026-12-15T19:51:05Z",
+  "final_outcome": "accepted",
+  "review": "Structural and adversarial reviews addressed resolved aliases before limiting and distinct copy evidence in both input orders. Pre-upgrade checkpoints lack per-message skip history."
+}

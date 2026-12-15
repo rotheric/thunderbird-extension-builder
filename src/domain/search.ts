@@ -93,6 +93,8 @@ export interface VectorStore {
   idsInSpace(space: EmbeddingSpace): Promise<Set<string>>;
   /** Records of `space`, or of every space when omitted. */
   count(space?: EmbeddingSpace): Promise<number>;
+  /** Total and matching records from one snapshot. Omitted dimensions match every length for the same provider, model and revision. */
+  countSpaces(space: Omit<EmbeddingSpace, "dimensions"> & { dimensions?: number }): Promise<{ total: number; active: number }>;
   /** Removes every vector of every space. */
   clear(): Promise<void>;
 }
