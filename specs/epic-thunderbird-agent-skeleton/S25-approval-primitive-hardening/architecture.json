@@ -1,0 +1,52 @@
+{
+  "module_name": "application",
+  "purpose": "Behaviour-preserving hardening of the shared approval primitives after the S12 tripwire: a workflow approval identity that is never reused (also across Clear all), a live check of every permission an approval depends on before each unattended send, host-level tracking of in-flight guarded mail mutations that Clear all waits for, failure-safe re-registration of the new-mail listener, and closure of the remaining S12 follow-ups.",
+  "public_api": [
+    { "name": "WorkflowApproval.approvalId", "signature": "approvalId: string", "description": "Identity of one grant, minted with newApprovalId() whenever a user grants (Enable). Never reused, also across Clear all; WorkflowModels.run refuses an approval without one and every send compares it with the live approval." },
+    { "name": "newApprovalId", "signature": "newApprovalId(): string", "description": "A fresh random approval identity (crypto.randomUUID)." },
+    { "name": "WorkflowModels.run (live dependent permissions)", "signature": "run<T>(request: WorkflowRequest, work: (services: WorkflowServices) => Promise<T>): Promise<T>", "description": "Before every send, retry and agent turn re-checks, live: the mail-read and tag permissions (TAG_PERMISSIONS, the approval carries a tag key) and the configured endpoint's host permission, besides the approval, its identity, revision, folders, locations and model." },
+    { "name": "InflightMutations", "signature": "class InflightMutations { track<T>(messages: number, effect: () => Promise<T>): Promise<T>; settled(): Promise<number> }", "description": "Host registry of raw mail mutations made under a workflow or module scope. settled() waits for them up to a deadline and resolves how many messages they concern that are still unsettled." },
+    { "name": "GuardedActionsDeps.inflight", "signature": "inflight?: InflightMutations", "description": "Where workflow, forWorkflow and interactiveScope (module dispatch) authorities register their raw mail mutations; interactive() and untagScope() are not tracked." },
+    { "name": "ClearLocalDataDeps.mutations", "signature": "mutations?: { settled(): Promise<number> }", "description": "Clear all waits for tracked mutations after cancelling jobs and before any tag cleanup; an unsettled one counts as left: without force the clear stops (cleanup_incomplete) before removing or deleting anything, with force it is reported in tagsLeft." },
+    { "name": "NewMailSource.update", "signature": "update?(options: { monitorAllFolders: boolean }): boolean", "description": "true: registered with the new option; false: unchanged, the previous registration stands (restored after a failed addListener); throws: no registration exists any more. NewMailDispatcher.refresh records a throw as unsubscribed and re-subscribes on the next refresh." }
+  ],
+  "private_files": [
+    "src/application/inflight-mutations.ts",
+    "src/reference/classification/maintenance.ts"
+  ],
+  "owned_data": [
+    "approval identity of classifier settings (RecordStore collection classification, field approvalId)",
+    "in-flight mutation registry (memory only, owned by the guarded-actions host)"
+  ],
+  "dependencies_allowed": [
+    "domain",
+    "application -> application (workflow-models -> projection-service TAG_PERMISSIONS, endpoint-setup modelOrigin)",
+    "reference/classification -> application (public barrel)",
+    "adapters/thunderbird -> domain",
+    "composition -> application, adapters"
+  ],
+  "dependencies_forbidden": [
+    "reference/classification -> another reference module",
+    "application -> adapters",
+    "domain -> application"
+  ],
+  "external_ports": [
+    "PermissionGate (mail and tag permissions, read live)",
+    "OriginPermissions.has (generative endpoint host permission, read live)",
+    "MailActions (raw mail mutations, wrapped by the tracker)",
+    "messages.onNewMailReceived add/removeListener"
+  ],
+  "events_emitted": [],
+  "events_consumed": ["messages.onNewMailReceived", "permissions.onRemoved (unchanged)"],
+  "seam": { "cross_story": true, "consumed_by": ["S13"] },
+  "test_targets": [
+    "tests/application/workflow-models.test.ts",
+    "tests/application/inflight-mutations.test.ts",
+    "tests/application/new-mail-dispatcher.test.ts",
+    "tests/adapters/thunderbird/new-mail.test.ts",
+    "tests/application/clear-generation-sweep.test.ts",
+    "tests/reference/classification/approval-hardening.test.ts",
+    "tests/reference/classification/settings-view.test.ts",
+    "tests/reference/chat/injection.test.ts"
+  ]
+}

@@ -141,6 +141,25 @@ export function keepStoredOverrides(before: ModelConfig | undefined, config: Mod
   return out;
 }
 
+/**
+ * The names (never the values) of the stored per-model settings the form does not show and a save of the same model at the same endpoint keeps
+ * (`keepStoredOverrides`), in a fixed order: what the settings page names as kept, and what a reset of them is bound to.
+ */
+export const storedOverrides = (config: ModelConfig): string[] => UNSHOWN_MODEL_FIELDS.filter((field) => config[field] !== undefined);
+
+/**
+ * `before` without the per-model settings the form does not show, when it is still what the page displayed: the same signature (provider, model, endpoint) and the
+ * same kept names. `undefined` otherwise (`stale`: another tab changed it), and nothing is to be stored. The key and every shown field stay as stored.
+ */
+export function withoutStoredOverrides(before: ModelConfig | undefined, expected: ModelSignature, kept: readonly string[]): ModelConfig | undefined {
+  if (before === undefined || !sameModelSignature(modelSignature(before), expected)) return undefined;
+  const names = storedOverrides(before);
+  if (names.length === 0 || names.length !== kept.length || names.some((n, i) => n !== kept[i])) return undefined;
+  const out: ModelConfig = { ...before };
+  for (const field of UNSHOWN_MODEL_FIELDS) delete out[field];
+  return out;
+}
+
 /** The host-permission pattern of a model configuration (see `originPattern`), or `undefined` when its endpoint is missing or refused. */
 export const modelOrigin = (config: Pick<ModelConfig, "provider" | "baseUrl">): string | undefined => {
   const url = modelEndpointUrl(config);
@@ -229,6 +248,11 @@ export interface EndpointBackend {
   testModel(role: ModelRole, config: ModelConfig): Promise<TestOutcome>;
   /** `expected`: the signature of the configuration the page displayed; another stored one is `stale` and nothing is removed. */
   removeModel(role: ModelRole, expected: ModelSignature): Promise<RemoveOutcome>;
+  /**
+   * Stores the configuration of `role` without the per-model settings the form does not show (`storedOverrides`): "Reset kept settings". Bound to what the page
+   * displayed, the signature and the kept names (`withoutStoredOverrides`); another stored state is `stale` and nothing is changed. `removed` when they are gone.
+   */
+  resetModelOverrides(role: ModelRole, expected: ModelSignature, kept: readonly string[]): Promise<RemoveOutcome>;
   saveMcp(config: McpServerConfig, secrets?: McpCredentials): Promise<McpSaveOutcome>;
   /** Saves the submitted server, then tests it. */
   saveAndTestMcp(config: McpServerConfig, secrets?: McpCredentials): Promise<McpTestOutcome>;
@@ -306,6 +330,14 @@ export class EndpointSetup {
   /** Clears the configuration of a role, if it is still the one the page displayed (`expected`), and gives its origin up when no other configuration uses it. */
   removeModel(role: ModelRole, expected: ModelSignature): Promise<RemoveOutcome> {
     return this.#d.backend.removeModel(role, expected).catch((error: unknown) => ({ status: "failed" as const, message: refusal(error).message }));
+  }
+
+  /**
+   * Drops the kept per-model settings of the displayed configuration (`EndpointBackend.resetModelOverrides`). No permission is requested: the endpoint and its
+   * origin stay as stored, so there is nothing new to grant, and the stored configuration keeps working under the grant it has.
+   */
+  resetModelOverrides(role: ModelRole, expected: ModelSignature, kept: readonly string[]): Promise<RemoveOutcome> {
+    return this.#d.backend.resetModelOverrides(role, expected, kept).catch((error: unknown) => ({ status: "failed" as const, message: refusal(error).message }));
   }
 
   // ---- MCP servers ------------------------------------------------------------------------------------------------

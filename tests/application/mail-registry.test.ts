@@ -44,7 +44,7 @@ describe("read-only modules receive only MailAccess (AC-MAIL-1)", () => {
     c.modules.instantiate(probe("probe-a"), c.context);
     c.modules.instantiate(probe("probe-b"), c.context);
     const contexts = [...c.modules.contexts()];
-    expect(contexts.map(([id]) => id)).toEqual(["chat", "filter", "semantic-search", "probe-a", "probe-b"]); // not vacuous: the iteration saw the modules
+    expect(contexts.map(([id]) => id)).toEqual(["chat", "filter", "classification", "semantic-search", "briefing", "probe-a", "probe-b"]); // not vacuous: the iteration saw the modules
     for (const [id, ctx] of contexts) {
       expect(methodNames(ctx.mail), id).toEqual(MAIL_ACCESS_METHODS);
       expect(methodNames(ctx.resolver), id).toEqual(["resolve"]);
@@ -68,7 +68,7 @@ describe("read-only modules receive only MailAccess (AC-MAIL-1)", () => {
   it("the composition's MailAccess is the adapter's read-only one", () => {
     const c = build();
     expect(methodNames(c.context.mail)).toEqual(MAIL_ACCESS_METHODS);
-    expect(Object.keys(c.context).sort()).toEqual(["agent", "clock", "logger", "mail", "projection", "promptExecutor", "records", "requestReadAccess", "resolver", "search", "selection"]);
+    expect(Object.keys(c.context).sort()).toEqual(["agent", "background", "clock", "logger", "mail", "projection", "promptExecutor", "records", "requestReadAccess", "resolver", "search", "selection"]);
   });
 });
 

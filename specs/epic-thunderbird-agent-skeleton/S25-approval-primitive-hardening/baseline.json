@@ -1,0 +1,13 @@
+{
+  "story_id": "S25",
+  "captured_at": "2026-12-16T00:47:00Z",
+  "head": "842d8daa3e545a70ee3a5579430e993e377abce9",
+  "working_tree": "S12 uncommitted working tree (the base of this story)",
+  "tests": { "status": "PASS", "passed": 3010, "skipped": 15, "files": 190 },
+  "lint": "NO_LINT",
+  "typecheck": "clean",
+  "check_deps": "clean",
+  "check_exports": "clean",
+  "build": "clean",
+  "check_bundle": "clean"
+}

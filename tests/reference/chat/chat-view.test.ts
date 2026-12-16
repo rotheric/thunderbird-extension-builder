@@ -1,7 +1,9 @@
 // @vitest-environment jsdom
-// The chat view in a DOM, mounted through the real ModuleHost (so it gets the host-bound interactive actions): AC-CHAT-1/2/4
-// as the user sees them, and the rule that model output and mail text are only ever text.
+// The chat view in a DOM, mounted as the Space mounts it (S14): in a page composition, whose turns the background runs and streams back (the
+// onboarding rig carries the page's requests and the background's progress). AC-CHAT-1/2/4 as the user sees them, and the rule that model output
+// and mail text are only ever text.
 import { afterEach, describe, expect, it, vi } from "vitest";
+import type { GuardedActions } from "../../../src/application";
 import { OLLAMA_ORIGINS_HINT } from "../../../src/adapters/models";
 import { requestReadAccess } from "../../../src/application";
 import type { ModelConfig } from "../../../src/domain";
@@ -9,7 +11,7 @@ import { renderChatView } from "../../../src/reference/chat";
 import { sse, streamResponse } from "../../adapters/pi/recorded";
 import type { Responder } from "../../adapters/models/fetch-double";
 import { FakePermissions } from "../../doubles/projection";
-import { OLLAMA_CONFIG, chatWorld, settle, textTurn, toolTurn, until } from "./harness";
+import { OLLAMA_CONFIG, chatPageWorld, scriptedBackground, settle, textTurn, toolTurn, until } from "./harness";
 
 const $ = <T extends Element>(root: ParentNode, selector: string): T => {
   const found = root.querySelector<T>(selector);
@@ -30,12 +32,12 @@ afterEach(() => {
   document.body.replaceChildren();
 });
 
-async function mountChat(options: Parameters<typeof chatWorld>[0] = { responses: [] }) {
-  const w = await chatWorld(options);
+async function mountChat(options: Parameters<typeof chatPageWorld>[0] = { responses: [] }) {
+  const pw = chatPageWorld(options);
   const target = document.createElement("div");
   document.body.append(target);
-  const view = w.c.modules.views().find((v) => v.id === "chat")!;
-  const unmount = view.mount(target) as () => void;
+  const unmount = pw.mount(target);
+  const w = { c: pw.background, page: pw.page, mailbox: pw.w.mailbox, net: { get requests() { return pw.modelRequests(); } } };
   return { w, target, unmount };
 }
 const send = async (target: ParentNode, text: string) => {
@@ -47,7 +49,7 @@ const send = async (target: ParentNode, text: string) => {
 describe("the chat view", () => {
   it("is registered by the module, and its controls are labelled and announced politely", async () => {
     const { w, target } = await mountChat();
-    expect(w.c.modules.views().map((v) => [v.id, v.title])).toContainEqual(["chat", "Agent chat"]);
+    expect(w.page.modules.views().map((v) => [v.id, v.title])).toContainEqual(["chat", "Agent chat"]);
     expect($(target, 'label[for="chat-input"]').textContent).toMatch(/Message/);
     expect((document.getElementById("chat-input") as HTMLTextAreaElement).labels?.length).toBe(1);
     expect(status(target).getAttribute("role")).toBe("status");
@@ -118,8 +120,9 @@ describe("the chat view", () => {
     await until(() => signal !== undefined);
     await settle(20);
     unmount();
-    expect(signal?.aborted).toBe(true);
     expect(target.childNodes).toHaveLength(0);
+    // The page asks the background to cancel the turn (a runtime message), which aborts the model request.
+    await until(() => signal?.aborted === true);
   });
 
   it("Ctrl+Enter sends; an empty message and a second send while busy do nothing", async () => {
@@ -145,17 +148,18 @@ describe("the chat view", () => {
 
   it("Allow reading mail asks for the read permissions and reports the answer", async () => {
     const permissions = new FakePermissions();
-    const w = await chatWorld({ responses: [] });
+    const { background } = scriptedBackground();
+    const actions = {} as GuardedActions;
     const target = document.createElement("div");
     document.body.append(target);
-    renderChatView(target, { agent: w.c.context.agent, requestReadAccess: () => requestReadAccess(permissions) }, w.c.guarded.interactive());
+    renderChatView(target, { background, requestReadAccess: () => requestReadAccess(permissions) }, actions);
     click(target, "chat-allow-read");
     await until(() => $(target, "#chat-read-status").textContent !== "");
     expect($(target, "#chat-read-status").textContent).toMatch(/Reading mail/);
     // An unavailable permissions API is an answer, not a throw out of the click.
     const t2 = document.createElement("div");
     document.body.append(t2);
-    renderChatView(t2, { agent: w.c.context.agent, requestReadAccess: () => { throw new Error("no permissions API"); } }, w.c.guarded.interactive());
+    renderChatView(t2, { background, requestReadAccess: () => { throw new Error("no permissions API"); } }, actions);
     click(t2, "chat-allow-read");
     await until(() => $(t2, "#chat-read-status").textContent !== "");
     expect($(t2, "#chat-read-status").textContent).toMatch(/could not be requested/);
@@ -167,11 +171,11 @@ describe("model output and mail text are only ever text", () => {
 
   it("a reply, a tool argument and a tool result that look like markup stay characters: no element is created from them", async () => {
     const hostileSubject = '<svg onload="window.__pwned=1">';
-    const world = await chatWorld({ responses: [toolTurn("mail_search", { query: hostileSubject }, [HOSTILE]), textTurn([HOSTILE])] });
-    world.mailbox.add("acct", "/Inbox", { headerMessageId: "evil@example.test", date: Date.UTC(2026, 11, 3), author: "Mallory <m@example.test>", subject: hostileSubject, size: 10, text: HOSTILE });
+    const world = chatPageWorld({ responses: [toolTurn("mail_search", { query: hostileSubject }, [HOSTILE]), textTurn([HOSTILE])] });
+    world.w.mailbox.add("acct", "/Inbox", { headerMessageId: "evil@example.test", date: Date.UTC(2026, 11, 3), author: "Mallory <m@example.test>", subject: hostileSubject, size: 10, text: HOSTILE });
     const target = document.createElement("div");
     document.body.append(target);
-    world.c.modules.views().find((v) => v.id === "chat")!.mount(target);
+    world.mount(target);
     await send(target, `ask ${HOSTILE}`);
     expect(entries(target, "assistant").map((e) => $(e, ".chat-text").textContent)).toEqual([HOSTILE, HOSTILE]);
     expect(entries(target, "user")[0]!.textContent).toContain(HOSTILE);
@@ -275,15 +279,15 @@ describe("AC-CHAT-4: errors are shown with the provider or tool name, the cause 
   });
 
   it("mail tools without read permission point at Allow reading mail", async () => {
-    const world = await chatWorld({ responses: [toolTurn("mail_search", {}), textTurn(["sorry"])] });
-    const real = world.mailbox;
+    const world = chatPageWorld({ responses: [toolTurn("mail_search", {}), textTurn(["sorry"])] });
+    const real = world.w.mailbox;
     // The API namespace is missing, as when the permission is not granted: the tool fails with the adapter's own message.
     const target = document.createElement("div");
     document.body.append(target);
     const spy = vi.spyOn(real.messages, "list").mockImplementation(() => {
       throw new Error("browser.messages is not available (the permissions it needs may not be granted yet)");
     });
-    world.c.modules.views().find((v) => v.id === "chat")!.mount(target);
+    world.mount(target);
     await send(target, "search");
     const e = errorOf(target);
     expect(e.who).toBe("Tool: mail_search");

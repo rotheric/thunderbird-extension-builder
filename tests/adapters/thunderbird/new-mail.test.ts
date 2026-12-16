@@ -90,3 +90,77 @@ it("a failed eligibility read discards the delivery before continuing", async ()
   expect(h.asked).toEqual([]);
   expect(events).toEqual([]);
 });
+
+// AC-CONS-16: re-registering the listener with another folder option never leaves a state that claims a registration the host does not have.
+describe("re-registering the new-mail listener is failure-safe (AC-CONS-16)", () => {
+  function registrations(failures: number) {
+    const listeners = new Map<(folder: TbFolder, list: TbMessageList) => void, boolean>();
+    let failing = 0;
+    const api = {
+      messages: {
+        onNewMailReceived: {
+          addListener: (l: (folder: TbFolder, list: TbMessageList) => void, all?: boolean) => {
+            if (failing > 0) {
+              failing--;
+              throw new Error("the host refused the listener");
+            }
+            listeners.set(l, all === true);
+          },
+          removeListener: (l: (folder: TbFolder, list: TbMessageList) => void) => void listeners.delete(l),
+        },
+      },
+    };
+    return {
+      api,
+      listeners,
+      failNext: () => void (failing = failures),
+      fire: () => [...listeners.keys()].forEach((l) => l(INBOX, { id: null, messages: [header(1)] })),
+    };
+  }
+
+  it("addListener throwing once during an update restores the previous registration and reports no change", async () => {
+    const h = registrations(1);
+    const source = createBrowserNewMailSource(h.api);
+    const events: NewMailEvent[] = [];
+    expect(source.subscribe((e) => events.push(e), { monitorAllFolders: true })).toBe(true);
+    h.failNext();
+    expect(source.update!({ monitorAllFolders: false })).toBe(false);
+    expect([...h.listeners.values()]).toEqual([true]);
+    h.fire();
+    await tick();
+    expect(events).toHaveLength(1);
+    // The restored option is the one remembered: a later successful update starts from it.
+    expect(source.update!({ monitorAllFolders: false })).toBe(true);
+    expect([...h.listeners.values()]).toEqual([false]);
+    // And a successful update is remembered: the next failed one restores the option it set, not the first.
+    h.failNext();
+    expect(source.update!({ monitorAllFolders: true })).toBe(false);
+    expect([...h.listeners.values()]).toEqual([false]);
+  });
+
+  it("removeListener throwing leaves the previous registration standing and reports no change", () => {
+    const h = registrations(0);
+    const source = createBrowserNewMailSource(h.api);
+    source.subscribe(() => {}, { monitorAllFolders: false });
+    h.api.messages.onNewMailReceived.removeListener = () => { throw new Error("busy"); };
+    expect(source.update!({ monitorAllFolders: true })).toBe(false);
+    expect([...h.listeners.values()]).toEqual([false]);
+  });
+
+  it("addListener throwing on the update and on the restore throws, and a later subscribe registers again", async () => {
+    const h = registrations(2);
+    const source = createBrowserNewMailSource(h.api);
+    const events: NewMailEvent[] = [];
+    source.subscribe((e) => events.push(e), { monitorAllFolders: true });
+    h.failNext();
+    expect(() => source.update!({ monitorAllFolders: false })).toThrow("the host refused the listener");
+    expect(h.listeners.size).toBe(0);
+    // Nothing is registered, so there is nothing to update.
+    expect(source.update!({ monitorAllFolders: true })).toBe(false);
+    expect(source.subscribe((e) => events.push(e), { monitorAllFolders: false })).toBe(true);
+    expect([...h.listeners.values()]).toEqual([false]);
+    h.fire();
+    await tick();
+    expect(events).toHaveLength(1);
+  });
+});

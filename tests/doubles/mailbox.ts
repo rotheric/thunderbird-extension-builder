@@ -35,6 +35,19 @@ interface Stored extends FixtureMessage {
 const key = (accountId: string, path: string) => `${accountId}|${path}`;
 
 /**
+ * A tab of the fixture window (S6.1). A `mail` tab is what `mailTabs.query` lists; every tab (the Space and other extension pages are `content`,
+ * a message opened in its own tab is `message`) is what `tabs.query` lists. `selected` are numeric message ids, `folder` the folder it shows.
+ */
+export interface FixtureTab {
+  id: number;
+  kind: "mail" | "content" | "message";
+  active?: boolean;
+  lastAccessed?: number;
+  folder?: { accountId: string; path: string };
+  selected?: number[];
+}
+
+/**
  * What the double's `messages.tags.create` accepts: lower-case ASCII `[a-z0-9_]` (AC-TAG-1's rule `^[a-z0-9_]+$`; the host's
  * own rule is "an ASCII string that is safe to use as an IMAP keyword", lower-cased, of which this is the strict core).
  * Anything else is rejected, a leading `$` and upper case included: the adapter must never send it. The built-in
@@ -73,6 +86,15 @@ export class FakeMailbox implements ThunderbirdMailApi {
   hasMailTab = true;
   /** The folder the (single) mail tab shows. */
   shownFolderId: string | undefined;
+  /**
+   * The window's tabs (S6.1). Unset (the default): one active mail tab, id 1 (none when `hasMailTab` is false), whose selection and folders are
+   * `selected` and `displayed`. Set: `mailTabs.query`, `tabs.query`, `getSelectedMessages` and `getSelectedFolders` follow these tabs.
+   */
+  windowTabs: FixtureTab[] | undefined;
+  /** What `messageDisplay.getDisplayedMessages(tabId)` reports: numeric message ids per tab (none by default). */
+  readonly shownMessages = new Map<number, number[]>();
+  /** Whether `getDisplayedMessages` answers a plain array (older hosts) instead of a paged list. */
+  displayedAsArray = false;
   readonly #tags = new Map<string, TbTag>(BUILT_IN_TAGS.map((t) => [t.key, t]));
 
   readonly #accounts: string[] = [];
@@ -239,9 +261,11 @@ export class FakeMailbox implements ThunderbirdMailApi {
     },
     create: async (parentFolderId, childName) => {
       this.calls.create.push({ parent: parentFolderId, name: childName });
+      // An account's root (`root:<account>`, path "/") is a valid parent: its children are the top-level folders.
+      const rootOf = this.#accounts.find((id) => `root:${id}` === parentFolderId);
       const parent = [...this.#folders.keys()].find((k) => `fid:${k}` === parentFolderId);
-      if (parent === undefined) throw new Error("unknown parent folder");
-      const p = this.#folders.get(parent)!;
+      if (parent === undefined && rootOf === undefined) throw new Error("unknown parent folder");
+      const p = parent === undefined ? { accountId: rootOf!, path: "" } : this.#folders.get(parent)!;
       const path = `${p.path}/${childName}`;
       this.addFolder(p.accountId, path);
       return this.#folderObject(key(p.accountId, path));
@@ -342,19 +366,39 @@ export class FakeMailbox implements ThunderbirdMailApi {
     },
   };
 
-  readonly messageDisplay: ThunderbirdMailApi["messageDisplay"] = {
+  readonly messageDisplay: Required<ThunderbirdMailApi["messageDisplay"]> = {
     open: async ({ messageId }) => {
       this.calls.open.push({ messageId });
       if (this.#uidOfAny(messageId) === undefined) throw new Error("unknown message id");
       return {};
     },
+    getDisplayedMessages: async (tabId) => {
+      const headers = this.#headersOf(this.shownMessages.get(tabId) ?? []);
+      return this.displayedAsArray ? headers : this.#page(headers);
+    },
+  };
+
+  readonly tabs: NonNullable<ThunderbirdMailApi["tabs"]> = {
+    query: async (q = {}) => {
+      if (this.windowTabs === undefined) return this.hasMailTab ? [{ id: 1 }] : [];
+      return this.windowTabs.filter((t) => q.active === undefined || (t.active === true) === q.active).map((t) => ({ id: t.id }));
+    },
   };
 
   readonly mailTabs: ThunderbirdMailApi["mailTabs"] = {
-    /** One mail tab (id 1), or none when `hasMailTab` is false. */
-    query: async () => (this.hasMailTab ? [{ id: 1 }] : []),
-    getSelectedMessages: async () => this.#page(this.selected.filter((n) => this.uidOfNumeric(n) !== undefined).map((n) => this.#realHeader(this.uidOfNumeric(n)!))),
-    getSelectedFolders: async () => this.displayed.map((f) => this.#folderObject(key(f.accountId, f.path))),
+    /** One mail tab (id 1), or none when `hasMailTab` is false; the mail tabs of `windowTabs` when it is set. */
+    query: async (q = {}) => {
+      if (this.windowTabs === undefined) return this.hasMailTab ? [{ id: 1 }] : [];
+      return this.windowTabs
+        .filter((t) => t.kind === "mail" && (q.active === undefined || (t.active === true) === q.active))
+        .map((t) => ({ id: t.id, active: t.active === true, ...(t.lastAccessed === undefined ? {} : { lastAccessed: t.lastAccessed }), ...(t.folder === undefined ? {} : { displayedFolder: this.#folderObject(key(t.folder.accountId, t.folder.path)) }) }));
+    },
+    getSelectedMessages: async (tabId) => this.#page(this.#headersOf(this.windowTabs === undefined ? this.selected : (this.#tab(tabId).selected ?? []))),
+    getSelectedFolders: async (tabId) => {
+      if (this.windowTabs === undefined) return this.displayed.map((f) => this.#folderObject(key(f.accountId, f.path)));
+      const folder = this.#tab(tabId).folder;
+      return folder === undefined ? [] : [this.#folderObject(key(folder.accountId, folder.path))];
+    },
     update: async (props) => {
       this.calls.mailTabsUpdate.push(structuredClone(props));
       // `displayedFolder` is not an update property (only `displayedFolderId` is); the real API rejects unknown properties.
@@ -369,6 +413,18 @@ export class FakeMailbox implements ThunderbirdMailApi {
       return this.#show(props.displayedFolderId);
     },
   };
+
+  /** The `windowTabs` mail tab `tabId` (a tab that is not one rejects, as the host does). */
+  #tab(tabId: number | undefined): FixtureTab {
+    const tab = this.windowTabs?.find((t) => t.id === tabId && t.kind === "mail");
+    if (tab === undefined) throw new Error(`no mail tab ${String(tabId)}`);
+    return tab;
+  }
+
+  /** Real headers of the numeric ids that name a message (a stale id is left out). */
+  #headersOf(ids: readonly number[]): TbHeader[] {
+    return ids.filter((n) => this.uidOfNumeric(n) !== undefined).map((n) => this.#realHeader(this.uidOfNumeric(n)!));
+  }
 
   #show(folderId: string | undefined): { id: number } {
     if (folderId !== undefined && !folderId.startsWith("tagfolder:") && ![...this.#folders.keys()].some((k) => `fid:${k}` === folderId)) throw new Error("unknown folder id");

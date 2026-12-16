@@ -1,5 +1,6 @@
 import { ModelError, originPattern, untilAborted, withTimeout, type Logger, type McpCredentials, type McpServerConfig, type ModelClient, type ModelConfig, type ModelRole, type OriginPermissions } from "../domain";
 import { ClearInProgressError, clearingSentence, refuseWhileClearing, type ClearGate } from "./clear-latch";
+import { resetKeptOverrides } from "./endpoint-overrides";
 import {
   checkMcpConfig,
   checkModelConfig,
@@ -42,10 +43,14 @@ interface EndpointOpsDeps {
   latch?: ClearGate;
   logger?: Logger;
   /**
-   * Called after the embedding configuration was saved or removed and committed (a failure of it is logged and never fails the save): the composition root
-   * switches the opt-in to future indexing off when its reviewed destination is no longer the configured one (E2).
+   * Called after the configuration of `role` was saved or removed and committed, under the exclusive lock (E2). For `embedding` the composition root
+   * switches the opt-in to future indexing off when its reviewed destination is no longer the configured one; for `generative` every module switches
+   * off an approval it holds for another model. It MUST NOT reject: it handles and logs its own failures, and resolves whether the re-check of the
+   * new-mail opt-in ran (`false` adds `RECHECK_FAILED_NOTE` to the save's message). The save stands either way; each send re-checks its destination.
+   * `committed` is the configuration now stored (`undefined` after a removal), handed over so the hook can log the change before it awaits anything:
+   * called right after the commit, with no await between (S25: no grant's final write can land between the commit and the consent epoch's entry).
    */
-  onEmbeddingChanged?: () => Promise<unknown>;
+  onConfigChanged?: (role: ModelRole, committed: ModelConfig | undefined) => Promise<boolean>;
   /** Bounds of the network operations, for tests; the defaults are `ENDPOINT_OPERATION_TIMEOUT_MS` and `SIGN_IN_TIMEOUT_MS`. */
   timeouts?: { operationMs?: number; signInMs?: number };
   /**
@@ -234,8 +239,9 @@ export class EndpointOps implements EndpointBackend {
             const before = await this.#d.models.get(role);
             refuseWhileClearing(this.#d.latch, "saving a model endpoint");
             // The form is the authority for what it shows: the key it left empty and the per-model settings it does not show stay as stored.
-            await this.#d.models.set(role, keepStoredOverrides(before, keepStoredKey(before, config)));
-            const rechecked = role === "embedding" ? await this.#embeddingChanged() : true;
+            const stored = keepStoredOverrides(before, keepStoredKey(before, config));
+            await this.#d.models.set(role, stored);
+            const rechecked = (await this.#d.onConfigChanged?.(role, stored)) ?? true;
             // The configuration moved to another origin: the old one is given up when nothing else uses it.
             const beforeOrigin = before === undefined ? undefined : modelOrigin(before);
             if (beforeOrigin !== undefined && beforeOrigin !== checked.origin) await this.#release(beforeOrigin);
@@ -295,12 +301,17 @@ export class EndpointOps implements EndpointBackend {
         if (before === undefined || !sameModelSignature(modelSignature(before), expected)) return { status: "stale", message: STALE_REMOVE_MESSAGE };
         refuseWhileClearing(this.#d.latch, "removing a model endpoint");
         await this.#d.models.clear(role);
-        if (role === "embedding") await this.#embeddingChanged();
+        await this.#d.onConfigChanged?.(role, undefined);
         const origin = modelOrigin(before);
         if (origin !== undefined) await this.#release(origin);
         return { status: "removed", message: "Removed." };
       }),
     );
+  }
+
+  /** "Reset kept settings" (`resetKeptOverrides`), under the exclusive lock (E2). */
+  resetModelOverrides(role: ModelRole, expected: ModelSignature, kept: readonly string[]): Promise<RemoveOutcome> {
+    return this.#track(() => this.#exclusive(() => resetKeptOverrides(this.#d, role, expected, kept)));
   }
 
   // ---- MCP servers ------------------------------------------------------------------------------------------------
@@ -477,17 +488,6 @@ export class EndpointOps implements EndpointBackend {
   #afterStop(origin: string, why: StopWhy, signIn = false): McpTestOutcome {
     const outcome = stopped(origin, why, signIn);
     return why === "timeout" ? afterSave(outcome) : outcome;
-  }
-
-  /** Re-checks the new-mail opt-in against the endpoint now saved. Resolves whether it could: a failure is logged and never undoes the save (each send checks the opt-in's destination itself). */
-  async #embeddingChanged(): Promise<boolean> {
-    try {
-      await this.#d.onEmbeddingChanged?.();
-      return true;
-    } catch (error) {
-      this.#d.logger?.warn("the future-indexing consent could not be re-checked after the embedding endpoint changed", { errorName: error instanceof Error ? error.name : "error" });
-      return false;
-    }
   }
 
   /**

@@ -16,6 +16,7 @@ import type {
 import { TagAuthorizationError, McpError as McpErrorClass, deepFreeze, isExtensionTagKey, mcpAction, untilAborted } from "../domain";
 import type { McpDedup, McpOutcome, McpPriorOutcome } from "./mcp-dedup";
 import type { ClearLatch } from "./clear-latch";
+import type { InflightMutations } from "./inflight-mutations";
 import { MAIL_OPEN, MAIL_SHOW_TAG_FOLDER, MAIL_TAG, MAIL_UNTAG } from "./policy";
 
 /** Policy action names of the guarded mail mutations. Move and folder creation are adapter-only (Decision 13): the default policy has no entry, so they are denied. */
@@ -126,17 +127,25 @@ export interface ActionsScope {
   child(): ActionsScope;
 }
 
+/** The approval an unattended tag write is bound to: the tag, the messages, its async re-check and its synchronous liveness. */
+interface TagRestriction { tagKey: string; refs: readonly MailRef[]; current: () => Promise<boolean>; live?: () => boolean }
+
 export interface GuardedActionsHost {
   /** A user-initiated action (chat, a button). Never revoked: for the shell and the composition root, not for modules. */
   interactive(): GuardedActions;
   /** A background workflow; its allow-list applies, and tagging requires a restricted scope. Never revoked: for the shell and composition root. */
   forWorkflow(workflowId: string): GuardedActions;
-  /** Interactive actions for one dispatch of a module entry point; `ModuleHost` revokes them when the dispatch ends. */
-  interactiveScope(): ActionsScope;
-  /** Actions bound to `workflowId` for one run; unattended tagging requires the approved restriction. */
-  workflowScope(workflowId: string, restriction?: { tagKey: string; refs: readonly MailRef[]; current: () => Promise<boolean> }): ActionsScope;
-  /** Whether this host minted the given authority, including revoked authorities. */
-  owns(actions: GuardedActions): boolean;
+  /** Interactive actions for one dispatch of a module entry point; `ModuleHost` revokes them when the dispatch ends. `confirmation`: who is asked for this scope and its children (a page request's own page, S14); default the host's. */
+  interactiveScope(confirmation?: UserConfirmation): ActionsScope;
+  /** The user's click, narrowed for one consumer (context `cleanup`): every action is denied except `mail_untag`, and that only for `tagKeys` (Clear all's module cleanup). */
+  untagScope(tagKeys: readonly string[]): ActionsScope;
+  /**
+   * Actions bound to `workflowId` for one run; unattended tagging requires the approved restriction. `live`, synchronous, is the grant's own
+   * liveness (a dead identity, a superseding consent change): checked with the scope's after the adapter's last read, right before the write.
+   */
+  workflowScope(workflowId: string, restriction?: TagRestriction): ActionsScope;
+  /** Whether this host minted the given authority (of context `kind`, when given), including revoked authorities. */
+  owns(actions: GuardedActions, kind?: ActionContext["kind"]): boolean;
   /**
    * A child scope of the scope `actions` came from (see `ActionsScope.child`): what a tool dispatch hands its handler, so
    * the handler's actions end when the handler settles while the caller's own actions (a running workflow's) stay live.
@@ -162,15 +171,17 @@ interface GuardedActionsDeps {
   dedup?: McpDedup;
   latch?: ClearLatch;
   logger?: Logger;
+  /** Where the raw mail mutations of workflow and module scopes are registered until they settle (AC-CONS-15: Clear all waits for them). */
+  inflight?: InflightMutations;
 }
 
 export function createGuardedActions(deps: GuardedActionsDeps): GuardedActionsHost {
   const { policy, confirmation, logger } = deps;
 
   /** Scope of every `GuardedActions` this host minted, so a dispatch can derive a child from the actions it was handed. */
-  const minted = new WeakMap<GuardedActions, ActionsScope>();
+  const minted = new WeakMap<GuardedActions, { scope: ActionsScope; kind: ActionContext["kind"] }>();
 
-  const make = (given: ActionContext, parentRevoked: () => boolean = () => false, watchParent?: (listener: () => void) => () => void, restriction?: { tagKey: string; refs: readonly MailRef[]; current: () => Promise<boolean> }): ActionsScope => {
+  const make = (given: ActionContext, parentRevoked: () => boolean = () => false, watchParent?: (listener: () => void) => () => void, restriction?: TagRestriction, untag?: readonly string[], tracked = false, asker: UserConfirmation = confirmation): ActionsScope => {
     let ownRevoked = false;
     /** Revoked itself, or through the scope it was derived from. */
     const isRevoked = () => ownRevoked || parentRevoked();
@@ -203,8 +214,10 @@ export function createGuardedActions(deps: GuardedActionsDeps): GuardedActionsHo
     // a caller (cast or not) nor a module that was handed the actions can change who the actions act as.
     const context: ActionContext = deepFreeze(structuredClone(given));
     const exposed: ActionContext = deepFreeze(structuredClone(given));
-    const decide = (action: string): PolicyDecision => (isRevoked() || (restriction && action !== MAIL_TAG) || (context.kind === "background" && (!restriction && action === MAIL_TAG || action === MAIL_UNTAG)) ? "deny" : policy.decide({ action, context }));
+    const decide = (action: string): PolicyDecision => (isRevoked() || (restriction && action !== MAIL_TAG) || (untag && action !== MAIL_UNTAG) || (context.kind === "background" && (!restriction && action === MAIL_TAG || action === MAIL_UNTAG)) ? "deny" : policy.decide({ action, context }));
     const revokedDenial = <T>(action: string): Guarded<T> => ({ status: "denied", reason: "revoked", action });
+    /** A raw mail mutation concerning `messages` messages; registered with the host until it settles when this scope is tracked. */
+    const mutation = <T>(messages: number, effect: () => Promise<T>): Promise<T> => (tracked && deps.inflight ? deps.inflight.track(messages, effect) : effect());
 
     /** The outcome of reconciling refs: the resolved refs (same order), or why the call must not go ahead. */
     type Prepared<P> = { ok: true; value: P } | { ok: false; reason: UnresolvedReason };
@@ -261,7 +274,7 @@ export function createGuardedActions(deps: GuardedActionsDeps): GuardedActionsHo
       if (decision === "confirm") {
         let approved = false;
         try {
-          approved = (await untilAborted(confirmation.confirm(structuredClone(ask(prepared.value)), signal ? { signal } : undefined), signal)) === true;
+          approved = (await untilAborted(asker.confirm(structuredClone(ask(prepared.value)), signal ? { signal } : undefined), signal)) === true;
         } catch (error) {
           logger?.warn("confirmation failed; treated as declined", { action, error });
         }
@@ -344,7 +357,7 @@ export function createGuardedActions(deps: GuardedActionsDeps): GuardedActionsHo
           if (context.kind === "background" && (!isExtensionTagKey(key) || !restriction)) return denyByPolicy(MAIL_TAG);
           if (restriction && (key !== restriction.tagKey || r.some((ref) => !approvedRef(ref)) || decide(MAIL_TAG) === "deny")) return denyByPolicy(MAIL_TAG);
           if (r.length === 0) return { status: "ok", value: undefined };
-          if (!restriction) return guard(MAIL_TAG, () => tagRequest("add", key, r), (ok) => deps.mail.addTag(ok, key), options?.signal, () => reconcile(r, options?.signal));
+          if (!restriction) return guard(MAIL_TAG, () => tagRequest("add", key, r), (ok) => mutation(ok.length, () => deps.mail.addTag(ok, key)), options?.signal, () => reconcile(r, options?.signal));
           // Reconciliation may find a moved message; approval covers the original folder only.
           let refused = false;
           const result = await guard(MAIL_TAG, () => tagRequest("add", key, r), async (ok) => {
@@ -356,10 +369,10 @@ export function createGuardedActions(deps: GuardedActionsDeps): GuardedActionsHo
             try { current = await restriction.current(); } catch { /* Fail closed if consent cannot be checked. */ }
             if (!current || isRevoked() || options?.signal?.aborted) { refused = true; return; }
             try {
-              await deps.mail.addTag(ok, key, { live: () => !isRevoked() && !options?.signal?.aborted, current: async () => {
+              await mutation(ok.length, () => deps.mail.addTag(ok, key, { live: () => !isRevoked() && !options?.signal?.aborted && restriction.live?.() !== false, current: async () => {
                 if (isRevoked() || options?.signal?.aborted) return false;
                 try { return await restriction.current() && !isRevoked() && !options?.signal?.aborted; } catch { return false; }
-              } });
+              } }));
             } catch (error) {
               if (!(error instanceof TagAuthorizationError)) throw error;
               refused = true;
@@ -371,19 +384,19 @@ export function createGuardedActions(deps: GuardedActionsDeps): GuardedActionsHo
           const r = snapshot(refs);
           const key = String(tagKey);
           if (isRevoked()) return revokedDenial(MAIL_UNTAG);
-          if (context.kind === "background" || !isExtensionTagKey(key)) return denyByPolicy(MAIL_UNTAG);
+          if (context.kind === "background" || !isExtensionTagKey(key) || (untag && !untag.includes(key))) return denyByPolicy(MAIL_UNTAG);
           if (r.length === 0) return { status: "ok", value: undefined };
-          return guard(MAIL_UNTAG, () => tagRequest("remove", key, r), (ok) => deps.mail.removeTag(ok, key), options?.signal, () => reconcile(r, options?.signal));
+          return guard(MAIL_UNTAG, () => tagRequest("remove", key, r), (ok) => mutation(ok.length, () => deps.mail.removeTag(ok, key)), options?.signal, () => reconcile(r, options?.signal));
         },
         move: async (ref, folder, options) => {
           const m = snapshot(ref);
           const f = snapshot(folder);
-          return guard(MAIL_MOVE, () => ({ kind: "move" as const, accountId: f.accountId, folderPath: f.path, messageCount: 1 }), ([ok]) => deps.mail.move(ok!, f), options?.signal, () => reconcile([m], options?.signal));
+          return guard(MAIL_MOVE, () => ({ kind: "move" as const, accountId: f.accountId, folderPath: f.path, messageCount: 1 }), ([ok]) => mutation(1, () => deps.mail.move(ok!, f)), options?.signal, () => reconcile([m], options?.signal));
         },
         createFolder: async (parent, name, options) => {
           const p = snapshot(parent);
           const n = String(name);
-          return guard(MAIL_CREATE_FOLDER, () => ({ kind: "createFolder" as const, accountId: p.accountId, parentPath: p.path, name: n }), () => deps.mail.createFolder(p, n), options?.signal);
+          return guard(MAIL_CREATE_FOLDER, () => ({ kind: "createFolder" as const, accountId: p.accountId, parentPath: p.path, name: n }), () => mutation(1, () => deps.mail.createFolder(p, n)), options?.signal);
         },
         open: async (ref, options) => {
           const m = snapshot(ref);
@@ -560,20 +573,22 @@ export function createGuardedActions(deps: GuardedActionsDeps): GuardedActionsHo
         unwatchParent?.();
         notifyRevoked();
       },
-      child: () => make(context, isRevoked, onRevoked, restriction),
+      child: () => make(context, isRevoked, onRevoked, restriction, untag, tracked, asker),
     });
-    minted.set(scope.actions, scope);
+    minted.set(scope.actions, { scope, kind: context.kind });
     return scope;
   };
 
   return {
     interactive: () => make({ kind: "interactive" }).actions,
-    forWorkflow: (workflowId) => make({ kind: "background", workflowId }).actions,
-    interactiveScope: () => make({ kind: "interactive" }),
-    workflowScope: (workflowId, restriction) => make({ kind: "background", workflowId }, undefined, undefined, restriction ? { ...restriction, refs: structuredClone(restriction.refs) } : undefined),
-    owns: (actions) => minted.has(actions),
+    // Workflow and module scopes are tracked (AC-CONS-15); the shell's `interactive()` and Clear all's own `untagScope` are not.
+    forWorkflow: (workflowId) => make({ kind: "background", workflowId }, undefined, undefined, undefined, undefined, true).actions,
+    interactiveScope: (asks) => make({ kind: "interactive" }, undefined, undefined, undefined, undefined, true, asks ?? confirmation),
+    untagScope: (tagKeys) => make({ kind: "cleanup" }, undefined, undefined, undefined, Object.freeze(tagKeys.map(String))),
+    workflowScope: (workflowId, restriction) => make({ kind: "background", workflowId }, undefined, undefined, restriction ? { ...restriction, refs: structuredClone(restriction.refs) } : undefined, undefined, true),
+    owns: (actions, kind) => minted.has(actions) && (kind === undefined || minted.get(actions)!.kind === kind),
     delegate: (actions) => {
-      const scope = minted.get(actions);
+      const scope = minted.get(actions)?.scope;
       if (scope === undefined) throw new Error("no_authority: these actions were not minted by this host");
       return scope.child();
     },

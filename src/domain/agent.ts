@@ -49,7 +49,8 @@ export type AgentEvent =
    */
   | { type: "tool_start"; toolCallId: string; name: string; args: Record<string, unknown> }
   | { type: "tool_end"; toolCallId: string; name: string; text: string; isError: boolean }
-  | { type: "final"; text: string }
+  /** `incomplete: "length"`: the model stopped at its output limit, so `text` is a cut-off answer (see `AgentRunResult.incomplete`). */
+  | { type: "final"; text: string; incomplete?: "length" }
   | { type: "cancelled" }
   | { type: "error"; message: string; failure?: AgentFailure };
 
@@ -74,6 +75,8 @@ export interface AgentRunResult {
   errorMessage?: string;
   /** The structured form of `errorMessage` (status `error`). */
   failure?: AgentFailure;
+  /** Status `completed` only: the answer was cut off because the model hit its output limit (`stopReason` "length"); `text` is the partial answer, not a complete one. */
+  incomplete?: "length";
   /** Older turns were dropped from what the model saw, to stay inside the context budget (the tool-call/result pairs that remain are whole). */
   truncated?: boolean;
 }

@@ -40,8 +40,8 @@ const test = {
   testTimeout: 120_000,
 };
 
-// Production: one ES build for the background event page and the page shells. The message display
-// script (S14) will be a separate IIFE build. Output is unminified and un-hashed on purpose:
+// Production: one ES build for the background event page, the page shells and the message display script
+// (S14), which is self-contained so its ES output is a classic script (tests/ui/inline-panel.test.ts checks the built file). Output is unminified and un-hashed on purpose:
 // reviewable, reproducible, and check-xpi can attribute code to packages.
 const production = defineConfig({
   root: resolve(root, "src"),
@@ -60,6 +60,9 @@ const production = defineConfig({
         "ui/pages/space": resolve(root, "src/ui/pages/space.html"),
         "ui/pages/onboarding": resolve(root, "src/ui/pages/onboarding.html"),
         "ui/pages/settings": resolve(root, "src/ui/pages/settings.html"),
+        "ui/pages/popup": resolve(root, "src/ui/pages/popup.html"),
+        // A classic script (a content script is not a module): the file imports and exports nothing, so the ES output is the plain IIFE.
+        "ui/message-display/panel": resolve(root, "src/ui/message-display/panel.ts"),
       },
       output: {
         entryFileNames: "[name].js",

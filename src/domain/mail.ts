@@ -174,12 +174,29 @@ export interface MailOpener {
  */
 export interface MailSelection {
   /**
-   * The messages selected in the active mail tab (needs `messagesRead`); empty when there is no mail tab. A `signal` that
+   * The messages selected in the mail tab `source()` names (needs `messagesRead`); empty when there is no mail tab. A `signal` that
    * aborts ends the read: it rejects with the abort error and issues no further page call.
    */
   selectedRefs(options?: { signal?: AbortSignal }): Promise<MailRef[]>;
   /** The real folders the active mail tab shows (needs `accountsRead`); virtual, tag and unified folders are left out. */
   displayedFolders(): Promise<MailFolderRef[]>;
+  /**
+   * The mail tab the two reads above use, for a view to say where its scope came from (S14). It is the window's active tab when that is a mail
+   * tab (`active: true`); when the active tab is something else (the Space, an extension page) it is the window's most recently used mail tab, or
+   * its first (`active: false`). `undefined`: the window has no mail tab. `folder`: the name of the folder it shows, when known.
+   */
+  source(options?: { signal?: AbortSignal }): Promise<SelectionSource | undefined>;
+  /**
+   * The messages displayed in the window's active tab (a mail tab's message pane, a message tab or window); empty when none. Needs `messagesRead`:
+   * without it this rejects (`MailApiUnavailableError`), so a caller can offer to allow reading mail instead of reporting "no message".
+   */
+  displayedMessages(options?: { signal?: AbortSignal }): Promise<MailRef[]>;
+}
+
+export interface SelectionSource {
+  tabId: number;
+  active: boolean;
+  folder?: string;
 }
 
 /**
@@ -200,7 +217,20 @@ export interface NewMailEvent {
  * fires the event for a real folder, i.e. before any page of a paged delivery is fetched, and hands its result to `listener` as the
  * second argument. A delivery is judged against the consent it arrived under, and a paged delivery arrives once: the pages read
  * later belong to the same arrival. A false or failed `beforePage` drops the delivery before the next continuation.
+ *
+ * `update` re-registers the one subscription with another `monitorAllFolders` (the same listener, removed and added again): the
+ * folder union of the subscribers changed (AC-CLS-5). It is failure-safe (AC-CONS-16): true = registered with the new option; false = not
+ * changed, the previous registration still stands (also when there is no subscription to change, or the host refused the new registration
+ * and the previous one was restored); throws = no registration exists any more, so the caller must treat itself as unsubscribed and
+ * subscribe again.
  */
 export interface NewMailSource {
   subscribe<A = undefined>(listener: (event: NewMailEvent, arrival: A) => void, options?: { monitorAllFolders?: boolean; arrival?: () => A; beforePage?: (folder: MailFolderRef, arrival: A) => Promise<boolean> }): boolean;
+  update?(options: { monitorAllFolders: boolean }): boolean;
 }
+
+/**
+ * Whether `folder` is an inbox for `messages.onNewMailReceived` without `monitorAllFolders`: its path is `/INBOX` in any case (IMAP's `INBOX`, Local
+ * Folders' `Inbox`). Every other folder counts as needing all folders, the safe direction: a folder this misses is still delivered, only more widely.
+ */
+export const isInboxFolder = (folder: Pick<MailFolderRef, "path">): boolean => folder.path.toLowerCase() === "/inbox";

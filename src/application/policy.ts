@@ -71,6 +71,8 @@ export class DefaultExecutionPolicy implements ExecutionPolicy {
 
   decide({ action, context }: PolicyRequest): PolicyDecision {
     if (context.kind === "background") return this.#workflows.get(context.workflowId)?.has(action) ? "allow" : "deny";
+    // Clear all's tag cleanup: removing the module's own tags (the key check is the guard's) and nothing else.
+    if (context.kind === "cleanup") return action === MAIL_UNTAG ? "allow" : "deny";
     if (isMcpAction(action)) return "confirm";
     return Object.hasOwn(this.#interactive, action) ? this.#interactive[action]! : "deny";
   }

@@ -17,6 +17,7 @@ const stubActions = (over: Partial<SettingsActions> = {}): SettingsActions => ({
   saveModel: async () => ({ status: "saved", origin: "o", message: "Saved." }),
   testModel: async () => ({ status: "ok", origin: "o", message: "ok" }),
   removeModel: async () => ({ status: "removed", message: "Removed." }),
+  resetModelOverrides: async () => ({ status: "removed", message: "Reset." }),
   saveMcp: async () => ({ status: "saved", origin: "o", message: "Saved." }),
   testMcp: async () => ({ status: "ok", origin: "o", message: "ok" }),
   discoverMcp: async () => ({ status: "ok", origin: "o", message: "ok" }),

@@ -4,7 +4,7 @@
 // user-started dispatch (a chat turn): a workflow, which the policy would also deny unless it listed the tool, gets nothing.
 import type { ToolContribution } from "../../application";
 import { MAIL_READ, MAIL_SEARCH, MAIL_SELECTED } from "../../application";
-import type { MailAccess, MailRef, MailScope, MailSelection, MailSummary, ToolResult } from "../../domain";
+import type { MailAccess, MailRef, MailScope, MailSelection, MailSummary, SelectionSource, ToolResult } from "../../domain";
 
 /** The most results a tool lists, and the most message text it returns, so one call cannot fill the context. */
 export const MAX_LISTED = 25;
@@ -33,6 +33,12 @@ const clip = (text: string, max: number): string => (text.length > max ? `${text
 
 const listing = (summaries: readonly MailSummary[]): string =>
   JSON.stringify(summaries.map((s) => ({ ref: s.ref, subject: clip(s.subject, MAX_SUBJECT_CHARS), from: clip(s.from, MAX_SUBJECT_CHARS), date: s.date, unread: s.unread, tags: s.tags })));
+
+/** Where a selection came from, when it is not the active tab's: the tab and the folder it shows (a folder name is the user's data, so it is clipped). */
+const elsewhere = (source: SelectionSource | undefined): string =>
+  source === undefined || source.active
+    ? ""
+    : `\nThe active tab is not a mail tab, so these are the messages selected in another mail tab (tab ${source.tabId}${source.folder === undefined ? "" : `, folder ${JSON.stringify(clip(source.folder, MAX_SUBJECT_CHARS))}`}).`;
 
 const stopped = (): ToolResult => ({ text: "cancelled", isError: true });
 
@@ -98,17 +104,21 @@ export function chatTools(deps: { mail: MailAccess; selection: MailSelection }):
         // Subjects are mail content: they go to the model on a user-started chat turn only, never from the background.
         if (actions.context.kind !== "interactive") return { text: `${MAIL_SELECTED} is available only to a chat turn the user started.`, isError: true };
         if (signal.aborted) return stopped();
+        // Which mail tab (S14): when the user is in the Space, the selection is that of another mail tab, and the model is told which.
+        const from = await unlessStopped(signal, () => selection.source({ signal }));
+        if (from === undefined) return stopped();
+        const where = elsewhere(from.value);
         const read = await unlessStopped(signal, () => selection.selectedRefs({ signal }));
         if (read === undefined) return stopped();
         const refs = read.value;
-        if (refs.length === 0) return { text: "No messages are selected in the current mail tab (or no mail tab is active)." };
+        if (refs.length === 0) return { text: `No messages are selected in the current mail tab (or no mail tab is active).${where}` };
         const shown = refs.slice(0, MAX_LISTED);
         // `search({refs})` reconciles each ref and returns the current one with its subject; a message that vanished is left out.
         const searched = await unlessStopped(signal, () => mail.search({ refs: shown }, undefined, MAX_LISTED, { signal }));
         if (searched === undefined || signal.aborted) return stopped();
         const found = searched.value;
         const more = refs.length > shown.length ? `\n${refs.length - shown.length} more message(s) are selected; only the first ${shown.length} are listed.` : "";
-        return { text: `${DATA_NOTE}\n${found.length === 0 ? "The selected messages could not be found any more." : listing(found)}${more}` };
+        return { text: `${DATA_NOTE}\n${found.length === 0 ? "The selected messages could not be found any more." : listing(found)}${more}${where}` };
       },
     },
   ];

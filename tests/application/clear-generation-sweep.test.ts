@@ -100,6 +100,54 @@ describe("(xxii) the new-mail indexer", () => {
     expect(submitted).toEqual([]);
   });
 
+  // AC-CONS-13 (S25): the future-indexing consent epoch IS reused after Clear all (the record is deleted with every `tbas.*` key, and the next opt-in
+  // starts again from 0), so an epoch comparison alone would accept the old delivery. What closes it is the arrival's clear observation, taken
+  // before the first page: any clear since then (a Clear all as well as a Clear index) drops the delivery, whatever the epoch reads afterwards.
+  it("Clear all and a new opt-in at the SAME epoch while a paged delivery's second page is fetched: nothing is submitted", async () => {
+    const latch = new ClearLatch();
+    const INBOX = { accountId: "acct", path: "/Inbox" };
+    const storage = new MemorySettingsStorage();
+    const store = new OnboardingStore(storage);
+    const optIn = () => store.complete({ at: 1, future: { enabled: true, folders: [INBOX], enabledAt: 1, destination: "dest-1" } });
+    await optIn();
+    const before = (await store.future()).epoch;
+    const submitted: MailRef[][] = [];
+    const indexer = new NewMailIndexer({
+      store,
+      submit: async (refs) => (submitted.push(refs), { id: "j", kind: "index", status: "queued" } as unknown as JobView),
+      authority: () => ({ actions: {} as never, revoke() {}, child: () => { throw new Error("unused"); } }) as never,
+      destination: async () => "dest-1",
+      clock: new FakeClock(),
+      latch,
+    });
+    let fire!: (folder: TbFolder, list: TbMessageList) => void;
+    let releasePage!: () => void;
+    const pageGate = new Promise<void>((resolve) => (releasePage = resolve));
+    const api = {
+      messages: {
+        onNewMailReceived: { addListener: (l: typeof fire) => (fire = l) },
+        continueList: async () => {
+          await pageGate;
+          return { id: null, messages: [header(2)] } satisfies TbMessageList;
+        },
+      },
+    };
+    const outcomes: Array<Promise<unknown>> = [];
+    createBrowserNewMailSource(api).subscribe((event, arrival) => void outcomes.push(indexer.handle(event, arrival)), { arrival: () => indexer.arrive() });
+    fire(TB_INBOX, { id: "list-1", messages: [header(1)] });
+    await tick();
+    // Clear all deletes every `tbas.*` key; the user goes through the wizard again with the same choice.
+    const release = latch.hold("all");
+    for (const key of await storage.keys()) await storage.remove(key);
+    release();
+    await optIn();
+    expect((await store.future()).epoch).toBe(before);
+    releasePage();
+    await tick();
+    expect(await Promise.all(outcomes)).toEqual([{ status: "ignored", reason: "clearing" }]);
+    expect(submitted).toEqual([]);
+  });
+
   it("a Clear index that starts and finishes while a delivery waits behind another event: that delivery is not submitted", async () => {
     const latch = new ClearLatch();
     const submitted: MailRef[][] = [];

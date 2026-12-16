@@ -18,6 +18,11 @@ interface Seed {
 const SEEDS = join(REPO, "tests/seeded/deps");
 const seeds = readdirSync(SEEDS).filter((f) => f.endsWith(".json")).map((f) => [f.replace(/\.json$/, ""), JSON.parse(readFileSync(join(SEEDS, f), "utf8")) as Seed] as const);
 seeds.push(["oversize-source", { description: "a source file exceeds the 600-line budget", expect: "SOURCE_SIZE", files: { "src/domain/oversize.ts": "// line\n".repeat(601) } }]);
+/** docs/architecture.md with a normative part of `lines` lines (its heading included). */
+const architectureDoc = (lines: number) => `# Extension architecture\n\n## Normative guide\n${"rule\n".repeat(lines - 1)}## Defect checklist\n\n- (i) ...\n`;
+seeds.push(["oversize-normative-guide", { description: "the normative part of docs/architecture.md exceeds 300 lines", expect: "DOC_NORMATIVE_SIZE", files: { "docs/architecture.md": architectureDoc(301) } }]);
+seeds.push(["normative-guide-at-budget", { description: "a normative part of exactly 300 lines", expect: null, files: { "docs/architecture.md": architectureDoc(300) } }]);
+seeds.push(["normative-guide-unmarked", { description: "docs/architecture.md without the defect checklist heading", expect: "DOC_NORMATIVE_SIZE", files: { "docs/architecture.md": "## Normative guide\nrule\n" } }]);
 
 /** Materializes a seed. A tree without src/composition.ts gets an empty one, unless the seed sets it to null (absent). */
 function materialize(seed: Seed): string {
@@ -61,7 +66,7 @@ describe("check:deps on the real tree", () => {
 describe("check:deps seeded trees", () => {
   it("covers every rule code the script can emit", () => {
     const source = readFileSync(join(REPO, "scripts/check-deps.mjs"), "utf8");
-    const emitted = new Set([...source.matchAll(/"([A-Z][A-Z_]{5,})"/g)].map((m) => m[1]!).filter((c) => /^(?:FORBIDDEN_|DOMAIN_|BROWSER_|ADAPTER_|REFERENCE_|MODULE_|COMPOSITION_|SRC_|SOURCE_|PROMPT_)/.test(c)));
+    const emitted = new Set([...source.matchAll(/"([A-Z][A-Z_]{5,})"/g)].map((m) => m[1]!).filter((c) => /^(?:FORBIDDEN_|DOMAIN_|BROWSER_|ADAPTER_|REFERENCE_|MODULE_|COMPOSITION_|SRC_|SOURCE_|PROMPT_|DOC_)/.test(c)));
     const covered = new Set(seeds.flatMap(([, s]) => (s.expect ? [s.expect, ...(s.also ?? [])] : [])));
     expect([...emitted].filter((c) => !covered.has(c))).toEqual([]);
     expect(emitted.size).toBeGreaterThanOrEqual(15);
@@ -197,4 +202,13 @@ it("enforces the 600-line budget outside the composition root", () => {
   expect(checkDeps(root).filter((problem) => problem.code === "SOURCE_SIZE")).toEqual([
     expect.objectContaining({ file: "src/domain/oversize.ts", line: 601 }),
   ]);
+});
+
+it("enforces the 300-line budget of the normative part of docs/architecture.md (AC-CONS-8)", () => {
+  const sizeOf = (lines: number) => checkDeps(materialize({ description: "normative budget", expect: null, files: { "docs/architecture.md": architectureDoc(lines) } })).filter((p) => p.code === "DOC_NORMATIVE_SIZE");
+  expect(sizeOf(300)).toEqual([]);
+  expect(sizeOf(301)).toEqual([expect.objectContaining({ file: "docs/architecture.md", line: 303, message: expect.stringContaining("301 lines") })]);
+  // The real document: counted the same way (heading line included, the checklist heading not).
+  const real = readFileSync(join(REPO, "docs/architecture.md"), "utf8").split("\n");
+  expect(real.indexOf("## Defect checklist") - real.indexOf("## Normative guide")).toBeLessThanOrEqual(300);
 });

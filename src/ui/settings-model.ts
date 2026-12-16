@@ -3,6 +3,9 @@ import type { ModelRole, ProviderKind } from "../domain";
 import { add, button, field, h, input, select, status } from "./dom";
 import { SECTION_IDS, afterRemove, outcomeLine, removeLine, run, section, submitForm, value, type SettingsActions } from "./settings-shared";
 
+/** The note of a model section whose stored configuration has per-model settings the form does not show: their names only, never a value (one could be a secret). */
+export const keptText = (names: readonly string[]): string => `Kept from the stored configuration: ${names.join(", ")}. The form does not show these settings; saving this model at this endpoint keeps them.`;
+
 /**
  * The sections a change of a model section makes stale. The embedding endpoint is also what future indexing is bound to: saving or removing it can switch the
  * opt-in off, so the indexing section (its label, its disabled reason) is drawn again with it.
@@ -27,6 +30,7 @@ export function renderModelSection(doc: Document, model: ModelSectionModel, acti
   const form = h(doc, "form", { attrs: { novalidate: true }, on: { submit: (e) => e.preventDefault() } });
   const provider = select(doc, "provider", model.options.map((p) => ({ value: p, label: PROVIDER_LABELS[p] })), model.config?.provider);
   const ui = status(doc);
+  const kept = model.config?.kept;
   add(form,
     field(doc, "Provider", provider),
     field(doc, "Model name", input(doc, { name: "model", ...(model.config ? { value: model.config.model } : {}) })),
@@ -43,7 +47,10 @@ export function renderModelSection(doc: Document, model: ModelSectionModel, acti
       button(doc, "Test connection", () => run(ui, "Testing...", actions.testModel(role, readModelForm(form)), outcomeLine)),
       // Remove is bound to what this section displays (provider, model, endpoint): a newer configuration saved in another tab is not removed (`stale`, redrawn).
       model.config ? button(doc, "Remove", () => run(ui, "Removing...", actions.removeModel(role, modelSignature(model.config!)).then((o) => afterRemove(actions, o, affectedByModel(role), `section-${role}`)), removeLine), { kind: "danger" }) : null,
+      // Bound like Remove to what is displayed: the signature AND the kept names this section shows. Done or stale, the section is drawn again from storage with the outcome.
+      kept ? button(doc, "Reset kept settings", () => run(ui, "Resetting...", actions.resetModelOverrides(role, modelSignature(model.config!), kept).then((o) => (o.status === "failed" ? o : (actions.refresh(affectedByModel(role), { ...removeLine(o), section: `section-${role}` }), o))), removeLine)) : null,
     ),
+    kept ? h(doc, "p", { class: "hint", text: keptText(kept) }) : null,
     ui.el,
   );
   const note = model.origin ? h(doc, "p", { class: model.disabled ? "hint warn" : "hint", text: model.disabled ?? `Requests go to ${model.address ?? model.origin}.` }) : null;

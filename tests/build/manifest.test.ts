@@ -20,8 +20,8 @@ describe("manifest (AC-BUILD-5)", () => {
     expect(compat.strictMinVersion).toBe("153.0");
   });
 
-  it("requests only alarms (the scheduler), identity (OAuth sign-in for MCP servers, no prompt) and storage, and no required host permissions or experiments", () => {
-    expect(manifest.permissions).toEqual(["alarms", "identity", "storage"]);
+  it("requests only alarms (the scheduler), identity (OAuth sign-in for MCP servers, no prompt), menus (the message-list context menu, S14) and storage, and no required host permissions or experiments", () => {
+    expect(manifest.permissions).toEqual(["alarms", "identity", "menus", "storage"]);
     expect(manifest).not.toHaveProperty("host_permissions");
     expect(manifest).not.toHaveProperty("experiment_apis");
   });

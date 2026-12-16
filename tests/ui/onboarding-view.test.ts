@@ -109,6 +109,26 @@ describe("the wizard", () => {
     expect((await bg.onboarding.state()).completed).toBe(true);
   });
 
+  it("re-entering the folder step re-reads the mail access: a permission revoked after the listing brings the button back (S10.3)", async () => {
+    const w = world();
+    w.mailPermissions.grantRead();
+    const { container } = await mount(w);
+    await next(container, "Get started");
+    await next(container, "Skip for now");
+    await next(container, "Skip for now");
+    expect(container.querySelectorAll("input[name=folder]").length).toBeGreaterThan(0);
+    await next(container); // to "What to index"
+    w.mailPermissions.granted.clear(); // revoked in the add-on manager meanwhile
+    await next(container, "Back");
+    expect(title(container)).toBe("Mail access");
+    expect(container.querySelectorAll("input[name=folder]")).toHaveLength(0);
+    expect(buttonByText(container, "Allow reading mail")).toBeTruthy();
+    // Allowing it again lists the folders once more, from the click's own listing.
+    click(buttonByText(container, "Allow reading mail"));
+    await flush();
+    expect(container.querySelectorAll("input[name=folder]").length).toBeGreaterThan(0);
+  });
+
   it("with no mail permission the folder step says so and offers the button", async () => {
     const { container } = await mount();
     await next(container, "Get started");

@@ -547,7 +547,7 @@
       "complexity": "high",
       "mock_dependencies": [],
       "introduces_mocks": [],
-      "status": "pending",
+      "status": "done",
       "owning_module": "reference/classification",
       "creates_seam": true,
       "lighter_path": false,
@@ -588,7 +588,8 @@
       "scope": {
         "includes": [
           "src/reference/briefing/",
-          "SummaryCache"
+          "SummaryCache",
+          "S26 carry-overs: src/adapters/thunderbird/mail-actions.ts restricted tag write, src/application guarded-actions/workflow-grants liveness, src/reference/classification/requests.ts Enable answer, tests/application/consent-matrix*.test.ts"
         ],
         "excludes": [
           "inline panel (S14)"
@@ -597,7 +598,7 @@
       "complexity": "medium",
       "mock_dependencies": [],
       "introduces_mocks": [],
-      "status": "pending",
+      "status": "done",
       "owning_module": "reference/briefing",
       "creates_seam": false,
       "lighter_path": false,
@@ -616,7 +617,7 @@
         "S10",
         "S24"
       ],
-      "notes": "Use the background module host and authorized model path. Preserve the read-only briefing contract."
+      "notes": "Use the background module host and authorized model path. Preserve the read-only briefing contract. Carry-overs from S26 (required, see S26 result.json deferred_review_findings): (1) put a grant-liveness check into the restricted tag write and add it to the consent matrix as a fifth reader; (2) answer classifier Enable from the grant outcome, not from post-commit work. Review bar: D4 with the D3 stop rule."
     },
     {
       "id": "S14",
@@ -643,7 +644,7 @@
       "complexity": "medium",
       "mock_dependencies": [],
       "introduces_mocks": [],
-      "status": "pending",
+      "status": "done",
       "owning_module": "background",
       "creates_seam": false,
       "lighter_path": false,
@@ -1048,6 +1049,87 @@
         "S24"
       ],
       "notes": "Deliberate exception to one-module-per-story: touches test files in every directory and docs/architecture.md; source changes limited to comments, file splits and removal of unused code. Runs after S18 so tests, docs and the unused-code check are done once, after the old mechanisms are gone."
+    },
+    {
+      "id": "S25",
+      "name": "approval-primitive-hardening",
+      "title": "Approval primitive hardening",
+      "description": "Behaviour-preserving platform story after the S12 tripwire: never-reused approval identity, live dependent-permission checks per unattended send, host-level in-flight mutation tracking for Clear all, failure-safe listener re-registration, and closure of the S12 follow-ups.",
+      "acceptance_criteria": [
+        "AC-CONS-13",
+        "AC-CONS-14",
+        "AC-CONS-15",
+        "AC-CONS-16",
+        "AC-CONS-17"
+      ],
+      "scope": {
+        "includes": [
+          "src/application workflow approval, workflow-models, guarded-actions, clear-local-data, new-mail-dispatcher, module-background",
+          "src/adapters/thunderbird/new-mail.ts",
+          "src/reference/classification follow-ups",
+          "indexer future-consent epoch if it reuses identity",
+          "matching docs and tests"
+        ],
+        "excludes": [
+          "New features",
+          "briefing (S13)"
+        ]
+      },
+      "complexity": "high",
+      "mock_dependencies": [],
+      "introduces_mocks": [],
+      "status": "done",
+      "owning_module": "application",
+      "creates_seam": false,
+      "lighter_path": false,
+      "is_integration_story": false,
+      "consumes_seams": [
+        "guarded-actions",
+        "module-registration",
+        "module-background",
+        "index-jobs",
+        "mail-adapters"
+      ],
+      "dependencies": [
+        "S12"
+      ],
+      "notes": "Inputs: S12 result.json deferred_review_findings and the two escalation rulings recorded there. Fix each item in the shared primitive, not at a call site. Keep D2/D3."
+    },
+    {
+      "id": "S26",
+      "name": "consent-transition-matrix",
+      "title": "Consent transition matrix test",
+      "description": "Test-only story: an enumeration test of every approval transition against every reader of the consent primitive.",
+      "acceptance_criteria": [
+        "AC-CONS-18"
+      ],
+      "scope": {
+        "includes": [
+          "tests/application consent-matrix test",
+          "fetch-level double if needed",
+          "production fixes only for defects the matrix exposes"
+        ],
+        "excludes": [
+          "New features",
+          "S25 deferrals other than the Clear-all test"
+        ]
+      },
+      "complexity": "medium",
+      "mock_dependencies": [],
+      "introduces_mocks": [],
+      "status": "done",
+      "owning_module": "application",
+      "creates_seam": false,
+      "lighter_path": false,
+      "is_integration_story": false,
+      "consumes_seams": [
+        "guarded-actions",
+        "module-background"
+      ],
+      "dependencies": [
+        "S25"
+      ],
+      "notes": "Review bar D4 with the D3 stop rule applies from here on."
     }
   ],
   "story_order": [
@@ -1070,6 +1152,8 @@
     "S24",
     "S19",
     "S12",
+    "S25",
+    "S26",
     "S13",
     "S14",
     "S15",

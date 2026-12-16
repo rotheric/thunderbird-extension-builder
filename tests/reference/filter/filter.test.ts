@@ -9,7 +9,7 @@ import { DEFAULT_LIMIT, runFilter, filterModule, type FilterRequest } from "../.
 import { FakeMailbox } from "../../doubles/mailbox";
 import { itemOf, keywordModel } from "../../doubles/filter-model";
 import { FakeAlarms, FakeClock } from "../../doubles/ports";
-import { capturingLogger, FakePermissions, messageBox, projectionHarness } from "../../doubles/projection";
+import { capturingLogger, FakePermissions, messageBox, projectionHarness, refsFor } from "../../doubles/projection";
 
 const DAY = 86_400_000;
 const NOW = Date.UTC(2026, 11, 14, 12);
@@ -286,7 +286,8 @@ describe("the filter never starts a model call by itself (S12 owns background ga
     const { mailbox } = fixture([1]);
     const c = compose({ alarms, clock, indexedDB: new IDBFactory(), mailApi: mailbox, permissions: new FakePermissions(true).grantAll(), origins: allowAllOrigins, fetch: async (url) => (requests.push(String(url)), new Response("{}")), logger: { debug() {}, info() {}, warn() {}, error() {} } });
     const filter = c.modules.modules().find((m) => m.id === "filter")!;
-    expect(Object.keys(filter).sort()).toEqual(["id", "views"]);
+    // A view and a message-list menu: the menu only hands the selection to the view, whose Run click asks the model.
+    expect(Object.keys(filter).sort()).toEqual(["id", "menus", "views"]);
     expect(c.modules.handlers("new-mail")).toEqual([]);
     clock.advanceMinutes(24 * 60);
     await c.scheduler.idle();
@@ -550,5 +551,30 @@ describe("unresolved messages are reported, not skipped or relabelled", () => {
     const result = await runFilter(d, { ...base, scope: { kind: "folder" } });
     expect(result.errors.filter((e) => e.subject === "Solo").map((e) => e.kind)).toEqual(["gone"]);
     expect(result.errors.filter((e) => e.subject === "Twin").map((e) => e.kind)).toEqual(["ambiguous", "ambiguous"]);
+  });
+});
+
+describe("a pinned scope (the context-menu handoff) asks only about messages still where they were picked", () => {
+  it("one found elsewhere at the listing, and one moved between the listing and the read, are both skipped as moved; the rest is judged", async () => {
+    const h = harnessFor([1, 2, 3]);
+    const { model, deps: d } = deps(h);
+    const refs = await refsFor(h, [h.uids[1]!, h.uids[2]!, h.uids[3]!]);
+    h.mailbox.moveUid(h.uids[1]!, "acct", "/Archive");
+    // Message 2 moves after the listing, while its text is read.
+    const mail = { ...d.mail, search: d.mail.search.bind(d.mail), read: async (ref: Parameters<typeof d.mail.read>[0], options?: Parameters<typeof d.mail.read>[1]) => {
+      if (ref.fingerprint === refs[1]!.fingerprint) h.mailbox.moveUid(h.uids[2]!, "acct", "/Archive");
+      return d.mail.read(ref, options);
+    } };
+    const result = await runFilter({ ...d, mail }, { ...base, scope: { kind: "refs", refs } });
+    expect(result).toMatchObject({ status: "completed", total: 2, moved: 2, nonMatches: 0 });
+    expect(result.matches.map((m) => m.subject)).toEqual(["Subject 3"]);
+    expect(result.errors.map((e) => [e.subject, e.kind]).sort()).toEqual([["Subject 1", "moved"], ["Subject 2", "moved"]]);
+    expect(model.requests.map(itemOf).map((i) => /^Subject: (.*)$/m.exec(i)![1])).toEqual(["Subject 3"]);
+  });
+
+  it("the other scopes never report moved messages", async () => {
+    const h = harnessFor([1]);
+    const { deps: d } = deps(h);
+    expect((await runFilter(d, base)).moved).toBeUndefined();
   });
 });

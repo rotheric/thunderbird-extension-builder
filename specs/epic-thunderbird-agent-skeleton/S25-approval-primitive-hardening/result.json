@@ -1,0 +1,674 @@
+{
+  "story_id": "S25",
+  "status": "done",
+  "modules_touched": [
+    "application",
+    "adapters/thunderbird",
+    "domain",
+    "reference/classification",
+    "composition"
+  ],
+  "files_created": [
+    "src/application/inflight-mutations.ts",
+    "src/reference/classification/maintenance.ts",
+    "tests/application/inflight-mutations.test.ts",
+    "tests/reference/classification/approval-hardening.test.ts",
+    "tests/reference/classification/follow-ups.test.ts",
+    "specs/epic-thunderbird-agent-skeleton/S25-approval-primitive-hardening/architecture.json",
+    "specs/epic-thunderbird-agent-skeleton/S25-approval-primitive-hardening/baseline.json",
+    "specs/epic-thunderbird-agent-skeleton/S25-approval-primitive-hardening/result.json",
+    "src/application/consent-epoch.ts",
+    "src/application/workflow-grants.ts",
+    "tests/application/workflow-grants.test.ts",
+    "tests/application/consent-epoch.test.ts",
+    "tests/application/workflow-models-epoch.test.ts",
+    "tests/application/clear-latch-revoker.test.ts"
+  ],
+  "files_modified": [
+    "src/application/workflow-models.ts",
+    "src/application/guarded-actions.ts",
+    "src/application/clear-local-data.ts",
+    "src/application/new-mail-dispatcher.ts",
+    "src/application/index.ts",
+    "src/adapters/thunderbird/new-mail.ts",
+    "src/domain/mail.ts",
+    "src/composition.ts",
+    "src/reference/classification/settings.ts",
+    "src/reference/classification/arrivals.ts",
+    "src/reference/classification/classifier.ts",
+    "src/reference/classification/requests.ts",
+    "src/reference/classification/view.ts",
+    "src/reference/classification/index.ts",
+    "docs/architecture.md",
+    "docs/privacy-and-safety.md",
+    "specs/epic-thunderbird-agent-skeleton/architecture.md",
+    "tests/application/workflow-models.test.ts",
+    "tests/application/clear-generation-sweep.test.ts",
+    "tests/application/new-mail-dispatcher.test.ts",
+    "tests/adapters/thunderbird/new-mail.test.ts",
+    "tests/reference/chat/harness.ts",
+    "tests/reference/chat/injection.test.ts",
+    "tests/reference/classification/classification.test.ts",
+    "tests/reference/classification/consent-and-concurrency.test.ts",
+    "tests/reference/classification/injection.test.ts",
+    "tests/reference/classification/settings-view.test.ts",
+    "src/application/permission-watch.ts",
+    "src/application/module-background.ts",
+    "src/application/module-registration.ts",
+    "src/application/page-role.ts",
+    "tests/application/module-background.test.ts",
+    "src/application/endpoint-ops.ts",
+    "src/application/clear-latch.ts",
+    "src/application/job-contracts.ts",
+    "src/application/job-execution.ts"
+  ],
+  "implementation_summary": {
+    "AC-CONS-13": "Closed. WorkflowApproval carries approvalId (newApprovalId(): crypto.randomUUID), minted by every Enable; WorkflowModels.run refuses an approval without one and compares it with the live approval before every send. The classifier binds arrivals, job params/job id, per-message checks and its compare-and-set switch-offs to sameGrant (identity AND revision). Indexer: the future-consent epoch IS reused after Clear all (record deleted, next opt-in restarts at the same epoch), but a delivery is already dropped by the arrival's observeClear generation check and Clear all deletes and cancels the epoch's jobs; no code change, evidence test added.",
+    "AC-CONS-14": "Closed in the primitive. WorkflowModels.run's per-send check reads TAG_PERMISSIONS (superset of the mail-read permissions; every approval names a tag) and the configured endpoint's host permission live, next to the approval. The host-permission part was already enforced per fetch by E1's permitted transport; the in-run check is kept as an earlier refusal and has no separate failing-on-revert test.",
+    "AC-CONS-15": "Closed. New InflightMutations (host-owned): GuardedActions registers every raw mail mutation of forWorkflow, workflowScope and interactiveScope (module dispatch) authorities and their children; interactive() and untagScope() are not tracked. LocalDataCleaner awaits mutations.settled() (deadline 5 s, override mutationSettleMs) after cancel_jobs and before any tag cleanup. Unsettled and not forced: cleanup_incomplete before anything is removed or deleted (a cleanup now could drop the ledger entry of a tag that lands afterwards). Forced: cleanups run and unsettled messages are added to tagsLeft. The classifier's module-local tags set is removed; its verdict-sharing map (AC-CLS-3) stays.",
+    "AC-CONS-16": "Closed. createBrowserNewMailSource().update remembers the registered option; a throwing removeListener returns false; a throwing addListener restores the previous option and returns false; if the restore throws too, no registration is left and it throws. NewMailDispatcher.refresh records a throw as unsubscribed (warn) and re-subscribes with the current union on the next refresh. NewMailSource.update contract documented in src/domain/mail.ts.",
+    "AC-CONS-17": "Closed except ledger pruning (moved to S16, see deferred_review_findings): linear groupByTag; the view states and enforces the 50-folder limit before any permission request, and Enable answers too_many_folders; Enable re-lists folders after its commit and takes the approval back (off, no reason) with unknown_folder when a chosen folder vanished; cached verdicts older than 30 days (or damaged) are pruned in lifecycle.started; chatWorld gained settingsStorage/indexedDB options and the chat injection test now runs the chat in a second composition over shared storage, asserting zero MCP requests over its whole life.",
+    "remediation_round_1": {
+      "G_host_owned_grants": "Closed. New src/application/workflow-grants.ts (WorkflowGrants, records collection workflow-grants keyed by workflowId) and src/application/consent-epoch.ts (ConsentEpoch). The host mints approvalId (crypto.randomUUID) and checks tagKey is one of the module's declared lifecycle.tagKeys. States pending -> active | inactive: grant() writes pending (latch.write + atomic update, expectedRevision compare), runs preconditions (config present, signature equals destination, TAG_PERMISSIONS, endpoint origin, every folder listed) under a deadline (grantTimeoutMs, default 20 s) and the request signal, then one atomic commit that activates only if the record is still that pending grant, nothing failed/timed out/aborted/cleared, and ConsentEpoch.changedSince(session, generationAtBegin) is empty; else inactive. Active grants record activation {session, generation}. PermissionWatcher.handleRemoved calls grants.permissionsRemoved synchronously as its first statement (epoch ++generation before any await), then a durable compare-and-set pass switches superseded grants inactive with the reason; EndpointOps generative change -> grants.modelChanged (logs the configured signature). status() is active only if state active, not superseded by the epoch, and live model/tag/origin hold; else off with reason. WorkflowModels.run now takes {workflowId, approvalId, refs, signal} and reads the host grant before every send. BackgroundAccess.grants {status, grant, revoke} bound to own workflows and declared tagKeys; page role refuses it; modules' records view (hostOwnedRecords) refuses the collection. started() re-checks active grants live and makes pending grants of earlier sessions inactive. Clear all deletes the collection (records.clear). Classifier re-based: no settings record, no sameGrant/switchOff*/modelChanged/permissionsRemoved hooks; Enable = request (early precise answers) -> host grant -> host activation; status maps the host grant; job params {approvalId, refs}; started only prunes. Host refreshes the new-mail union when it switches a grant off.",
+      "C3": "Closed. composition's subscribed flag removed; NewMailDispatcher.subscribed getter is the one owner; subscribe() catches a throwing source; a lost registration is retried on a microtask up to 3 times, then on the next refresh (wake, permission grant, approval change).",
+      "C4": "Closed. readGrant() treats a grant whose tagKey is not CLASSIFIER_TAG_KEY as not active; the host refuses a grant whose tagKey is not declared (invalid_request).",
+      "C5": "Closed. ModuleHost option reservedJobKinds; composition passes [INDEX_JOB_KIND]; checkBackground's kindTaken includes it, so a module claiming 'index' is rejected before anything is committed.",
+      "maintenance_throttle": "Closed. pruneVerdictCache persists lastPrunedAt in classification-maintenance and prunes at most once per PRUNE_INTERVAL_MS (1 day); written only after a full pass.",
+      "maintenance_deleteIf": "Closed. Each entry is deleted by records.deleteIf(collection, key, fresh), so an entry stored again meanwhile is kept.",
+      "clear_message": "Closed. '<n> mail change(s) had not finished'."
+    },
+    "remediation_round_2": {
+      "1_grant_only_from_page_request": "Closed. BackgroundAccess.grants is {status, revoke}; grant removed from the type and from bindBackground. ModuleRequestContext.grants (RequestGrants) is minted per trusted page request by ModuleRequests via ModuleHost.requestGrants(moduleId, actions, signal); it grants only while the request's actions are host-minted (GuardedActionsHost.owns(actions, 'interactive'), new optional kind argument) and live, and the request signal has not fired; otherwise rejects no_authority and writes nothing. revoke stays on BackgroundAccess by design (it only removes consent; documented in module-background.ts and docs/architecture.md). Classifier Enable uses context.grants.",
+      "2_model_save_logged_synchronously": "Closed. EndpointOps.onConfigChanged(role, committed) receives the stored configuration (undefined after removal) right after the commit; WorkflowGrants.modelChanged(signature) logs the epoch entry as its first, synchronous statement (no config re-read).",
+      "3_no_recreated_records": "Closed. All grant writes go through WorkflowGrants.#write: a change returning undefined leaves an existing record as is; for a missing record the placeholder that RecordStore.update must write is deleted again by deleteIf while still the placeholder.",
+      "4_bounded_epoch": "Closed. ConsentEpoch keeps the latest tag-permission removal, the latest removal per origin pattern, and the latest model change plus the latest change to another signature (size <= distinct origin patterns + 3). Superseded/not is identical to a full log (property test, 500 runs, against a full-log reference); when several kinds apply the reason is permission > endpoint > model, always one the full log would also report."
+    },
+    "remediation_round_3": {
+      "1_epoch_after_last_await": "Closed. WorkflowGrants.status reads the epoch after its last await (#live); new public synchronous WorkflowGrants.superseded(grant). WorkflowModels' per-send active() check ends with grants.superseded(live) after its awaits. grant()'s epoch check is already inside the synchronous atomic commit; started() only ever switches off, so a stale 'keep' decision writes nothing.",
+      "2_durable_switch_off_during_clear": "Closed. New ClearLatch.revocation(commit): drained like every write but not refused while a clear holds the latch (only for writes that take consent away). All host switch-offs (#offIf: removal/model passes, started sweep) use it, so a removal during a clear that ends cleanup_incomplete is on disk; after a restart and a re-grant the grant is inactive with permission_removed. started() still re-checks every active grant live.",
+      "3_module_batch_keep_alive": "Closed. keptAliveJobHandler(handler, keepAlive) in module-background.ts; composition registers every module job handler through it with keepAliveWhile (override keepAlive as test seam), like indexing batches. Bounded as indexing is: the beat lasts as long as the batch, whose waits (model calls) carry their own timeouts.",
+      "4_refused_widening_retried": "Closed. NewMailDispatcher.refresh schedules the bounded microtask retry when update returns false (previous registration restored, still not the wanted option); the retry budget resets on a successful update.",
+      "5_live_in_final_step": "Closed. WorkflowGrants.grant takes live?: () => boolean, checked inside the atomic pending-to-active update (cancelled when false); requestGrants passes live = signal not aborted && actions host-minted, interactive and live."
+    },
+    "remediation_round_4": {
+      "1_bounded_module_batch_keep_alive": "Closed. MODULE_BATCH_CAP_MS (5 min, exported) and composition override moduleBatchCapMs. keptAliveJobHandler races each batch against the cap: at the cap the batch's signal (AbortSignal.any of the runner's and the cap's) is aborted, the race rejects with BatchCappedError so the keep-alive beat stops, and the runner treats BatchCappedError like a suspension (job stays running, nothing written, runAttempts not reset), so repeated caps end in no_progress. The runner's next pump or wake resumes it; worst case one hanging job keeps the page alive MAX_RUNS_WITHOUT_PROGRESS x cap before failing.",
+      "2_robust_send_path_epoch_test": "Closed. Replaced the stack-trace/tick-counting test with tests/application/workflow-models-epoch.test.ts: WorkflowModels.run over doubles appending to one ordered log (grants.status, grants.superseded, config, resolver.resolve, client.complete) and a real ConsentEpoch; for k = 1..5 (the awaits of the pre-send check) the k-th awaited double logs a removal before resolving; asserts no complete follows and that superseded is the last call before every complete.",
+      "3_revocation_capability": "Closed. ClearLatch.revocation removed; ClearLatch.revoker() hands the latch-exempt write out once (a second call throws). Composition claims it for WorkflowGrants (deps.revoke); drain semantics unchanged (tracked in the same write set)."
+    },
+    "remediation_round_5": {
+      "1_capped_batch_awaited": "Closed. At the cap keptAliveJobHandler aborts the batch's signal and waits for it within the work settle grace (WORK_SETTLE_GRACE_MS, now exported from workflow-models with settledWithin; composition override workSettleGraceMs), keeping the beat during the grace. Settled: BatchCappedError, run counts toward no_progress as before, the pump starts it again. Still pending: BatchCappedError carries the batch; JobExecution tracks it in #orphans (idle(), cancelAll via idle, and so Clear all, and runsOfKind/clearKind wait for it), #held refuses the job while its orphan is pending, and the job is quarantined with the existing #hold, so it resumes only on a later recovery kick (resumeAll / wake) once the hold delay passed.",
+      "2_comment_and_warning": "Closed. The runner's comment and warnings now describe both outcomes ('reached its time cap and stopped; it starts again from its checkpoint' / 'reached its time cap and did not stop; held back until a later wake'); #hold takes the message; BatchCappedError and keptAliveJobHandler docs updated; docs/architecture.md updated."
+    },
+    "remediation_round_6": "F1 fixed in the primitive. WorkflowGrants keeps an in-memory set of dead approval ids. Inside the atomic update callback of #write, synchronously and before the write resolves, an active grant that the change makes inactive (user revoke, host switch-off) or replaces (a new grant's pending write) has its approvalId marked dead, so the mark holds even if the write then fails. New synchronous isRevoked(grant) beside superseded(); status() refuses a dead id after its last await (inactive, no reason), and WorkflowModels.active() checks !isRevoked(live) next to superseded(live) after its last await (deps Pick now includes isRevoked). Tests: workflow-models-epoch.test.ts walks every pre-send await (k=1..5) with a removal, a user revoke and a replacing grant committed on a real WorkflowGrants before that await resolves, asserting no client.complete follows; workflow-grants.test.ts holds status() in its live origin check across a committed revoke and asserts inactive."
+  },
+  "revert_evidence": [
+    {
+      "correction": "WorkflowModels identity check (approvalId required and compared)",
+      "reverted": "removed both checks in src/application/workflow-models.ts",
+      "failing_tests": [
+        "tests/application/workflow-models.test.ts: rechecks identity before an unattended send",
+        "refuses an approval whose identity is missing/empty/not a string (3)",
+        "refuses a delivery whose approval has the revision, folders and model of the live one but another identity"
+      ]
+    },
+    {
+      "correction": "classifier binds arrivals and jobs to identity and revision (sameGrant)",
+      "reverted": "sameGrant compared revision only",
+      "failing_tests": [
+        "tests/reference/classification/approval-hardening.test.ts: a paginated delivery pending across Clear all and a re-enable is not classified"
+      ]
+    },
+    {
+      "correction": "indexer: no code change; evidence that the clear observation closes the epoch reuse",
+      "reverted": "arrive() used cleared = () => false",
+      "failing_tests": [
+        "tests/application/clear-generation-sweep.test.ts: Clear all and a new opt-in at the SAME epoch while a paged delivery's second page is fetched: nothing is submitted"
+      ]
+    },
+    {
+      "correction": "live tag permissions per send (TAG_PERMISSIONS)",
+      "reverted": "permission check back to accountsRead+messagesRead",
+      "failing_tests": [
+        "tests/application/workflow-models.test.ts: rechecks tag before an unattended send",
+        "the tag permission revoked between two sends of one run",
+        "tests/reference/classification/approval-hardening.test.ts: one model call at a time: the permission goes during the first message's call"
+      ]
+    },
+    {
+      "correction": "host tracking of in-flight mutations, Clear all waits",
+      "reverted": "(a) cleaner not given mutations; (b) GuardedActions mutation() not tracking",
+      "failing_tests": [
+        "tests/application/inflight-mutations.test.ts: a write that never settles ...",
+        "a write that settles while Clear all waits ...",
+        "(a) also tests/reference/classification/consent-and-concurrency.test.ts: a tag write that never settles keeps its ledger entry and stops Clear all"
+      ]
+    },
+    {
+      "correction": "failure-safe listener update (adapter restore, dispatcher unsubscribed + retry)",
+      "reverted": "each of: restore, removeListener catch, registered = undefined, option bookkeeping, dispatcher catch/#subscribed=false/re-subscribe branch (by the dev agent, one at a time)",
+      "failing_tests": [
+        "tests/adapters/thunderbird/new-mail.test.ts: re-registering the new-mail listener is failure-safe (AC-CONS-16), 3 tests",
+        "tests/application/new-mail-dispatcher.test.ts: a re-registration the host lost leaves the dispatcher unsubscribed, and the next refresh subscribes again"
+      ]
+    },
+    {
+      "correction": "linear tag grouping",
+      "reverted": "array spread per entry",
+      "failing_tests": [
+        "tests/reference/classification/follow-ups.test.ts: groups 60 000 entries under one tag well within a second (6.7 s on revert)"
+      ]
+    },
+    {
+      "correction": "50-folder limit in view and request",
+      "reverted": "view check and too_many_folders answer",
+      "failing_tests": [
+        "tests/reference/classification/settings-view.test.ts: says the limit next to the folder list ...",
+        "tests/reference/classification/follow-ups.test.ts: is answered too_many_folders"
+      ]
+    },
+    {
+      "correction": "folder re-check after Enable commit",
+      "reverted": "post-commit listFolders check",
+      "failing_tests": [
+        "tests/reference/classification/follow-ups.test.ts: a folder deleted while Enable awaited ..."
+      ]
+    },
+    {
+      "correction": "verdict cache pruning",
+      "reverted": "pruneVerdictCache not called from started",
+      "failing_tests": [
+        "tests/reference/classification/follow-ups.test.ts: drops verdicts older than the maximum age and damaged entries"
+      ]
+    },
+    {
+      "correction": "chat injection test storage option",
+      "reverted": "chat composition over a fresh storage / an injected server contact (by the dev agent)",
+      "failing_tests": [
+        "tests/reference/chat/injection.test.ts: an injected request to call an unregistered, a disabled MCP and a denied tool runs none of them"
+      ]
+    },
+    {
+      "correction": "G: removal logged synchronously in PermissionWatcher",
+      "reverted": "moved grants.permissionsRemoved after two awaits",
+      "failing_tests": [
+        "workflow-grants.test.ts: during which a tag permission is removed and granted again: it never becomes active",
+        "a tag permission removed and granted again before the removal is handled: the old grant is refused, and never revived",
+        "the endpoint's host permission removed and granted again: the old grant is refused"
+      ]
+    },
+    {
+      "correction": "G: epoch log of a removal",
+      "reverted": "dropped epoch.permissionsRemoved",
+      "failing_tests": [
+        "workflow-grants.test.ts: 4 epoch tests incl. a grant made after the removal is usable"
+      ]
+    },
+    {
+      "correction": "G: commit-time epoch check",
+      "reverted": "commit ignores changedSince",
+      "failing_tests": [
+        "workflow-grants.test.ts: during which a tag permission is removed and granted again: it never becomes active"
+      ]
+    },
+    {
+      "correction": "G: a rejecting precondition leaves the grant inactive",
+      "reverted": "rejection mapped to no error",
+      "failing_tests": [
+        "workflow-grants.test.ts: whose re-read of the destination rejects: nothing is ever active and no delivery is sent"
+      ]
+    },
+    {
+      "correction": "G: activation deadline",
+      "reverted": "deadline signal never fires",
+      "failing_tests": [
+        "workflow-grants.test.ts: whose folder listing outlasts the deadline (hangs to the 120 s test timeout)"
+      ]
+    },
+    {
+      "correction": "G: status refuses a superseded grant",
+      "reverted": "status uses live checks only",
+      "failing_tests": [
+        "workflow-grants.test.ts: a tag permission removed and granted again before the removal is handled"
+      ]
+    },
+    {
+      "correction": "G: modules cannot touch host records",
+      "reverted": "context.records = records",
+      "failing_tests": [
+        "workflow-grants.test.ts: are not a module's to read or write"
+      ]
+    },
+    {
+      "correction": "G/C4 host: tagKey must be declared",
+      "reverted": "dropped tagKeys.includes",
+      "failing_tests": [
+        "workflow-grants.test.ts: refuses a tag the module did not declare, and writes nothing"
+      ]
+    },
+    {
+      "correction": "C4 classifier: exact CLASSIFIER_TAG_KEY",
+      "reverted": "readGrant ignores tagKey",
+      "failing_tests": [
+        "approval-hardening.test.ts: a host record naming another tag is off for it"
+      ]
+    },
+    {
+      "correction": "C3: dispatcher owns subscription state",
+      "reverted": "restored composition's subscribed flag",
+      "failing_tests": [
+        "new-mail-dispatcher.test.ts: after a lost listener whose immediate retries failed, a later read-permission grant subscribes again"
+      ]
+    },
+    {
+      "correction": "C3: bounded immediate retry",
+      "reverted": "#retryLater returns at once",
+      "failing_tests": [
+        "new-mail-dispatcher.test.ts: ...subscribes again at once with the current union",
+        "retries a lost registration a bounded number of times",
+        "classification.test.ts: answers ok when the new-mail listener is lost...; it is registered again at once"
+      ]
+    },
+    {
+      "correction": "C5: reserved index kind",
+      "reverted": "kindTaken without reservedJobKinds",
+      "failing_tests": [
+        "module-background.test.ts: rejects a job kind the host's own services use (index)",
+        "the composition reserves the index kind"
+      ]
+    },
+    {
+      "correction": "maintenance: once-a-day throttle",
+      "reverted": "removed the lastPrunedAt check",
+      "failing_tests": [
+        "follow-ups.test.ts: a start within a day of the last pruning deletes nothing; one a day later does"
+      ]
+    },
+    {
+      "correction": "maintenance: deleteIf",
+      "reverted": "records.delete without compare",
+      "failing_tests": [
+        "follow-ups.test.ts: keeps an entry stored again (fresh) between the listing and its deletion"
+      ]
+    },
+    {
+      "correction": "clear message wording",
+      "reverted": "'tag write(s)' text",
+      "failing_tests": [
+        "inflight-mutations.test.ts: a write that never settles..."
+      ]
+    },
+    {
+      "correction": "1: no grant on BackgroundAccess (type)",
+      "reverted": "added grant? to ModuleGrants",
+      "failing_tests": [
+        "typecheck: workflow-grants.test.ts unused @ts-expect-error"
+      ]
+    },
+    {
+      "correction": "1: no grant on BackgroundAccess (runtime)",
+      "reverted": "re-added grant in bindBackground",
+      "failing_tests": [
+        "workflow-grants.test.ts: the module's background access has no grant ... from a job, an arrival or a lifecycle hook"
+      ]
+    },
+    {
+      "correction": "1: capability requires live actions",
+      "reverted": "dropped isLive()",
+      "failing_tests": [
+        "workflow-grants.test.ts: the host's grant capability refuses actions that are forged, not interactive, or no longer live"
+      ]
+    },
+    {
+      "correction": "1: capability requires interactive kind",
+      "reverted": "owns(given) without kind; and GuardedActionsHost.owns ignoring kind",
+      "failing_tests": [
+        "same test (both mutations)"
+      ]
+    },
+    {
+      "correction": "1: capability authority check",
+      "reverted": "authorized: () => true",
+      "failing_tests": [
+        "same test"
+      ]
+    },
+    {
+      "correction": "2: synchronous model log",
+      "reverted": "modelChanged re-reads config before logging",
+      "failing_tests": [
+        "workflow-grants.test.ts: a grant whose final write lands right after the save committed does not become active"
+      ]
+    },
+    {
+      "correction": "3: missing record stays missing",
+      "reverted": "placeholder not deleted",
+      "failing_tests": [
+        "workflow-grants.test.ts: a revoke of a workflow with no grant leaves the collection empty",
+        "a switch-off pass whose listed grant was deleted meanwhile (Clear all) does not recreate it"
+      ]
+    },
+    {
+      "correction": "4: bounded epoch",
+      "reverted": "pre-fix full log (no size, unbounded); compaction mutants: otherModel not tracked; one origin slot",
+      "failing_tests": [
+        "consent-epoch.test.ts: stays bounded however many changes are logged (pre-fix: size missing)",
+        "supersedes exactly what the full log supersedes (both compaction mutants)"
+      ]
+    },
+    {
+      "correction": "R3-1: status re-checks the epoch after its last await",
+      "reverted": "status uses the live checks only after awaiting",
+      "failing_tests": [
+        "workflow-grants.test.ts: status: a removal and a re-grant while the live checks are pending give a refusal",
+        "a tag permission removed and granted again before the removal is handled"
+      ]
+    },
+    {
+      "correction": "R3-2: switch-offs are revocation writes",
+      "reverted": "switch-off through latch.write",
+      "failing_tests": [
+        "workflow-grants.test.ts: a removal during a clear that ends cleanup_incomplete stays switched off after a re-grant and a restart"
+      ]
+    },
+    {
+      "correction": "R3-3: module batches under keep-alive",
+      "reverted": "jobs.register(handler) unwrapped",
+      "failing_tests": [
+        "module-background.test.ts: keeps the event page alive while a module's batch awaits"
+      ]
+    },
+    {
+      "correction": "R3-4: refused widening retried",
+      "reverted": "if (!updated) return false",
+      "failing_tests": [
+        "new-mail-dispatcher.test.ts: a widening the host refused ... is retried, a bounded number of times"
+      ]
+    },
+    {
+      "correction": "R3-5: live() in the final atomic step",
+      "reverted": "commit ignores live; requestGrants passes no live",
+      "failing_tests": [
+        "workflow-grants.test.ts: the final atomic step checks the caller's live()",
+        "the request capability passes its liveness: a grant left un-awaited past its revoked request does not activate"
+      ]
+    },
+    {
+      "correction": "R4-1: per-batch cap",
+      "reverted": "cap timer never fires",
+      "failing_tests": [
+        "module-background.test.ts: a batch that never settles: at the cap the pinging stops, its signal is aborted...",
+        "a batch that always hangs ends in no_progress after repeated caps"
+      ]
+    },
+    {
+      "correction": "R4-1: capped batch handled as suspension",
+      "reverted": "BatchCappedError branch removed (job fails as error)",
+      "failing_tests": [
+        "both cap tests"
+      ]
+    },
+    {
+      "correction": "R4-1: capped batch's signal aborted",
+      "reverted": "cap.abort removed",
+      "failing_tests": [
+        "a batch that never settles..."
+      ]
+    },
+    {
+      "correction": "R4-2: WorkflowModels post-await superseded (re-recorded with the robust test)",
+      "reverted": "superseded check replaced by true",
+      "failing_tests": [
+        "workflow-models-epoch.test.ts: with no removal ... epoch is read last",
+        "removal during await 4",
+        "removal during await 5"
+      ]
+    },
+    {
+      "correction": "R4-3: no public latch bypass",
+      "reverted": "public revocation() restored",
+      "failing_tests": [
+        "clear-latch-revoker.test.ts: has no public bypass"
+      ]
+    },
+    {
+      "correction": "R4-3: revoker handed out once",
+      "reverted": "no one-shot guard",
+      "failing_tests": [
+        "clear-latch-revoker.test.ts: hands its revoker out once"
+      ]
+    },
+    {
+      "correction": "R5-1: wait for the capped batch within the grace",
+      "reverted": "reject at once at the cap (round-4 shape)",
+      "failing_tests": [
+        "module-background.test.ts: a batch that never settles: ... not started again in this page",
+        "a batch that ignores its signal and writes after the cap: ..."
+      ]
+    },
+    {
+      "correction": "R5-1: no start while the orphan is pending",
+      "reverted": "#held ignores orphans",
+      "failing_tests": [
+        "a batch that ignores its signal and writes after the cap (resumeAll with the hold passed starts a second batch)"
+      ]
+    },
+    {
+      "correction": "R5-1: held via quarantine",
+      "reverted": "no #hold",
+      "failing_tests": [
+        "same test (a plain kick starts it in this page)"
+      ]
+    },
+    {
+      "correction": "R5-1: idle waits for orphans",
+      "reverted": "idle awaits active runs only",
+      "failing_tests": [
+        "same test (idle resolves before the late write)"
+      ]
+    },
+    {
+      "correction": "R6-F1: dead-id marking in #write",
+      "reverted": "#dead.add(current.approvalId) removed",
+      "failing_tests": [
+        "status: a user revoke committed while the live checks are pending answers inactive",
+        "during await 4/5 of the pre-send check, revoked",
+        "during await 4/5 of the pre-send check, replaced"
+      ]
+    },
+    {
+      "correction": "R6-F1: status() refuses a dead id after its last await",
+      "reverted": "isRevoked check in status() removed",
+      "failing_tests": [
+        "status: a user revoke committed while the live checks are pending answers inactive"
+      ]
+    },
+    {
+      "correction": "R6-F1: WorkflowModels.active() refuses a dead id after its last await",
+      "reverted": "!d.grants.isRevoked(live) removed",
+      "failing_tests": [
+        "during await 4/5 of the pre-send check, revoked",
+        "during await 4/5 of the pre-send check, replaced"
+      ]
+    }
+  ],
+  "s12_deferred_dispositions": [
+    {
+      "finding": "codex S12 final P1 arrivals.ts:37 approval reuse across Clear all",
+      "disposition": "closed",
+      "ac": "AC-CONS-13",
+      "tests": [
+        "tests/reference/classification/approval-hardening.test.ts",
+        "tests/application/workflow-models.test.ts (AC-CONS-13 group)",
+        "tests/application/clear-generation-sweep.test.ts (indexer evidence)"
+      ]
+    },
+    {
+      "finding": "codex S12 final P1 classifier.ts:126 tag permission not checked live per send",
+      "disposition": "closed in WorkflowModels.run, not at the call site",
+      "ac": "AC-CONS-14",
+      "tests": [
+        "tests/application/workflow-models.test.ts (AC-CONS-14 group, 'tag')",
+        "tests/reference/classification/approval-hardening.test.ts"
+      ]
+    },
+    {
+      "finding": "codex S12 final P2 classifier.ts:237 O(N^2) grouping",
+      "disposition": "closed",
+      "ac": "AC-CONS-17",
+      "tests": [
+        "tests/reference/classification/follow-ups.test.ts"
+      ]
+    },
+    {
+      "finding": "codex S12 final P2 view.ts:126 50-folder limit",
+      "disposition": "closed",
+      "ac": "AC-CONS-17",
+      "tests": [
+        "tests/reference/classification/settings-view.test.ts",
+        "tests/reference/classification/follow-ups.test.ts"
+      ]
+    },
+    {
+      "finding": "codex S12 r5 P2 new-mail.ts:39 update not failure-safe",
+      "disposition": "closed",
+      "ac": "AC-CONS-16",
+      "tests": [
+        "tests/adapters/thunderbird/new-mail.test.ts",
+        "tests/application/new-mail-dispatcher.test.ts",
+        "tests/reference/classification/classification.test.ts (listener lost while its folder option is updated)"
+      ]
+    },
+    {
+      "finding": "opus S12 r3 classifier.ts:147 in-flight tracking lives in the classifier",
+      "disposition": "closed; classifier tracking removed",
+      "ac": "AC-CONS-15",
+      "tests": [
+        "tests/application/inflight-mutations.test.ts"
+      ]
+    },
+    {
+      "finding": "opus S12 r6 requests.ts:124 folder deleted during Enable",
+      "disposition": "closed",
+      "ac": "AC-CONS-17",
+      "tests": [
+        "tests/reference/classification/follow-ups.test.ts"
+      ]
+    },
+    {
+      "finding": "opus S12 r1 classifier.ts:15 cache and tag ledger grow without bound",
+      "disposition": "cache: closed (tests/reference/classification/follow-ups.test.ts); ledger: moved to S16",
+      "ac": "AC-CONS-17"
+    },
+    {
+      "finding": "architect S12 chat injection test has no storage option",
+      "disposition": "closed",
+      "ac": "AC-CONS-17",
+      "tests": [
+        "tests/reference/chat/injection.test.ts"
+      ]
+    }
+  ],
+  "deferred_review_findings": [
+    {
+      "source": "opus S12 r1 (moved by S25)",
+      "file": "src/reference/classification/classifier.ts:15",
+      "finding": "classification-tagged (the tag ledger) grows without bound until Clear all. Drop ledger entries whose tag is gone. The cache half of the finding is closed in S25 (age-based pruning at background start).",
+      "target_story": "S16",
+      "reason": "Dropping a ledger entry deletes the only record Clear all removes the classifier's tags from (AC-SEC-5). It needs direct evidence per message (a read of its current tags), and that read must not race a write-ahead entry whose tag write has not reached the mail API yet. The host tracker sees only writes that have started. S16 owns the removal matrix, which verifies what a removal or clear leaves on messages, so it is the story that can specify and check this safely. The ledger holds refs only, never mail text, so the growth is a storage concern and not a privacy one.",
+      "required": false
+    },
+    {
+      "source": "codex S25 final P1",
+      "file": "src/application/job-execution.ts:319",
+      "finding": "A capped, unsettled batch that races an already-aborted controller (cancel, pause, Clear all) skips orphan registration, so the runner treats it as settled. At most one record write (verdict or ledger ref) can land after the clear; no egress (aborted signal). Fix together with dispose() not waiting for orphans, as one orphan-lifecycle item.",
+      "target_story": "S16",
+      "required": true,
+      "ruling": "REAL-DEFER (fable ruling, 2026-12-16)"
+    },
+    {
+      "source": "opus S25 r5 sev2",
+      "file": "src/application/job-execution.ts:112",
+      "finding": "dispose() waits for #active but not #orphans.",
+      "target_story": "S16",
+      "required": false
+    },
+    {
+      "source": "opus S25 r5 sev3",
+      "file": "src/application/clear-local-data.ts:150",
+      "finding": "The cancel_jobs wait in Clear all has no deadline. It fails safe but gives no result. Add one deadline for every job wait, returning cleanup_incomplete. force must not reach delete_stores while a run may still write.",
+      "target_story": "S16",
+      "required": false
+    },
+    {
+      "source": "codex S25 final P2",
+      "file": "src/reference/classification/arrivals.ts:49",
+      "finding": "Completed classification delivery jobs (holding message refs) are never pruned.",
+      "target_story": "S16",
+      "required": true,
+      "ruling": "REAL-DEFER"
+    },
+    {
+      "source": "codex S25 final P2",
+      "file": "src/reference/classification/maintenance.ts:42",
+      "finding": "Startup pruning writes lastPrunedAt outside the clear latch and can recreate a timestamp record after Clear all. Write it under the latch, or delete it in the clear hook.",
+      "target_story": "S16",
+      "required": true,
+      "ruling": "REAL-DEFER"
+    },
+    {
+      "source": "opus S25 r6 sev3",
+      "file": "tests/application/workflow-models-epoch.test.ts:106",
+      "finding": "No test covers Clear all against an in-flight pre-send check. It is fail-closed via the allSignal abort chain (clear-latch.ts:85 -> prompt-executor.ts:148/336 -> composition.ts:453), but nothing pins that. Add a cleared case at each await through a fetch-level double, and verify that PiModelClient passes the signal to fetch.",
+      "target_story": "S16",
+      "required": true
+    },
+    {
+      "source": "opus S25 r6 sev2",
+      "file": "src/application/workflow-grants.ts:107",
+      "finding": "A false refusal after a failed write (id marked dead, record still active) reports inactive with no reason. Log it or add a reason.",
+      "target_story": "S16",
+      "required": false
+    }
+  ],
+  "adjacent_fixes": [],
+  "tests_added": {
+    "integration": 47,
+    "unit": 24,
+    "parameterized": 15,
+    "property": 1
+  },
+  "test_counts": {
+    "baseline": 3010,
+    "final": 3098
+  },
+  "verification": {
+    "tests": "3098 passed, 15 skipped (197 files), run twice after the last edit",
+    "typecheck": "clean",
+    "check_deps": "OK",
+    "check_exports": "OK",
+    "build": "OK",
+    "check_bundle": "OK",
+    "line_budget": "largest touched non-composition files: guarded-actions.ts 592, endpoint-ops.ts 588, module-registration.ts 586; no line compressed"
+  },
+  "mocks": [],
+  "remediation_rounds": 6,
+  "retrospective": {
+    "skipped": false,
+    "harder_than_needed": "AC-CONS-15 says Clear all must count an unsettled mutation as left. It does not say whether the module cleanups should still run while a write is unsettled. They should not: running them would let a module drop the ledger entry of a tag that lands later. So an unforced clear now stops before any cleanup, which goes beyond what the AC states. AC-CONS-14 also asks for a live check of the endpoint host permission, but E1's permitted transport already refuses on every fetch. That sub-item therefore cannot have a test that fails when it is reverted, as the story requires. Changing the NewMailSource.update contract (AC-CONS-16) broke an S12 classification test in the other agent's file split. The dev agent flagged it, and the test was rewritten to the new contract. Remediation round 1: the S12 consent design (module-owned settings record, commit-then-recheck-and-switch-off) had to be replaced wholesale by host-owned two-phase grants plus a synchronous consent epoch; several S12 tests encoded the old contract (a late removal event 'changes nothing' after a re-grant) and were rewritten to the opposite, now-required contract (no revival without a new Enable). Round 2: the first grant-authority test could not see the liveness check, because the request's own signal also fires when the request ends and refused the kept capability first; a discriminating test had to drive ModuleHost.requestGrants directly with a revoked interactive scope and a live signal. Round 3: the send-path epoch test first passed before its fix, because every later status() also sees a permanent epoch entry; it only discriminates when the removal lands in the last check before the send, which the test pins by counting WorkflowModels' own configuration reads (stack-identified). Round 4: the runner pumps a capped (suspension-like) job again at once in the same instance, so the cap test had to track each batch's own keep-alive beat rather than a global active count. Round 5: the orphan check and the quarantine hold each masked the other's revert (the hold also blocks a restart; the orphan check blocks until settle and nothing kicks afterwards), so the test needed both a recovery kick past the hold delay while the batch is pending and a plain kick after it settled. A mutant of idle() that stops awaiting spins the microtask queue and hangs the vitest worker, which test timeouts cannot interrupt. Round 6 (ruled exception, F1): the earlier rounds hardened only the epoch, and the unit test's grant double judged a static record, so a revoke (which changes the record, never the epoch) was invisible to the walk; it had to delegate to a real WorkflowGrants over an in-memory record store before the gap could be shown at awaits 4 and 5.",
+    "surprised_by": "The indexer's future-consent epoch is reused after Clear all, exactly as the classifier revision was. It is safe only because the arrival takes an observeClear generation snapshot. Nothing in the epoch design states that dependency. The new evidence test is now the only thing that pins it. The existing cache-pruning test passed under the new once-a-day throttle only by a race (the first start's prune had not yet written lastPrunedAt); it now quiesces and advances the clock explicitly.",
+    "scope": "project_specific",
+    "outcome": "merged",
+    "commits_made": [],
+    "absorbed_from": [
+      {
+        "agent": "dev",
+        "spawn_index": 1,
+        "note": "AC-CONS-16 changed refresh() from reject to resolve-false on a throwing update; tests/reference/classification/classification.test.ts:337 asserted the old rejection, and its FakeNewMail double kept its listener while throwing (a double registration under the new contract). Absorbed: the test was rewritten so the double drops its subscription when it throws, as the real adapter does."
+      }
+    ],
+    "lead_clarifications": []
+  },
+  "remediation_note": "Round 6 is a ruled exception: an escalation ruling allowed one more round past round 5, limited to finding F1 (P1, consent: a user revoke or a replacing grant changed only the record, never the epoch, so status() and WorkflowModels.active() could authorise a send after a revoke that committed during their awaits). Nothing else was changed in this round.",
+  "final_outcome": "accepted",
+  "completed_at": "2026-12-16T12:00:00Z"
+}

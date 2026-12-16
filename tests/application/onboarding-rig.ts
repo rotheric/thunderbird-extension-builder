@@ -78,8 +78,18 @@ export class FakePermissionEvents implements PermissionEvents {
 export class FakeNewMail implements NewMailSource {
   readonly subscriptions: Array<{ listener: (e: NewMailEvent, arrival: unknown) => void; arrival?: () => unknown; monitorAllFolders: boolean }> = [];
   available = true;
+  /** Every `monitorAllFolders` the subscription was registered with, in order (`update` re-registers it). */
+  readonly registrations: boolean[] = [];
+  update(options: { monitorAllFolders: boolean }) {
+    const current = this.subscriptions.at(-1);
+    if (!current) return false;
+    current.monitorAllFolders = options.monitorAllFolders;
+    this.registrations.push(options.monitorAllFolders);
+    return true;
+  }
   subscribe<A = undefined>(listener: (e: NewMailEvent, arrival: A) => void, options: { monitorAllFolders?: boolean; arrival?: () => A } = {}) {
     if (!this.available) return false;
+    this.registrations.push(options.monitorAllFolders === true);
     this.subscriptions.push({ listener: listener as (e: NewMailEvent, arrival: unknown) => void, ...(options.arrival ? { arrival: options.arrival } : {}), monitorAllFolders: options.monitorAllFolders === true });
     return true;
   }
@@ -140,31 +150,44 @@ export function world(options: WorldOptions = {}) {
   const opener = new FakeOpener();
   const alarmStore = new Map<string, import("../../src/domain").AlarmInfo>();
   let background: Composition | undefined;
+  /** The open pages, in start order: the background's runtime messages (a confirmation or progress of a module request, S14) reach each of them. */
+  const pages: PageComposition[] = [];
+  /** `runtime.sendMessage` from the background: every page's listener sees it; the first that answers (not `undefined`) wins, as in the host. */
+  const toPages = async (message: unknown): Promise<unknown> => {
+    for (const page of [...pages]) {
+      const answer = page.answerConfirmation(structuredClone(message));
+      if (answer !== undefined) return answer;
+    }
+    return undefined;
+  };
   const common = () => ({ clock, indexedDB, keyRange: IDBKeyRange, mailApi: mailbox, settingsStorage: storage, releaseGraceMs: 0, fetch: fetchDouble.fetch, permissions: mailPermissions, origins, logger: log.logger, sleep: async () => {}, confirmation: new ScriptedConfirmation(true) });
   /** `extra` overrides what the world gives the composition (a mail API wrapper, an MCP `fetch`, a web-auth double, a batch size). */
   const startBackground = (extra: CompositionOverrides = {}): Composition => {
-    background = compose({ ...common(), alarms: new FakeAlarms(alarmStore, clock), permissionEvents: events, newMail, opener, ...extra, role: "background" });
+    background = compose({ ...common(), alarms: new FakeAlarms(alarmStore, clock), permissionEvents: events, newMail, opener, send: toPages, ...extra, role: "background" });
     return background;
   };
   /** A page composition: no listeners, no endpoint I/O, no storage writes (E3'); it reaches the background by runtime messages, starting one lazily when none was started. */
-  const startPage = (extra: CompositionOverrides = {}): PageComposition =>
-    compose({
+  const startPage = (extra: CompositionOverrides = {}): PageComposition => {
+    const page = compose({
       ...common(),
       send: async (message) => {
         // The page reaches a background the way the extension does: one exists once the page sends its first message (the event page wakes for it).
         const target = background ?? startBackground();
-        return (await target.handleJobMessage(message, true)) ?? (await target.handleSetupMessage(message, true));
+        return (await target.handleJobMessage(message, true)) ?? (await target.handleSetupMessage(message, true)) ?? (await target.handleModuleMessage(message, true));
       },
       ...extra,
       role: "page",
     });
+    pages.push(page);
+    return page;
+  };
   const configure = (generative?: ModelConfig, embedding?: ModelConfig) => {
     if (generative) storage.data.set(MODEL_SETTINGS_KEYS.generative, generative);
     if (embedding) storage.data.set(MODEL_SETTINGS_KEYS.embedding, embedding);
   };
   const defaultEmbedding: ModelConfig = { provider: "openai-compatible", baseUrl: EMB_URL, model: "emb-1", apiKey: EMB_KEY, dimensions: 4 };
   const defaultGenerative: ModelConfig = { provider: "openai-compatible", baseUrl: GEN_URL, model: "gen-1", apiKey: GEN_KEY };
-  return { mailbox, uids, storage, indexedDB, clock, log, fetchDouble, origins, mailPermissions, events, newMail, opener, startBackground, startPage, configure, defaultEmbedding, defaultGenerative, background: () => background };
+  return { mailbox, uids, storage, indexedDB, clock, log, fetchDouble, origins, mailPermissions, events, newMail, opener, startBackground, startPage, configure, defaultEmbedding, defaultGenerative, background: () => background, pages: () => [...pages] };
 }
 export type World = ReturnType<typeof world>;
 

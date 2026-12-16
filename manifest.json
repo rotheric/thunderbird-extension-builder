@@ -13,8 +13,9 @@
     "scripts": ["background.js"],
     "type": "module"
   },
-  "permissions": ["alarms", "identity", "storage"],
+  "permissions": ["alarms", "identity", "menus", "storage"],
+  "message_display_action": { "default_popup": "ui/pages/popup.html", "default_title": "Analyze this message" },
   "options_ui": { "page": "ui/pages/settings.html", "open_in_tab": true },
-  "optional_permissions": ["accountsRead", "messagesRead", "messagesMove", "accountsFolders", "messagesUpdate", "messagesTags", "messagesTagsList"],
+  "optional_permissions": ["accountsRead", "messagesRead", "messagesMove", "accountsFolders", "messagesUpdate", "messagesTags", "messagesTagsList", "scripting"],
   "optional_host_permissions": ["https://*/*", "http://localhost/*", "http://127.0.0.1/*", "http://[::1]/*"]
 }

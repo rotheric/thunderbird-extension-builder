@@ -31,6 +31,20 @@ describe("MailActions adapter: move and createFolder (AC-MAIL-6, spec Decision 1
     expect(mailbox.calls.move).toHaveLength(1);
   });
 
+  it("createFolder accepts an account's root as the parent, and refuses a parent that is neither a real folder nor the root", async () => {
+    const { mailbox } = standardMailbox();
+    const actions = createMailActions(mailbox);
+    const created = await actions.createFolder({ accountId: "acct", path: "/" }, "Projects");
+    expect(created).toEqual({ accountId: "acct", path: "/Projects" });
+    expect(mailbox.calls.create).toEqual([{ parent: "root:acct", name: "Projects" }]);
+    // The new top-level folder is a real folder: a move target and a parent in turn.
+    expect(await actions.createFolder(created, "2026")).toEqual({ accountId: "acct", path: "/Projects/2026" });
+    // The root of an account that does not exist, and a root path under another account's id, are refused before any call.
+    await expect(actions.createFolder({ accountId: "nobody", path: "/" }, "x")).rejects.toThrow(/folder not found/);
+    await expect(actions.createFolder({ accountId: "acct", path: "" }, "x")).rejects.toThrow(/folder not found/);
+    expect(mailbox.calls.create).toHaveLength(2);
+  });
+
   it("createFolder validates the name and the parent before any API call", async () => {
     const { mailbox } = standardMailbox();
     const actions = createMailActions(mailbox);
@@ -210,4 +224,42 @@ it("preserves user tags added while workflow authorization is being checked", as
     },
   });
   expect(mailbox.tagsOf(uids.hello)).toEqual(["important", "tbas_result"]);
+});
+
+describe("MailActions adapter: the first use of a tag key", () => {
+  const withTags = (mailbox: ReturnType<typeof standardMailbox>["mailbox"], tags: Partial<typeof mailbox.messages.tags>) =>
+    new Proxy(mailbox, { get: (t, k, r) => (k === "messages" ? { ...t.messages, tags: { ...t.messages.tags, ...tags } } : Reflect.get(t, k, r)) });
+
+  it("two concurrent first writes of a new key both tag their message, and the key is defined once", async () => {
+    const { mailbox, uids } = standardMailbox();
+    const refs = await issueRefs(mailbox);
+    const [a, b] = Object.values(uids).slice(0, 2) as [number, number];
+    const actions = createMailActions(mailbox);
+    await Promise.all([actions.addTag([refs.get(a)!], "tbas_new"), actions.addTag([refs.get(b)!], "tbas_new")]);
+    expect(mailbox.calls.tagCreate.map((c) => c.key)).toEqual(["tbas_new"]);
+    expect(mailbox.tagsOf(a)).toContain("tbas_new");
+    expect(mailbox.tagsOf(b)).toContain("tbas_new");
+  });
+
+  it("a refused definition with the key still absent propagates that refusal, and nothing is tagged", async () => {
+    const { mailbox, uids } = standardMailbox();
+    const refs = await issueRefs(mailbox);
+    const refused = new Error("tags are read-only");
+    const api = withTags(mailbox, { create: async () => Promise.reject(refused) });
+    const uid = Object.values(uids)[0] as number;
+    await expect(createMailActions(api).addTag([refs.get(uid)!], "tbas_new")).rejects.toBe(refused);
+    expect(mailbox.tagsOf(uid)).not.toContain("tbas_new");
+  });
+
+  it("when the key cannot be looked up again either, the refusal is kept as the cause", async () => {
+    const { mailbox, uids } = standardMailbox();
+    const refs = await issueRefs(mailbox);
+    const refused = new Error("tags are read-only");
+    let lists = 0;
+    const api = withTags(mailbox, { create: async () => Promise.reject(refused), list: async () => (lists++ === 0 ? mailbox.messages.tags.list() : Promise.reject(new Error("list failed"))) });
+    const uid = Object.values(uids)[0] as number;
+    const error = await createMailActions(api).addTag([refs.get(uid)!], "tbas_new").then(() => undefined, (e: unknown) => e);
+    expect(error).toBeInstanceOf(Error);
+    expect((error as Error).cause).toBe(refused);
+  });
 });

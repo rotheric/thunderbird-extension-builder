@@ -85,3 +85,30 @@ Clear cancellation expanded to prompts, agents and MCP, with separate handling f
 Background model dispatch bound each unattended send to current approval. One dispatcher replaced independent new-mail pagination.
 Search supplied the first reusable background request host. Selection, batches, scanning and maintenance moved behind the indexing facade.
 The split retained resource-specific transactional checks. New checkpoints carry skipped identities and explicit scopes deduplicate before limiting.
+
+## S13 — Inbox briefing
+
+The briefing is user-started only, so every model call runs on the interactive path of a trusted page request and no consent reader was added.
+One module request is bounded by the 30-second host deadline, so the page drives the map-reduce in steps: plan, summarize in chunks of four, synthesize.
+Summaries never travel through the page: the synthesis re-reads each message and takes its summary from the shared `SummaryCache` by content key.
+The plan stays in the background, keyed by an id the page echoes (15-minute lifetime). Its messages, total and time decide what is sent and counted.
+A planned message that left its account, folder or the inboxes by the time it is read counts as failed and is not sent, as `WorkflowModels.run` refuses a moved delivery.
+A summary is stored only while the configured model is still the one the page showed, so one model's answer is never filed under another's key.
+The watermark advances only when the page accepts a synthesized "since last briefing" it drew (`accept`), monotonically; a result the page cancelled or discarded never moves it. A window or unread briefing leaves it in place.
+The plan applies its window against its own `asOf` (the search is asked for a day more), counts copies it cannot tell apart (one folder, one identity) as failed, and is bound to an id in the owned records, so Clear all ends every plan made before it.
+A synthesis over an input the client cut to the model's context is marked `truncated`: never full coverage, never accepted, so the watermark stays. A `SummaryCache` entry keeps whether its message was cut before it was summarized (an entry without the flag is not served), and a synthesis that uses such a summary is `truncated` as well; only a plan's latest synthesis decides whether it can be accepted. A summarize chunk is the executor's concurrency (`SUMMARIZE_CHUNK = DEFAULT_CONCURRENCY`, asked for explicitly), so no summary waits for a slot past the request deadline.
+The classifier's tag ledger stores a ref with its copies counted, so Clear all finds a tagged message the user moved; the tag write keeps the delivery's ref and folder restriction.
+Two S26 carry-overs closed here. The restricted tag write's final `live()` now reads the grant's liveness, and the consent matrix gained the tag write as a fifth reader.
+The classifier's Enable answers from the grant outcome and waits only briefly for the new-mail listener refresh.
+Residual (required S16 follow-up): the interactive path refuses a request when another model is configured when it starts, as the prompt filter does; a model saved during that request is not compared again before its send.
+A step that the page abandons (Cancel, unmount) still runs to its end in the background, within its deadline.
+
+## S14 — UI integrations
+
+The Space, the toolbar popup and the context menu put module views in a page composition, where model, agent, record and projection writes are refused (E3').
+Rather than widening `pageModuleServices`, the filter and chat moved their model, mail and projection work into module requests.
+That needed three request features: cancellation from the page signal, per-type deadlines up to five minutes under the keep-alive, and interim progress for streamed chat deltas.
+A confirm-class action inside a request used to meet the background's decline-all confirmation. The interactive scope of a request now asks the page that sent it (`relayConfirmation`); only that page answers, with its own dialog, which closes when the request settles.
+The selection adapter resolves the window's active mail tab, or the most recently used one when a Space or content tab is active, and reports which tab it used, so a view can name it.
+The inline panel is a classic message display script registered once `scripting` and `messagesRead` are granted. It renders cached results as text in a closed shadow root. Its question names nothing: the background answers for the message the sender tab displays, from caches only.
+

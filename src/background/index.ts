@@ -5,6 +5,7 @@
 import { isExtensionPage, isJobMessage, type MessageSender } from "../application/job-messages";
 import { isSearchMessage } from "../application/search-access";
 import { isSetupMessage } from "../application/setup-messages";
+import { INLINE_MESSAGE, isModuleMessage } from "../application";
 import { compose, type Composition } from "../composition";
 
 // Registered before `compose()` runs, so nothing in composition (a missing optional API, say) can stop it.
@@ -25,14 +26,29 @@ browser.runtime.onInstalled.addListener((details: { reason?: string }) => {
 // Promise, even one that resolves to undefined, would claim the reply and starve the other listeners).
 browser.runtime.onMessage.addListener((message: unknown, sender: MessageSender) => {
   if (!app) return undefined;
+  // `tbas.inline.insights`: the message display script asks for the cached results of the message ITS tab displays (S14). It is a content script in
+  // a mail message's page, never trusted: it is answered from caches only, for the tab the runtime names as its sender (its payload is ignored).
+  if (typeof message === "object" && message !== null && (message as { type?: unknown }).type === INLINE_MESSAGE) {
+    if (sender?.id !== browser.runtime.id) return undefined;
+    const tab = sender.tab as { id?: unknown } | undefined;
+    return app.ui.handleInlineMessage(typeof tab?.id === "number" ? tab.id : undefined);
+  }
   const job = isJobMessage(message);
   const search = !job && isSearchMessage(message);
-  if (!job && !search && !isSetupMessage(message)) return undefined;
+  const module = !job && !search && isModuleMessage(message);
+  if (!job && !search && !module && !isSetupMessage(message)) return undefined;
   const trusted = isExtensionPage(sender, browser.runtime.id, browser.runtime.getURL(""));
   // `tbas.search.*`: the search host behind a page module's `ModuleContext.search` (invariant S2; from a page only).
   if (search) return app.handleSearchMessage(message, trusted);
+  // `tbas.module.<id>.*`: a module's own page requests, answered by its registered handler under the background module host (from a page only).
+  if (module) return app.handleModuleMessage(message, trusted);
   // `tbas.setup.*`: clear the index, clear all local data, tell the background that MCP servers changed (from a page only).
   return job ? app.handleJobMessage(message, trusted) : app.handleSetupMessage(message, trusted);
+});
+
+// The module menus on the message list (S14): the click carries the selection, collected across all its pages before the module's handler runs.
+browser.menus?.onClicked.addListener((info: unknown) => {
+  void app?.ui.handleMenuClick(info);
 });
 
 app = compose();

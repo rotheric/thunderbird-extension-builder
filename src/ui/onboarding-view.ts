@@ -144,7 +144,8 @@ function indexingStep(doc: Document, flow: OnboardingFlow, rerender: () => void,
 
 /** Mounts the wizard into `container` and re-renders it on every step change. Returns the container. */
 export function mountWizard(doc: Document, container: HTMLElement, flow: OnboardingFlow, actions: WizardActions): HTMLElement {
-  let load: MailLoad | undefined;
+  /** The listing the "Allow reading mail" click just made, used once by the draw it asks for; every other entry of the folder step lists again (see `draw`). */
+  let allowed: MailLoad | undefined;
   /** A line the next review should open with (the review the user confirmed was out of date). */
   let notice: string | undefined;
   /**
@@ -209,12 +210,15 @@ export function mountWizard(doc: Document, container: HTMLElement, flow: Onboard
       case "embedding":
         add(body, modelStep(doc, step, flow, actions, rerender, kit), nav(true));
         break;
-      case "mail":
-        // Listing needs no gesture and asks for nothing: without the permission it says so, and the button asks.
-        load ??= await actions.loadMail().catch(() => undefined);
+      case "mail": {
+        // Listing needs no gesture and asks for nothing: without the permission it says so, and the button asks. Every entry lists again, so a permission revoked
+        // after an earlier listing brings the button back (a cached listing would hide it); only the Allow click's own listing is used as it is.
+        const load = allowed ?? (await actions.loadMail().catch(() => undefined));
+        allowed = undefined;
         if (mine !== generation) return;
-        add(body, mailStep(doc, flow, actions, load, (l) => { load = l; }, rerender, kit), nav(true));
+        add(body, mailStep(doc, flow, actions, load, (l) => { allowed = l; }, rerender, kit), nav(true));
         break;
+      }
       case "indexing":
         add(body, indexingStep(doc, flow, rerender, kit));
         break;

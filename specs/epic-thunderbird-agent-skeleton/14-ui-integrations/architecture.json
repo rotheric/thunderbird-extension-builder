@@ -1,0 +1,44 @@
+{
+  "module_name": "background",
+  "purpose": "S14 UI integrations: the Space shell that hosts every registered module view, the message toolbar popup (per-message analysis views), the message-list context menu, the inline message-display panel (shadow root, cached results only), and the platform pieces they need so a view mounted in a page reaches the model, records and projection only through the background module host over trusted messages (E3').",
+  "public_api": [
+    { "name": "UiIntegrations", "signature": "new UiIntegrations({ host: UiHost, modules: () => ModuleHost-like menus/insights, permissions, logger, latch }).start(): Promise<void>; handleMenuClick(click: RawMenuClick): Promise<void>; handleInlineMessage(message, sender): Promise<InlineAnswer | undefined>; permissionsChanged(): Promise<void>", "description": "Background shell (src/application/ui-integrations.ts): creates the Space once, one menus entry per module menu contribution, collects every selected message across messageList pages on click, registers the message display script when scripting + messagesRead are granted, and answers the inline panel with cached insights of the message the sender tab displays (never a payload ref, never a model call)." },
+    { "name": "UiHost (domain port)", "signature": "ensureSpace(space), setMenus(entries), clickOf(click), clickedMessages(click, signal), displayedIn(tabId, signal), registerDisplayScript(script), openPage(path)", "description": "src/domain/ui.ts; adapter src/adapters/thunderbird/ui-host.ts over spaces, menus, messages.continueList, messageDisplay, scripting.messageDisplay, tabs." },
+    { "name": "MenuContribution.onClick", "signature": "onClick(click: MenuClick, actions: GuardedActions): void | Promise<void>; opensView?: string", "description": "A menu click now carries the selection the shell collected across all messageList pages (`MenuClick.refs`, `folder`); the actions are appended last, like every entry point. `opensView` names one of the module's own views the shell opens after the click (Space page with #<view>)." },
+    { "name": "ModuleRegistration.messageViews", "signature": "messageViews?: Array<{ id; title; mount(target: Element, message: { ref: MailRef }, actions: GuardedActions): void | (() => void) }>", "description": "Per-message views the analysis popup mounts for the displayed message, interactive until unmount (like views)." },
+    { "name": "ModuleRegistration.insights", "signature": "insights?: { cached(ref: MailRef, options: { signal: AbortSignal }): Promise<{ title: string; text: string } | undefined> }", "description": "Background-only, cache-only lookup for the inline panel: never a model call, no authority." },
+    { "name": "BackgroundAccess.request", "signature": "request(type, payload?, options?: { signal?: AbortSignal }): Promise<JsonValue>", "description": "An aborted signal sends `tbas.module.<id>.cancel` for the live request id and rejects at once (closes the S13 cancel follow-up). `cancel` is a reserved type." },
+    { "name": "RequestContribution.deadlines", "signature": "deadlines?: Readonly<Record<string, number>>", "description": "Per request type deadline, clamped to MODULE_REQUEST_MAX_MS (5 min); a request longer than the 30 s default runs under keepAliveWhile." },
+    { "name": "GuardedActionsHost.interactiveScope", "signature": "interactiveScope(confirmation?: UserConfirmation): ActionsScope", "description": "A request's interactive scope may carry its own confirmation; its children (tool delegates) inherit it." },
+    { "name": "relayConfirmation / PageConfirmations", "signature": "relayConfirmation(send, requestId): UserConfirmation; class PageConfirmations { track(id): () => void; answer(message, confirmation): Promise<{approved: boolean}> | undefined }", "description": "src/application/confirmation-relay.ts. A confirm-class action inside a page's module request asks THAT page (runtime message `tbas.confirm` naming the request id); the page answers only for ids it has in flight, with its dialog, closed when the request settles. Keeps 'every confirm-class action prompts the user at the moment it acts'." },
+    { "name": "MailSelection.source / displayedMessages", "signature": "source(options?): Promise<{ tabId: number; active: boolean; folder?: string } | undefined>; displayedMessages(options?): Promise<MailRef[]>", "description": "S6.1: the selection and displayed folders come from the window's active mail tab, or, when the active tab is not a mail tab (the Space, an extension page), from the window's most recently used mail tab (else the first); `source` says which, for the view to show." }
+  ],
+  "private_files": [
+    "src/ui/pages/space.ts", "src/ui/pages/popup.html", "src/ui/pages/popup.ts", "src/ui/space-shell.ts", "src/ui/popup-shell.ts",
+    "src/ui/message-display/panel.ts", "src/application/module-ui.ts", "src/application/confirmation-relay.ts", "src/application/ui-integrations.ts",
+    "src/adapters/thunderbird/ui-host.ts", "src/domain/ui.ts"
+  ],
+  "owned_data": ["in-memory menu handoffs of a module (filter) for one click; no persisted data"],
+  "dependencies_allowed": ["application", "domain", "adapters/thunderbird (composition only)", "ui", "reference modules (each in its own composition block only)"],
+  "dependencies_forbidden": ["reference modules importing each other", "application/domain importing browser globals or adapters", "page composition gaining a writable store, model path or job service (pageModuleServices stays as is)"],
+  "external_ports": ["spaces.create/query", "menus.create/onClicked", "messages.continueList", "messageDisplay.getDisplayedMessages", "scripting.messageDisplay.registerScripts/getRegisteredScripts", "tabs.query", "tabs.create", "runtime.sendMessage (confirmation relay)"],
+  "events_emitted": ["tbas.confirm (background to the requesting page)", "tbas.module.<id>.cancel (page to background)"],
+  "events_consumed": ["menus.onClicked", "runtime.onMessage tbas.inline.insights (from a message display script: untrusted, answered from the sender tab's displayed message, cache only)", "permissions.onAdded/onRemoved (display script registration)", "runtime.onInstalled reason=update (S10.6 orphan-origin sweep)"],
+  "test_targets": [
+    "tests/ui/integrations-registration.test.ts (AC-UI-1)", "tests/ui/context-menu.test.ts and tests/ui/popup.test.ts (AC-UI-2)", "tests/ui/inline-panel.test.ts (AC-UI-3)", "tests/ui/axe.test.ts (AC-UI-4)",
+    "tests/application/confirmation-relay.test.ts", "tests/application/module-request-cancel.test.ts", "tests/adapters/thunderbird/selection-source.test.ts (S6.1)",
+    "tests/reference/filter/* and tests/reference/chat/* over the page + background rig (E3')"
+  ],
+  "seams": {
+    "module-registration": { "cross_story": true, "consumed_by": ["S15", "S16"], "note": "menus carry MenuClick and opensView; messageViews; insights" },
+    "module-background": { "cross_story": true, "consumed_by": ["S15", "S16", "S17"], "note": "request cancel, per-type deadlines, confirmation relay" },
+    "result-cache": { "cross_story": false, "consumed_by": [] }
+  },
+  "decisions": [
+    "E3' host: filter and chat move their model, projection and record work into module request handlers (like S12/S13); their page views only send requests. pageModuleServices is unchanged.",
+    "Confirm-class actions inside a background request (filter's Tag matches, an MCP tool in a chat turn) are relayed to the requesting page's dialog; the background composition's own confirmation stays declineAll.",
+    "Context menu: the filter contributes 'Run the prompt filter on these messages'; the shell collects every page of info.selectedMessages and the click hands the refs to the filter's background, then opens the filter view, whose scope offers exactly those messages. The model send still needs the Run click in a view that shows the destination it binds.",
+    "Popup: classification and briefing contribute message views showing the cached classification and summary of the displayed message, with Classify / Summarize buttons that send on the interactive path, bound to the displayed destination, after the page-ref location check.",
+    "Inline panel: a self-contained display script (no imports, built as a classic script) registered via scripting.messageDisplay after scripting + messagesRead are granted; textContent inside a closed shadow root."
+  ]
+}

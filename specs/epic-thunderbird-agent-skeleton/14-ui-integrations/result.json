@@ -1,0 +1,399 @@
+{
+  "story_id": "S14",
+  "status": "done",
+  "completed_at": "2026-12-16T23:30:00Z",
+  "modules_touched": [
+    "application",
+    "domain",
+    "adapters/thunderbird",
+    "adapters/pi",
+    "background",
+    "composition",
+    "ui",
+    "reference/filter",
+    "reference/chat",
+    "reference/classification",
+    "reference/briefing",
+    "manifest",
+    "build"
+  ],
+  "files_created": [
+    "src/domain/ui.ts",
+    "src/adapters/thunderbird/ui-host.ts",
+    "src/application/ui-integrations.ts",
+    "src/application/module-ui.ts",
+    "src/application/confirmation-relay.ts",
+    "src/ui/space-shell.ts",
+    "src/ui/popup-shell.ts",
+    "src/ui/pages/space.ts",
+    "src/ui/pages/popup.html",
+    "src/ui/pages/popup.ts",
+    "src/ui/message-display/panel.ts",
+    "src/reference/filter/requests.ts",
+    "src/reference/chat/requests.ts",
+    "src/reference/chat/remote.ts",
+    "src/reference/classification/message-requests.ts",
+    "src/reference/classification/message-view.ts",
+    "src/reference/briefing/message-requests.ts",
+    "src/reference/briefing/message-view.ts",
+    "tests/application/module-request-cancel.test.ts",
+    "tests/application/confirmation-relay.test.ts",
+    "tests/application/interactive-scope-confirmation.test.ts",
+    "tests/application/ui-integrations.test.ts",
+    "tests/application/model-overrides-reset.test.ts",
+    "tests/adapters/thunderbird/selection-source.test.ts",
+    "tests/adapters/thunderbird/ui-host.test.ts",
+    "tests/ui/accessibility.test.ts",
+    "tests/ui/inline-panel.test.ts",
+    "tests/ui/integrations-registration.test.ts",
+    "tests/ui/page-wiring.test.ts",
+    "tests/ui/space-popup-shell.test.ts",
+    "tests/ui/settings-kept-overrides.test.ts",
+    "tests/build/inline-panel-classic.test.ts",
+    "tests/reference/filter/space.test.ts",
+    "tests/reference/filter/local-background.ts",
+    "tests/reference/chat/space-chat.test.ts",
+    "tests/reference/classification/message-view.test.ts",
+    "tests/reference/briefing/message-view.test.ts",
+    "src/application/endpoint-overrides.ts"
+  ],
+  "files_modified": [
+    "manifest.json",
+    "vite.config.ts",
+    "package.json",
+    "package-lock.json",
+    "docs/architecture.md",
+    "docs/architecture-history.md",
+    "docs/compatibility.md",
+    "docs/extension-api.md",
+    "src/composition.ts",
+    "src/background/index.ts",
+    "src/domain/index.ts",
+    "src/domain/mail.ts",
+    "src/domain/agent.ts",
+    "src/application/index.ts",
+    "src/application/guarded-actions.ts",
+    "src/application/background-module-host.ts",
+    "src/application/module-background.ts",
+    "src/application/module-registration.ts",
+    "src/application/endpoint-setup.ts",
+    "src/application/endpoint-ops.ts",
+    "src/application/setup-messages.ts",
+    "src/application/settings-model.ts",
+    "src/adapters/thunderbird/api.ts",
+    "src/adapters/thunderbird/index.ts",
+    "src/adapters/thunderbird/selection.ts",
+    "src/adapters/thunderbird/mail-actions.ts",
+    "src/adapters/pi/agent-runtime.ts",
+    "src/ui/pages/space.html",
+    "src/ui/onboarding-view.ts",
+    "src/ui/settings-model.ts",
+    "src/ui/settings-shared.ts",
+    "src/ui/page-actions.ts",
+    "src/ui/settings-view.ts",
+    "src/reference/filter/index.ts",
+    "src/reference/filter/view.ts",
+    "src/reference/filter/filter.ts",
+    "src/reference/chat/index.ts",
+    "src/reference/chat/errors.ts",
+    "src/reference/chat/session.ts",
+    "src/reference/chat/view.ts",
+    "src/reference/chat/tools.ts",
+    "src/reference/classification/index.ts",
+    "src/reference/briefing/index.ts",
+    "src/reference/briefing/requests.ts",
+    "tests/application/onboarding-rig.ts",
+    "tests/doubles/mailbox.ts",
+    "tests/application/consent-matrix.test.ts",
+    "tests/application/authority.test.ts",
+    "tests/application/composition.test.ts",
+    "tests/application/endpoint-origin-release.test.ts",
+    "tests/build/manifest.test.ts",
+    "tests/build/startup-permissions.test.ts",
+    "tests/build/helpers.ts",
+    "tests/smoke/smoke.test.ts",
+    "tests/seeded/compat/eval-allowlist-evalpkg.md",
+    "tests/seeded/compat/eval-allowlist-no-reason.md",
+    "tests/seeded/compat/tested-below-min.md",
+    "tests/seeded/xpi/manifest-popup-missing.json",
+    "tests/seeded/xpi/manifest-popup-fragment-missing.json",
+    "tests/adapters/thunderbird/mail-actions.test.ts",
+    "tests/adapters/pi/agent-runtime.test.ts",
+    "tests/adapters/pi/recorded.ts",
+    "tests/ui/onboarding-view.test.ts",
+    "tests/ui/*.test.ts (resetModelOverrides stub in 7 settings doubles)",
+    "tests/reference/filter/view.test.ts",
+    "tests/reference/filter/filter.test.ts",
+    "tests/reference/chat/harness.ts",
+    "tests/reference/chat/chat-view.test.ts",
+    "tests/reference/chat/tool-correlation.test.ts",
+    "tests/reference/chat/source-rules.test.ts",
+    "src/reference/briefing/view.ts",
+    "src/reference/briefing/briefing.ts",
+    "src/reference/briefing/prompts.ts",
+    "src/reference/classification/classifier.ts",
+    "src/reference/classification/maintenance.ts",
+    "specs/epic-thunderbird-agent-skeleton/13-inbox-briefing/result.json (S16 entry: S14 shares the send-time gap)",
+    "tests/reference/briefing/rig.ts",
+    "tests/reference/briefing/view.test.ts",
+    "tests/reference/briefing/model-limits.test.ts",
+    "tests/reference/classification/classification.test.ts",
+    "tests/reference/classification/follow-ups.test.ts"
+  ],
+  "implementation_summary": {
+    "design": "Every module view is hosted in a page composition (E3') and reaches model, mail and projection work only through its module's background requests; pageModuleServices is not widened. The host was built instead: (P1) request cancellation from the page signal (reserved type `cancel`, owner-checked per live request); (P2) per-type deadlines up to MODULE_REQUEST_MAX_MS (5 min) under the module keep-alive; (P3) the interactive scope of a page request asks the requesting page (relayConfirmation / PageRelay over tbas.confirm), because the background confirmation is decline-all; (P4) interim progress (ctx.progress -> tbas.progress -> onProgress) for streamed chat deltas, answer authoritative. GuardedActions.interactiveScope(confirmation?) carries the per-request confirmation; no consent check was added at a call site and no new consent reader exists (the relay asks the user at the moment of the action; grants, epochs and the latch are unchanged), so the consent matrix needed no new row.",
+    "space": "spaces.create(ui/pages/space.html) at every background build (idempotent via spaces.query); the shell renders every registered view (nav + hash), mounting one at a time with interactive authority that ends on switch/pagehide.",
+    "context_menu": "Module menus run in the background: ui-integrations creates `<module>.<menu>` entries on message_list, collects info.selectedMessages across every messages.continueList page under a deadline, calls the module's onClick(click, actions) and opens space.html#<opensView>. The filter contributes 'Run the prompt filter on these messages': an in-memory handoff (latest click, 10 min, 1000 refs, Clear-all bound) the filter view offers as a scope; each handed ref is re-resolved before the model sees it (location check: moved refs skipped and counted).",
+    "popup": "message_display_action -> ui/pages/popup.html: the module messageViews for the one displayed message (messageDisplay.getDisplayedMessages of the active tab). Classification ('Requires attention?') and briefing ('Summary') show the cached verdict/summary or offer to compute it: interactive path, displayed destination bound (changed/not_configured/endpoint_permission_denied), page-supplied ref re-resolved (moved/missing refused, nothing sent); classification never tags from the popup.",
+    "inline_panel": "src/ui/message-display/panel.ts is a self-contained classic script (built in the same Vite build, no import/export, checked by a build test), registered via scripting.messageDisplay once scripting + messagesRead are granted (runtime start-up, install/update, permissions.onAdded). It asks tbas.inline.insights; the background answers for the message the SENDER TAB displays (payload ignored, untrusted sender, cache only, refused while clearing) and the panel renders text in a closed shadow root labelled 'Generated by <name>, not part of the original message'.",
+    "selection": "The selection adapter picks the current window's active mail tab, else the most recently accessed mail tab, else the first (S6.1), and `source()` reports which tab/folder; filter and mail_selected name the tab when it is not the active one. displayedMessages rejects when the API is missing (no messagesRead) so the popup can offer 'Allow reading mail'.",
+    "manifest": "permissions += menus (required, no prompt); optional += scripting; message_display_action default_popup ui/pages/popup.html; compatibility table row for tabs.query (no `tabs` permission: id/active/type only)."
+  },
+  "ac_evidence": {
+    "AC-UI-1": "tests/ui/integrations-registration.test.ts (production background against recording browser doubles: spaces.create with the space page URL, menus.create on message_list, manifest message_display_action, scripting.messageDisplay.registerScripts once scripting+messagesRead are granted; the Space shell renders every registered view and unmounts on switch); tests/application/ui-integrations.test.ts; tests/adapters/thunderbird/ui-host.test.ts.",
+    "AC-UI-2": "Context menu: tests/adapters/thunderbird/ui-host.test.ts (clickedMessages drains 3 continueList pages), tests/application/ui-integrations.test.ts (onClick receives every ref and folder, then the view opens), tests/reference/filter/space.test.ts (handoff -> view offers it -> run uses exactly the clicked refs; moved ref skipped; cap, replace, expiry, Clear all). Popup: tests/reference/classification/message-view.test.ts and tests/reference/briefing/message-view.test.ts (cached shown; compute on click with destination binding and location check; next mount shows the cached result), tests/ui/space-popup-shell.test.ts.",
+    "AC-UI-3": "tests/ui/inline-panel.test.ts (closed shadow root, exact label from manifest name, `<img src=x onerror=...>` insight renders as text with no element and the handler never runs, nothing rendered for none/error, Hide removes it); tests/build/inline-panel-classic.test.ts (classic script).",
+    "AC-UI-4": "tests/ui/accessibility.test.ts: axe-core (devDependency 4.11.0, color-contrast disabled) on every registered Space view, the popup (1/0/2 messages and no read access) with every message view, the settings page with every module section, the onboarding wizard and the inline panel: zero critical violations; every page stylesheet and the panel's shadow stylesheet contain prefers-color-scheme: dark and :focus-visible. Contrast and native placement remain MV-3.",
+    "MV-2": "Not runnable here (user, real Thunderbird). The S6 tab resolution is covered by tests/adapters/thunderbird/selection-source.test.ts over doubles; the real host behaviour stays with MV-2.",
+    "MV-3": "Not runnable here (user). Light/dark and :focus-visible rules exist (AC-UI-4); placement, keyboard use and theme fit stay with MV-3."
+  },
+  "carry_over_dispositions": [
+    {
+      "finding": "S6 idx1 (REQUIRED) selection.ts:16: with the Space tab active there is no active mail tab",
+      "disposition": "closed",
+      "fix": "selection adapter: active mail tab of the current window, else the most recently accessed, else the first; source() reports the tab; filter and mail_selected tell the user when it is not the active tab.",
+      "test": "tests/adapters/thunderbird/selection-source.test.ts, tests/reference/filter/space.test.ts, tests/reference/chat/space-chat.test.ts"
+    },
+    {
+      "finding": "S7 idx1 (REQUIRED, S7.1; S8 idx1 consolidated) agent-runtime.ts:173-178 stopReason 'length' reported as completed",
+      "disposition": "closed",
+      "fix": "AgentRunResult / final event carry incomplete: 'length' (optional field in src/domain/agent.ts); the chat shows 'The reply was cut off (the model hit its output limit).' and keeps the turn out of the history.",
+      "test": "tests/adapters/pi/agent-runtime.test.ts, tests/reference/chat/space-chat.test.ts"
+    },
+    {
+      "finding": "S7 note: the chat view needs a host and the selection must reach it",
+      "disposition": "closed",
+      "fix": "Chat hosted in the Space; turns run as the chat module's `turn` request (5 min deadline) with streamed progress; mail_selected runs in the background over the resolved mail tab."
+    },
+    {
+      "finding": "E3' REQUIRED: page views reach records/projection/model through a background module host; do not widen pageModuleServices",
+      "disposition": "closed",
+      "fix": "Filter, chat, classification and briefing views are thin clients over their module requests; pageModuleServices unchanged (only BackgroundServices.send gained an optional onProgress)."
+    },
+    {
+      "finding": "S9 idx3 (S9.3) createFolder under an account root",
+      "disposition": "closed",
+      "fix": "mail-actions.ts createFolder accepts the account's own root (marked root, path '/') as parent; move targets unchanged.",
+      "test": "tests/adapters/thunderbird/mail-actions.test.ts 'createFolder accepts an account's root as the parent...'"
+    },
+    {
+      "finding": "S10 idx1 (S10.1) retained model overrides: show and reset",
+      "disposition": "closed",
+      "fix": "Settings shows the kept field names (never values) with 'Reset kept settings'; op model-reset-overrides bound to the displayed signature and names (stale otherwise), under the EndpointOps lock and the clear latch.",
+      "test": "tests/application/model-overrides-reset.test.ts, tests/ui/settings-kept-overrides.test.ts"
+    },
+    {
+      "finding": "S10 idx3 (S10.3) wizard rechecks mail permission on the folder step",
+      "disposition": "closed",
+      "fix": "onboarding-view re-reads the listing (and so the permission) on every entry to the folder step.",
+      "test": "tests/ui/onboarding-view.test.ts 're-entering the folder step re-reads the mail access...'"
+    },
+    {
+      "finding": "S10 idx6 (S10.6) orphan-origin sweep on update",
+      "disposition": "closed",
+      "fix": "handleInstalled runs sweepOrphanOrigins on reason 'update' (logged, answer unchanged); the display script is also re-registered on install/update.",
+      "test": "tests/application/endpoint-origin-release.test.ts 'an update restarts the background like a start-up (S10.6)...' (fails with the fix removed)"
+    },
+    {
+      "finding": "S13 idx1 (required: false) briefing view cannot cancel an in-flight module request",
+      "disposition": "closed",
+      "fix": "Round 0 claimed closure from the platform cancel alone, but the briefing view never passed a signal (Codex P1, round 1). Round 1: each briefing run has its own AbortController whose signal goes on every request (plan, summarize, synthesize, accept, status); Cancel, a newer Generate and unmount abort it, which cancels the background request (P1). The popup message views (briefing, classification) abort on unmount too; filter and chat already did.",
+      "test": "tests/reference/briefing/view.test.ts 'Cancel during the map step cancels the background request...' (no further model call), tests/reference/briefing/message-view.test.ts and tests/reference/classification/message-view.test.ts 'unmount aborts/cancels its request...', tests/reference/filter/view.test.ts 'every background request carries an abort signal...', tests/application/module-request-cancel.test.ts"
+    }
+  ],
+  "adjacent_fixes": [
+    {
+      "what": "S26 consent-matrix double returned a rejected promise as its model client, raising 157 unhandled rejections that made the baseline suite exit 1",
+      "why": "It blocked a green full-suite gate; a two-line test-double fix with no behaviour change",
+      "files": [
+        "tests/application/consent-matrix.test.ts"
+      ],
+      "test": "tests/application/consent-matrix.test.ts (704 passed, 0 unhandled)"
+    },
+    {
+      "what": "Removed unused exports InlineAnswer and SpaceShell",
+      "why": "check:exports failed on them",
+      "files": [
+        "src/application/ui-integrations.ts",
+        "src/ui/space-shell.ts"
+      ]
+    }
+  ],
+  "tests_added": {
+    "net_new_tests": 230
+  },
+  "test_counts": {
+    "baseline": 3871,
+    "final": 4101
+  },
+  "verification": {
+    "tests": "4101 passed, 16 skipped (221 files passed, 2 skipped), vitest exit 0 and no Errors line, in each of two full runs after remediation round 1",
+    "typecheck": "clean",
+    "lint": "NO_LINT",
+    "check_deps": "OK (normative guide within 300 lines; every source file <= 600 lines)",
+    "check_exports": "OK",
+    "build": "OK",
+    "check_bundle": "OK"
+  },
+  "mocks": [],
+  "remediation_rounds": 1,
+  "deferred_review_findings": [
+    {
+      "source": "S14 architect, part D report",
+      "file": "src/application/ui-integrations.ts, src/domain/ui.ts",
+      "finding": "The message display script is never unregistered when scripting or messagesRead is removed. Without messagesRead the background cannot read the displayed message, so the panel answers no_message and renders nothing; whether the host drops the registration itself is unverified.",
+      "target_story": "MV-3",
+      "required": false
+    },
+    {
+      "source": "S14 architect, part B report",
+      "file": "src/reference/chat/remote.ts",
+      "finding": "A turn stopped by the request deadline or Clear all after it started streaming shows a generic 'Chat' error instead of the specific refusal advice.",
+      "target_story": "S16",
+      "required": false
+    },
+    {
+      "source": "S14 architect, part A report",
+      "file": "src/reference/filter/view.ts",
+      "finding": "Cancel now shows 'Stopped. Nothing was tagged.' without the partial matches (the page request ends on abort; the background's partial result is dropped).",
+      "target_story": "S16",
+      "required": false
+    },
+    {
+      "source": "S14 architect, part C report",
+      "file": "src/reference/classification/message-requests.ts, src/reference/briefing/message-requests.ts",
+      "finding": "The inline panel's insights read the displayed message in the background to compute the content-hash cache key (no mail text leaves the background or reaches the panel). A fingerprint-keyed index would avoid the read but is a new owned collection Clear all must cover.",
+      "target_story": "S16",
+      "required": false
+    },
+    {
+      "source": "S14 architect",
+      "file": "src/application/ui-integrations.ts",
+      "finding": "menus.onClicked carries info.selectedMessages only with messagesRead; without it the filter handoff is empty and the view offers its normal scopes. A hint to grant read access on an empty handoff would help.",
+      "target_story": "S16",
+      "required": false
+    },
+    {
+      "source": "S14 review round 1 (coordinator)",
+      "file": "src/reference/filter/requests.ts, src/reference/classification/message-requests.ts, src/reference/briefing/message-requests.ts, src/reference/chat/requests.ts",
+      "finding": "The displayed destination is bound when the request starts, not compared again at send time; same gap and fix as the S13 entry (expected signature on the interactive executor).",
+      "target_story": "S16",
+      "required": true
+    },
+    {
+      "source": "codex S14 r1 P1",
+      "file": "src/reference/chat/view.ts:190-198",
+      "finding": "Send stays enabled while refreshDestination() is pending, so remoteAgent submits a signature the page has not drawn yet. Send the rendered signature, or disable Send while refreshing. Test: a turn sent while status is held carries the old signature and is refused as changed.",
+      "target_story": "S16",
+      "required": true,
+      "ruling": "required follow-up, not D3 (fable D4 ruling, 2026-12-16)"
+    },
+    {
+      "source": "codex S14 r1 P2",
+      "file": "src/reference/chat/remote.ts:116",
+      "finding": "Full chat history forwarded; after 200 messages or 400k chars every turn is invalid_request until reset. Trim to the newest messages that fit, or tell the user the conversation is full.",
+      "target_story": "S16",
+      "required": true,
+      "ruling": "required follow-up, not D3 (fable D4 ruling, 2026-12-16)"
+    },
+    {
+      "source": "codex S14 r1 P2",
+      "file": "src/reference/briefing/briefing.ts:135-137",
+      "finding": "Identical copies within one chunk both miss the cache, causing duplicate model calls. Deduplicate misses by key.",
+      "target_story": "S16",
+      "required": true,
+      "ruling": "required follow-up, not D3 (fable D4 ruling, 2026-12-16) (low priority)"
+    }
+  ],
+  "retrospective": {
+    "skipped": false,
+    "harder_than_needed": "The REQUIRED E3' note ('build the host') hid three missing platform features: module requests could not be cancelled, could not outlast 30 s, and a confirm-class action inside one met the background's decline-all confirmation, so filter tagging and MCP tools could never be approved from a hosted view; chat additionally needed streamed progress. None of that was named in the story, so the platform work had to be designed before any UI could be hosted. The baseline suite also exited 1 from an S26 test double, which had to be fixed before any gate could be trusted.",
+    "surprised_by": "Request ids were matched to their module by string prefix, which hyphenated module ids break (a cancel from 'chat' could stop 'chat-x'); part D's tests found it and the requests now record their owner.",
+    "scope": "meta",
+    "outcome": "merged",
+    "commits_made": [],
+    "absorbed_from": [
+      {
+        "agent": "dev",
+        "spawn_index": 1,
+        "note": "S9.3/S10.1/S10.3: endpoint-ops.ts was at 588/600 lines; the import block was collapsed to fit the reset; full suite was unstable while parallel edits landed."
+      },
+      {
+        "agent": "dev",
+        "spawn_index": 3,
+        "note": "Chat: S7.1 needed an optional incomplete field in src/domain/agent.ts (outside its scope list, accepted); host permission patterns have no port, which made rig turns fail until found."
+      },
+      {
+        "agent": "dev",
+        "spawn_index": 5,
+        "note": "Platform tests: brief said displayedMessages returns [] without the API, but then the popup's 'Allow reading mail' offer is unreachable; dev made it reject (accepted). Prefix-matched request ids broke with hyphenated module ids (fixed)."
+      }
+    ],
+    "lead_clarifications": []
+  },
+  "remediation": {
+    "round_1": [
+      {
+        "item": 1,
+        "disposition": "fixed",
+        "detail": "Filter handoffs carry a random id returned by status; run must send it; a replaced handoff is refused selection_changed (nothing sent) and the view offers the new one.",
+        "test": "tests/reference/filter/space.test.ts 'a page runs only the selection it showed...' (two pages, A then B; failed before: page 1 ran B)"
+      },
+      {
+        "item": 2,
+        "disposition": "fixed",
+        "detail": "Per-run AbortController in the briefing view on every request; popups abort on unmount; filter and chat verified (filter test added).",
+        "test": "tests/reference/briefing/view.test.ts 'Cancel during the map step cancels the background request...'"
+      },
+      {
+        "item": 3,
+        "disposition": "fixed",
+        "detail": "bodyCut(message) recorded in the summary cache's truncated flag and in synthesis truncation (bodies and summaries mode, including pre-existing cached summaries); a briefing over a cut body claims no full coverage and accept is refused.",
+        "test": "tests/reference/briefing/model-limits.test.ts (two cases)"
+      },
+      {
+        "item": 4,
+        "disposition": "fixed",
+        "detail": "Coverage line always keeps total/omitted/failed; the truncation warning follows.",
+        "test": "tests/reference/briefing/view.test.ts coverageText (AC-BRF-2)"
+      },
+      {
+        "item": 5,
+        "disposition": "fixed",
+        "detail": "One age-aware readVerdict(value, now) shared by both classifyOrThrow cache reads, the popup and the inline panel; duplicates removed; CACHE_MAX_AGE_MS moved to classifier.ts (import cycle).",
+        "test": "tests/reference/classification/classification.test.ts 'reuses a cached verdict only while it is younger than the cache's maximum age...'"
+      },
+      {
+        "item": 6,
+        "disposition": "fixed",
+        "detail": "Request ids are `<module>-<crypto.randomUUID()>`; PageRelay.track refuses an id already in flight and tracking() rejects such a send without sending. The superseded 'reused id' test was replaced.",
+        "test": "tests/application/confirmation-relay.test.ts 'two independently loaded pages, at the same millisecond, mint different ids...', 'PageRelay refuses to track an id it already tracks...'"
+      },
+      {
+        "item": 7,
+        "disposition": "fixed",
+        "detail": "A truncated summary is titled 'Summary (made from part of the message)' in the inline panel and marked in the popup, made or cached.",
+        "test": "tests/reference/briefing/message-view.test.ts 'is marked as such in the popup, made or cached, and in the inline panel'"
+      },
+      {
+        "item": 8,
+        "disposition": "fixed",
+        "detail": "Multi-line imports restored; the reset moved to src/application/endpoint-overrides.ts (resetKeptOverrides), EndpointOps keeps a one-line method under its lock; endpoint-ops.ts 594 lines. Covered by the existing reset tests (refactor, no behaviour change).",
+        "test": "tests/application/model-overrides-reset.test.ts"
+      }
+    ],
+    "not_in_scope": "Send-time destination check stays the required S16 follow-up (S13 result deferred_review_findings[0]); that entry now records that the filter run, the popup classify/summarize and the chat turn share the gap."
+  },
+  "final_outcome": "accepted",
+  "review_note": "Accepted under D4 after 1 remediation round. Opus is clean, and the round-1 Codex findings were ruled not D3."
+}

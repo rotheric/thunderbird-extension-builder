@@ -74,3 +74,17 @@ export function summarizeDestination(key: string): string {
   if (p.origin === undefined) return `destination ${JSON.stringify(key)}`;
   return `${labelOf(p.provider)}, model ${JSON.stringify(p.model)}, at ${p.origin}${p.path}${p.queryFingerprint === undefined ? "" : `, query fingerprint ${p.queryFingerprint}`}`;
 }
+
+/** A generative destination as one line: provider (name and id), model, scheme, host, port and path. The query is never shown, only that there is one. */
+export function summarizeModelDestination(signature: { provider: ProviderKind; model: string; endpoint: string | null }): string {
+  let where = "an endpoint that cannot be shown";
+  if (signature.endpoint !== null) {
+    try {
+      const url = new URL(signature.endpoint);
+      where = `${url.origin}${url.pathname}${url.search === "" ? "" : " (with a query)"}`;
+    } catch {
+      // keep the neutral wording
+    }
+  }
+  return `${labelOf(signature.provider)}, model ${JSON.stringify(signature.model)}, at ${where}`;
+}

@@ -1,14 +1,17 @@
 // The chat view: vanilla DOM, no framework. Every piece of model output and mail text is shown with `textContent` (or a text
 // node), never as markup: there is no innerHTML and no markdown-to-HTML step, so a reply that contains `<img onerror=...>`
-// is displayed as those characters. `mount` receives interactive `GuardedActions`; the view hands them to the session, which
-// runs every tool call of a turn under them (an explicit user action starts every turn: nothing here runs in the background).
-import type { AgentAccess, GuardedActions } from "../../application";
-import type { Logger } from "../../domain";
+// is displayed as those characters. A page holds no agent (E3'): each turn, started by the user's Send, is the background's `turn` request
+// (`remoteAgent`), which runs every tool call under that request's own interactive actions and streams the run back. The model the turn may use is
+// the one the view shows (`status`): the turn carries it, and the background refuses it when another one is configured by then.
+import type { BackgroundAccess, GuardedActions, ModelSignature } from "../../application";
+import type { JsonValue, Logger } from "../../domain";
 import type { ErrorView } from "./errors";
-import { ChatSession, type ChatUpdate } from "./session";
+import { remoteAgent } from "./remote";
+import { CUT_OFF_TEXT, ChatSession, type ChatUpdate } from "./session";
 
 export interface ChatViewDeps {
-  agent: AgentAccess;
+  /** The module's background: `status` (the destination) and `turn` (one agent turn) requests. */
+  background: Pick<BackgroundAccess, "request">;
   /** Requests `READ_PERMISSIONS` (the read tools need them; the user grants them with a click, so the gesture is live). */
   requestReadAccess: () => Promise<{ granted: boolean; message: string }>;
   logger?: Logger;
@@ -27,9 +30,36 @@ function el<K extends keyof HTMLElementTagNameMap>(doc: Document, tag: K, attrs:
 const MAX_SHOWN_CHARS = 1_500;
 const shown = (text: string): string => (text.length > MAX_SHOWN_CHARS ? `${text.slice(0, MAX_SHOWN_CHARS)}...` : text);
 
+const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
+
+/** The destination a `status` answer names: its signature (sent with each turn) and its line; `null` when none is configured or it is unreadable. */
+function destinationOf(answer: JsonValue): { signature: ModelSignature; text: string; permitted: boolean } | null {
+  const d = isRecord(answer) && answer.ok === true ? answer.destination : undefined;
+  if (!isRecord(d) || !isRecord(d.signature) || typeof d.text !== "string") return null;
+  return { signature: d.signature as unknown as ModelSignature, text: d.text, permitted: d.permitted === true };
+}
+
 export function renderChatView(target: Element, deps: ChatViewDeps, actions: GuardedActions): () => void {
   const doc = target.ownerDocument;
-  const session = new ChatSession({ agent: deps.agent, actions, ...(deps.logger ? { logger: deps.logger } : {}) });
+  const lifetime = new AbortController();
+  const destinationLine = el(doc, "p", { id: "chat-destination" }, "Checking the model settings...");
+  let current: Promise<ModelSignature | null> = Promise.resolve(null);
+  /** Reads the destination again (at mount and after every turn, so a refused `changed` turn shows the model now configured). */
+  const refreshDestination = (): void => {
+    current = deps.background.request("status", {}, { signal: lifetime.signal }).then(
+      (answer) => {
+        const d = destinationOf(answer);
+        if (!lifetime.signal.aborted) destinationLine.textContent = d === null ? "No model is configured. Open the model settings to choose one." : `Model: ${d.text}${d.permitted ? "" : " (the extension may not contact its endpoint yet)"}`;
+        return d?.signature ?? null;
+      },
+      () => {
+        if (!lifetime.signal.aborted) destinationLine.textContent = "The model settings could not be read.";
+        return null;
+      },
+    );
+  };
+  refreshDestination();
+  const session = new ChatSession({ agent: remoteAgent(deps.background, () => current), actions, ...(deps.logger ? { logger: deps.logger } : {}) });
 
   const root = el(doc, "section", { "aria-labelledby": "chat-title" });
   const status = el(doc, "p", { id: "chat-status", role: "status", "aria-live": "polite", "data-status": "idle" }, "Ready.");
@@ -44,7 +74,7 @@ export function renderChatView(target: Element, deps: ChatViewDeps, actions: Gua
   const inputField = el(doc, "div");
   inputField.append(el(doc, "label", { for: "chat-input" }, "Message (Ctrl+Enter sends)"), doc.createTextNode(" "), input);
 
-  root.append(el(doc, "h2", { id: "chat-title" }, "Agent chat"), status, log, inputField, send, doc.createTextNode(" "), stop, doc.createTextNode(" "), fresh, doc.createTextNode(" "), allowRead, readStatus);
+  root.append(el(doc, "h2", { id: "chat-title" }, "Agent chat"), destinationLine, status, log, inputField, send, doc.createTextNode(" "), stop, doc.createTextNode(" "), fresh, doc.createTextNode(" "), allowRead, readStatus);
   target.replaceChildren(root);
 
   let alive = true;
@@ -120,6 +150,7 @@ export function renderChatView(target: Element, deps: ChatViewDeps, actions: Gua
         if (open) {
           if (open.text.data !== update.text) open.text.data = update.text;
           open.entry.setAttribute("data-state", update.outcome);
+          if (update.outcome === "incomplete") open.entry.append(el(doc, "div", { class: "chat-note" }, CUT_OFF_TEXT));
           streaming.delete(update.id);
         }
         break;
@@ -160,9 +191,13 @@ export function renderChatView(target: Element, deps: ChatViewDeps, actions: Gua
     const text = (input as HTMLTextAreaElement).value;
     if (text.trim() === "" || session.busy) return;
     (input as HTMLTextAreaElement).value = "";
-    void session.send(text).then(setControls, (error: unknown) => {
-      deps.logger?.error("chat turn failed unexpectedly", { error });
+    const ended = (): void => {
       setControls();
+      if (alive) refreshDestination();
+    };
+    void session.send(text).then(ended, (error: unknown) => {
+      deps.logger?.error("chat turn failed unexpectedly", { error });
+      ended();
     });
     setControls();
   };
@@ -200,6 +235,7 @@ export function renderChatView(target: Element, deps: ChatViewDeps, actions: Gua
 
   return () => {
     alive = false;
+    lifetime.abort();
     unsubscribe();
     session.stop();
     target.replaceChildren();

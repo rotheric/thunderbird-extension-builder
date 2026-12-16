@@ -397,3 +397,23 @@ describe("cancel() interrupts a pending gate and a finished producer", () => {
     expect(events.at(-1)).toEqual({ type: "final", text: "Two results." });
   });
 });
+
+describe("S7.1: an answer the model cut off at its output limit is reported as incomplete, never as a complete answer", () => {
+  const cutOff = () => streamResponse([sse.role(), sse.text("The first half "), sse.text("of the"), sse.finish("length"), sse.usage(), sse.done()]);
+
+  it("the final event and the result carry the partial text and the `length` marker", async () => {
+    const { fetch } = scriptedFetch([cutOff()]);
+    const run = new PiAgentRuntime(config, { fetch }).run({ prompt: "tell me everything", tools: [] });
+    const events = await collect(run.events);
+    expect(events.at(-1)).toEqual({ type: "final", text: "The first half of the", incomplete: "length" });
+    expect(await run.result).toEqual({ status: "completed", text: "The first half of the", incomplete: "length" });
+  });
+
+  it("an answer that stopped on its own carries no marker", async () => {
+    const { fetch } = scriptedFetch([finalTurn()]);
+    const run = new PiAgentRuntime(config, { fetch }).run({ prompt: "q", tools: [] });
+    const events = await collect(run.events);
+    expect(events.at(-1)).toEqual({ type: "final", text: "Two results." });
+    expect(await run.result).not.toHaveProperty("incomplete");
+  });
+});

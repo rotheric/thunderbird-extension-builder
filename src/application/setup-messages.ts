@@ -21,6 +21,7 @@ export type EndpointRequest =
   | { op: "model-save"; role: ModelRole; config: ModelConfig }
   | { op: "model-test"; role: ModelRole; config: ModelConfig }
   | { op: "model-remove"; role: ModelRole; expected: ModelSignature }
+  | { op: "model-reset-overrides"; role: ModelRole; expected: ModelSignature; kept: string[] }
   | { op: "mcp-save"; config: McpServerConfig; secrets?: McpCredentials }
   | { op: "mcp-save-test"; config: McpServerConfig; secrets?: McpCredentials }
   | { op: "mcp-discover"; config: McpServerConfig; secrets?: McpCredentials }
@@ -208,6 +209,12 @@ async function handleEndpoint(endpoint: EndpointBackend, request: Record<string,
       const expected = parseSignature(request.expected);
       if (!isRole(request.role) || expected === undefined) return INVALID;
       return answer(await endpoint.removeModel(request.role, expected));
+    }
+    case "model-reset-overrides": {
+      // Bound like a removal to what the page displayed: the signature and the names of the kept settings, both required.
+      const expected = parseSignature(request.expected);
+      if (!isRole(request.role) || expected === undefined || !isNames(request.kept)) return INVALID;
+      return answer(await endpoint.resetModelOverrides(request.role, expected, [...request.kept]));
     }
     case "mcp-save":
     case "mcp-save-test":
@@ -417,6 +424,7 @@ export function createRemoteEndpointBackend(link: Pick<BackgroundLink, "endpoint
     saveModel: async (role, config) => (await link.endpoint({ op: "model-save", role, config })) as SaveOutcome,
     testModel: async (role, config) => (await link.endpoint({ op: "model-test", role, config })) as TestOutcome,
     removeModel: async (role, expected) => (await link.endpoint({ op: "model-remove", role, expected })) as RemoveOutcome,
+    resetModelOverrides: async (role, expected, kept) => (await link.endpoint({ op: "model-reset-overrides", role, expected, kept: [...kept] })) as RemoveOutcome,
     saveMcp: async (config, secrets) => (await link.endpoint({ op: "mcp-save", config, ...(secrets === undefined ? {} : { secrets }) })) as SaveOutcome,
     saveAndTestMcp: async (config, secrets) => (await link.endpoint({ op: "mcp-save-test", config, ...(secrets === undefined ? {} : { secrets }) })) as McpTestOutcome,
     discoverMcp: async (config, options = {}) => (await link.endpoint({ op: "mcp-discover", config, ...(options.secrets === undefined ? {} : { secrets: options.secrets }) })) as McpTestOutcome,

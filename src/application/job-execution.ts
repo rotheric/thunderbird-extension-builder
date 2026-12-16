@@ -1,7 +1,7 @@
 import { InvalidJobTransitionError, canTransition, type Clock, type ExecutionLog, type JobFailure, type JobRecord, type JobStatus, type JobStore, type JsonValue, type Logger, type Scheduler } from "../domain";
 import { refuseWhileClearing, type ClearGate } from "./clear-latch";
 import type { ActionsScope } from "./guarded-actions";
-import { describeFailure, JOB_WAKE_ID, JOB_WAKE_PERIOD_MINUTES, MAX_RUNS_WITHOUT_PROGRESS, QUARANTINE_BASE_DELAY_MS, QUARANTINE_MAX_ATTEMPTS, type JobBatchResult, type JobHandler, type JobRunnerOptions, type JobView } from "./job-contracts";
+import { BatchCappedError, describeFailure, JOB_WAKE_ID, JOB_WAKE_PERIOD_MINUTES, MAX_RUNS_WITHOUT_PROGRESS, QUARANTINE_BASE_DELAY_MS, QUARANTINE_MAX_ATTEMPTS, type JobBatchResult, type JobHandler, type JobRunnerOptions, type JobView } from "./job-contracts";
 
 /**
  * The record is still exactly the write that placed its hold (`JobHold.placedAt`): nobody has written it since. A user's pause, resume, rebuild or cancel is a
@@ -33,6 +33,8 @@ export class JobExecution {
   readonly #latch: ClearGate | undefined;
   readonly #indexClearAffects: (kind: string) => boolean;
   readonly #active = new Map<string, Active>();
+  /** Capped batches still pending after their grace (`BatchCappedError.unsettled`): their run ended, but they may still write. */
+  readonly #orphans = new Map<string, { kind: string; settled: Promise<void> }>();
   readonly #stops = new Map<string, StopReason>();
   /** Jobs whose run broke without being able to record it: `attempts` quarantines so far, retry not before `retryAt`. */
   readonly #quarantine = new Map<string, { attempts: number; retryAt: number }>();
@@ -77,7 +79,7 @@ export class JobExecution {
   }
 
   runsOfKind(kind: string): Promise<void>[] {
-    return [...this.#active.values()].filter((run) => run.kind === kind).map((run) => run.done);
+    return [...this.#active.values(), ...[...this.#orphans.values()].map((o) => ({ kind: o.kind, done: o.settled }))].filter((run) => run.kind === kind).map((run) => run.done);
   }
 
   /** The status is already written. An active run logs its own finish when it observes the abort. */
@@ -102,8 +104,8 @@ export class JobExecution {
   async idle(): Promise<void> {
     for (;;) {
       await this.#pumping;
-      if (this.#active.size === 0 && !this.#pumpAgain && !this.#pumping) return;
-      await Promise.allSettled([...this.#active.values()].map((a) => a.done));
+      if (this.#active.size === 0 && this.#orphans.size === 0 && !this.#pumpAgain && !this.#pumping) return;
+      await Promise.allSettled([...[...this.#active.values()].map((a) => a.done), ...[...this.#orphans.values()].map((o) => o.settled)]);
     }
   }
 
@@ -152,6 +154,8 @@ export class JobExecution {
 
   /** A quarantined job is runnable only for a recovery kick (`resumeAll`), once its delay has passed and while attempts remain. */
   #held(id: string, recover: boolean): boolean {
+    // Never while a capped batch of it is still pending.
+    if (this.#orphans.has(id)) return true;
     const q = this.#quarantine.get(id);
     if (q === undefined) return false;
     return !(recover && q.attempts < QUARANTINE_MAX_ATTEMPTS && this.#clock.now() >= q.retryAt);
@@ -313,6 +317,14 @@ export class JobExecution {
           result = await handler.runBatch({ job: current, signal: controller.signal, actions: scope.actions, bindParams: (params) => this.#bindParams(id, params) });
         } catch (error) {
           if (controller.signal.aborted) await this.#stopped(id, current.kind);
+          // Capped and settled within its grace: left as a suspension leaves it (`running`, this run counted toward `no_progress`); the pump
+          // starts it again. Capped and still pending: awaited as an orphan (idle, cancelAll and Clear all wait for it) and held back, so no
+          // second batch starts in this page while it may still write; a later recovery kick (resumeAll, the wake) resumes it.
+          else if (error instanceof BatchCappedError && error.unsettled) {
+            const settled = error.unsettled.then(() => undefined, () => undefined).finally(() => this.#orphans.delete(id));
+            this.#orphans.set(id, { kind: current.kind, settled });
+            this.#hold(id, "job batch reached its time cap and did not stop; held back until a later wake");
+          } else if (error instanceof BatchCappedError) this.#logger?.warn("job batch reached its time cap and stopped; it starts again from its checkpoint", { id, kind: current.kind });
           else await this.#fail(id, current.kind, describeFailure(error), error);
           return;
         }
@@ -347,10 +359,10 @@ export class JobExecution {
     }
   }
 
-  #hold(id: string): void {
+  #hold(id: string, message = "job run could not record its state; held back"): void {
     const attempts = (this.#quarantine.get(id)?.attempts ?? 0) + 1;
     this.#quarantine.set(id, { attempts, retryAt: this.#clock.now() + QUARANTINE_BASE_DELAY_MS * 2 ** (attempts - 1) });
-    this.#logger?.warn("job run could not record its state; held back", { id, attempts, final: attempts >= QUARANTINE_MAX_ATTEMPTS });
+    this.#logger?.warn(message, { id, attempts, final: attempts >= QUARANTINE_MAX_ATTEMPTS });
   }
 
   async #bindParams(id: string, params: JsonValue): Promise<void> {

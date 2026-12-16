@@ -85,7 +85,7 @@ that every `browser.*` call in `src/adapters/thunderbird` and `src/background` h
 | `browser.alarms.*` | `alarms` | required | no |
 | `browser.menus.*` (menus, context menus) | `menus` | required | no |
 | `browser.identity.getRedirectURL`, `browser.identity.launchWebAuthFlow` | `identity` | required | no |
-| `browser.runtime.*`, `browser.permissions.*`, `browser.i18n.*`, `browser.tabs.create` (an extension's own page) | none | n/a | n/a |
+| `browser.runtime.*`, `browser.permissions.*`, `browser.i18n.*`, `browser.tabs.create` (an extension's own page), `browser.tabs.query` (tab id, `active` and `type` only: without `tabs` no URL or title is read) | none | n/a | n/a |
 | `browser.spaces.*`, `browser.mailTabs.update/create/query`, `browser.windows.*` | none | n/a | n/a |
 | `browser.accounts.list/get`, `browser.folders.query/get/getSubFolders/getTagFolder`, `browser.mailTabs.getSelectedFolders` | `accountsRead` | optional | yes |
 | `browser.messages.onNewMailReceived` (`accountsRead` too), `browser.messages.list` (`accountsRead` too), `browser.messages.continueList/query/get/getFull/getRaw/listAttachments/getAttachmentFile/listInlineTextParts`, `browser.messageDisplay.*`, `browser.mailTabs.getSelectedMessages/getListedMessages` | `messagesRead` | optional | yes |

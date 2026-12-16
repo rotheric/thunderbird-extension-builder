@@ -1,8 +1,10 @@
 import { INDEX_JOB_KIND } from "./indexing-service";
 import type { Clock, Logger, PermissionRemoval } from "../domain";
+import type { ModulePermissionRemoval } from "./module-background";
 import type { JobFailure } from "../domain";
 import type { OnboardingStore } from "./onboarding-store";
 import { READ_PERMISSIONS } from "./permission-requests";
+import { patternCovers } from "./consent-epoch";
 
 interface PermissionWatchOptions {
   store: OnboardingStore;
@@ -15,6 +17,13 @@ interface PermissionWatchOptions {
   mcpServers?: () => Promise<Array<{ id: string; origin: string }>>;
   /** Ends the sessions of an MCP server (no request is sent: the origin is no longer allowed, so the session cannot be ended politely). */
   closeMcp?: (id: string) => Promise<void>;
+  /** Tells every module what was removed, after the grants (`moduleLifecycle.permissionsRemoved`; never rejects). */
+  modules?: { permissionsRemoved(removed: ModulePermissionRemoval): Promise<void> };
+  /**
+   * The host's workflow grants (`WorkflowGrants.permissionsRemoved`): called first, synchronously, so the removal is in the consent epoch before
+   * anything awaits; every grant that depended on it is refused from that moment and switched off for good. Never rejects.
+   */
+  grants?: { permissionsRemoved(removed: PermissionRemoval): Promise<void> };
   clock: Clock;
   logger?: Logger;
 }
@@ -32,13 +41,6 @@ interface PermissionWatchOutcome {
   futureDisabled: boolean;
 }
 
-/** Whether a removed pattern covers `pattern`: the same pattern, every site, or every host of the same scheme. */
-function patternCovers(removed: string, pattern: string): boolean {
-  if (removed === pattern || removed === "<all_urls>" || removed === "*://*/*") return true;
-  const scheme = /^(https?):\/\/\*\/\*$/.exec(removed)?.[1];
-  return scheme !== undefined && pattern.startsWith(`${scheme}://`);
-}
-
 /**
  * `permissions.onRemoved` (AC-PERM-2). When the mail permissions or the host permission of a configured endpoint are taken away,
  * the work that depends on them stops at once: running index jobs are failed with `permission_denied` (within one batch: the
@@ -49,7 +51,8 @@ function patternCovers(removed: string, pattern: string): boolean {
  * transports) and in front of every mail effect (job-lifecycle invariant (b)), which stops anything the event missed (an event
  * page that was suspended when the permission went away, a job that was paused when it happened and is resumed later).
  *
- * Tag permissions need no handling here: `ProjectionService.isEnabled` asks the browser every time, and every tag call checks.
+ * Tag permissions need no handling here for the projection: `ProjectionService.isEnabled` asks the browser every time, and every tag call checks. A module
+ * is told through `modules.permissionsRemoved`; every host grant that needs a removed permission is refused at once and switched off (`grants`).
  */
 export class PermissionWatcher {
   readonly #o: PermissionWatchOptions;
@@ -59,6 +62,8 @@ export class PermissionWatcher {
   }
 
   async handleRemoved(removed: PermissionRemoval): Promise<PermissionWatchOutcome> {
+    // Before any await: from here on no grant activated earlier that needs what went is accepted, even if it is granted again at once.
+    const grantsSwitchedOff = this.#o.grants?.permissionsRemoved(removed);
     const mailRemoved = removed.permissions.some((p) => READ_PERMISSIONS.includes(p));
     // The consent this removal is judged against: read BEFORE the configuration is, and handed to `disableFuture`, which compares it with the stored epoch
     // inside its serialized write. A user who re-confirms the wizard while this handler is reading (another endpoint, the permission granted again) is
@@ -74,6 +79,9 @@ export class PermissionWatcher {
       mcpGone = ((await this.#o.mcpServers?.().catch(() => [])) ?? []).filter((s) => covered(s.origin)).map((s) => s.id);
     }
     const outcome: PermissionWatchOutcome = { mailRemoved, embeddingOriginRemoved, generativeOriginRemoved, mcpClosed: [], stoppedJobs: 0, futureDisabled: false };
+    // A module's unattended approval needs its own permissions (the tag permissions, the generative endpoint): it is switched off here, at once (AC-PERM-2).
+    await grantsSwitchedOff;
+    await this.#o.modules?.permissionsRemoved({ permissions: removed.permissions, origins: removed.origins, generativeOriginRemoved });
     for (const id of mcpGone) {
       try {
         await this.#o.closeMcp?.(id);

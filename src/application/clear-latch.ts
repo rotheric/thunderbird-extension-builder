@@ -22,6 +22,7 @@ export class ClearLatch {
   #generation = 0;
   #all = new AbortController();
   readonly #writes = new Set<Promise<unknown>>();
+  #revokerTaken = false;
 
   /** Capture at dispatch. A completed clear never revives a signal held by an earlier operation. */
   allSignal(): AbortSignal {
@@ -31,6 +32,21 @@ export class ClearLatch {
   /** A write already handed to storage cannot be aborted. Drain it before deleting local records. */
   async write<T>(commit: () => Promise<T>): Promise<T> {
     this.#all.signal.throwIfAborted();
+    return this.#tracked(commit);
+  }
+
+  /**
+   * The one latch-exempt write, as a capability handed out once (the composition gives it to `WorkflowGrants`): a write that only takes consent
+   * away (a workflow grant switched off) is not refused while a clear holds the latch, so it is durable whatever the clear ends with (an unforced
+   * clear that stops early deletes nothing). Drained like every write. No other code can obtain one.
+   */
+  revoker(): <T>(commit: () => Promise<T>) => Promise<T> {
+    if (this.#revokerTaken) throw new Error("the clear latch's revoker was already handed out");
+    this.#revokerTaken = true;
+    return (commit) => this.#tracked(commit);
+  }
+
+  async #tracked<T>(commit: () => Promise<T>): Promise<T> {
     const pending = commit();
     this.#writes.add(pending);
     try {

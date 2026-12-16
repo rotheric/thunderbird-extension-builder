@@ -1,0 +1,183 @@
+{
+  "story_id": "S12",
+  "status": "done",
+  "completed_at": "2026-12-16T00:00:00Z",
+  "modules_touched": [
+    "reference/classification",
+    "application",
+    "adapters/thunderbird",
+    "adapters/pi",
+    "background",
+    "composition"
+  ],
+  "files_created": [
+    "src/application/module-background.ts",
+    "src/reference/classification/index.ts",
+    "src/reference/classification/prompts.ts",
+    "src/reference/classification/settings.ts",
+    "src/reference/classification/classifier.ts",
+    "src/reference/classification/arrivals.ts",
+    "src/reference/classification/requests.ts",
+    "src/reference/classification/view.ts",
+    "tests/application/module-background.test.ts",
+    "tests/doubles/injection-model.ts",
+    "tests/reference/chat/injection.test.ts",
+    "tests/reference/classification/rig.ts",
+    "tests/reference/classification/classification.test.ts",
+    "tests/reference/classification/delivery.test.ts",
+    "tests/reference/classification/injection.test.ts",
+    "tests/reference/classification/settings-view.test.ts",
+    "tests/reference/classification/consent-and-concurrency.test.ts",
+    "tests/application/untag-scope.test.ts"
+  ],
+  "files_modified": [
+    "src/application/module-registration.ts",
+    "src/application/new-mail-dispatcher.ts",
+    "src/application/page-role.ts",
+    "src/application/workflow-models.ts",
+    "src/application/destination-text.ts",
+    "src/application/index.ts",
+    "src/domain/mail.ts",
+    "src/adapters/thunderbird/new-mail.ts",
+    "src/adapters/pi/payload.ts",
+    "src/background/index.ts",
+    "src/composition.ts",
+    "docs/architecture.md",
+    "docs/capabilities.md",
+    "specs/epic-thunderbird-agent-skeleton/architecture.md",
+    "specs/epic-thunderbird-agent-skeleton/acceptance-criteria.md",
+    "tests/adapters/pi/payload-schema.test.ts",
+    "tests/application/authority.test.ts",
+    "tests/application/composition.test.ts",
+    "tests/application/job-runner.test.ts",
+    "tests/application/mail-registry.test.ts",
+    "tests/application/new-mail-dispatcher.test.ts",
+    "tests/application/onboarding-flow.test.ts",
+    "tests/application/onboarding-rig.ts",
+    "src/application/endpoint-ops.ts",
+    "src/application/clear-local-data.ts",
+    "docs/privacy-and-safety.md",
+    "src/application/guarded-actions.ts",
+    "src/adapters/thunderbird/mail-actions.ts",
+    "src/application/permission-watch.ts",
+    "src/application/policy.ts",
+    "src/domain/policy.ts",
+    "tests/adapters/thunderbird/mail-actions.test.ts"
+  ],
+  "adjacent_fixes": [
+    {
+      "what": "createMailActions.addTag tolerates a concurrent first definition of the tag key",
+      "why": "two first-ever tag writes in one batch both saw the key undefined; the second messages.tags.create was refused and that message lost its tag",
+      "files": [
+        "src/adapters/thunderbird/mail-actions.ts"
+      ],
+      "test": "tests/reference/classification/classification.test.ts (chunk-fallback cleanup test asserts all three concurrently tagged messages carry the tag)"
+    }
+  ],
+  "tests_added": {
+    "integration": 24,
+    "unit": 9,
+    "property": 2,
+    "parameterized": 1
+  },
+  "test_counts": {
+    "baseline": 2923,
+    "final": 3010
+  },
+  "mocks": [],
+  "remediation_rounds": 6,
+  "retrospective": {
+    "skipped": false,
+    "harder_than_needed": "The S18a-f primitives (JobRunner kinds, NewMailDispatcher, BackgroundModuleHost, WorkflowModels.run) had no module-facing registration path, and Decision 10 forbids the composition root from naming a module outside its own block, so S12 first had to add a generic ModuleRegistration.{newMail, jobs, requests} + ModuleContext.background layer in src/application before the classifier itself could be written; the story scope (src/reference/classification, background listener, cache) did not anticipate that. The note 'Handle busy projection' was ambiguous: ProjectionService.project removes the previous run's tags and opens the tag folder, which is wrong for per-message tagging, so the classifier tags through the S21 restricted workflow actions instead and never contends for projection. Round 1 remediation: finding 4 (classifier tags outside the projection ledger) had no clear-all extension point for modules, and finding 3 (model change) had no module hook on the generative save path; both needed a new generic `ModuleRegistration.lifecycle` contribution (`modelChanged`, `clearMailEffects`) wired through EndpointOps and LocalDataCleaner, and the 600-line budget on endpoint-ops.ts forced compressing the new hook to fit. Round 2: the round-1 lifecycle hook was handed the clear's unrevoked full interactive actions because GuardedActionsHost had no narrowed, revocable untag-only scope; adding one (untagScope) was the real fix. The line budget pushed round 1 into a compressed one-liner the reviewer rightly rejected; merging the two EndpointOps callbacks into onConfigChanged(role) fit the budget honestly. Round 3: C2's race (Promise.all rejecting before a sibling's tag write settled) could not be shown through Clear all, because clear-all cancels only index jobs and the latch makes classifier members 'skipped' rather than rejected; it only reproduces through a user cancel of the job, which took a second test design. C1 needed a fourth lifecycle hook because PermissionWatcher had no module extension point. Round 4: three findings turned on states the existing seams did not carry. The host permission of the generative endpoint was nowhere in `modelDestination()`. A permission removed while the background was not running reached no hook, so a `started` lifecycle hook was added. And `addTag` reports a failed write by rejecting, not only by a non-ok result: the first K4 fix handled just the non-ok result and the test still saw the job `done`. Round 5: the K4 fix used the job runner's `failed` state as if it could be retried, but nothing ever resumes a failed classification job. `resumeAll` skips failed jobs, and the redelivery the fix relied on does not happen for identical mail. A retry contract written next to `JobFailureError` (failed is terminal unless a user restarts the job) would have ruled that design out. Round 6: the post-commit re-check from K2 covered the model and the endpoint permission, but not the tag permission. The same race applied to all three, so the permission-removal case should have been handled together with the model case from the start.",
+    "surprised_by": "AC-CLS-5's monitorAllFolders flag is fixed at addListener time, while the classifier's need changes at runtime; the Thunderbird adapter had to gain remove-and-re-add of the same listener, and the dispatcher a refresh() that starts wide and narrows. `BackgroundServices.send` in the background role hard-coded trusted=true, so any background module code could mint interactive authority via `background.request`; the page/background asymmetry of that one member was not covered by any test. The chunk-fallback test exposed an unrelated race in the mail adapter: concurrent first tag writes both called messages.tags.create and the loser's message stayed untagged; existing tests missed it because their model double delays each call. The C4 test's first form (two folder copies) passed without the fix, because two deliveries become two jobs that ran one after the other; shared-verdict behaviour only shows within one batch. Round 4: the classifier settings and the model configuration live in different stores, so no single atomic write can check the model signature. K2 is closed by re-reading the destination after the commit and switching off by compare-and-set, and that is safe only because every model save runs `modelChanged` after it commits.",
+    "scope": "project_specific",
+    "outcome": "merged",
+    "commits_made": [],
+    "absorbed_from": [
+      {
+        "agent": "dev",
+        "spawn_index": 1,
+        "note": "S4.2 anthropicSchema conflict fallback: retro skipped"
+      },
+      {
+        "agent": "dev",
+        "spawn_index": 2,
+        "note": "AC-POL-4 chat half: chatWorld has no storage option, so the zero-MCP-requests assertion is taken against a post-discovery baseline rather than from zero"
+      }
+    ],
+    "lead_clarifications": []
+  },
+  "remediation_note": "Round 6 was an escalation-ruled exception to the 5-round remediation cap: a ruling agent allowed exactly one narrow round (F1, F3, N1, N2) limited to requests.ts, view.ts, classifier.ts, index.ts and two test files.",
+  "final_outcome": "accepted",
+  "scope_deviation": "stories.json scope.includes names src/reference/classification/, the background new-mail listener and the cache. Decision 10 (a module is named only in its own composition block) required a generic module background layer (src/application/module-background.ts, ModuleRegistration.{newMail,jobs,requests,lifecycle}, ModuleContext.background), plus changes to new-mail-dispatcher, page-role, workflow-models, endpoint-ops, clear-local-data, permission-watch, guarded-actions (untagScope, cleanup context kind), the thunderbird new-mail and mail-actions adapters, and composition/background routing. The Stage-1 reviewer judged it necessary and inside PRIOR_SCOPE; accepted by the lead.",
+  "deferred_review_findings": [
+    {
+      "source": "codex S12 final P1",
+      "file": "src/reference/classification/arrivals.ts:37",
+      "finding": "A paginated delivery pending in continueList can survive Clear all; revisions restart after the clear, so the old delivery can match a new approval with the same revision and folder. Egress is still bound to the current approval and model (workflow-models.ts:84-87). Fix in the shared approval primitive: an approval identity that is never reused across Clear all; check whether the indexer consent epoch has the same reuse.",
+      "target_story": "re-plan",
+      "required": true,
+      "ruling": "REAL-DEFER (fable ruling, 2026-12-16)"
+    },
+    {
+      "source": "codex S12 final P1",
+      "file": "src/reference/classification/classifier.ts:126",
+      "finding": "The per-send current() does not check the tag permission live; a mid-batch revocation of messagesUpdate can let one send through to the approved destination before the removal hook switches off. Add projection.isEnabled() to current().",
+      "target_story": "re-plan",
+      "required": true,
+      "ruling": "REAL-DEFER (fable ruling)"
+    },
+    {
+      "source": "codex S12 final P2",
+      "file": "src/reference/classification/classifier.ts:237",
+      "finding": "Tag cleanup grouping is O(N^2) (array spread per entry). Push into the existing bucket.",
+      "target_story": "re-plan",
+      "required": true,
+      "ruling": "REAL-DEFER"
+    },
+    {
+      "source": "codex S12 final P2",
+      "file": "src/reference/classification/view.ts:126",
+      "finding": "The view allows more than 50 folders; parseFolders rejects them with a misleading message. Enforce and explain the limit in the view.",
+      "target_story": "re-plan",
+      "required": true,
+      "ruling": "REAL-DEFER"
+    },
+    {
+      "source": "codex S12 r5 P2",
+      "file": "src/adapters/thunderbird/new-mail.ts:39",
+      "finding": "If addListener throws after removeListener in update(), the only new-mail listener is lost and the dispatcher still believes it is subscribed. Fails closed. Make update failure-safe.",
+      "target_story": "re-plan",
+      "required": true,
+      "ruling": "REAL-DEFER (fable ruling)"
+    },
+    {
+      "source": "opus S12 r3",
+      "file": "src/reference/classification/classifier.ts:147",
+      "finding": "In-flight mail-mutation tracking for Clear all lives in the classifier only; move it into the host (GuardedActions/WorkflowModels) so future modules are covered.",
+      "target_story": "re-plan",
+      "required": false
+    },
+    {
+      "source": "opus S12 r6 sev2",
+      "file": "src/reference/classification/requests.ts:124",
+      "finding": "A folder deleted during Enable is not re-checked after the commit; a folder recreated later at the same path is covered without a new Enable.",
+      "target_story": "re-plan",
+      "required": false
+    },
+    {
+      "source": "opus S12 r1",
+      "file": "src/reference/classification/classifier.ts:15",
+      "finding": "classification-cache and classification-tagged grow without bound until Clear all. Prune by age; drop ledger entries whose tag is gone.",
+      "target_story": "re-plan",
+      "required": false
+    },
+    {
+      "source": "architect S12",
+      "file": "tests/reference/chat/injection.test.ts",
+      "finding": "chatWorld has no storage option, so the chat injection test asserts MCP silence only from after discovery.",
+      "target_story": "re-plan",
+      "required": false
+    }
+  ]
+}

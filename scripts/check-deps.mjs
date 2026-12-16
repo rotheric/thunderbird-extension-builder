@@ -24,6 +24,8 @@
 //              (PROMPT_NAMED_EXPORT): prompt templates, output schemas and default model roles live in
 //              src/reference/<id>/prompts.ts, so a lower layer cannot grow its own. Types and interfaces are not values and
 //              are exempt (`export type`, `export interface`, `export { type X }`); a re-export is judged by its exported name.
+//   AC-CONS-8  the normative part of docs/architecture.md ("## Normative guide" up to "## Defect checklist") has at most 300 lines
+//              (DOC_NORMATIVE_SIZE); a tree without that document is not checked.
 //   AC-SEC-3   no `eval`, `Function(...)`, `new Function`, `importScripts`, remote or non-literal `import()`,
 //              remote module specifier or remote <script src> anywhere under src/. `import.meta.glob` is banned
 //              everywhere (it imports modules the layer rules cannot see), and so is any `import.meta` use other
@@ -456,7 +458,29 @@ export function checkDeps(root = REPO_ROOT) {
     }
     for (const id of refIds) if (!blocks.some((b) => b.id === id)) add("MODULE_BLOCK_MISSING", "src/composition.ts", 0, `src/reference/${id}/ has no // <module:${id}> block in the composition root`);
   }
+  checkNormativeGuide(root, add);
   return violations;
+}
+
+/** The normative part of docs/architecture.md, from its heading up to the defect checklist. */
+export const NORMATIVE_START = "## Normative guide";
+export const NORMATIVE_END = "## Defect checklist";
+export const NORMATIVE_MAX_LINES = 300;
+
+// AC-CONS-8: the normative part of docs/architecture.md stays within NORMATIVE_MAX_LINES (its heading line counted, the checklist heading not).
+// A tree without docs/architecture.md (a seeded tree) is not checked; one without both headings is a violation, so the budget cannot lapse unseen.
+function checkNormativeGuide(root, add) {
+  const path = join(root, "docs", "architecture.md");
+  if (!existsSync(path)) return;
+  const lines = readFileSync(path, "utf8").split("\n");
+  const start = lines.indexOf(NORMATIVE_START);
+  const end = lines.indexOf(NORMATIVE_END);
+  if (start < 0 || end <= start) {
+    add("DOC_NORMATIVE_SIZE", "docs/architecture.md", 0, `the normative part must start at "${NORMATIVE_START}" and end before "${NORMATIVE_END}" (AC-CONS-8)`);
+    return;
+  }
+  const count = end - start;
+  if (count > NORMATIVE_MAX_LINES) add("DOC_NORMATIVE_SIZE", "docs/architecture.md", start + NORMATIVE_MAX_LINES + 1, `the normative part has ${count} lines (maximum ${NORMATIVE_MAX_LINES}, AC-CONS-8)`);
 }
 
 function main(argv) {

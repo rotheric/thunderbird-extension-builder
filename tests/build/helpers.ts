@@ -17,6 +17,7 @@ export function goodFiles(): Record<string, string> {
     "background.js": "browser.runtime.onInstalled.addListener(() => {});\n",
     "ui/pages/space.html": "<!doctype html><title>x</title>",
     "ui/pages/settings.html": "<!doctype html><title>x</title>", // options_ui.page
+    "ui/pages/popup.html": "<!doctype html><title>x</title>", // message_display_action.default_popup
   };
 }
 

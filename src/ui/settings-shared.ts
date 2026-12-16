@@ -20,6 +20,8 @@ export interface SettingsActions {
   testModel(role: ModelRole, form: ModelForm): Promise<TestOutcome>;
   /** Bound to the configuration the page displayed (`ModelSignature`): a stored one that differs is `stale` and nothing is removed. */
   removeModel(role: ModelRole, expected: ModelSignature): Promise<RemoveOutcome>;
+  /** "Reset kept settings": bound to the displayed signature and kept names (`ModelConfigView.kept`); another stored state is `stale` and nothing is changed. */
+  resetModelOverrides(role: ModelRole, expected: ModelSignature, kept: readonly string[]): Promise<RemoveOutcome>;
   saveMcp(form: McpForm): Promise<McpSaveOutcome>;
   testMcp(form: McpForm): Promise<McpTestOutcome>;
   discoverMcp(form: McpForm): Promise<McpTestOutcome>;

@@ -49,8 +49,17 @@ export function describeModelFailure(failure: AgentFailure): ErrorView {
   };
 }
 
-/** Anything a run can throw before it starts: a `ModelError`, a missing model configuration, or an unexpected error. */
+/** A turn the background refused or could not start (S14): what the page shows of it was laid out where the failure happened. */
+export class ChatTurnError extends Error {
+  override readonly name = "ChatTurnError";
+  constructor(readonly view: ErrorView) {
+    super(view.cause);
+  }
+}
+
+/** Anything a run can throw before it starts: a `ModelError`, a missing model configuration, a refused turn, or an unexpected error. */
 export function describeError(error: unknown): ErrorView {
+  if (error instanceof ChatTurnError) return { ...error.view };
   if (error instanceof ModelError) return describeModelFailure({ kind: error.kind, provider: error.provider, ...(error.status === undefined ? {} : { status: error.status }), ...(error.hint === undefined ? {} : { hint: error.hint }), detail: error.detail });
   if (error instanceof ModelNotConfiguredError) return { source: "setup", name: "Model settings", cause: `No ${error.role} model is configured, so nothing was sent anywhere.`, hint: SETUP_HINT };
   return { source: "unexpected", name: "Chat", cause: error instanceof Error ? error.message : String(error), hint: "Send the message again. If it keeps failing, reload the extension page." };
@@ -88,4 +97,23 @@ export function describeToolFailure(tool: string, text: string): ErrorView {
   if (/permissions it needs|is not available/.test(text)) return view("Reading mail is not allowed yet. Use Allow reading mail, then ask again.");
   if (/^cancelled$/i.test(text.trim())) return view("The run was stopped, so the tool did not finish.");
   return view("The tool failed. Try again; if it keeps failing, check the tool's configuration.");
+}
+
+/** A turn the background refused (S14) or that ended without running, by the refusal code of its answer. `provider`: the model the page showed. */
+export function describeRefusal(code: string, provider: ProviderKind | undefined): ErrorView {
+  switch (code) {
+    case "not_configured":
+      return describeError(new ModelNotConfiguredError("generative"));
+    case "changed":
+      return { source: "setup", name: "Model settings", cause: "The model settings changed after this page showed the model, so nothing was sent.", hint: "Check the model shown above, then send the message again." };
+    case "endpoint_permission_denied":
+      if (provider !== undefined) return describeModelFailure({ kind: "permission_denied", provider, detail: "the extension may not contact the model endpoint" });
+      break;
+    case "timeout":
+      return { source: "unexpected", name: "Chat", cause: "The turn took longer than five minutes, so it was stopped.", hint: "Ask a narrower question, or send the message again." };
+    case "clearing":
+      return { source: "unexpected", name: "Chat", cause: "Local data is being cleared, so the turn did not run.", hint: "Wait until the clear has finished, then send the message again." };
+    default:
+  }
+  return { source: "unexpected", name: "Chat", cause: `The turn could not run (${clip(code)}).`, hint: "Send the message again. If it keeps failing, reload the extension page." };
 }

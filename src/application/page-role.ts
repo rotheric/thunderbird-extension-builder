@@ -2,6 +2,7 @@ import type { PromptExecutor, RecordStore, SettingsStorage, WebAuthFlow } from "
 import type { AgentAccess } from "./agent-access";
 import type { ProjectionService } from "./projection-service";
 import type { ModuleServices } from "./module-registration";
+import type { BackgroundServices } from "./module-background";
 import type { SearchAccess } from "./search-access";
 
 // Invariant E3': the onboarding and settings pages perform no endpoint network I/O and no credential or configuration storage write.
@@ -64,11 +65,20 @@ const refusingPromptExecutor: PromptExecutor = {
 /** An agent that refuses every run. */
 const refusingAgent: AgentAccess = { start: () => Promise.reject(new PageForbiddenError("an agent run")) };
 
+const refuseBackground = (what: string) => () => Promise.reject(new PageForbiddenError(what));
+
+/** A page's background services (E3'): only `send` reaches the background (a trusted runtime message); every effect rejects. */
+function pageBackgroundServices(send: BackgroundServices["send"]): BackgroundServices {
+  return { send, submitJob: refuseBackground("a job submission"), runModels: refuseBackground("a model call"), modelDestination: refuseBackground("reading the model destination"), newMailChanged: refuseBackground("a new-mail subscription change"), grants: { status: refuseBackground("reading a workflow grant"), grant: refuseBackground("a workflow grant"), revoke: refuseBackground("revoking a workflow grant") } };
+}
+
 /**
  * What a page instantiates modules over: `services` with records and projection read-only and the model paths refused. `remote` is REQUIRED:
  * search in a page is the background's (`createRemoteSearch`, invariant S1), so whatever `search` the services carry is replaced, and a page
- * module never reaches a vector store or an embedding provider.
+ * module never reaches a vector store or an embedding provider. A module's background requests are `remote.send` (trusted runtime messages); its
+ * job, model and subscription services reject (`pageBackgroundServices`).
  */
-export function pageModuleServices(services: ModuleServices, remote: { search: SearchAccess }): ModuleServices {
-  return { ...services, records: readOnlyRecordStore(services.records), projection: readOnlyProjection(services.projection), promptExecutor: refusingPromptExecutor, agent: refusingAgent, search: remote.search };
+export function pageModuleServices(services: ModuleServices, remote: { search: SearchAccess; send?: BackgroundServices["send"] }): ModuleServices {
+  const send = remote.send ?? (() => Promise.reject(new PageForbiddenError("a background request")));
+  return { ...services, records: readOnlyRecordStore(services.records), projection: readOnlyProjection(services.projection), promptExecutor: refusingPromptExecutor, agent: refusingAgent, search: remote.search, background: pageBackgroundServices(send) };
 }

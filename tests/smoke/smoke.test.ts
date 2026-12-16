@@ -33,7 +33,7 @@ describe("smoke profile and XPI preparation", () => {
     expect(patched.permissions).toEqual(expect.arrayContaining(["storage", "messagesTags", "messagesTagsList", "messagesRead"]));
     expect(patched.background.scripts).toEqual([...manifest.background.scripts, "smoke/feasibility.js", "smoke/trigger.js"]);
     expect(patched.host_permissions).toEqual(["http://localhost/*", "http://127.0.0.1/*"]);
-    expect(manifest.permissions).toEqual(["alarms", "identity", "storage"]); // the shipping manifest is untouched
+    expect(manifest.permissions).toEqual(["alarms", "identity", "menus", "storage"]); // the shipping manifest is untouched
     expect(patchManifest(manifest, { variant: "scripting" }).permissions).toContain("scripting");
     expect(patchManifest(manifest, { variant: "messagesRead" }).permissions).not.toContain("scripting");
     expect(patchManifest(manifest, { hostPermissions: false }).host_permissions).toBeUndefined();

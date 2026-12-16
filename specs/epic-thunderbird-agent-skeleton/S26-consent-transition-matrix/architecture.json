@@ -1,0 +1,34 @@
+{
+  "module_name": "application",
+  "purpose": "Test-only (AC-CONS-18): a table-driven matrix of every approval transition against every reader of the S25 consent primitive, at every await point of each reader, plus the Clear-all column of the pre-send check driven through a fetch-level double in the real composition (guardedSend, PiModelClient signal). Production changes only for defects the matrix exposes.",
+  "public_api": [],
+  "private_files": [
+    "tests/application/consent-matrix.test.ts",
+    "tests/application/consent-matrix-clear.test.ts"
+  ],
+  "owned_data": [],
+  "dependencies_allowed": [
+    "application (WorkflowGrants, ConsentEpoch, WorkflowModels, ClearLatch: public barrel)",
+    "reference/classification (classificationArrivals, classificationJob: the classifier's arrival and job-time readers)",
+    "composition (compose, via tests/application/onboarding-rig world)",
+    "adapters/models fetch double (tests/adapters/models/fetch-double.ts)"
+  ],
+  "dependencies_forbidden": [
+    "new production modules or exports",
+    "S25 deferrals other than the Clear-all test (workflow-models-epoch.test.ts:106)"
+  ],
+  "external_ports": [],
+  "events_emitted": [],
+  "events_consumed": [],
+  "seams": [
+    { "name": "guarded-actions", "seam": { "cross_story": false } },
+    { "name": "module-background", "seam": { "cross_story": false } }
+  ],
+  "test_targets": [
+    "WorkflowGrants.status()",
+    "WorkflowModels.run pre-send check (every await)",
+    "classificationArrivals.handle (arrival check)",
+    "classificationJob runBatch / classifyOrThrow (job-time check)",
+    "composition guardedSend + PiModelClient signal under Clear all"
+  ]
+}

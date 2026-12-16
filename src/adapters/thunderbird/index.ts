@@ -10,3 +10,4 @@ export * from "./keep-alive";
 export * from "./new-mail";
 export * from "./tabs";
 export * from "./messaging";
+export * from "./ui-host";

@@ -17,19 +17,20 @@ function app(extra: { confirmation?: ScriptedConfirmation; alarms?: FakeAlarms; 
 }
 
 describe("composition root", () => {
-  it("starts with nothing scheduled; the default composition registers the chat, the filter and semantic search, and the only tools are the chat's three read tools (the schedule is off by default)", () => {
+  it("starts with nothing scheduled; the default composition registers the chat, the filter, semantic search, the classifier and the briefing, and the only tools are the chat's three read tools (the schedule is off by default)", () => {
     const c = app();
     expect(c.alarms.store.size).toBe(0);
     expect(c.alarms.listeners).toHaveLength(1);
     expect(c.registry.list().map((t) => t.name).sort()).toEqual(["mail_read", "mail_search", "mail_selected"]);
     // Every one of them is a read: the interactive policy allows it without a prompt.
     for (const t of c.registry.list()) expect(c.policy.decide({ action: t.policyAction ?? t.name, context: { kind: "interactive" } }), t.name).toBe("allow");
-    expect(c.modules.modules().map((m) => m.id)).toEqual(["chat", "filter", "semantic-search"]);
-    // Neither module has a workflow, handler or menu: nothing in them can start a model call by itself.
+    expect(c.modules.modules().map((m) => m.id)).toEqual(["chat", "filter", "classification", "semantic-search", "briefing"]);
+    // No module has a handler. The one menu is the filter's message-list entry (S14, AC-UI-2): a user's click, which opens the filter view.
+    // Only the classifier has a workflow: it runs only as jobs for new mail it was enabled for (off by default, AC-CLS-2).
     for (const m of c.modules.modules()) {
-      expect(m.workflows ?? [], m.id).toEqual([]);
+      expect(m.workflows ?? [], m.id).toEqual(m.id === "classification" ? [{ id: "classification", allowedActions: ["mail_tag"] }] : []);
       expect(m.handlers ?? [], m.id).toEqual([]);
-      expect(m.menus ?? [], m.id).toEqual([]);
+      expect((m.menus ?? []).map((menu) => [menu.id, menu.contexts, menu.opensView]), m.id).toEqual(m.id === "filter" ? [["analyze", ["message_list"], "filter"]] : []);
     }
     expect(c.modules.modules().find((m) => m.id === "filter")!.tools ?? []).toEqual([]);
   });
@@ -50,10 +51,10 @@ describe("composition root", () => {
     expect(rawMail).toBeUndefined();
     expect(rawMcp).toBeUndefined();
     expect(host).toBeUndefined();
-    expect(Object.keys(ctx!).sort()).toEqual(["agent", "clock", "logger", "mail", "projection", "promptExecutor", "records", "requestReadAccess", "resolver", "search", "selection", "workflows"]);
+    expect(Object.keys(ctx!).sort()).toEqual(["agent", "background", "clock", "logger", "mail", "projection", "promptExecutor", "records", "requestReadAccess", "resolver", "search", "selection", "workflows"]);
     expect(Object.keys(ctx!.workflows).sort()).toEqual(["cancel", "run", "schedule"]);
     // The services the composition root keeps for itself carry no runner either, and no raw scheduler.
-    expect(Object.keys(c.context).sort()).toEqual(["agent", "clock", "logger", "mail", "projection", "promptExecutor", "records", "requestReadAccess", "resolver", "search", "selection"]);
+    expect(Object.keys(c.context).sort()).toEqual(["agent", "background", "clock", "logger", "mail", "projection", "promptExecutor", "records", "requestReadAccess", "resolver", "search", "selection"]);
   });
 
   it("wires the mail adapters over the Thunderbird API and the real MCP client behind the policy (no server configured: connect_failed, nothing sent)", async () => {

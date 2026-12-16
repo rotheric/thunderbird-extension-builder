@@ -2,18 +2,16 @@
 
 ## Normative guide
 
-The [epic architecture](../specs/epic-thunderbird-agent-skeleton/architecture.md) defines the binding module map, ports and risks.
-Use this guide for implementation and review. The [architecture history](architecture-history.md) records story decisions, alternatives and benchmark results.
+The [epic architecture](../specs/epic-thunderbird-agent-skeleton/architecture.md) defines the binding module map, ports and risks. Use this guide for implementation and review. The [architecture history](architecture-history.md) records story decisions, alternatives and benchmark results.
 
 The [extension API](extension-api.md) lists entry points for module authors. Keep source files within 600 lines. The composition root is the sole exception because it assembles all adapters and feature registrations.
 
 ### Primitives and rules for module authors
 
 - Register a factory in its own block in `src/composition.ts`. Keep prompts, schemas and model roles in the feature's `prompts.ts`.
-  Only composition wires concrete adapters. Keep host APIs and SDKs outside application and domain code and port types.
-  Use `ModuleContext` services and registered tools across features. Never import another reference module.
+  Only composition wires concrete adapters. Keep host APIs and SDKs outside application and domain code and port types. Use `ModuleContext` services and registered tools across features. Never import another reference module.
 - `ModuleHost` snapshots contributions and workflow allow-lists. Use read-only mail and the dispatch's `GuardedActions` for mutations, projection and MCP.
-  Views, settings and steps hold interactive actions until unmount, menus until settlement. Event handlers receive none.
+  Views, settings and steps hold interactive actions until unmount, menus until settlement. Event handlers receive none. A menu runs in the background with every selected message (`MenuClick`, all list pages) and may open its own view in the Space; `messageViews` mount in the toolbar popup for the one displayed message; `insights.cached` answers the inline panel from caches only (an untrusted sender: no model, no mail text, refused while clearing).
   Run or schedule only your own workflows through `workflows`. Each gets its registered authority until settlement or revocation.
   Pass actions and cancellation through tool calls. Each tool gets a revocable child with no interactive fallback. Never cache or mint authority.
 - Use one `BackgroundRequests` per module prefix for trusted extension pages, bounded live request IDs and cancellation.
@@ -22,7 +20,7 @@ The [extension API](extension-api.md) lists entry points for module authors. Kee
   Race external waits with `untilAborted`, check the signal again at each effect and discard late results.
   On abort revoke actions immediately. Close the scope in cleanup, release listeners and timers, drain tracked work and free the request ID before returning.
 - Register each durable job kind with `JobRunner`, including its workflow for recovery. Use `NewMailDispatcher` for deliveries.
-  Use `IndexingService` for indexing and `ModuleContext.search` for search. Reuse these paths for retries and recovery.
+  Use `IndexingService` for indexing, `ModuleContext.search` for search and `SummaryCache` for per-message summaries (hashed keys, no mail text). Reuse these paths for retries and recovery.
 - Keep conditional writes specific to the resource. Check the observed version inside the write transaction or use one atomic update.
   Serialize single-owner state. A destructive action needs explicit approval bound to the displayed state or direct evidence about the affected record under that guard.
   Counts never establish set equality. Apply this to settings, permissions, jobs, tags, references and vectors.
@@ -35,14 +33,12 @@ Inject the permitted transport explicitly. Require model and agent `fetch` and M
 `hostPermitted` checks the exact configured origin on every request and the signal again after the permission read, immediately before fetch.
 Include generation, agents, embeddings, probes, tests and retries. MCP checks the server grant for every connection request, OAuth, refresh and session end.
 A denied or rejected check sends nothing. Report `permission_denied` for models and jobs and that code within MCP `connect_failed`.
-`PermissionWatcher` fails affected running jobs, disables and labels future indexing on mail or embedding grant loss and closes affected MCP sessions.
-Settings show live permission state. Recheck even if a removal event was missed during suspension.
+`PermissionWatcher` fails affected running jobs, disables and labels future indexing on mail or embedding grant loss and closes affected MCP sessions. Settings show live permission state. Recheck even if a removal event was missed during suspension.
 
 #### E2. Background sends require the reviewed authority
 
 Bind `ReviewedDestination` to provider kind, full endpoint with keyed query digest and model. Derive display and key from one configuration read.
-Carry it through confirmation, initial start and persisted opt-in. Compare before provider creation, even before a probe.
-Reject mismatches as `review_changed` before committing or starting, or `space_changed` for an existing job.
+Carry it through confirmation, initial start and persisted opt-in. Compare before provider creation, even before a probe. Reject mismatches as `review_changed` before committing or starting, or `space_changed` for an existing job.
 Saving or removing the embedding configuration immediately disables mismatched consent inside a serialized update
 (`embedding_changed` or `embedding_not_configured`). Recheck after commit and at delivery. Show a review warning for every mismatch.
 
@@ -53,9 +49,22 @@ Before each embed, including resumes, check enabled state, epoch, destination an
 An invalid grant sends nothing. Report `future_indexing_off`, `future_consent_changed` or `future_out_of_scope` as applicable.
 
 **Background model execution.** Only a trusted handler invokes composition's `workflowModels.run`.
-Supply the delivery activation, exact references, a current persisted approval reader and a signal aborted on changes or cancellation.
+Supply the workflow id, the host-minted `approvalId` the delivery was accepted under, exact references and a signal aborted on changes or cancellation.
 A page request cannot grant approval. Build input solely from approved messages. Use the callback's structured executor, bound agent and actions limited to approved messages and tag.
-Return or abort ends the grant. Bind one generative configuration. Before each send, retry and agent turn check activation, revision, folders, current locations, model signature, mail and host grants.
+Return or abort ends the grant. Bind one generative configuration. Before each send, retry and agent turn check the host's grant (active, that identity, revision, folders, tag), current locations, model signature, and live every permission the grant depends on: mail read, the tag permissions and the endpoint's host permission.
+
+**Trust boundary: the host owns consent records (S25).** A grant of unattended work is a host record (`WorkflowGrants`, collection `workflow-grants`, one per workflow id), never a module record: the module's records view refuses the collection (`hostOwnedRecords`).
+Only a trusted page request grants: `ModuleRequests` mints `ModuleRequestContext.grants.grant(workflowId, {folders, destination, tagKey}, {expectedRevision})` per request, usable only while that request's host-minted interactive actions are live and checked again inside the final atomic step, so a capability kept, or a grant left un-awaited, past its request is refused.
+Background code (a job, an arrival, a lifecycle hook) has only `background.grants.status` and `revoke`, for its own workflows: revoking only takes consent away, so it needs no user authority.
+The host mints `approvalId` (random, never reused, also across Clear all) and requires `tagKey` to be one of the module's declared `lifecycle.tagKeys`. A module cannot invent, reuse or revive an identity.
+A grant is written **pending**. It becomes **active** only in one atomic final write, after the host checked under a deadline and the request's signal that the configured model is the destination, the tag and endpoint permissions are granted, every folder exists and the consent epoch logged nothing that takes them away.
+A failed, rejected, timed-out or aborted step, or Clear all meanwhile, leaves it **inactive**: it never was active. Pending is never active; a pending grant left by an earlier session is made inactive at start. `status` is active only for an active, unsuperseded grant whose model and permissions hold live.
+**Consent epoch.** `PermissionWatcher` logs every `permissions.onRemoved` in `ConsentEpoch` synchronously, before any await; `EndpointOps` hands every committed generative save or removal, with the stored configuration, to a hook that logs it before it awaits anything.
+The epoch is bounded (the latest tag-permission removal, the latest removal per origin pattern, the latest model change and the latest change to another model) and supersedes exactly what a log of every change would.
+An active grant records the session and generation it was activated under. A later logged removal of a tag permission or of an origin covering its endpoint, or a model other than its destination, supersedes it: refused at once, even if the permission is granted again before the removal is handled. The host then switches it off for good with the reason the settings show. Only a new grant is consent again; a grant activated after the change is unaffected.
+Every reader checks the epoch, the dead identities (a committed revoke or replacing grant) and, in `status`, whether a Clear all began, after its last await (`status`, each send's check): a change that landed while a live check waited counts. `tests/application/consent-matrix.test.ts` crosses every transition with every reader at each of its awaits (AC-CONS-18), the restricted tag write included: its final `live()` before `messages.update` also reads the grant's dead identity and supersession, synchronously (`run` passes them as the restriction's `live`).
+Clear all logs nothing in the epoch or the dead identities. So every new consent reader MUST either go through `WorkflowGrants.status()` after its last await, or capture `latch.allSignal()` before its first await and refuse once it has aborted (evidence: `tests/application/consent-matrix-clear.test.ts`).
+A switch-off is a revocation write through `ClearLatch.revoker()`, the one latch-exempt write capability, handed out once to `WorkflowGrants`: it is durable even when a clear stops early (`cleanup_incomplete`). At start the host re-checks every active grant live (a change while the background did not run reached no event). Clear all deletes the collection.
 Share model capacity across index batches, unattended prompts and agent runs through retries. Runner slots separately limit active jobs.
 Views use live interactive actions for explicit prompt and agent requests. Scheduled workflows cannot borrow that path.
 
@@ -76,33 +85,27 @@ Hold `ClearLatch` from entry through final drain and deletion. Count overlapping
 Every hold advances the generation and synchronously notifies listeners before any await. Capture `observeClear` before async reads.
 Recheck at effects and results even after release. A boolean suffices only when clearing waits for the operation or no earlier read influences the effect.
 Refuse new work while held, including job starts and controls that start work, direct indexing, scans, delivery, setup and projection.
-Index starts report denied/cleared. Setup requests report `clearing`. Skip new mail.
-MCP restore and sync skip entry during clearing and reread each server under lock. Refusals identify the index or all local data.
+Index starts report denied/cleared. Setup requests report `clearing`. Skip new mail. MCP restore and sync skip entry during clearing and reread each server under lock. Refusals identify the index or all local data.
 
-- Clear index aborts searches and indexing, waits for affected work, deletes index jobs and clears vectors, selections and scan cursor.
-  Other job records, endpoint operations, prompts, agents and MCP calls survive an index-only clear.
+- Clear index aborts searches and indexing, waits for affected work, deletes index jobs and clears vectors, selections and scan cursor. Other job records, endpoint operations, prompts, agents and MCP calls survive an index-only clear.
 - On confirmed Clear all local data, abort `allSignal()` synchronously. Capture it at dispatch for prompts, workflows, agents and MCP.
   Revoke actions, suppress late logs and issue a fresh signal only after the last global hold ends.
   Immediately call `EndpointOps.abortAll()`, set the onboarding barrier and cancel all job kinds and direct work without deleting stores.
 - Follow AC-SEC-5 in order. After cancellation run serialized projection cleanup. On `cleanup_incomplete` retain the ledger and data and report this.
   Otherwise delete the ledger, then clear every store, cache, watermark, MCP credential and `tbas.*` key, and attempt to release every granted endpoint origin. Log failed releases and continue.
   Drain pending log and dedup writes before deleting records. Drain accepted deliveries, endpoint operations, setup completion and onboarding storage before the final sweep.
-  Reject queued onboarding mutations at their turn and again before storage. Sweep jobs and vectors again before release.
-  Successful completion leaves every store empty. See [privacy and safety](privacy-and-safety.md).
+  Reject queued onboarding mutations at their turn and again before storage. Sweep jobs and vectors again before release. Successful completion leaves every store empty. See [privacy and safety](privacy-and-safety.md).
 
 ### Endpoint and display rules
 
 Validate submitted model and MCP configurations at the message boundary. Malformed input is `invalid_request`.
 Serialize configuration writes and origin release in `EndpointOps`. Keep credential locks and MCP generations per server in the background.
 Check the latch before writes. Discovery and authorization save the submitted address first. Use background `identity.launchWebAuthFlow`.
-Model tests reuse a stored key only for the same provider and full origin including port.
-Bound tests and discovery to 30 seconds, sign-in to 10 minutes and permission removal to 10 seconds.
-Abort on global clear even if the host ignores cancellation. Check before storing discovery. Abandoned authorization returns `authorization_cancelled` without using codes or tokens.
-Use `keepAliveWhile` during long waits, calling `runtime.getPlatformInfo` every 20 seconds.
+Model tests reuse a stored key only for the same provider and full origin including port. Bound tests and discovery to 30 seconds, sign-in to 10 minutes and permission removal to 10 seconds.
+Abort on global clear even if the host ignores cancellation. Check before storing discovery. Abandoned authorization returns `authorization_cancelled` without using codes or tokens. Use `keepAliveWhile` during long waits, calling `runtime.getPlatformInfo` every 20 seconds.
 
 Release unused former origins after every successful save path. Protect stored configurations and in-flight saves under the exclusive lock.
-Give unsaved test grants a renewable 10-second grace. Recheck both MCP and model grants at save.
-A lost grant means `permission_needed` and another Save click. Reserve `permission_denied` for refusal.
+Give unsaved test grants a renewable 10-second grace. Recheck both MCP and model grants at save. A lost grant means `permission_needed` and another Save click. Reserve `permission_denied` for refusal.
 Sweep orphan grants only on `runtime.onStartup`, never ordinary wake. Retain grants if usage is unreadable or clearing.
 
 Show what approval binds without exposing credentials. Distinguish different keys in reviews, egress notices, future settings, model and MCP notes, job rows and confirmations.
@@ -112,8 +115,7 @@ known token paths such as bot credentials, `sk-`, `xoxb-`, `ghp_`, and query val
 `key`, `token`, `secret`, `sig`, `auth`, `pass`, `pwd`, `cred`, `bearer`, `session`, `jwt`, `code`, `sas`, `otp`, `nonce` or `ticket`.
 Short secrets under ordinary names or paths can look like visible settings. Fingerprint the full address including path.
 Use HMAC-SHA-256 for consent query digests and MCP fingerprints with a stable random per-install `tbas.install.fingerprint-key`.
-Pages read it and request missing-key creation via `tbas.setup.install-key`. Background checks clear generation before reading and writing.
-Clear all removes key and consents. Never display or persist the unkeyed settings revision digest.
+Pages read it and request missing-key creation via `tbas.setup.install-key`. Background checks clear generation before reading and writing. Clear all removes key and consents. Never display or persist the unkeyed settings revision digest.
 
 ### Onboarding transaction
 
@@ -128,15 +130,12 @@ Compare live choices to that snapshot and send only the reviewed snapshot. Rejec
 2. Store new, resumed or restarted initial work held for the commit. Plan without probing. Resume interrupted jobs and rebuild explicitly requested done jobs.
    Keep the replaced record in the hold. Use a token strictly greater than stored `completedAt`. Held jobs cannot run, read or send.
 3. Recheck clearing before committing completion and consent together with one `storage.local.set`. On failure preserve both previous values and earlier endpoint settings.
-   Cancel only newly created work. Restore resumed, restarted and stopped records by compare-and-set on the exact hold or cancellation, including placement.
-   Preserve unchanged jobs, takeovers and subsequent user changes. Cancellation drops holds.
+   Cancel only newly created work. Restore resumed, restarted and stopped records by compare-and-set on the exact hold or cancellation, including placement. Preserve unchanged jobs, takeovers and subsequent user changes. Cancellation drops holds.
 4. Undo partial stops even on mid-loop failure. Attempt every restoration, report counts with `JobRestoreIncompleteError` and retry only failures.
    Run every rollback step. Report `CompletionRolledBackError` as `rollback_incomplete`, identifying stopped or held work that could not be restored.
-5. After commit guard destination recheck and release separately. Report saved status, jobs stopped and notices for missed release, missed recheck or disabled future work.
-   Never turn post-commit problems into failed saves. An unanswered completion is unconfirmed.
+5. After commit guard destination recheck and release separately. Report saved status, jobs stopped and notices for missed release, missed recheck or disabled future work. Never turn post-commit problems into failed saves. An unanswered completion is unconfirmed.
 6. Schedule wake when placing even a paused hold. Recompute alarms after release, cancellation or restore.
-   At startup and wake, `settleHold` skips local commits in flight, releases matching committed tokens and otherwise restores the previous record or cancels an orphan.
-   Compare the exact hold within the update so recovery cannot undo a takeover.
+   At startup and wake, `settleHold` skips local commits in flight, releases matching committed tokens and otherwise restores the previous record or cancels an orphan. Compare the exact hold within the update so recovery cannot undo a takeover.
 
 ### Settings and job controls
 
@@ -150,13 +149,11 @@ Remove model requires the rendered provider, model and endpoint signature. Compa
 
 List, get and control only index jobs through settings. Offer Cancel for queued, running and paused jobs.
 Pause, resume, cancel and rebuild require the displayed status as `expect`. Reject absent or invalid values as `invalid_request`.
-Check kind, expected status and allowed transition inside the write. Require a known outcome and refresh in every case.
-Say Done only for `applied`, report change without action for `stale` and absence for `gone`.
+Check kind, expected status and allowed transition inside the write. Require a known outcome and refresh in every case. Say Done only for `applied`, report change without action for `stale` and absence for `gone`.
 
 ### MCP selection authority
 
-- Read tools, configuration, credentials counter and revision in one `McpService.snapshot`.
-  The discovery digest covers ID, name, address, authentication, discovery time and tool names.
+- Read tools, configuration, credentials counter and revision in one `McpService.snapshot`. The discovery digest covers ID, name, address, authentication, discovery time and tool names.
   The state digest covers enabled tools and a monotonic credentials counter. Increment on supplied secrets or completed sign-in, never on refresh. Never reset it.
 - Missing snapshot disables selection and destructive actions and offers Retry. Read the counter before fallback configuration.
   Require revision at page, message and service boundaries. Retry, unanswered operations and saved deltas bind a new form revision only for identical
@@ -175,12 +172,28 @@ Say Done only for `applied`, report change without action for `stale` and absenc
 
 Register all consumers before subscribing once with `NewMailDispatcher`. Request the union of folder needs.
 At the raw event, synchronously start each subscriber's own approval snapshot before pagination or queueing.
-Carry it across all pages. Before each `continueList`, drop ineligible consumers and stop when none remain.
-Read each page once. Isolate failures and revocations. Recheck at delivery and before effects.
+Carry it across all pages. Before each `continueList`, drop ineligible consumers and stop when none remain. Read each page once. Isolate failures and revocations. Recheck at delivery and before effects.
 `NewMailIndexer.arrive` captures the clear observation and starts epoch and completion reads. Require completed setup, opt-in and chosen folder at arrival.
 Ignore missing approval, changed epoch or intervening clear at the queue turn. Check again before submit.
 Submit exactly the eligible refs of every delivery, however small, via `submitRefs` under a fresh `index-job` scope revoked at event end.
 Persist a future job from configuration and cached dimensions before any message content read, probe or model work. Checkpoint each batch for recovery.
+A subscriber whose need can change declares `monitorAllFolders` as a function. The registration starts wide and `NewMailDispatcher.refresh()` re-registers the same listener with the union.
+Re-registration is failure-safe. `NewMailSource.update` returns false when the previous registration still stands, restored after a failed `addListener`. It throws only when no registration is left; the dispatcher then counts itself unsubscribed. In both cases the dispatcher retries at once, up to three times on a microtask, then on the next refresh (a wake, a permission grant, an approval change). The dispatcher is the only owner of the subscription state.
+Call `background.newMailChanged()` after every approval change. Only a folder that is not an inbox needs all folders. An unreadable need counts as all folders.
+
+### Module background contributions
+
+A module declares background work in its registration, so the composition names it only in its own block. `jobs` register a kind per own workflow under that workflow's scope, `newMail` joins the shared dispatcher, and `requests` serve trusted `tbas.module.<id>.<type>` messages through `ModuleRequests`, which only `browser.runtime.onMessage` from an extension page reaches.
+A page sends with `background.request` (request permissions in the click before any await, then send); every other member rejects. In the background `background.request` rejects `BackgroundSelfRequestError` without calling the handler: fresh interactive authority stands for a user gesture on a page, so no job, new-mail handler or other background code obtains it.
+Unattended model work goes only through `background.runModels` (`WorkflowModels.run`), under the host grant the delivery was accepted under (trust boundary above). Tag through the restricted `actions` it provides. A user-started model call is a page request: it runs `ModuleContext.promptExecutor` under that request's interactive actions and needs no grant. It binds the destination the page showed, and a step that sends a page-supplied ref re-resolves it and refuses when its location differs from the planned one. A type may declare a longer deadline (`deadlines`, at most `MODULE_REQUEST_MAX_MS`, the event page kept alive); `progress` streams interim results (the answer stays authoritative); aborting the page's `signal` cancels the request; a confirm-class action inside it asks the requesting page's dialog (`relayConfirmation`, `PageRelay`), never the background's decline-all. Use `projection.project` only for a user-run result set, since it removes the previous run's tags. `modelDestination().permitted` reads the endpoint's host permission live.
+`lifecycle.started`, `lifecycle.modelChanged` and `lifecycle.permissionsRemoved` (each with `{signal}`) run at every background build, after every committed save or removal of the generative model (`EndpointOps.onConfigChanged`) and on `permissions.onRemoved` (`PermissionWatcher`), after the host switched off the grants concerned. They serve a module's own state, never consent.
+`lifecycle.clearMailEffects(actions, {signal})` runs in step 2 of "Clear all local data". Declare the `tagKeys` it removes (extension-owned, owned by one module, never the projection's `tbas_result`; checked at registration): its `actions` come from `untagScope(tagKeys)`, context `cleanup`, which allows nothing but `mail_untag` of those keys, no model or agent path accepts, and is revoked when the hook settles.
+Remove every tag the module applied outside the projection ledger from its own write-ahead ledger, and report what is left. What is left stops the clear unless it is forced, as for the projection's tags. A report that is not two non-negative safe integers counts as one tag left.
+Every hook has a deadline (`LIFECYCLE_HOOK_TIMEOUT_MS`): one that fails or overruns is logged, a cleanup that does counts as one tag left, and the save or the clear goes on.
+Module job batches run under the indexing keep-alive (`keptAliveJobHandler`), so a slow model call does not outlive the event page and repeat on every wake, capped per batch (`MODULE_BATCH_CAP_MS`, 5 minutes): at the cap the batch's signal is aborted and it gets `WORK_SETTLE_GRACE_MS` to stop.
+Stopped within the grace, the run ends as a suspension does (the job stays running and the run counts toward `MAX_RUNS_WITHOUT_PROGRESS`, so a batch that always hangs ends in `no_progress`). Still pending, the runner keeps the batch as an orphan that `idle()`, `cancelAll` and so Clear all wait for, and quarantines the job: no second batch starts in this page until a later recovery kick (`resumeAll`, the wake).
+The host tracks every raw mail mutation of a workflow or module scope (`InflightMutations`); a module keeps no in-flight list of its own. Clear all waits for them, with a deadline, after cancelling jobs and before any tag cleanup. A write unsettled at the deadline stops an unforced clear before anything is removed or deleted; a forced clear counts it as left.
+An aborted `runModels` waits up to `WORK_SETTLE_GRACE_MS` for its work to settle, so a tag write already at the mail API lands before Clear all's cleanup looks at the ledger.
 
 ### Job lifecycle invariants
 
@@ -191,17 +204,14 @@ The runner contract lives in `src/application/job-runner.ts`. Check it against `
 - Check `mayStart` after enumeration before each start, at run entry, inside the start update and immediately before each batch.
   Require live authority, a free latch and unchanged clear generation after each await. Submit, resume and rebuild wait for startup sweep and recheck inside writes.
 - Persist `runAttempts` before each run, even for running jobs. A failed write prevents mail reads and sends.
-  Reset at checkpoint. Persist `no_progress` after five consecutive runs without progress across restarts.
-  Forget in-memory quarantine on explicit submit, resume or rebuild, a successful job write or clear-all.
+  Reset at checkpoint. Persist `no_progress` after five consecutive runs without progress across restarts. Forget in-memory quarantine on explicit submit, resume or rebuild, a successful job write or clear-all.
 - Only runtime startup sweeps stale selections. List keys and compare epochs on delete. Keep work bounded per wake and persist recovery state.
-  At future job creation keep the newest 25 finished future jobs and all finished within a day. Compare status, timestamp and epoch on pruning.
-  Bound execution history by `EXECUTION_LOG_LIMIT`.
+  At future job creation keep the newest 25 finished future jobs and all finished within a day. Compare status, timestamp and epoch on pruning. Bound execution history by `EXECUTION_LOG_LIMIT`.
 
 ### Indexing components
 
 `IndexingService` registers jobs, activates work and commits checkpoints. Require live interactive actions, configured embeddings and a defined scope to start.
-Validate at both message and service boundaries. Accept `accountIds`, `folderPaths`, exact `folders` pairs and `refs`.
-Reject unknown fields, `unreadOnly` and `lastDays`. A supplied limit is an integer from 1 to 100,000.
+Validate at both message and service boundaries. Accept `accountIds`, `folderPaths`, exact `folders` pairs and `refs`. Reject unknown fields, `unreadOnly` and `lastDays`. A supplied limit is an integer from 1 to 100,000.
 Hash space, scope and limit for job identity. Exclude discovered dimensions. Bind learned dimensions durably before sending mail and require them across batches and resume.
 Rebuild uses a new generation and relearns discovered dimensions. Explicit restart of completed work takes fresh parameters.
 
@@ -221,15 +231,13 @@ Disable transport retries for mail embeddings. On 429 wait under keep-alive for 
 Resolve remaining messages and repeat the gate for every attempt. Interactive retries and probes still require E1.
 
 Cut embedding text at `maxInputChars` without splitting surrogate pairs and mark truncated vectors. Store vectors, hashes and references without mail text.
-Both HTML converters separate nonempty table cells with ` | `, break rows and respect block boundaries including caption, summary, legend, menu, hgroup, center, dialog and search.
-Re-embed on changed content hash.
+Both HTML converters separate nonempty table cells with ` | `, break rows and respect block boundaries including caption, summary, legend, menu, hgroup, center, dialog and search. Re-embed on changed content hash.
 
 ### Identity and vector writes
 
 Require account, symmetric Message-ID including absence, and fingerprint. Include folder for location keys.
 Apply consistently to resolution, copy probes, scope matches, job and projection keys, attachment deduplication and vectors.
-Never enumerate unchosen folders. For a known Message-ID, query account headers for that ID only.
-Record copies on search and read only if the probe sees the message's numeric ID in its folder in the same session.
+Never enumerate unchosen folders. For a known Message-ID, query account headers for that ID only. Record copies on search and read only if the probe sees the message's numeric ID in its folder in the same session.
 Absent `copies` means unprobed. Zero means unobserved, permanently ambiguous or missing, never repaired from a surviving twin.
 Only fresh listing and probe on rebuild can reissue it. Follow moves only with one original copy and one account match.
 Without Message-ID record no count and search only the original folder. A miss there is ambiguous unless the folder is gone.
@@ -271,8 +279,7 @@ Return subject, sender, date, score and resolved ref including copies. Missing a
 
 **S3.** Cancel previous queries on replacement and unmount. Only newest results and their own open outcomes survive.
 Use mounted `GuardedMail.open` under `mail_open` and reconcile immediately before display. Show unresolved reasons and open nothing.
-On failed or unanswered coverage show a read error and Retry, clear destination, hide setup and disable button and Enter until successful or unconfigured.
-Keep Retry through clearing.
+On failed or unanswered coverage show a read error and Retry, clear destination, hide setup and disable button and Enter until successful or unconfigured. Keep Retry through clearing.
 
 **Coverage text is true.** Read stored jobs without enumerating mail. Use `VectorStore.countSpaces` for active and total counts in a single transaction.
 Choose the newest queued or running existing-mail job in the active space, else newest existing-mail job there.

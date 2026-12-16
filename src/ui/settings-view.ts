@@ -7,7 +7,7 @@ import { captureFormState, markBaseline, restoreFormState, run, section, type Re
 
 export { createIndexingPoller, JOB_GONE_TEXT, JOB_STALE_TEXT, OLD_INDEX_STALE_TEXT, oldIndexText, renderIndexingSection } from "./settings-indexing";
 export { MCP_SERVER_CHANGED_TEXT, MCP_SERVER_UNCONFIRMED_TEXT, renderMcpSection } from "./settings-mcp";
-export { readModelForm, renderModelSection } from "./settings-model";
+export { keptText, readModelForm, renderModelSection } from "./settings-model";
 export { mcpServerToken, outcomeLine, type RefreshNotice, type SettingsActions } from "./settings-shared";
 
 // The settings page as pure render functions: a model (`loadSettingsModel`) and a set of actions in, DOM out. No function here

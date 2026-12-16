@@ -1,5 +1,9 @@
 /** Who is acting. Interactive = a user-initiated action; background = a workflow with a declared allow-list. */
-export type ActionContext = { kind: "interactive" } | { kind: "background"; workflowId: string };
+/**
+ * Who an action acts as: the user (`interactive`), a background workflow, or Clear all's per-module tag cleanup (`cleanup`: the user's click, narrowed
+ * to removing that module's own tags; no model or agent path accepts it).
+ */
+export type ActionContext = { kind: "interactive" } | { kind: "background"; workflowId: string } | { kind: "cleanup" };
 
 export type PolicyDecision = "allow" | "confirm" | "deny";
 

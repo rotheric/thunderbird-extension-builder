@@ -1,5 +1,5 @@
 import { describeAddress, originPattern, type MailFolderRef, type McpAuthConfig, type McpToolInfo, type ModelCapabilities, type ModelConfig, type ModelRole, type OriginPermissions, type PermissionGate, type ProviderKind } from "../domain";
-import { modelEndpointUrl, modelOrigin } from "./endpoint-setup";
+import { modelEndpointUrl, modelOrigin, storedOverrides } from "./endpoint-setup";
 import { summarizeDestination } from "./destination-text";
 import type { BackgroundLink } from "./setup-messages";
 import type { JobView } from "./job-runner";
@@ -23,6 +23,11 @@ interface ModelConfigView {
   baseUrl?: string;
   hasApiKey: boolean;
   dimensions?: number;
+  /**
+   * The names of the stored per-model settings the form does not show (`storedOverrides`: never their values), which a save of this model at this endpoint keeps.
+   * Absent when there are none. The section names them and offers "Reset kept settings", bound to this list and the signature.
+   */
+  kept?: string[];
 }
 
 export interface ModelSectionModel {
@@ -133,6 +138,7 @@ const viewOf = (config: ModelConfig): ModelConfigView => ({
   ...(config.baseUrl === undefined ? {} : { baseUrl: config.baseUrl }),
   hasApiKey: typeof config.apiKey === "string" && config.apiKey !== "",
   ...(config.dimensions === undefined ? {} : { dimensions: config.dimensions }),
+  ...(storedOverrides(config).length === 0 ? {} : { kept: storedOverrides(config) }),
 });
 
 const notAllowed = (origin: string): string => `Disabled: access to ${origin} is not allowed. Save the endpoint again and allow the access.`;

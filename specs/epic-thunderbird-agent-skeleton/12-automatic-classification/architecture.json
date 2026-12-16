@@ -1,0 +1,67 @@
+{
+  "module_name": "reference/classification",
+  "purpose": "Optional example classifier: new mail in the folders the user chose is made a durable classification job before any model work, classified once per (content hash, prompt version, model signature) with a structured prompt under the S21 workflow authorization, and tagged tbas_attention when the validated answer is requiresAttention=true. Off by default; enabling requests the tag permissions through PermissionGate in the click and persists the approval through a trusted background request.",
+  "public_api": [
+    { "name": "classificationModule", "signature": "(context: ModuleContext) => ModuleRegistration", "description": "Factory for the composition block <module:classification>: one workflow (id classification, allowedActions [mail_tag]), its job handler, one new-mail subscriber, one settings section and the background request handler." },
+    { "name": "CLASSIFIER_WORKFLOW_ID / CLASSIFIER_ALLOWED_ACTIONS / CLASSIFIER_TAG_KEY / CLASSIFIER_PROMPT_VERSION", "signature": "constants", "description": "classification, [mail_tag], tbas_attention, the cache-key prompt version." },
+    { "name": "classifierSchema / CLASSIFIER_JSON_SCHEMA / classifierInstructions", "signature": "OutputSchema<ClassifierVerdict>; JSON Schema with object allOf branches; () => string", "description": "prompts.ts (AC-PROMPT-5). Exercises S4.2: Anthropic native form falls back to prompt+validate when closing the allOf branches would conflict." },
+    { "name": "ModuleRegistration.newMail / jobs / requests (application)", "signature": "NewMailContribution[]; JobContribution[]; RequestContribution", "description": "Platform contributions a module registers; ModuleHost snapshots them, binds jobs to the module's own workflow ids and routes tbas.module.<id>.* requests through BackgroundModuleHost with fresh interactive authority, a deadline and settlement." },
+    { "name": "ModuleContext.background (application)", "signature": "BackgroundAccess { request(type, payload?, options?): Promise<unknown>; submitJob(workflowId, spec): Promise<JobView>; runModels(request: WorkflowRequest, work): Promise<T>; modelDestination(): Promise<ModelDestination | undefined>; newMailChanged(): Promise<void> }", "description": "Per-module binding: only the module's own workflow ids; in a page every effect is refused and request() is a trusted runtime message (E3')." },
+    { "name": "NewMailDispatcher.refresh (application)", "signature": "refresh(): Promise<boolean>", "description": "Recomputes the union of subscriber folder requirements (indexing included) and re-registers onNewMailReceived when it changed (AC-CLS-5)." }
+  ],
+  "private_files": [
+    "src/reference/classification/index.ts",
+    "src/reference/classification/prompts.ts",
+    "src/reference/classification/settings.ts",
+    "src/reference/classification/classifier.ts",
+    "src/reference/classification/arrivals.ts",
+    "src/reference/classification/requests.ts",
+    "src/reference/classification/view.ts"
+  ],
+  "owned_data": [
+    "RecordStore collection classification (key settings: enabled, revision, folders, destination model signature, tagKey, disabledReason)",
+    "RecordStore collection classification-cache (key = sha256 of content hash, prompt version and model signature; value requiresAttention and time; no mail text)",
+    "Job records of kind classification (params: approval revision and refs; checkpoint: next index)"
+  ],
+  "dependencies_allowed": [
+    "application (named imports from src/application/index.ts only)",
+    "domain"
+  ],
+  "dependencies_forbidden": [
+    "src/composition.ts, src/background, src/ui, src/feasibility",
+    "other reference modules",
+    "createGuardedActions, ModuleHost, application/guarded-actions and application/module-registration paths",
+    "MailActions, McpClient, raw ports, browser/messenger globals"
+  ],
+  "external_ports": [
+    "MailAccess.read (read-only)",
+    "ProjectionService.enable / isEnabled (TAG_PERMISSIONS through PermissionGate, AC-PERM-4)",
+    "WorkflowModels.run via BackgroundAccess.runModels (S21: approval, revision, scope, permission and destination rechecked before every send; tagging bound to the approved tag and message)",
+    "JobRunner via BackgroundAccess.submitJob and ModuleRegistration.jobs (S18a: own authority, shared slots and wake alarm)",
+    "NewMailDispatcher via ModuleRegistration.newMail (S22)",
+    "BackgroundModuleHost via ModuleRegistration.requests (S23)"
+  ],
+  "events_consumed": [
+    "messages.onNewMailReceived deliveries (through NewMailDispatcher, per-subscriber arrival snapshot)",
+    "tbas.module.classification.status / enable / disable runtime messages from extension pages",
+    "job wake and resume (JobRunner)"
+  ],
+  "events_emitted": [
+    "classification job submissions",
+    "tbas_attention tag additions through workflow-restricted GuardedActions",
+    "new-mail subscription refresh (monitorAllFolders union)"
+  ],
+  "seam": { "cross_story": true, "consumed_by": ["S13", "S14", "S17"] },
+  "seams": {
+    "result-cache": { "cross_story": true, "consumed_by": ["S13", "S14"] },
+    "module-registration (newMail, jobs, requests, background)": { "cross_story": true, "consumed_by": ["S13", "S14"] },
+    "new-mail-dispatch union (refresh)": { "cross_story": true, "consumed_by": ["S17"] }
+  },
+  "test_targets": ["AC-WF-2", "AC-CLS-1", "AC-PERM-4", "AC-CLS-2", "AC-CLS-5", "AC-CLS-3", "AC-CLS-4", "AC-POL-4", "AC-INV-4 (first assembly)", "S4.2 follow-up", "S10.7 follow-up"],
+  "decisions": [
+    "The classifier tags with GuardedMail.addTag on the workflow-restricted actions of WorkflowModels.run, not ProjectionService.project: project() cleans the previous run first and opens the tag folder, so it would remove the filter's results and each earlier classification. A projection that is busy therefore never blocks or loses a classification; the classifier never calls project().",
+    "Reference modules cannot reach background services except through ModuleContext; composition mentions a module only in its block (Decision 10), so S12 adds generic module contributions (newMail, jobs, requests) and ModuleContext.background rather than classifier-specific wiring.",
+    "monitorAllFolders: a folder counts as an inbox only when its path is /INBOX (case-insensitive); any other folder requests all folders (fail-safe toward receiving the event). The startup registration stays as before (all folders) and refresh() narrows it to the union once the requirements are read.",
+    "AC-POL-4 in the classifier: the classification itself is a structured prompt with no tools, so the injection double's tool calls run nothing; the classifier's workflow authority is additionally handed to the bound agent and the registry to show each of the three attempts resolves unknown_tool or denied."
+  ]
+}

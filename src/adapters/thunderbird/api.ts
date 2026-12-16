@@ -74,6 +74,9 @@ export interface TbTag {
 
 export interface TbMailTab {
   id?: number;
+  active?: boolean;
+  /** When the tab was last active (ms), where the host reports it. */
+  lastAccessed?: number;
   displayedFolder?: TbFolder;
 }
 
@@ -108,7 +111,13 @@ export interface ThunderbirdMailApi {
       create(key: string, tag: string, color: string): Promise<string>;
     };
   };
-  messageDisplay: { open(openProperties: { messageId: number; location?: "tab" | "window"; active?: boolean }): Promise<unknown> };
+  messageDisplay: {
+    open(openProperties: { messageId: number; location?: "tab" | "window"; active?: boolean }): Promise<unknown>;
+    /** The messages tab `tabId` displays (`messagesRead`): a list in MV3 (older hosts answered an array). */
+    getDisplayedMessages?(tabId: number): Promise<TbMessageList | TbHeader[]>;
+  };
+  /** `tabs.query` (no permission for the fields used here): the active tab of the current window, whatever its kind. */
+  tabs?: { query(queryInfo: { active?: boolean; currentWindow?: boolean }): Promise<Array<{ id?: number }>> };
   mailTabs: {
     /** The mail tabs matching `queryInfo`: a window whose active tab is not a mail tab (or that has none) yields `[]`. */
     query(queryInfo: { active?: boolean; currentWindow?: boolean }): Promise<TbMailTab[]>;
@@ -154,6 +163,9 @@ export function createBrowserMailApi(): ThunderbirdMailApi {
     },
     get mailTabs() {
       return ns("mailTabs");
+    },
+    get tabs() {
+      return ns("tabs");
     },
   };
 }

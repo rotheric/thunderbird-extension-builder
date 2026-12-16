@@ -25,7 +25,8 @@ interface ClearLocalDataDeps {
   /** The latch every new-mail event, index start, job start and MCP restore checks (E4). Held from before step 1 until after the last step. */
   latch: ClearLatch;
   /** New-mail events that were already accepted: awaited so none is still running when the result is reported (E4). */
-  newMail: { drain(): Promise<void> };
+  /** `refresh`: called once a clear has ended, as the subscribers' folder requirements were read from records it may have deleted. Never rejects. */
+  newMail: { drain(): Promise<void>; refresh?(): void };
   /**
    * The endpoint operations (save, test, sign in, ...) that were already running: awaited the same way, and the storage namespace is swept once more behind them (E4, E3').
    * `abortAll` fires the abort signal of every network operation among them (connection tests, discovery, sign-in) right after the latch is taken and BEFORE `idle` is awaited:
@@ -40,6 +41,19 @@ interface ClearLocalDataDeps {
    */
   onboarding?: { barrier(): void; idle(): Promise<void> };
   projection: Pick<ProjectionService, "cleanup">;
+  /**
+   * What modules put on messages outside the projection ledger (the classifier's tags), removed in the same step, each from its module's own ledger
+   * and under actions minted for that module alone (`moduleLifecycle`: only `mail_untag` of its declared tags, revoked when it settles; never resolves
+   * `actions` below). What it could not remove counts with the projection's remaining tags.
+   */
+  modules?: { clearMailEffects(options: { signal?: AbortSignal }): Promise<{ removed: number; remaining: number }> };
+  /**
+   * The guarded mail mutations of workflow and module scopes still on their way (`InflightMutations`, AC-CONS-15). Awaited, with its deadline, after
+   * the jobs are cancelled and before any tag cleanup; resolves how many messages the ones that did not settle concern. Their effect is unknown: a
+   * cleanup now could drop the ledger entry of a tag that lands afterwards, so an unforced clear stops there (nothing is removed or deleted), and a
+   * forced one goes on and counts them as left.
+   */
+  mutations?: { settled(): Promise<number> };
   /** The caller's interactive actions (the click that asked): the cleanup removes extension-owned tags under them. */
   actions: () => GuardedActions;
   records: RecordStore;
@@ -59,8 +73,9 @@ interface ClearLocalDataDeps {
  *    later step has emptied or is about to (an event that was accepted before it is aborted by step 1 and drained at the end);
  * 1. cancel jobs: `IndexingService.cancelAll` bumps the operation generation, aborts and awaits every in-flight batch, scan and
  *    start, and cancels the jobs. Nothing that was running can write after it. Nothing is deleted yet;
- * 2. run the projection cleanup: the result tag is removed from exactly the ledger's messages. A cleanup that leaves entries
- *    behind stops here (`cleanup_incomplete`) unless `force`: deleting the ledger would leave tags nothing can find again;
+ * 2. wait (with a deadline) for the mail writes of workflows and modules still on their way, then run the projection cleanup: the result tag is removed from exactly the ledger's messages, and each module removes what it put on
+ *    messages from its own ledger (the classifier's tag). A cleanup that leaves entries behind stops here (`cleanup_incomplete`) unless
+ *    `force`: deleting the ledgers would leave tags nothing can find again;
  * 3. delete the ledger;
  * 4. delete every IndexedDB store: the jobs, the vectors and their persisted selections (`IndexingService.deleteStores`), the
  *    record database (execution log, deduplication keys, caches, watermarks, acknowledgements), the MCP credentials and
@@ -116,6 +131,7 @@ export class LocalDataCleaner {
       return outcome;
     } finally {
       release();
+      this.#d.newMail.refresh?.();
     }
   }
 
@@ -136,14 +152,22 @@ export class LocalDataCleaner {
     steps.push("cancel_jobs");
 
     let cleanup: CleanupReport;
+    let left: number;
     try {
+      const unsettled = (await this.#d.mutations?.settled()) ?? 0;
+      if (unsettled > 0 && !force) {
+        logger?.warn("a mail write had not settled when local data was cleared; nothing was removed or deleted", { unsettled });
+        const untouched: CleanupReport = { removed: 0, missing: 0, ambiguous: 0, failed: 0, remaining: 0 };
+        return { status: "cleanup_incomplete", steps, cleanup: untouched, message: `${unsettled} mail change(s) had not finished, so tags could not be removed safely. Indexing was stopped, and nothing was deleted: your index, settings and credentials are still there. Try again in a moment, or clear anyway and those tags may be left on the messages.` };
+      }
       cleanup = await this.#d.projection.cleanup(this.#d.actions());
+      left = cleanup.remaining + ((await this.#d.modules?.clearMailEffects({}))?.remaining ?? 0) + unsettled;
     } catch (error) {
       return fail("projection_cleanup", error);
     }
     steps.push("projection_cleanup");
-    if (cleanup.remaining > 0 && !force) {
-      return { status: "cleanup_incomplete", steps, cleanup, message: `${cleanup.remaining} result tag(s) could not be removed${cleanup.permissionDenied ? " because the mail permissions are not granted" : ""}. Indexing was stopped, and nothing was deleted: your index, settings and credentials are still there. Allow the permissions and try again, or clear anyway and leave those tags on the messages.` };
+    if (left > 0 && !force) {
+      return { status: "cleanup_incomplete", steps, cleanup, message: `${left} result tag(s) could not be removed${cleanup.permissionDenied ? " because the mail permissions are not granted" : ""}. Indexing was stopped, and nothing was deleted: your index, settings and credentials are still there. Allow the permissions and try again, or clear anyway and leave those tags on the messages.` };
     }
 
     try {
@@ -181,6 +205,6 @@ export class LocalDataCleaner {
       }
       steps.push("release_permissions");
     }
-    return { status: "cleared", steps, cleanup, tagsLeft: cleanup.remaining };
+    return { status: "cleared", steps, cleanup, tagsLeft: left };
   }
 }

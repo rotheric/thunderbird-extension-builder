@@ -48,7 +48,9 @@ One row per provider. A capability that a model lacks is **reported** (`ModelErr
       `prompt+validate`): a root that is not an object; a recursive `$ref` (also mutual, or `#`); an external or missing
       `$ref` (found at every schema position, including under a property or definition that is named `default`, `enum`, ...);
       a map (an object with no declared `properties` that is not already closed: closing it would let the provider return
-      only `{}`); `anyOf` beside other keywords; `allOf` over `$ref`/`anyOf`/`allOf` or with conflicting types; a `required`
+      only `{}`); `anyOf` beside other keywords; `allOf` over `$ref`/`anyOf`/`allOf` or with conflicting types; an `allOf` whose closed objects (its object branches, and its owner
+      when that declares properties) do not all declare the same properties, since closing each one would make them unsatisfiable together
+      (the classifier's schema takes this path); a `required`
       that names a key that is not in `properties`; an `enum` or `const` with a non-scalar member; a keyword that holds a
       schema the provider does not accept (`not`, `if`/`then`/`else`, `contains`, `patternProperties`, `propertyNames`,
       `dependentSchemas`, `unevaluatedProperties`, `unevaluatedItems`), since leaving it out would send a schema that says

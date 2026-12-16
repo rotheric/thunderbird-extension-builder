@@ -1,0 +1,10 @@
+{
+  "story_id": "S12",
+  "captured_at": "2026-12-15T22:23:30Z",
+  "head": "842d8daa3e545a70ee3a5579430e993e377abce9",
+  "tests": { "status": "PASS", "files": 182, "passed": 2923, "skipped": 15 },
+  "lint": "NO_LINT",
+  "typecheck": "clean",
+  "checks": { "check:deps": "OK", "check:exports": "OK" },
+  "verification": "Full vitest suite 2923 passed, 15 skipped across 182 files; tsc --noEmit clean; check:deps and check:exports OK. The repository has no lint script."
+}

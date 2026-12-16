@@ -147,7 +147,7 @@ export class PiAgentRuntime implements AgentRuntime {
       if (!settled) {
         if (result.status === "cancelled") queue.push({ type: "cancelled" });
         else if (result.status === "error") queue.push({ type: "error", message: result.errorMessage ?? "error", ...(result.failure ? { failure: result.failure } : {}) });
-        else queue.push({ type: "final", text: result.text });
+        else queue.push({ type: "final", text: result.text, ...(result.incomplete ? { incomplete: result.incomplete } : {}) });
         settled = true;
         queue.close();
       }
@@ -175,7 +175,9 @@ export class PiAgentRuntime implements AgentRuntime {
         const detail = lastAssistant?.errorMessage ?? "no assistant message";
         return finish(failed(detail));
       }
-      return finish({ status: "completed", text: textOf(lastAssistant.content), ...(truncated ? { truncated: true } : {}) });
+      // S7.1: an answer that stopped at the output limit is a cut-off answer: completed, but marked so no consumer takes it as whole.
+      const incomplete = lastAssistant.stopReason === "length" ? { incomplete: "length" as const } : {};
+      return finish({ status: "completed", text: textOf(lastAssistant.content), ...incomplete, ...(truncated ? { truncated: true } : {}) });
     })();
 
     return {

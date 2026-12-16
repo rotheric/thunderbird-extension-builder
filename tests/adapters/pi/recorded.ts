@@ -17,7 +17,7 @@ export const sse = {
   /** A complete tool call at stream position `index` (several calls in one assistant turn use distinct indexes). */
   toolCallAt: (index: number, id: string, name: string, args: string) => chunk({ tool_calls: [{ index, id, type: "function", function: { name, arguments: args } }] }),
   toolCallArgs: (args: string) => chunk({ tool_calls: [{ index: 0, function: { arguments: args } }] }),
-  finish: (reason: "stop" | "tool_calls") => chunk({}, reason),
+  finish: (reason: "stop" | "tool_calls" | "length") => chunk({}, reason),
   usage: () => `data: ${JSON.stringify({ id: "chatcmpl-rec", object: "chat.completion.chunk", created: 1, model: "recorded", choices: [], usage: { prompt_tokens: 5, completion_tokens: 3, total_tokens: 8 } })}\n\n`,
   done: () => "data: [DONE]\n\n",
 };

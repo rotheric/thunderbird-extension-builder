@@ -29,6 +29,20 @@ describe("Startup recovery", () => {
       expect(w.origins.granted.has(EMB)).toBe(false);
     });
 
+    it("an update restarts the background like a start-up (S10.6): onInstalled with reason update sweeps the orphans; an install, a browser update or a plain wake does not", async () => {
+      const w = world();
+      w.configure(w.defaultGenerative);
+      w.origins.granted.add(GEN).add("https://orphan.example.test/*");
+      const background = w.startBackground();
+      await background.handleInstalled({ reason: "browser_update" });
+      await background.handleInstalled({});
+      await vi.advanceTimersByTimeAsync(0);
+      expect(w.origins.removed).toEqual([]);
+      expect(await background.handleInstalled({ reason: "update" })).toBe("ignored"); // the answer is the launcher's, unchanged
+      await vi.waitFor(() => expect(w.origins.removed).toEqual(["https://orphan.example.test/*"]));
+      expect([...w.origins.granted]).toEqual([GEN]);
+    });
+
     it("an origin a stored configuration uses is kept; only the orphan goes", async () => {
       const w = world();
       w.configure(w.defaultGenerative);

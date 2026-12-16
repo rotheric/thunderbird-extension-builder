@@ -16,9 +16,12 @@ covers static modules and the destructured dynamic imports used in this project.
 | `src/application/index-contracts.ts#ScopeParse` | Indexing clients parsing scopes, scan cursors and coverage |
 | `src/application/index-coverage.ts#IndexState` | Indexing clients parsing scopes, scan cursors and coverage |
 | `src/application/job-messages.ts#JobRequest` | Page clients constructing typed background requests |
+| `src/application/module-background.ts#MODULE_REQUEST_MAX_MS` | Module authors declaring a longer request deadline |
+| `src/application/module-ui.ts#DisplayedMessage` | Module authors declaring menus and message views |
+| `src/application/module-ui.ts#MenuClick` | Module authors declaring menus and message views |
+| `src/application/module-ui.ts#MenuContribution` | Module authors declaring menus and message views |
+| `src/application/module-ui.ts#MenuSpec` | Module authors declaring menus and message views |
 | `src/application/module-registration.ts#EventHandlerSpec` | Module authors declaring contributions and scheduled workflows |
-| `src/application/module-registration.ts#MenuContribution` | Module authors declaring contributions and scheduled workflows |
-| `src/application/module-registration.ts#MenuSpec` | Module authors declaring contributions and scheduled workflows |
 | `src/application/module-registration.ts#RegisteredModule` | Module authors declaring contributions and scheduled workflows |
 | `src/application/module-registration.ts#SettingsSectionContribution` | Module authors declaring contributions and scheduled workflows |
 | `src/application/module-registration.ts#SettingsSectionSpec` | Module authors declaring contributions and scheduled workflows |

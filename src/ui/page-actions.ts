@@ -39,6 +39,7 @@ export function createSettingsActions(app: PageComposition, options: { openOnboa
       return parsed.ok ? app.setup.testModel(role, parsed.config) : invalid(parsed.message);
     },
     removeModel: (role, expected) => app.setup.removeModel(role, expected),
+    resetModelOverrides: (role, expected, kept) => app.setup.resetModelOverrides(role, expected, kept),
     // Each of these acts on the server THE FORM describes: the background saves what was submitted, then tests, discovers or signs in.
     saveMcp: (form) => {
       const { config, secrets } = mcpFromForm(form);

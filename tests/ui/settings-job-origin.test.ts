@@ -8,7 +8,7 @@ import { folder, world } from "../application/onboarding-rig";
 
 const noop = async () => {};
 const actions = {
-  saveModel: noop, testModel: noop, removeModel: noop, saveMcp: noop, testMcp: noop, discoverMcp: noop, authorizeMcp: noop, setMcpTools: noop, disconnectMcp: noop, removeMcp: noop,
+  saveModel: noop, testModel: noop, removeModel: noop, resetModelOverrides: noop, saveMcp: noop, testMcp: noop, discoverMcp: noop, authorizeMcp: noop, setMcpTools: noop, disconnectMcp: noop, removeMcp: noop,
   pauseJob: async () => "applied", resumeJob: async () => "applied", cancelJob: async () => "applied", rebuildJob: async () => "applied", clearIndex: noop, removeOldIndex: async () => 0, clearAll: noop, rerunOnboarding: noop, loadMcpTools: async () => undefined, allowMail: noop, refresh: () => {},
 } as unknown as SettingsActions;
 const counts = { total: 10, processed: 1, embedded: 1, reused: 0, skipped: 0 };

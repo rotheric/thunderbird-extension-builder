@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it } from "vitest";
 import type { AgentAccess, GuardedActions } from "../../../src/application";
 import type { AgentEvent, AgentRun } from "../../../src/domain";
 import { ChatSession, renderChatView, type ChatUpdate } from "../../../src/reference/chat";
-import { settle, until } from "./harness";
+import { scriptedBackground, settle, until } from "./harness";
 
 /** A run whose events the test pushes one at a time. */
 function controlled(): { run: AgentRun; push: (e: AgentEvent) => void; end: () => void; cancels: () => number } {
@@ -66,14 +66,14 @@ describe("a tool result is shown under the call it answers", () => {
   });
 
   it("view: each result is displayed in the entry that shows its own arguments", async () => {
-    const c = controlled();
+    const { background, turns } = scriptedBackground();
     const target = document.createElement("div");
     document.body.append(target);
-    renderChatView(target, { agent: accessOf(c.run), requestReadAccess: async () => ({ granted: true, message: "" }) }, actions);
+    renderChatView(target, { background, requestReadAccess: async () => ({ granted: true, message: "" }) }, actions);
     (target.querySelector("#chat-input") as HTMLTextAreaElement).value = "read both";
     target.querySelector("#chat-send")!.dispatchEvent(new Event("click", { bubbles: true }));
-    await settle();
-    for (const e of [read("call_A", "first"), read("call_B", "second"), readEnd("call_B", "text of second"), readEnd("call_A", "text of first", true), { type: "final", text: "done" } as AgentEvent]) c.push(e);
+    await until(() => turns.length === 1);
+    for (const e of [read("call_A", "first"), read("call_B", "second"), readEnd("call_B", "text of second"), readEnd("call_A", "text of first", true), { type: "final", text: "done" } as AgentEvent]) turns[0]!.push(e);
     await until(() => target.querySelector("#chat-status")?.getAttribute("data-status") === "done");
     const entries = [...target.querySelectorAll<HTMLElement>('.chat-entry[data-role="tool"]')];
     const byArgs = (needle: string) => entries.find((n) => n.querySelector(".chat-args")!.textContent!.includes(needle))!;
@@ -85,26 +85,29 @@ describe("a tool result is shown under the call it answers", () => {
 });
 
 describe("a turn that ends stopped or failed leaves no tool entry running", () => {
-  const mount = (agent: AgentAccess) => {
+  const mount = () => {
+    const { background, turns } = scriptedBackground();
     const target = document.createElement("div");
     document.body.append(target);
-    renderChatView(target, { agent, requestReadAccess: async () => ({ granted: true, message: "" }) }, actions);
+    renderChatView(target, { background, requestReadAccess: async () => ({ granted: true, message: "" }) }, actions);
     const send = (text: string) => {
       (target.querySelector("#chat-input") as HTMLTextAreaElement).value = text;
       target.querySelector("#chat-send")!.dispatchEvent(new Event("click", { bubbles: true }));
     };
     const tools = () => [...target.querySelectorAll<HTMLElement>('.chat-entry[data-role="tool"]')];
     const status = () => target.querySelector("#chat-status")!.getAttribute("data-status");
-    return { target, send, tools, status };
+    /** The background side of the `n`th turn, once the page has sent it. */
+    const turn = async (n: number) => {
+      await until(() => turns.length > n);
+      return turns[n]!;
+    };
+    return { target, send, tools, status, turn };
   };
 
   it("stop while a tool runs: the entry shows stopped, and the next turn starts clean", async () => {
-    const first = controlled();
-    const second = controlled();
-    const third = controlled();
-    const { target, send, tools, status } = mount(accessOf(first.run, second.run, third.run));
+    const { target, send, tools, status, turn } = mount();
     send("one");
-    await settle();
+    const first = await turn(0);
     first.push(read("call_1", "stale"));
     await until(() => tools().length === 1);
     expect(tools()[0]!.getAttribute("data-state")).toBe("running");
@@ -113,8 +116,9 @@ describe("a turn that ends stopped or failed leaves no tool entry running", () =
     expect(tools()[0]!.getAttribute("data-state")).toBe("stopped");
     expect(tools()[0]!.querySelector(".chat-result")!.textContent).not.toMatch(/Running/);
     // The next turn: its own call is shown running and then done; a later failed turn does not touch the stopped entry again.
+    expect(first.signal?.aborted).toBe(true); // the background is asked to cancel the turn
     send("two");
-    await settle();
+    const second = await turn(1);
     second.push(read("call_2", "fresh"));
     await until(() => tools().length === 2);
     expect(tools()[0]!.getAttribute("data-state")).toBe("stopped");
@@ -124,17 +128,16 @@ describe("a turn that ends stopped or failed leaves no tool entry running", () =
     await until(() => status() === "done");
     expect(tools().map((n) => n.getAttribute("data-state"))).toEqual(["stopped", "ok"]);
     send("three");
-    await settle();
+    const third = await turn(2);
     third.push({ type: "error", message: "boom" });
     await until(() => status() === "failed");
     expect(tools().map((n) => n.getAttribute("data-state"))).toEqual(["stopped", "ok"]);
   });
 
   it("a turn that fails while a tool runs: the entry shows failed", async () => {
-    const c = controlled();
-    const { send, tools, status } = mount(accessOf(c.run));
+    const { send, tools, status, turn } = mount();
     send("one");
-    await settle();
+    const c = await turn(0);
     c.push(read("call_1", "x"));
     await until(() => tools().length === 1);
     c.push({ type: "error", message: "the provider went away" });

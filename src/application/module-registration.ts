@@ -2,6 +2,9 @@ import type { ClearLatch } from "./clear-latch";
 import type { Clock, ExecutionLog, Logger, MailAccess, MailIdentityResolver, MailSelection, PromptExecutor, PromptRunRequest, BatchRun, ItemResult, RecordStore, Scheduler, ToolCallContext, ToolRegistry, ToolResult, ToolSpec } from "../domain";
 import { cloneJson } from "../domain";
 import type { AgentAccess } from "./agent-access";
+import type { JobHandler } from "./job-runner";
+import { NO_REQUEST_GRANTS, bindBackground, checkBackground, requestGrants, type RequestGrants, moduleJobHandler, snapshotBackground, type BackgroundAccess, type BackgroundContributions, type BackgroundServices, type InsightContribution, type JobContribution, type LifecycleContribution, type NewMailContribution, type RequestContribution } from "./module-background";
+import { bindMenuClick, bindMount, bound, dispatchSettling, isThenable, type MenuContribution, type MenuSpec, type MessageViewContribution, type MessageViewSpec } from "./module-ui";
 import type { ActionsScope, GuardedActions, GuardedActionsHost } from "./guarded-actions";
 import type { ProjectionService } from "./projection-service";
 import type { SearchAccess } from "./search-access";
@@ -33,14 +36,6 @@ export interface ViewSpec {
   mount(target: Element): void | (() => void);
 }
 
-export interface MenuSpec {
-  id: string;
-  title: string;
-  /** `browser.menus` contexts, e.g. `message_list`. */
-  contexts: string[];
-  onClick(): void | Promise<void>;
-}
-
 export interface SettingsSectionSpec {
   id: string;
   title: string;
@@ -61,14 +56,6 @@ export interface ViewContribution {
   id: string;
   title: string;
   mount(target: Element, actions: GuardedActions): void | (() => void);
-}
-
-export interface MenuContribution {
-  id: string;
-  title: string;
-  contexts: string[];
-  /** `actions` are interactive and revoked when the click handler (and the promise it returns) settles. */
-  onClick(actions: GuardedActions): void | Promise<void>;
 }
 
 export type SettingsSectionContribution = ViewContribution;
@@ -119,6 +106,18 @@ export interface ModuleRegistration {
   settingsSections?: SettingsSectionContribution[];
   wizardSteps?: WizardStepContribution[];
   workflows?: WorkflowSpec[];
+  /** New-mail subscribers (background only): each judges and persists its own deliveries (`NewMailContribution`). */
+  newMail?: NewMailContribution[];
+  /** Durable job kinds, each run under its own workflow's authority; `workflowId` must be one of `workflows`. */
+  jobs?: JobContribution[];
+  /** The background side of this module's page requests (`tbas.module.<id>.*`, `BackgroundAccess.request`). */
+  requests?: RequestContribution;
+  /** Background lifecycle hooks: a generative model change, and "Clear all local data" for what the module put on messages. */
+  lifecycle?: LifecycleContribution;
+  /** Views of one displayed message, mounted by the message toolbar popup (S14). */
+  messageViews?: MessageViewContribution[];
+  /** Cached results of one message for the inline message panel (background only; S14). */
+  insights?: InsightContribution;
 }
 
 /** A registered module as the shell sees it: frozen, with the host's authority already bound into every entry point. */
@@ -131,6 +130,7 @@ export interface RegisteredModule {
   settingsSections?: readonly SettingsSectionSpec[];
   wizardSteps?: readonly WizardStepSpec[];
   workflows?: readonly WorkflowInfo[];
+  messageViews?: readonly MessageViewSpec[];
 }
 
 /**
@@ -195,10 +195,15 @@ export interface ModuleContext {
    * background, which embeds the query, searches the vectors and reconciles every hit. A module never holds the vector store or a provider.
    */
   search: SearchAccess;
+  /**
+   * The background as this module may use it: its own page requests, jobs of its own workflow kinds, unattended model access for an approval
+   * of its own workflow (S21), the generative destination and its new-mail requirement. In a page everything but `request` rejects (E3').
+   */
+  background: BackgroundAccess;
 }
 
-/** What the composition root supplies; `ModuleHost.instantiate` adds the per-module `workflows` runner. */
-export type ModuleServices = Omit<ModuleContext, "workflows" | "promptExecutor"> & { promptExecutor: PromptExecutor };
+/** What the composition root supplies; `ModuleHost.instantiate` adds the per-module `workflows` runner and binds `background` to the module. */
+export type ModuleServices = Omit<ModuleContext, "workflows" | "promptExecutor" | "background"> & { promptExecutor: PromptExecutor; background: BackgroundServices };
 
 export type ModuleFactory = (context: ModuleContext) => ModuleRegistration;
 
@@ -209,61 +214,6 @@ export interface WorkflowDeclarations {
   allowWorkflow(workflowId: string, actions: readonly string[]): void;
   hasWorkflow(workflowId: string): boolean;
 }
-
-/** A callback taken off a contribution, bound to the contribution it was read from: a class instance's prototype method keeps its `this`. A non-function is passed through, for the host's own validation to reject. */
-const bound = <F>(fn: F, owner: object): F => (typeof fn === "function" ? (fn.bind(owner) as F) : fn);
-
-const isThenable = (value: unknown): value is PromiseLike<unknown> => typeof value === "object" && value !== null && typeof (value as { then?: unknown }).then === "function";
-
-/**
- * Calls `call` with the actions of a fresh scope and revokes the scope when what it returned has settled (at once when
- * it returned a plain value or threw). Used for dispatches whose lifetime is the call: a menu click, a tool call.
- */
-function dispatchSettling<R>(scope: () => ActionsScope, call: (actions: GuardedActions) => R): R {
-  const s = scope();
-  try {
-    const result = call(s.actions);
-    if (isThenable(result)) return Promise.resolve(result).finally(s.revoke) as R;
-    s.revoke();
-    return result;
-  } catch (error) {
-    s.revoke();
-    throw error;
-  }
-}
-
-/** As `bound`, and the host appends the actions of the entry point when it is dispatched (`scope()` is called per dispatch), revoking them when the call settles. */
-const bindSettling = <F>(fn: F, owner: object, scope: () => ActionsScope): F =>
-  (typeof fn === "function" ? (...args: unknown[]) => dispatchSettling(scope, (actions) => (fn as (...a: unknown[]) => unknown).call(owner, ...args, actions)) : fn) as F;
-
-/**
- * A view's `mount`, with the interactive actions appended. They stay valid while the view is mounted: the function
- * returned here (always one, whether or not the module returned an unmount) runs the module's own unmount, once, and
- * revokes them. A `mount` that throws revokes them at once.
- */
-const bindMount = <F>(fn: F, owner: object, scope: () => ActionsScope): F =>
-  (typeof fn === "function"
-    ? (...args: unknown[]) => {
-        const s = scope();
-        let unmount: unknown;
-        try {
-          unmount = (fn as (...a: unknown[]) => unknown).call(owner, ...args, s.actions);
-        } catch (error) {
-          s.revoke();
-          throw error;
-        }
-        let done = false;
-        return () => {
-          if (done) return;
-          done = true;
-          try {
-            if (typeof unmount === "function") unmount.call(owner);
-          } finally {
-            s.revoke();
-          }
-        };
-      }
-    : fn) as F;
 
 /** Freezes a list of contributions, each reduced to the fields `pick` reads (once, by name: getters and prototype members count, nothing else is carried over). */
 const frozenList = <T extends object, U extends object>(items: readonly T[] | undefined, pick: (item: T) => U): readonly U[] | undefined =>
@@ -283,8 +233,9 @@ type WorkflowRun = (actions: GuardedActions, input?: unknown) => void | Promise<
  * workflow's `run` is returned separately, for the host to call with actions bound to that workflow's id. Each workflow
  * property (`id`, `allowedActions`, `run`) is read exactly once: the run map and the frozen record carry the same values.
  */
-function snapshotRegistration(registration: ModuleRegistration, interactive: () => ActionsScope, delegate: (actions: GuardedActions) => ActionsScope): { module: RegisteredModule; runs: ReadonlyMap<string, WorkflowRun> } {
-  const { id, views, tools, handlers, menus, settingsSections, wizardSteps, workflows } = registration;
+function snapshotRegistration(registration: ModuleRegistration, interactive: () => ActionsScope, delegate: (actions: GuardedActions) => ActionsScope): { module: RegisteredModule; runs: ReadonlyMap<string, WorkflowRun>; background: BackgroundContributions } {
+  const { id, views, tools, handlers, menus, settingsSections, wizardSteps, workflows, messageViews } = registration;
+  const background = snapshotBackground(registration);
   const defined = <T>(key: string, value: T | undefined): Record<string, T> => (value === undefined ? {} : { [key]: value });
   const mountable = (v: ViewContribution): ViewSpec => ({ id: v.id, title: v.title, mount: bindMount(v.mount, v, interactive) as unknown as ViewSpec["mount"] });
   const runs = new Map<string, WorkflowRun>();
@@ -314,7 +265,11 @@ function snapshotRegistration(registration: ModuleRegistration, interactive: () 
       }),
     ),
     ...defined("handlers", frozenList(handlers, (h) => ({ event: h.event, handle: bound(h.handle, h) }))),
-    ...defined("menus", frozenList(menus, (m): MenuSpec => ({ id: m.id, title: m.title, contexts: Object.freeze([...m.contexts]) as string[], onClick: bindSettling(m.onClick, m, interactive) as unknown as MenuSpec["onClick"] }))),
+    ...defined("menus", frozenList(menus, (m): MenuSpec => {
+      const opensView = m.opensView;
+      return { id: m.id, title: m.title, contexts: Object.freeze([...m.contexts]) as string[], ...(opensView === undefined ? {} : { opensView }), onClick: bindMenuClick(m.onClick, m, interactive) };
+    })),
+    ...defined("messageViews", frozenList(messageViews, (v): MessageViewSpec => ({ id: v.id, title: v.title, mount: bindMount(v.mount, v, interactive) as unknown as MessageViewSpec["mount"] }))),
     ...defined("settingsSections", frozenList(settingsSections, mountable)),
     ...defined("wizardSteps", frozenList(wizardSteps, mountable)),
     ...defined(
@@ -326,7 +281,7 @@ function snapshotRegistration(registration: ModuleRegistration, interactive: () 
       }),
     ),
   }) as RegisteredModule;
-  return { module, runs };
+  return { module, runs, background };
 }
 
 /** Alarm id of a scheduled workflow (the scheduler adds its own prefix). Workflow ids are unique across modules, so are these. */
@@ -343,9 +298,18 @@ export class ModuleHost {
   readonly #executionLog: ExecutionLog | undefined;
   readonly #modules = new Map<string, RegisteredModule>();
   readonly #contexts = new Map<string, ModuleContext>();
+  readonly #newMail: NewMailContribution[] = [];
+  readonly #jobs = new Map<string, JobHandler>();
+  readonly #requests = new Map<string, RequestContribution>();
+  readonly #lifecycle: LifecycleContribution[] = [];
+  readonly #insights: InsightContribution[] = [];
+  readonly #grantors = new Map<string, (actions: GuardedActions, signal: AbortSignal) => RequestGrants>();
+  /** Job kinds the host's own services use (`index`): no module may register a kind of that name. */
+  readonly #reservedJobKinds: readonly string[];
 
   /** `guarded` is the privileged host: it stays in here and is never handed to a module. */
-  constructor(options: { registry: ToolRegistry; workflows: WorkflowDeclarations; guarded: GuardedActionsHost; scheduler: Scheduler; logger?: Logger; executionLog?: ExecutionLog; latch?: ClearLatch; promptFor?: (actions: GuardedActions) => PromptExecutor }) {
+  constructor(options: { registry: ToolRegistry; workflows: WorkflowDeclarations; guarded: GuardedActionsHost; scheduler: Scheduler; logger?: Logger; executionLog?: ExecutionLog; latch?: ClearLatch; promptFor?: (actions: GuardedActions) => PromptExecutor; reservedJobKinds?: readonly string[] }) {
+    this.#reservedJobKinds = Object.freeze([...(options.reservedJobKinds ?? [])]);
     this.#promptFor = options.promptFor;
     this.#executionLog = options.executionLog;
     this.#latch = options.latch;
@@ -431,11 +395,28 @@ export class ModuleHost {
       run: (request) => executor(request.actions).run(request),
       runOne: async (request) => executor(request.actions).runOne(request),
     };
-    const context: ModuleContext = Object.freeze({ mail: services.mail, resolver: services.resolver, records: services.records, clock: services.clock, logger: services.logger, promptExecutor, selection: services.selection, agent: services.agent, projection: services.projection, requestReadAccess: services.requestReadAccess, search: services.search, workflows: runner });
+    // Bound to this module: its id is known once it registered, and only the workflows it registered may own jobs or model approvals.
+    let moduleId: string | undefined;
+    // The tags the module declared (`lifecycle.tagKeys`): the only ones a grant of its workflows (from a page request) may name.
+    let tagKeys: readonly string[] = [];
+    const background = bindBackground(services.background, () => {
+      if (moduleId === undefined) throw new Error("background requests can be made only once the module is registered");
+      return moduleId;
+    }, (workflowId) => runs?.has(workflowId) === true);
+    const context: ModuleContext = Object.freeze({ mail: services.mail, resolver: services.resolver, records: services.records, clock: services.clock, logger: services.logger, promptExecutor, selection: services.selection, agent: services.agent, projection: services.projection, requestReadAccess: services.requestReadAccess, search: services.search, background, workflows: runner });
     const registration = factory(context);
     const registered = this.#register(registration);
     runs = registered.runs;
+    tagKeys = registered.tagKeys;
+    moduleId = registered.id;
     this.#contexts.set(registered.id, context);
+    this.#grantors.set(registered.id, (actions, signal) => requestGrants({ grants: services.background.grants, owns: (workflowId) => runs?.has(workflowId) === true, tagKeys: () => tagKeys,
+      authorized: (given) => this.#guarded.owns(given, "interactive") && given.isLive() }, actions, signal));
+  }
+
+  /** The grant capability of one trusted page request to `moduleId`, bound to that request's actions (`ModuleRequests` mints it per request). */
+  requestGrants(moduleId: string, actions: GuardedActions, signal: AbortSignal): RequestGrants {
+    return this.#grantors.get(moduleId)?.(actions, signal) ?? NO_REQUEST_GRANTS;
   }
 
   /**
@@ -447,10 +428,10 @@ export class ModuleHost {
     this.#register(given);
   }
 
-  #register(given: ModuleRegistration): { id: string; runs: ReadonlyMap<string, WorkflowRun> } {
+  #register(given: ModuleRegistration): { id: string; runs: ReadonlyMap<string, WorkflowRun>; tagKeys: readonly string[] } {
     // The registration is read once, here: every check and the stored record below use the id of this snapshot, so an `id`
     // that answers differently on a second read (a getter) cannot pass validation as one module and be stored as another.
-    const { module: registration, runs } = snapshotRegistration(given, () => this.#guarded.interactiveScope(), (actions) => this.#guarded.delegate(actions));
+    const { module: registration, runs, background } = snapshotRegistration(given, () => this.#guarded.interactiveScope(), (actions) => this.#guarded.delegate(actions));
     const { id } = registration;
     if (typeof id !== "string" || !MODULE_ID.test(id)) throw new Error(`invalid module id: ${JSON.stringify(id)}`);
     if (this.#modules.has(id)) throw new Error(`module already registered: ${id}`);
@@ -465,6 +446,8 @@ export class ModuleHost {
     }
     for (const wf of workflows) if (!Array.isArray(wf.allowedActions)) throw new Error(`module ${id}: workflow ${wf.id}: allowedActions must be an array`);
     for (const wid of workflowIds) if (typeof runs.get(wid) !== "function") throw new Error(`module ${id}: workflow ${wid}: run must be a function`);
+    // A job kind is one of the module's own workflows (its runs get that workflow's authority), and a kind exists once.
+    checkBackground(id, background, workflowIds, (kind) => this.#jobs.has(kind) || this.#reservedJobKinds.includes(kind), (key) => this.#lifecycle.some((l) => l.tagKeys?.includes(key) === true));
     // The only step that can still fail for a tool-level reason (spec shape, wire-name collision) is atomic itself;
     // the workflow declarations below cannot fail after the checks above.
     try {
@@ -473,11 +456,16 @@ export class ModuleHost {
       throw new Error(`module ${id}: ${error instanceof Error ? error.message : String(error)}`, { cause: error });
     }
     for (const wf of workflows) this.#workflows.allowWorkflow(wf.id, wf.allowedActions);
+    for (const job of background.jobs) this.#jobs.set(job.workflowId, moduleJobHandler(job));
+    this.#newMail.push(...background.newMail);
+    if (background.requests !== undefined) this.#requests.set(id, background.requests);
+    if (background.lifecycle !== undefined) this.#lifecycle.push(background.lifecycle);
+    if (background.insights !== undefined) this.#insights.push(background.insights);
     // The registry keeps its own frozen copies of the tools; the module record exposes those, not the caller's objects.
     const stored: RegisteredModule = registration.tools === undefined ? registration : Object.freeze({ ...registration, tools: Object.freeze(tools.map((t) => this.#registry.get(t.name) ?? t)) as readonly ToolSpec[] }) as RegisteredModule;
     this.#modules.set(id, stored);
     this.#logger?.info("module registered", { id });
-    return { id, runs };
+    return { id, runs, tagKeys: background.lifecycle?.tagKeys ?? [] };
   }
 
   /**
@@ -500,12 +488,51 @@ export class ModuleHost {
     return this.modules().flatMap((m) => m.menus ?? []);
   }
 
+  /** The menus with the id of the module that registered each (the shell opens `opensView` of that module). */
+  moduleMenus(): Array<{ moduleId: string; menu: MenuSpec }> {
+    return this.modules().flatMap((m) => (m.menus ?? []).map((menu) => ({ moduleId: m.id, menu })));
+  }
+
+  messageViews(): MessageViewSpec[] {
+    return this.modules().flatMap((m) => m.messageViews ?? []);
+  }
+
+  /** The inline panel's cached-result lookups modules registered (background composition only). */
+  insights(): InsightContribution[] {
+    return [...this.#insights];
+  }
+
   settingsSections(): SettingsSectionSpec[] {
     return this.modules().flatMap((m) => m.settingsSections ?? []);
   }
 
   wizardSteps(): WizardStepSpec[] {
     return this.modules().flatMap((m) => m.wizardSteps ?? []);
+  }
+
+  /** The new-mail subscribers modules registered, for the background composition to add to its dispatcher before it subscribes. */
+  newMailSubscribers(): NewMailContribution[] {
+    return [...this.#newMail];
+  }
+
+  /** The job kinds modules registered (kind = the owning workflow id), for the background composition's runner. */
+  jobHandlers(): JobHandler[] {
+    return [...this.#jobs.values()];
+  }
+
+  /** Whether `kind` is a module job kind: its runs get a fresh scope of the workflow of the same id. */
+  ownsJobKind(kind: string): boolean {
+    return this.#jobs.has(kind);
+  }
+
+  /** The lifecycle hooks modules registered, for the background composition (`moduleLifecycle`). */
+  lifecycleHooks(): LifecycleContribution[] {
+    return [...this.#lifecycle];
+  }
+
+  /** The request handler of a module (`tbas.module.<id>.*`), for the background router only. */
+  requestHandler(moduleId: string): RequestContribution | undefined {
+    return this.#requests.get(moduleId);
   }
 
   handlers(event: string): EventHandlerSpec[] {

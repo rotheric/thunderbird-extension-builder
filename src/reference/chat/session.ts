@@ -1,6 +1,7 @@
 // One chat conversation, without a DOM (the view renders its updates; tests drive it directly). A turn is one agent run:
 // the earlier turns travel as the run's history, so the model sees them, and `fitTurn` keeps the newest question when the
-// transcript outgrows the context budget. Only a turn that completed enters the history.
+// transcript outgrows the context budget. Only a turn that completed enters the history: an answer the model cut off at its output limit (S7.1)
+// is shown as cut off and does not, so the next turn never builds on it as if it were whole.
 //
 // Stop (AC-CHAT-2): `stop()` takes effect at once and on its own authority. It flips the turn's `stopped` flag before anything
 // else; from that moment no update from the run is delivered, whether the runtime has already queued it or is still producing
@@ -10,18 +11,23 @@ import type { AgentEvent, AgentHistoryMessage, AgentRun, Logger } from "../../do
 import { describeError, describeModelFailure, describeToolFailure, type ErrorView } from "./errors";
 import { chatInstructions } from "./prompts";
 
-export type ChatStatus = "idle" | "working" | "done" | "stopped" | "failed";
+export type ChatStatus = "idle" | "working" | "done" | "incomplete" | "stopped" | "failed";
+
+/** What the chat says of an answer the model cut off at its output limit. */
+export const CUT_OFF_TEXT = "The reply was cut off (the model hit its output limit).";
 
 export type ChatUpdate =
   | { type: "status"; status: ChatStatus; detail: string }
   | { type: "user"; text: string }
   | { type: "assistant_start"; id: number }
   | { type: "assistant_delta"; id: number; text: string }
-  | { type: "assistant_end"; id: number; text: string; outcome: "complete" | "stopped" | "failed" }
+  | { type: "assistant_end"; id: number; text: string; outcome: AssistantOutcome }
   | { type: "tool_start"; id: number; name: string; args: Record<string, unknown> }
   | { type: "tool_end"; id: number; name: string; text: string; ok: boolean; failure?: ErrorView }
   | { type: "error"; error: ErrorView }
   | { type: "reset" };
+
+type AssistantOutcome = "complete" | "incomplete" | "stopped" | "failed";
 
 export interface ChatSessionDeps {
   agent: AgentAccess;
@@ -30,7 +36,7 @@ export interface ChatSessionDeps {
   logger?: Logger;
 }
 
-const STATUS_TEXT: Readonly<Record<ChatStatus, string>> = Object.freeze({ idle: "Ready.", working: "Working...", done: "Done.", stopped: "Stopped.", failed: "Failed." });
+const STATUS_TEXT: Readonly<Record<ChatStatus, string>> = Object.freeze({ idle: "Ready.", working: "Working...", done: "Done.", incomplete: CUT_OFF_TEXT, stopped: "Stopped.", failed: "Failed." });
 
 interface Turn {
   stopped: boolean;
@@ -186,13 +192,18 @@ export class ChatSession {
       case "final": {
         // The final answer is what the model's last message said; the streamed deltas should add up to it, and when they
         // do not the answer is shown as it was finally given.
-        if (this.#open) this.#closeOpen("complete", event.text, turn);
-        else if (event.text !== "" && this.#live(turn)) {
+        const outcome = event.incomplete === undefined ? "complete" : "incomplete";
+        if (this.#open) this.#closeOpen(outcome, event.text, turn);
+        else if ((event.text !== "" || outcome === "incomplete") && this.#live(turn)) {
           const id = this.#nextId++;
           this.#emit({ type: "assistant_start", id }, turn);
-          this.#emit({ type: "assistant_end", id, text: event.text, outcome: "complete" }, turn);
+          this.#emit({ type: "assistant_end", id, text: event.text, outcome }, turn);
         }
         if (!this.#live(turn)) return true;
+        if (outcome === "incomplete") {
+          this.#setStatus("incomplete", STATUS_TEXT.incomplete, turn);
+          return true;
+        }
         if (event.text.trim() !== "") this.#history.push({ role: "user", text: question }, { role: "assistant", text: event.text });
         this.#setStatus("done", STATUS_TEXT.done, turn);
         return true;
@@ -217,7 +228,7 @@ export class ChatSession {
     this.#setStatus("failed", STATUS_TEXT.failed, turn);
   }
 
-  #closeOpen(outcome: "complete" | "stopped" | "failed", text?: string, turn?: Turn): void {
+  #closeOpen(outcome: AssistantOutcome, text?: string, turn?: Turn): void {
     const open = this.#open;
     if (!open || (turn && !this.#live(turn))) return;
     this.#open = undefined;

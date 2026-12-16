@@ -106,9 +106,9 @@ describe("production background start-up vs. manifest permissions", () => {
     expect(members).toContain("permissions.onRemoved");
   });
 
-  it("would have caught the missing `alarms` permission: with only `storage`, alarms is reported as uncovered", async () => {
+  it("would have caught the missing `alarms` permission: with only `storage`, alarms (and menus, S14) are reported as uncovered", async () => {
     const { missing } = await startBackground(["storage"]);
-    expect(missing).toEqual(["alarms"]);
+    expect(missing).toEqual(["alarms", "menus"]);
   });
 
   it("the manifest lists `alarms` as a required permission, as the Permission table says", () => {

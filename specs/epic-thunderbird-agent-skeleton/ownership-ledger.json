@@ -1024,6 +1024,181 @@
       "owning_module": "application",
       "type": "public_contract",
       "added_by_story": "S19"
+    },
+    {
+      "id": "module-background-contributions",
+      "name": "ModuleRegistration.{newMail,jobs,requests,lifecycle} + ModuleContext.background bound per module; composition wires them generically (Decision 10)",
+      "owning_module": "application",
+      "type": "public_contract",
+      "added_by_story": "S12"
+    },
+    {
+      "id": "module-request-routing",
+      "name": "tbas.module.<id>.<type> only from trusted extension pages reaches ModuleRequests; background.request from the background is refused (BackgroundSelfRequestError)",
+      "owning_module": "application",
+      "type": "invariant",
+      "added_by_story": "S12"
+    },
+    {
+      "id": "module-lifecycle-hooks",
+      "name": "lifecycle.{started,modelChanged,permissionsRemoved,clearMailEffects}: isolated per hook, 30 s deadline and signal; clearMailEffects gets an untagScope for its declared exclusive tagKeys, revoked when the hook settles; malformed remaining counts as 1",
+      "owning_module": "application",
+      "type": "public_contract",
+      "added_by_story": "S12"
+    },
+    {
+      "id": "untag-scope",
+      "name": "GuardedActionsHost.untagScope(tagKeys): context kind cleanup; policy allows only mail_untag of the declared keys; model and agent paths refuse it; children inherit keys and revocation",
+      "owning_module": "application",
+      "type": "invariant",
+      "added_by_story": "S12"
+    },
+    {
+      "id": "workflow-work-settle",
+      "name": "an aborted WorkflowModels.run revokes at once and waits up to 5 s for its work to settle before rejecting",
+      "owning_module": "application",
+      "type": "invariant",
+      "added_by_story": "S12"
+    },
+    {
+      "id": "config-changed-hook",
+      "name": "EndpointOps.onConfigChanged(role) after a committed save or removal; must not reject",
+      "owning_module": "application",
+      "type": "public_contract",
+      "added_by_story": "S12"
+    },
+    {
+      "id": "new-mail-folder-union",
+      "name": "AC-CLS-5: listener starts wide; NewMailDispatcher.refresh re-registers with the union of subscriber needs (a failed read counts as all folders); refreshed after Clear all",
+      "owning_module": "application",
+      "type": "invariant",
+      "added_by_story": "S12"
+    },
+    {
+      "id": "classifier-approval",
+      "name": "classification settings {enabled,revision,folders,destination,tagKey}; revision-CAS writes; enable re-checks model, endpoint and tag permission after its commit; switch-offs bound to the judged revision",
+      "owning_module": "reference/classification",
+      "type": "invariant",
+      "added_by_story": "S12"
+    },
+    {
+      "id": "classification-result-cache",
+      "name": "result-cache seam: key sha256(contentHash, CLASSIFIER_PROMPT_VERSION, provider, endpoint, model); a hit makes zero model calls; concurrent misses share one call",
+      "owning_module": "reference/classification",
+      "type": "invariant",
+      "added_by_story": "S12"
+    },
+    {
+      "id": "classifier-tagging-path",
+      "name": "classifier tags only through WorkflowModels.run restricted actions, never projection.project(); allow-list [mail_tag]; ledger classification-tagged written before addTag; transient failures retried 3 times; unsettled writes count as left in Clear all",
+      "owning_module": "reference/classification",
+      "type": "invariant",
+      "added_by_story": "S12"
+    },
+    {
+      "id": "anthropic-allof-closed-keys",
+      "name": "anthropicSchema rejects allOf closed objects with different property sets (falls back to prompt+validate)",
+      "owning_module": "adapters/pi",
+      "type": "invariant",
+      "added_by_story": "S12"
+    },
+    {
+      "id": "workflow-grants",
+      "name": "host-owned two-phase grants: host-minted approvalId; pending then active by one atomic write after preconditions under a deadline and live() predicate; grant only via request-scoped ModuleRequestContext.grants (interactive, live, unfired); dead approvalIds marked in #write callback and checked after the last await in status() and WorkflowModels.active(); Clear all deletes them",
+      "owning_module": "application",
+      "type": "invariant",
+      "added_by_story": "S25"
+    },
+    {
+      "id": "consent-epoch",
+      "name": "bounded per-session log of permission removals and model changes, logged synchronously; supersedes grants activated earlier; checked after the last await",
+      "owning_module": "application",
+      "type": "invariant",
+      "added_by_story": "S25"
+    },
+    {
+      "id": "inflight-mutations",
+      "name": "host tracks guarded mail mutations of workflow/module scopes; Clear all waits up to 5 s; unforced with unsettled stops before cleanup",
+      "owning_module": "application",
+      "type": "invariant",
+      "added_by_story": "S25"
+    },
+    {
+      "id": "clear-latch-revoker",
+      "name": "one-shot ClearLatch.revoker() claimed by composition for WorkflowGrants only: latch-exempt but drained consent-removing writes",
+      "owning_module": "application",
+      "type": "invariant",
+      "added_by_story": "S25"
+    },
+    {
+      "id": "module-job-keep-alive",
+      "name": "module job batches kept alive with a 5-minute cap; at the cap abort and wait the settle grace; unsettled ones become orphans that block a restart, hold the job and are awaited by idle/cancelAll/Clear all (open: orphan registration when the controller is already aborted; dispose)",
+      "owning_module": "application",
+      "type": "invariant",
+      "added_by_story": "S25"
+    },
+    {
+      "id": "listener-update-failsafe",
+      "name": "new-mail update restores the previous registration; the dispatcher is the single subscription owner with a bounded retry",
+      "owning_module": "application",
+      "type": "invariant",
+      "added_by_story": "S25"
+    },
+    {
+      "id": "consent-reader-contract",
+      "name": "every consent reader goes through WorkflowGrants.status() after its last await, or captures latch.allSignal() before its first await; status() refuses after a Clear all that began during its awaits; covered by the consent matrix (four readers; the tag-write reader is open)",
+      "owning_module": "application",
+      "type": "invariant",
+      "added_by_story": "S26"
+    },
+    {
+      "id": "doc-normative-budget",
+      "name": "check:deps DOC_NORMATIVE_SIZE enforces at most 300 lines in the docs/architecture.md normative part (AC-CONS-8)",
+      "owning_module": "build",
+      "type": "invariant",
+      "added_by_story": "S26"
+    },
+    {
+      "id": "summary-cache",
+      "name": "SummaryCache: sha256 key over input hash, prompt version and model signature; 30-day lifetime; prune at most daily; entries carry a truncated flag and entries without it are not served; Clear all deletes it",
+      "owning_module": "application",
+      "type": "seam",
+      "added_by_story": "S13"
+    },
+    {
+      "id": "briefing-interactive-path",
+      "name": "briefing is user-started and read-only (AC-BRF-4); plans are kept in the background, bound to a clear generation; refs need a location check before sending; chunk size equals executor concurrency; a truncated summary or synthesis means no full-coverage claim and no accept; only accept moves the watermark",
+      "owning_module": "reference/briefing",
+      "type": "invariant",
+      "added_by_story": "S13"
+    },
+    {
+      "id": "page-ref-location-check",
+      "name": "a step that sends a page-supplied ref must refuse when its resolved location differs from the planned one (WorkflowModels.run, briefing)",
+      "owning_module": "application",
+      "type": "convention",
+      "added_by_story": "S13"
+    },
+    {
+      "id": "confirmation-relay",
+      "name": "a confirm-class action inside a page-started module request asks the sending page dialog; one approval per action, over its own reply; anything but an explicit approval is a decline; the scope is revoked on cancel, timeout or Clear all and checked again after approval; background work never gets it; it is not a consent reader",
+      "owning_module": "application",
+      "type": "invariant",
+      "added_by_story": "S14"
+    },
+    {
+      "id": "module-request-cancel-deadline",
+      "name": "a module request can be cancelled from its page signal (owner-module checked); deadline up to MODULE_REQUEST_MAX_MS (5 min) under keep-alive; progress streaming; request ids are module plus randomUUID",
+      "owning_module": "application",
+      "type": "seam",
+      "added_by_story": "S14"
+    },
+    {
+      "id": "ui-surfaces",
+      "name": "Space hosts all module views; message_list menu; message_display_action popup; inline panel is a classic script in a closed shadow root, text only, cache only; filter handoffs carry a random id that a run must name; every view request carries its abort signal",
+      "owning_module": "ui",
+      "type": "invariant",
+      "added_by_story": "S14"
     }
   ],
   "stories": [
@@ -1440,10 +1615,189 @@
         "tests/ui/settings-round9.test.ts",
         "tsconfig.json"
       ]
+    },
+    {
+      "story_id": "S12",
+      "surfaces_touched": [
+        "docs/architecture.md",
+        "docs/capabilities.md",
+        "docs/privacy-and-safety.md",
+        "specs/epic-thunderbird-agent-skeleton/acceptance-criteria.md",
+        "specs/epic-thunderbird-agent-skeleton/architecture.md",
+        "src/adapters/pi/payload.ts",
+        "src/adapters/thunderbird/mail-actions.ts",
+        "src/adapters/thunderbird/new-mail.ts",
+        "src/application/clear-local-data.ts",
+        "src/application/destination-text.ts",
+        "src/application/endpoint-ops.ts",
+        "src/application/guarded-actions.ts",
+        "src/application/index.ts",
+        "src/application/module-background.ts",
+        "src/application/module-registration.ts",
+        "src/application/new-mail-dispatcher.ts",
+        "src/application/page-role.ts",
+        "src/application/permission-watch.ts",
+        "src/application/policy.ts",
+        "src/application/workflow-models.ts",
+        "src/background/index.ts",
+        "src/composition.ts",
+        "src/domain/mail.ts",
+        "src/domain/policy.ts",
+        "src/reference/classification/arrivals.ts",
+        "src/reference/classification/classifier.ts",
+        "src/reference/classification/index.ts",
+        "src/reference/classification/prompts.ts",
+        "src/reference/classification/requests.ts",
+        "src/reference/classification/settings.ts",
+        "src/reference/classification/view.ts",
+        "tests/adapters/pi/payload-schema.test.ts",
+        "tests/adapters/thunderbird/mail-actions.test.ts",
+        "tests/application/authority.test.ts",
+        "tests/application/composition.test.ts",
+        "tests/application/job-runner.test.ts",
+        "tests/application/mail-registry.test.ts",
+        "tests/application/module-background.test.ts",
+        "tests/application/new-mail-dispatcher.test.ts",
+        "tests/application/onboarding-flow.test.ts",
+        "tests/application/onboarding-rig.ts",
+        "tests/application/untag-scope.test.ts",
+        "tests/doubles/injection-model.ts",
+        "tests/reference/chat/injection.test.ts",
+        "tests/reference/classification/classification.test.ts",
+        "tests/reference/classification/consent-and-concurrency.test.ts",
+        "tests/reference/classification/delivery.test.ts",
+        "tests/reference/classification/injection.test.ts",
+        "tests/reference/classification/rig.ts",
+        "tests/reference/classification/settings-view.test.ts"
+      ],
+      "observations": [
+        {
+          "kind": "guarantee_violated",
+          "concept": "module-authority-binding",
+          "where": "src/composition.ts (background loopback, clear hook actions)",
+          "note": "fixed in rounds 1-2"
+        },
+        {
+          "kind": "deferred",
+          "concept": "classifier-approval",
+          "where": "src/reference/classification/arrivals.ts:37",
+          "note": "revision reused across Clear all; needs a never-reused approval identity in the shared primitive"
+        }
+      ]
+    },
+    {
+      "story_id": "S25",
+      "surfaces_touched": [
+        "docs/architecture.md",
+        "docs/privacy-and-safety.md",
+        "specs/epic-thunderbird-agent-skeleton/S25-approval-primitive-hardening/architecture.json",
+        "specs/epic-thunderbird-agent-skeleton/S25-approval-primitive-hardening/baseline.json",
+        "specs/epic-thunderbird-agent-skeleton/S25-approval-primitive-hardening/result.json",
+        "specs/epic-thunderbird-agent-skeleton/architecture.md",
+        "src/adapters/thunderbird/new-mail.ts",
+        "src/application/clear-latch.ts",
+        "src/application/clear-local-data.ts",
+        "src/application/consent-epoch.ts",
+        "src/application/endpoint-ops.ts",
+        "src/application/guarded-actions.ts",
+        "src/application/index.ts",
+        "src/application/inflight-mutations.ts",
+        "src/application/job-contracts.ts",
+        "src/application/job-execution.ts",
+        "src/application/module-background.ts",
+        "src/application/module-registration.ts",
+        "src/application/new-mail-dispatcher.ts",
+        "src/application/page-role.ts",
+        "src/application/permission-watch.ts",
+        "src/application/workflow-grants.ts",
+        "src/application/workflow-models.ts",
+        "src/composition.ts",
+        "src/domain/mail.ts",
+        "src/reference/classification/arrivals.ts",
+        "src/reference/classification/classifier.ts",
+        "src/reference/classification/index.ts",
+        "src/reference/classification/maintenance.ts",
+        "src/reference/classification/requests.ts",
+        "src/reference/classification/settings.ts",
+        "src/reference/classification/view.ts",
+        "tests/adapters/thunderbird/new-mail.test.ts",
+        "tests/application/clear-generation-sweep.test.ts",
+        "tests/application/clear-latch-revoker.test.ts",
+        "tests/application/consent-epoch.test.ts",
+        "tests/application/inflight-mutations.test.ts",
+        "tests/application/module-background.test.ts",
+        "tests/application/new-mail-dispatcher.test.ts",
+        "tests/application/workflow-grants.test.ts",
+        "tests/application/workflow-models-epoch.test.ts",
+        "tests/application/workflow-models.test.ts",
+        "tests/reference/chat/harness.ts",
+        "tests/reference/chat/injection.test.ts",
+        "tests/reference/classification/approval-hardening.test.ts",
+        "tests/reference/classification/classification.test.ts",
+        "tests/reference/classification/consent-and-concurrency.test.ts",
+        "tests/reference/classification/follow-ups.test.ts",
+        "tests/reference/classification/injection.test.ts",
+        "tests/reference/classification/settings-view.test.ts"
+      ],
+      "observations": [
+        {
+          "kind": "deferred",
+          "concept": "module-job-keep-alive",
+          "where": "src/application/job-execution.ts:319",
+          "note": "orphan registration on an aborted controller"
+        }
+      ]
+    },
+    {
+      "story_id": "S26",
+      "surfaces_touched": [
+        "src/application/workflow-grants.ts",
+        "docs/architecture.md",
+        "scripts/check-deps.mjs",
+        "tests/application/consent-matrix.test.ts",
+        "tests/application/consent-matrix-clear.test.ts",
+        "tests/build/check-deps.test.ts"
+      ]
+    },
+    {
+      "story_id": "S13",
+      "surfaces_touched": [
+        "src/reference/briefing/",
+        "src/application/summary-cache.ts",
+        "src/application/workflow-models.ts",
+        "src/application/guarded-actions.ts",
+        "src/application/workflow-grants.ts",
+        "src/application/module-background.ts",
+        "src/reference/classification/requests.ts",
+        "src/reference/classification/classifier.ts",
+        "src/composition.ts",
+        "docs/privacy-and-safety.md",
+        "docs/architecture.md",
+        "docs/architecture-history.md",
+        "tests/application/consent-matrix.test.ts"
+      ]
+    },
+    {
+      "story_id": "S14",
+      "surfaces_touched": [
+        "src/application/ui-integrations.ts",
+        "src/application/confirmation-relay.ts",
+        "src/application/module-ui.ts",
+        "src/application/module-background.ts",
+        "src/application/endpoint-overrides.ts",
+        "src/adapters/thunderbird/ui-host.ts",
+        "src/adapters/thunderbird/selection.ts",
+        "src/ui/",
+        "src/reference/filter/",
+        "src/reference/chat/",
+        "src/reference/classification/",
+        "src/reference/briefing/",
+        "manifest"
+      ]
     }
   ],
   "reviewer_state": {
-    "last_story_reviewed": "S19",
-    "round": 2
+    "last_story_reviewed": "S14",
+    "round": 1
   }
 }

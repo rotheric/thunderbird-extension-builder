@@ -396,3 +396,15 @@ and displayed-state checks. S19 follows this sequence. S12 and S13 consume it.
 - **S18d (S22)** Independent new-mail subscriptions. Capture consent separately per subscriber at arrival. Check eligibility before pagination and between pages, read each page once and isolate subscriber failures and revocation. Test zero continuation without eligible consumers, overlapping scopes and a change during pagination. Keep durable enqueue before model work.
 - **S18e (S23)** Background module host. Reuse lifecycle, timeout, cancellation, request registration, trusted routing and settlement for search and a second test consumer. Keep page access read-only. Preserve search tests and truncate queries at a Unicode boundary.
 - **S18f (S24)** Indexing service decomposition. Keep the indexing facade. Separate start and batch execution, selection and recovery, scan, coverage and maintenance. Count skipped messages once across resume, deduplicate explicit references before limiting, and count other spaces from a consistent snapshot. Preserve coverage without mailbox enumeration. Verify the assembled chain and ESR smoke.
+
+### Amendment — 2026-12-16: re-plan after S12 (S25)
+
+S12 was accepted after 6 review rounds (5 under the cap plus one exception allowed by an escalation ruling). The Codex P1s were again mostly consent and lifetime races. That trips the course-correction §5.4 tripwire ("5 or more, mostly on A–D: the primitives are incomplete; stop and re-plan"). The user chose to insert a behaviour-preserving platform story, S25, before S13. S25 completes the approval primitive: an approval identity that is never reused across Clear all, a live check of every dependent permission before each unattended send, host-level tracking of in-flight mutations for Clear all, and a failure-safe listener update. It also closes the remaining S12 follow-ups. The ACs are AC-CONS-13 to AC-CONS-17.
+
+### Amendment — 2026-12-16: review bar after S25 (D4 adopted), S26
+
+S25 was accepted after 6 rounds: 5 rounds plus one exception granted by a ruling. Each round found less severe and less reachable problems, but Codex never reached zero. The user decided:
+
+- **D4 is adopted, with D3 as the stopping rule.** From S13 on, a story is accepted when the Opus reviewer is clean and a ruling finds no remaining Codex finding in D3 (a)–(e). Every other Codex finding becomes a required follow-up in `deferred_review_findings`. It does not trigger another round.
+- **Cap authority stays as before.** At the 5-round cap, a top-tier ruling agent may allow one narrow extra round per story.
+- **S26 is inserted before S13.** It is a test-only story: an enumeration test of approval transitions against approval readers (AC-CONS-18).

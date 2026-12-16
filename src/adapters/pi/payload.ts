@@ -159,9 +159,11 @@ function assertClosable(src: Record<string, unknown>, out: Record<string, unknow
  * caller (`PromptExecutor` does, and re-asks). A schema with no faithful native form returns `undefined` (the call then fails
  * `unsupported_capability` before anything is sent, and `PromptExecutor` falls back to prompt+validate): a non-object root,
  * a recursive or external `$ref`, a map (an object with no declared `properties` that is not closed: closing it would let the
- * provider return only `{}`), `anyOf` beside other keywords, an `allOf` the provider cannot merge, a keyword outside the
- * documented allowlist, a keyword that holds a schema the provider does not take (`not`, `if`, ...), a `required` naming an
- * undeclared key, a non-scalar `enum`/`const`, a `oneOf` whose branches are not provably disjoint. See docs/capabilities.md.
+ * provider return only `{}`), `anyOf` beside other keywords, an `allOf` the provider cannot merge, an `allOf` whose closed
+ * objects (its object branches, and its owner when that declares properties) do not all declare the same properties, a
+ * keyword outside the documented allowlist, a keyword that holds a schema the provider does not take (`not`, `if`, ...), a
+ * `required` naming an undeclared key, a non-scalar `enum`/`const`, a `oneOf` whose branches are not provably disjoint. See
+ * docs/capabilities.md.
  */
 export function anthropicSchema(schema: Record<string, unknown>): Record<string, unknown> | undefined {
   if (schema.type !== "object") return undefined;
@@ -230,6 +232,13 @@ export function anthropicSchema(schema: Record<string, unknown>): Record<string,
       const parts = out.allOf as Record<string, unknown>[];
       if (parts.some((p) => "$ref" in p || "anyOf" in p || "allOf" in p)) throw new UnsupportedSchema("allOf over $ref/anyOf/allOf");
       if (new Set(parts.map((p) => p.type).filter((t) => t !== undefined)).size > 1) throw new UnsupportedSchema("allOf with conflicting types");
+      // Every closed object node that must hold for the same value (each object branch, and this node when it is closed over
+      // declared properties) admits only its own keys: unless they all declare the same keys, the closed forms jointly reject
+      // values the original accepts (or every value).
+      const keysOf = (n: Record<string, unknown>) => Object.keys((n.properties as Record<string, unknown> | undefined) ?? {}).sort().join("\u0000");
+      const closed = parts.filter((p) => p.additionalProperties === false);
+      if (isObject && keysOf(out) !== "") closed.push(out);
+      if (new Set(closed.map(keysOf)).size > 1) throw new UnsupportedSchema("allOf over objects that declare different properties");
     }
     if (removed.length > 0) out.description = [typeof out.description === "string" ? out.description : "", `{${removed.join(", ")}}`].filter((p) => p !== "").join(" ");
     return out;

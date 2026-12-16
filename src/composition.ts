@@ -52,12 +52,17 @@ import { createMcpClient } from "./adapters/mcp";
 import { createBrowserSettingsStorage, permittedModelFetch, resolveCapabilities, type FetchFn } from "./adapters/models";
 import { PiAgentRuntime, PiModelClient, createJsonSchemaValidator } from "./adapters/pi";
 import { createBrowserAlarms } from "./adapters/thunderbird/alarms";
-import { createBrowserMailApi, createBrowserMessenger, createBrowserNewMailSource, createBrowserOriginPermissions, createBrowserPageOpener, createBrowserPermissionEvents, createBrowserPermissionGate, createBrowserWebAuthFlow, createIdentityResolver, keepAliveWhile, createMailAccess, createMailActions, createMailOpener, createMailSelection, type ThunderbirdMailApi } from "./adapters/thunderbird";
+import { createBrowserMailApi, createBrowserMessenger, createBrowserNewMailSource, createUiHost, createBrowserOriginPermissions, createBrowserPageOpener, createBrowserPermissionEvents, createBrowserPermissionGate, createBrowserWebAuthFlow, createIdentityResolver, keepAliveWhile, createMailAccess, createMailActions, createMailOpener, createMailSelection, type ThunderbirdMailApi } from "./adapters/thunderbird";
 import {
   AgentAccessImpl,
   AgentRefusedError,
   ModelCapacity,
   WorkflowModels,
+  WorkflowGrants,
+  ConsentEpoch,
+  hostOwnedRecords,
+  keptAliveJobHandler,
+  InflightMutations,
   DEFAULT_CONCURRENCY,
   AlarmScheduler,
   ClearLatch,
@@ -82,6 +87,16 @@ import {
   McpService,
   ModelSettingsStore,
   ModuleHost,
+  ModuleRequests,
+  PageRelay,
+  UiIntegrations,
+  relayConfirmation,
+  relayProgress,
+  isModuleMessage,
+  moduleLifecycle,
+  refuseBackgroundSelfRequest,
+  summarizeModelDestination,
+  modelSignature,
   NewMailDispatcher,
   NewMailIndexer,
   OnboardingFlow,
@@ -128,6 +143,7 @@ import {
   type GuardedActions,
   type GuardedActionsHost,
   type JobResponse,
+  type BackgroundServices,
   type ModuleFactory,
   type ModuleServices,
   type OnboardingCompletion,
@@ -142,7 +158,7 @@ import {
   type SetupResponse,
   type StartOutcome,
 } from "./application";
-import { ModelNotConfiguredError, type FingerprintKey, isLoopbackUrl, originPattern, type AgentRuntime, type AlarmsPort, type Clock, type EmbeddingProvider, type ExecutionLog, type JobHold, type JobRecord, type JobStore, type Logger, type McpClient, type ModelCapabilities, type ModelClient, type ModelConfig, type ModelResolver, type NewMailSource, type OriginPermissions, type PageOpener, type PermissionEvents, type PermissionGate, type ProviderKind, type RecordStore, type WebAuthFlow, type SettingsStorage, type ToolRegistry, type UserConfirmation, type VectorStore } from "./domain";
+import { ModelNotConfiguredError, isInboxFolder, type FingerprintKey, isLoopbackUrl, originPattern, type AgentRuntime, type AlarmsPort, type Clock, type EmbeddingProvider, type ExecutionLog, type JobHold, type MailSelection, type JobRecord, type JobStore, type Logger, type McpClient, type ModelCapabilities, type ModelClient, type ModelConfig, type ModelResolver, type ModelRole, type NewMailSource, type OriginPermissions, type PageOpener, type PermissionEvents, type PermissionGate, type ProviderKind, type RecordStore, type WebAuthFlow, type SettingsStorage, type ToolRegistry, type UiHost, type UserConfirmation, type VectorStore } from "./domain";
 
 const moduleFactories: ModuleFactory[] = [];
 
@@ -157,7 +173,8 @@ moduleFactories.push(filterModule);
 // </module:filter>
 
 // <module:classification>
-// S12 adds: import { classificationModule } from "./reference/classification"; moduleFactories.push(classificationModule);
+import { classificationModule } from "./reference/classification";
+moduleFactories.push(classificationModule);
 // </module:classification>
 
 // <module:semantic-search>
@@ -166,7 +183,8 @@ moduleFactories.push(semanticSearchModule);
 // </module:semantic-search>
 
 // <module:briefing>
-// S13 adds: import { briefingModule } from "./reference/briefing"; moduleFactories.push(briefingModule);
+import { briefingModule } from "./reference/briefing";
+moduleFactories.push(briefingModule);
 // </module:briefing>
 
 /** Test seams. Everything defaults to the real thing; nothing here is needed in production. */
@@ -216,10 +234,22 @@ export interface CompositionOverrides {
   /** Messages per index-job batch (default 16); tests use a small one to get several checkpoints. */
   indexBatchSize?: number;
   backgroundModelConcurrency?: number;
+  /** How long an aborted unattended model run waits for its work to settle (`WorkflowModels`; default 5 s). A test seam. */
+  workSettleGraceMs?: number;
+  /** How long Clear all waits for the mail writes of workflows and modules still on their way (`InflightMutations`; default 5 s). A test seam. */
+  mutationSettleMs?: number;
+  /** The cap of one module job batch's keep-alive (default `MODULE_BATCH_CAP_MS`, 5 minutes). A test seam. */
+  moduleBatchCapMs?: number;
+  /** Keeps the event page alive around each module job batch (default `keepAliveWhile`). A test seam. */
+  keepAlive?: <T>(work: () => Promise<T>) => Promise<T>;
+  /** How long a workflow grant's final step may take (`WorkflowGrants`; default 20 s). A test seam. */
+  grantTimeoutMs?: number;
   /** Wraps the job store the composition builds (a test seam: a store whose writes can be made to fail at chosen moments). */
   wrapJobStore?: (store: JobStore) => JobStore;
   /** The backoff wait between 429 retries; tests inject one that does not sleep. */
   sleep?: (ms: number, signal?: AbortSignal | null) => Promise<void>;
+  /** The host's UI integration points (Space, menus, display script, tabs); tests inject a double. */
+  uiHost?: UiHost;
 }
 
 /** The model side of the composition: the stored configurations, the resolver that turns them into clients, and the agent runtime. */
@@ -237,6 +267,7 @@ export interface ModelServices {
 
 export interface Composition {
   workflowModels: WorkflowModels;
+  workflowGrants: WorkflowGrants;
   records: RecordStore;
   registry: ToolRegistry;
   policy: DefaultExecutionPolicy;
@@ -266,6 +297,13 @@ export interface Composition {
    * Only an extension page (`trusted`) is answered; `undefined` for any other message.
    */
   handleSearchMessage(message: unknown, trusted: boolean): Promise<SearchResponse | undefined>;
+  /**
+   * Answers a `tbas.module.<id>.*` runtime message: the request handler a module registered, run under `BackgroundModuleHost` with fresh interactive
+   * authority (S23). Only an extension page (`trusted`) is answered; `undefined` for any other message.
+   */
+  handleModuleMessage(message: unknown, trusted: boolean): Promise<unknown>;
+  /** The Space, the module menus, the display script and the inline panel's answers (S14, background only). */
+  ui: UiIntegrations;
   /** The scheduled index scan (AC-EMB-5, invariant S4): the background calls `wake()` at every start; the alarm runs the rest. */
   indexScan: IndexScanSchedule;
   /** Answers a `tbas.jobs.*` runtime message; `trusted` is true only for a sender that is one of the extension's own pages. `undefined` for any other message. */
@@ -299,6 +337,13 @@ export interface Composition {
   requestReadAccess: () => ReturnType<typeof requestReadAccess>;
   /** A fresh onboarding wizard state over this composition's services. */
   createOnboarding(): OnboardingFlow;
+  /**
+   * A page's answer to the background's `tbas.confirm` for one of its own module requests in flight (S14: a confirm-class action inside the request
+   * asks this page's dialog). `undefined`, synchronously, for any other message: it is not this page's to answer.
+   */
+  answerConfirmation(message: unknown): Promise<{ approved: boolean }> | undefined;
+  /** Read-only: the active mail tab's selection and the message the active tab displays (the toolbar popup reads it). */
+  selection: MailSelection;
   /** What the settings page renders now. */
   loadSettings(): Promise<SettingsModel>;
   logger: Logger;
@@ -313,11 +358,11 @@ export interface Composition {
  */
 export type PageComposition = Pick<
   Composition,
-  "registry" | "policy" | "guarded" | "modules" | "models" | "mcp" | "storage" | "permissions" | "origins" | "setup" | "onboarding" | "link" | "requestReadAccess" | "createOnboarding" | "loadSettings" | "handleSetupMessage" | "logger"
+  "registry" | "policy" | "guarded" | "modules" | "models" | "mcp" | "storage" | "permissions" | "origins" | "setup" | "onboarding" | "link" | "requestReadAccess" | "createOnboarding" | "loadSettings" | "handleSetupMessage" | "logger" | "answerConfirmation" | "selection"
 >;
 
 /** The keys a page composition returns: the one list the runtime object and the type agree on. */
-export const PAGE_COMPOSITION_KEYS = ["registry", "policy", "guarded", "modules", "models", "mcp", "storage", "permissions", "origins", "setup", "onboarding", "link", "requestReadAccess", "createOnboarding", "loadSettings", "handleSetupMessage", "logger"] as const satisfies ReadonlyArray<keyof PageComposition>;
+export const PAGE_COMPOSITION_KEYS = ["registry", "policy", "guarded", "modules", "models", "mcp", "storage", "permissions", "origins", "setup", "onboarding", "link", "requestReadAccess", "createOnboarding", "loadSettings", "handleSetupMessage", "logger", "answerConfirmation", "selection"] as const satisfies ReadonlyArray<keyof PageComposition>;
 
 /**
  * `browser.alarms` is optional as far as start-up goes: a missing API or a failing listener registration must not
@@ -369,7 +414,10 @@ export function compose(overrides: CompositionOverrides = {}): Composition | Pag
   const mcpStorage = role === "page" ? readOnlySettingsStorage(rawStorage) : rawStorage;
   const browserWebAuth = createBrowserWebAuthFlow();
   // The opt-in to future indexing, with the new-mail jobs it started: withdrawing it (the wizard completed without it, or it was switched off) cancels them.
-  const onboarding = new OnboardingStore(mcpStorage, { onFutureWithdrawn: (epoch) => indexing.cancelFutureJobs(epoch), onFutureChanging: () => indexing.abortFutureOperations(), latch });
+  const onboarding = new OnboardingStore(mcpStorage, { onFutureWithdrawn: async (epoch) => {
+    if (role === "background") void newMailDispatcher.refresh().catch(() => undefined);
+    return indexing.cancelFutureJobs(epoch);
+  }, onFutureChanging: () => indexing.abortFutureOperations(), latch });
   const mcpServers = new McpServerStore({ storage: mcpStorage });
   const mcpCredentials = createMcpCredentialStore(mcpStorage);
   // The per-install key of every fingerprint a consent surface shows or a consent key carries (`keyedFingerprint`). Only the background writes it; a page reads it,
@@ -395,7 +443,9 @@ export function compose(overrides: CompositionOverrides = {}): Composition | Pag
   const rawMailActions = createMailActions(mailApi, { logger });
   const rawMailOpener = createMailOpener(mailApi);
   const rawMcpClient: McpClient = { listTools: (server, options) => mcpConnector.listTools(server, options), callTool: (request) => mcpConnector.callTool(request), bind: (server) => mcpConnector.bind(server) };
-  const guarded = createGuardedActions({ latch, policy, confirmation: overrides.confirmation ?? declineAllConfirmation, mail: rawMailActions, opener: rawMailOpener, resolver, mcp: rawMcpClient, dedup: new McpDedupStore({ records, clock }), logger });
+  // AC-CONS-15: the raw mail writes of workflow and module scopes, registered until they settle; Clear all waits for them before its tag cleanup.
+  const inflight = new InflightMutations(overrides.mutationSettleMs);
+  const guarded = createGuardedActions({ latch, policy, confirmation: overrides.confirmation ?? declineAllConfirmation, mail: rawMailActions, opener: rawMailOpener, resolver, mcp: rawMcpClient, dedup: new McpDedupStore({ records, clock }), logger, inflight });
 
   // Registers the single alarm listener now, synchronously, as an event page must. Off by default:
   // nothing is scheduled until a module asks.
@@ -442,9 +492,21 @@ export function compose(overrides: CompositionOverrides = {}): Composition | Pag
   const interactive = (actions: import("./application").GuardedActions) => guarded.owns(actions) && actions.context.kind === "interactive";
   const agent = new AgentAccessImpl({ latch, bind: bindAgent, registry, logger, accepts: interactive });
   const permissions = overrides.permissions ?? createBrowserPermissionGate();
-  const workflowModels = new WorkflowModels({
-    guarded, permissions, latch, resolver, registry, capacity, registered: (id) => policy.hasWorkflow(id),
+  // S25: the consent records of unattended work are the host's (`WorkflowGrants`, collection `workflow-grants`): a module asks for a grant, the host
+  // mints its identity and makes it active only after its final checks; the consent epoch refuses every grant whose dependency went since.
+  const consentEpoch = new ConsentEpoch();
+  const workflowGrants = new WorkflowGrants({
+    // The only latch-exempt write path (switch-offs stay durable during a clear), claimed here so no other code can take it.
+    records, latch, revoke: latch.revoker(), epoch: consentEpoch, permissions, origins, logger,
     config: () => settings.get("generative"),
+    listFolders: () => context.mail.listFolders(),
+    ...(overrides.grantTimeoutMs === undefined ? {} : { timeoutMs: overrides.grantTimeoutMs }),
+    switchedOff: () => void newMailDispatcher.refresh().catch(() => undefined),
+  });
+  const workflowModels = new WorkflowModels({
+    guarded, grants: workflowGrants, latch, resolver, registry, capacity, registered: (id) => policy.hasWorkflow(id),
+    config: () => settings.get("generative"),
+    ...(overrides.workSettleGraceMs === undefined ? {} : { settleGraceMs: overrides.workSettleGraceMs }),
     client: (config, check) => new PiModelClient(config, clientOptionsFor(config, check)),
     agent: (config, check) => ({ runtime: new PiAgentRuntime(config, clientOptionsFor(config, check)), provider: config.provider }),
   });
@@ -460,9 +522,35 @@ export function compose(overrides: CompositionOverrides = {}): Composition | Pag
     coverage: () => searchHost!.coverage(),
     openSetup: () => searchHost!.openSetup(),
   };
-  const context: ModuleServices = { mail: createMailAccess(mailApi, { resolver, clock, logger }), resolver, records, clock, logger, promptExecutor, selection: createMailSelection(mailApi), agent, projection, requestReadAccess: () => requestReadAccess(permissions), search: remoteSearch ?? backgroundSearch };
+  // What a module may use of the background (bound per module by `ModuleHost`): its own requests, jobs of its own workflow kinds, model access for an
+  // approval of its own workflow (S21), the generative destination and its new-mail requirement (AC-CLS-5).
+  const backgroundServices: BackgroundServices = {
+    // A module's request handler answers its pages only: background code asking it would obtain interactive authority without a user gesture.
+    send: refuseBackgroundSelfRequest,
+    submitJob: (kind, spec) => jobs.submit({ id: spec.id, kind, params: spec.params }),
+    runModels: (request, work) => workflowModels.run(request, work),
+    modelDestination: async () => {
+      const config = await settings.get("generative");
+      if (!config) return undefined;
+      const signature = modelSignature(config);
+      // Read live: a host permission removed since the configuration was saved means no send to it can be made (AC-PERM-2).
+      const origin = modelOrigin(config);
+      const permitted = origin !== undefined && (await origins.has(origin).catch(() => false));
+      return { signature, text: summarizeModelDestination(signature), permitted };
+    },
+    newMailChanged: async () => void (await newMailDispatcher.refresh()),
+    grants: {
+      status: (workflowId) => workflowGrants.status(workflowId),
+      grant: (workflowId, spec, options) => workflowGrants.grant(workflowId, spec, options),
+      revoke: (workflowId, options) => workflowGrants.revoke(workflowId, options),
+    },
+  };
+  // A module's records never include the host's consent records (`hostOwnedRecords`).
+  const context: ModuleServices = { mail: createMailAccess(mailApi, { resolver, clock, logger }), resolver, records: hostOwnedRecords(records), clock, logger, promptExecutor, selection: createMailSelection(mailApi), agent, projection, requestReadAccess: () => requestReadAccess(permissions), search: remoteSearch ?? backgroundSearch, background: backgroundServices };
+  // The one new-mail listener (S18d): every subscriber is added before the background subscribes (indexing below, modules at instantiation).
+  const newMailDispatcher = new NewMailDispatcher(logger);
   const mcp = new McpService({ servers: mcpServers, credentials: mcpCredentials, connector: mcpConnector, registry, storage: mcpStorage, logger, latch, clock });
-  const modules = new ModuleHost({ latch, registry, workflows: policy, guarded, scheduler, logger, executionLog,
+  const modules = new ModuleHost({ latch, registry, workflows: policy, guarded, scheduler, logger, executionLog, reservedJobKinds: [INDEX_JOB_KIND],
     ...(role === "background" ? { promptFor: (actions) => {
       if (!interactive(actions) || !actions.isLive()) throw new AgentRefusedError("inactive");
       return new PromptExecutorImpl({ latch, models: resolve, logger, authority: actions });
@@ -512,7 +600,8 @@ export function compose(overrides: CompositionOverrides = {}): Composition | Pag
     const state = await onboarding.state();
     return state.completed && state.completedAt === hold.token ? "release" : "cancel";
   };
-  const jobs = new JobRunner({ store: jobStore, scheduler, clock, authority: (kind) => kind === INDEX_JOB_KIND ? guarded.workflowScope(INDEX_WORKFLOW_ID) : undefined, log: executionLog, logger, latch, indexClearAffects: (kind) => kind === INDEX_JOB_KIND, settleHold });
+  // A module's job kind is the id of one of its own workflows (`ModuleHost.ownsJobKind`); each run gets a fresh scope of exactly that workflow (S18a).
+  const jobs = new JobRunner({ store: jobStore, scheduler, clock, authority: (kind) => kind === INDEX_JOB_KIND ? guarded.workflowScope(INDEX_WORKFLOW_ID) : modules.ownsJobKind(kind) ? guarded.workflowScope(kind) : undefined, log: executionLog, logger, latch, indexClearAffects: (kind) => kind === INDEX_JOB_KIND, settleHold });
   const indexing = new IndexingService({ capacity, mail: context.mail, resolver, vectors, provider: embeddingProvider, plannedSpace, futureConsent: () => onboarding.future(), permissions, jobs, records, clock, logger, latch, batchSize: indexBatchSize, keepAlive: (work) => keepAliveWhile(work), ...(overrides.sleep ? { sleep: (ms, signal) => overrides.sleep!(ms, signal) } : {}) });
   // `space`: the active space with no request, so a search that cannot find anything sends nothing (S2).
   const search = new SearchService({ vectors, provider: embeddingProvider, space: () => plannedSpace() });
@@ -528,14 +617,43 @@ export function compose(overrides: CompositionOverrides = {}): Composition | Pag
   const indexScan = new IndexScanSchedule({ indexing, scheduler, authority: () => guarded.workflowScope(INDEX_WORKFLOW_ID), permissions, vectors, records, clock, latch, logger, keepAlive: (work) => keepAliveWhile(work) });
   const handleJobMessage = (message: unknown, trusted: boolean) => handleJobRequest({ jobs, indexing, interactive: () => guarded.interactive() }, message, trusted);
   // E3': a page instantiates modules over read-only records and projection and refused model/agent paths; the background gives them the real ones.
-  const moduleServices = remoteSearch !== undefined ? pageModuleServices(context, { search: remoteSearch }) : context;
+  // A page module's background requests are trusted runtime messages; in the background `background.request` is refused (`refuseBackgroundSelfRequest`).
+  // A page's module requests are tracked while in flight, so the page can answer the background's confirmation for exactly those (S14).
+  const pageRelay = new PageRelay();
+  const pageConfirmation = overrides.confirmation ?? declineAllConfirmation;
+  const moduleServices = remoteSearch !== undefined ? pageModuleServices(context, { search: remoteSearch, send: pageRelay.tracking(send) }) : context;
   for (const factory of overrides.modules ?? moduleFactories) modules.instantiate(factory, moduleServices);
+  // Module batches keep the event page alive like indexing batches do (a slow model call must not outlive the page and repeat on every wake).
+  const moduleKeepAlive = overrides.keepAlive ?? (<T>(work: () => Promise<T>) => keepAliveWhile(work));
+  if (role === "background") for (const handler of modules.jobHandlers()) jobs.register(keptAliveJobHandler(handler, moduleKeepAlive, overrides.moduleBatchCapMs, overrides.workSettleGraceMs));
+  // A confirm-class action inside a page's request asks that page (`relayConfirmation` over `send`, which reaches the extension's pages); a request
+  // type with a longer deadline keeps the event page alive while it runs.
+  const moduleRequests = role === "background" ? new ModuleRequests((id) => modules.requestHandler(id), { authority: (asks) => guarded.interactiveScope(asks), latch, grants: (id, actions, signal) => modules.requestGrants(id, actions, signal), confirmation: (requestId) => relayConfirmation(send, requestId), progress: (requestId) => relayProgress(send, requestId), keepAlive: moduleKeepAlive }) : undefined;
+  const handleModuleMessage = (message: unknown, trusted: boolean): Promise<unknown> =>
+    moduleRequests ? moduleRequests.handle(message, trusted) : Promise.resolve(isModuleMessage(message) ? { ok: false, error: "forbidden" } : undefined);
 
   // ---- onboarding, settings, permissions (S10) ----
   // E3': the background composition performs every endpoint operation (`EndpointOps`: one credential lock, one generation, the clearing latch, the
   // origin release); a page composition builds no such service, only the proxy that sends each request to the background.
-  // `onEmbeddingChanged`: a saved or removed embedding endpoint that is not the destination the opt-in was reviewed for switches the opt-in off right away.
-  const ops = role === "background" ? new EndpointOps({ releaseGraceMs: overrides.releaseGraceMs ?? TEST_ORIGIN_RELEASE_GRACE_MS, models: settings, mcp, origins, createClient, latch, logger, keepAlive: (work) => keepAliveWhile(work), onEmbeddingChanged: async () => void (await onboarding.disableFutureIfDestinationDiffers(await embeddingDestinationKey(), clock.now())) }) : undefined;
+  // `onConfigChanged` (never rejects): a saved or removed embedding endpoint that is not the destination the opt-in was reviewed for switches the opt-in off
+  // right away; a saved or removed generative endpoint lets every module switch off an approval it holds for another model (E2).
+  const lifecycle = moduleLifecycle(() => modules.lifecycleHooks(), { untagScope: (tagKeys) => guarded.untagScope(tagKeys), logger });
+  const onConfigChanged = async (changed: ModelRole, committed: ModelConfig | undefined): Promise<boolean> => {
+    if (changed === "generative") {
+      // Logged in the consent epoch first, synchronously with what was committed: a grant for another model is refused and switched off for good.
+      await workflowGrants.modelChanged(committed === undefined ? undefined : modelSignature(committed));
+      await lifecycle.modelChanged();
+      return true;
+    }
+    try {
+      await onboarding.disableFutureIfDestinationDiffers(await embeddingDestinationKey(), clock.now());
+      return true;
+    } catch (error) {
+      logger.warn("the future-indexing consent could not be re-checked after the embedding endpoint changed", { errorName: error instanceof Error ? error.name : "error" });
+      return false;
+    }
+  };
+  const ops = role === "background" ? new EndpointOps({ releaseGraceMs: overrides.releaseGraceMs ?? TEST_ORIGIN_RELEASE_GRACE_MS, models: settings, mcp, origins, createClient, latch, logger, keepAlive: (work) => keepAliveWhile(work), onConfigChanged }) : undefined;
   const setup = new EndpointSetup({ origins, backend: ops ?? createRemoteEndpointBackend(link), logger });
   const embeddingOrigin = async () => {
     const config = await settings.get("embedding");
@@ -558,23 +676,31 @@ export function compose(overrides: CompositionOverrides = {}): Composition | Pag
     clock,
     logger,
   });
-  const newMailDispatcher = new NewMailDispatcher(logger);
   newMailDispatcher.add({
-    monitorAllFolders: true,
+    // AC-CLS-5: all folders only while future indexing is on for a folder that is not an inbox.
+    monitorAllFolders: async () => {
+      const future = await onboarding.future();
+      return future.enabled && future.folders.some((f) => !isInboxFolder(f));
+    },
     arrive: () => newMailIndexer.arrive(),
     eligible: (folder, arrival) => newMailIndexer.eligible(folder, arrival),
     handle: (event, arrival) => newMailIndexer.handle(event, arrival),
   });
+  for (const subscriber of modules.newMailSubscribers()) newMailDispatcher.add(subscriber);
+  const refreshNewMail = () => void newMailDispatcher.refresh().catch((error: unknown) => logger.warn("the new-mail folder option could not be updated", { errorName: error instanceof Error ? error.name : "error" }));
   // The wizard's completion runs under this lock, one at a time (see `completeOnboardingNow`); the clear awaits it.
   let setupLock: Promise<unknown> = Promise.resolve();
   const cleaner = new LocalDataCleaner({
     indexing,
     latch,
-    newMail: { async drain() { await newMailDispatcher.drain(); await newMailIndexer.drain(); } },
+    // `refresh`: the cleared approvals and the future-indexing choice no longer need all folders (AC-CLS-5).
+    newMail: { async drain() { await newMailDispatcher.drain(); await newMailIndexer.drain(); }, refresh: refreshNewMail },
     ...(ops ? { endpoint: ops } : {}),
     // E2'/E4: the clear barrier includes the wizard's completion: the store's serialized writes and the completion that holds the setup lock.
     ...(role === "background" ? { onboarding: { barrier: () => onboarding.barrier(), idle: async () => { await setupLock; await onboarding.idle(); } } } : {}),
     projection,
+    // AC-SEC-5: what modules tagged outside the projection ledger (the classifier's tag) goes in the same step.
+    ...(role === "background" ? { modules: lifecycle, mutations: inflight } : {}),
     actions: () => guarded.interactive(),
     records,
     mcp,
@@ -702,6 +828,8 @@ export function compose(overrides: CompositionOverrides = {}): Composition | Pag
   const completeOnboarding = (completion: OnboardingCompletion, actions: GuardedActions): Promise<OnboardingCompletionOutcome> => {
     const run = setupLock.then(() => completeOnboardingNow(completion, actions));
     setupLock = run.catch(() => undefined);
+    // The opt-in may now cover a folder that is not an inbox (AC-CLS-5).
+    void run.finally(() => role === "background" && refreshNewMail()).catch(() => undefined);
     return run;
   };
   // A page never answers a setup message (only the background has a listener); the role check keeps a page composition from running one by mistake.
@@ -720,24 +848,35 @@ export function compose(overrides: CompositionOverrides = {}): Composition | Pag
       return origin === undefined ? [] : [{ id: server.id, origin }];
     }),
     closeMcp: (id) => mcp.closeSessions([id]),
+    modules: lifecycle,
+    grants: workflowGrants,
     clock,
     logger,
   });
+  // S14: the Space, the module menus, the display script and the inline panel (background only: a page registers nothing).
+  const ui = new UiIntegrations({ host: overrides.uiHost ?? createUiHost(mailApi), menus: () => modules.moduleMenus(), insights: () => modules.insights(), permissions, latch, logger });
   if (role === "background") {
+    void ui.start();
+    // A permission removed while the background was not running raised no event: each module re-checks its approval now (AC-PERM-2).
+    void workflowGrants.started();
+    void lifecycle.started();
     // Listeners: registered while the event page evaluates, so the events wake it. Each guards its own failure.
     // The event exists only while the mail permissions are granted: without them the subscription is a no-op, and it is tried
     // again when `permissions.onAdded` reports the grant. Once subscribed it is not repeated (a second listener would index twice).
     const newMail = overrides.newMail ?? createBrowserNewMailSource(undefined, { onError: (error) => logger.warn("a page of a new-mail delivery could not be read", { errorName: error instanceof Error ? error.name : "error" }) });
-    let subscribed = false;
+    // The dispatcher is the one owner of the subscription state: after a lost listener (AC-CONS-16) a later permission grant subscribes again.
     const subscribe = () => {
-      if (subscribed) return;
-      subscribed = newMailDispatcher.subscribe(newMail);
-      if (!subscribed) logger.info("messages.onNewMailReceived is not available; new mail is not indexed until the mail permissions are granted");
+      if (newMailDispatcher.subscribed) return;
+      if (!newMailDispatcher.subscribe(newMail)) logger.info("messages.onNewMailReceived is not available; new mail is not indexed until the mail permissions are granted");
+      // Registered as wide as before (all folders) and narrowed to the subscribers' union once their requirements are read (AC-CLS-5).
+      else refreshNewMail();
     };
     subscribe();
     const events = overrides.permissionEvents ?? createBrowserPermissionEvents();
     events.onAdded((added) => {
       if (added.permissions.some((p) => READ_PERMISSIONS.includes(p))) subscribe();
+      // The display script needs `scripting` and `messagesRead`: registered as soon as both are granted.
+      void ui.permissionsChanged().catch((error: unknown) => logger.warn("the message display script could not be registered", { errorName: error instanceof Error ? error.name : "error" }));
     });
     events.onRemoved((removed) => {
       // Invalidate held workflow clients even if a grant was withdrawn during the mail checks.
@@ -761,15 +900,25 @@ export function compose(overrides: CompositionOverrides = {}): Composition | Pag
       logger,
     });
   const startupSweep = async (): Promise<void> => {
-    const [swept, released] = await Promise.allSettled([jobs.resumeAll({ startup: true }), ops ? ops.sweepOrphanOrigins() : Promise.resolve([])]);
+    const [swept, released, display] = await Promise.allSettled([jobs.resumeAll({ startup: true }), ops ? ops.sweepOrphanOrigins() : Promise.resolve([]), ui.permissionsChanged()]);
+    if (display.status === "rejected") logger.warn("the message display script could not be registered", { errorName: display.reason instanceof Error ? display.reason.name : "error" });
     if (swept.status === "rejected") logger.warn("job start-up sweep failed", { error: swept.reason });
     if (released.status === "rejected") logger.warn("origin start-up sweep failed", { errorName: released.reason instanceof Error ? released.reason.name : "error" });
     else if (released.value.length > 0) logger.info("orphaned host permissions released at start-up", { count: released.value.length });
   };
+  // S10.6: an update restarts the background like a start-up does, so the grace-delayed releases of the previous one died with it: the orphan-origin
+  // sweep runs then too (never on an ordinary wake). It is logged and never changes what `onInstalled` answers.
+  const handleInstalled = async (details: { reason?: string }) => {
+    if (details?.reason === "update" && ops) void ops.sweepOrphanOrigins().catch((error: unknown) => logger.warn("origin sweep after an update failed", { errorName: error instanceof Error ? error.name : "error" }));
+    // An install or an update starts without the registrations of an earlier run: the display script is registered again when it is permitted.
+    if (role === "background" && (details?.reason === "install" || details?.reason === "update")) void ui.permissionsChanged().catch((error: unknown) => logger.warn("the message display script could not be registered", { errorName: error instanceof Error ? error.name : "error" }));
+    return launcher.handleInstalled(details);
+  };
   const loadSettings = () => loadSettingsModel({ models: settings, capabilitiesOf: (provider) => resolveCapabilities({ provider }), mcp, snapshot: (id) => setup.mcpSnapshot(id), origins, permissions, store: onboarding, link, destination: embeddingDestinationKey });
 
-  const surface = { registry, policy, guarded, modules, models, mcp, storage: mcpStorage, permissions, origins, setup, onboarding, link, requestReadAccess: () => requestReadAccess(permissions), createOnboarding, loadSettings, handleSetupMessage, logger } satisfies PageComposition;
+  const answerConfirmation = (message: unknown) => pageRelay.answer(message, pageConfirmation);
+  const surface = { registry, policy, guarded, modules, models, mcp, storage: mcpStorage, permissions, origins, setup, onboarding, link, requestReadAccess: () => requestReadAccess(permissions), createOnboarding, loadSettings, handleSetupMessage, logger, answerConfirmation, selection: context.selection } satisfies PageComposition;
   // E3': a page gets none of the objects that hold an IndexedDB writer (records, vectors, jobs, the job runner, indexing, projection, the cleaner).
   if (role === "page") return surface;
-  return { ...surface, workflowModels, records, scheduler, context, projection, vectors, jobStore, executionLog, jobs, indexing, search, handleSearchMessage, indexScan, handleJobMessage, handleInstalled: (details) => launcher.handleInstalled(details), startupSweep, newMailIndexer, newMailDispatcher, cleaner };
+  return { ...surface, workflowModels, workflowGrants, records, scheduler, context, projection, vectors, jobStore, executionLog, jobs, indexing, search, handleSearchMessage, handleModuleMessage, indexScan, handleJobMessage, handleInstalled, startupSweep, ui, newMailIndexer, newMailDispatcher, cleaner };
 }

@@ -232,7 +232,7 @@ describe("AC-ONB-4: future indexing is its own choice", () => {
     expect(w.fetchDouble.requests).toEqual([]);
   });
 
-  it("the new-mail subscription monitors all folders and is made once, and again when the mail permissions are added", async () => {
+  it("the new-mail subscription is made once when the mail permissions are added, starting wide and narrowing to what its subscribers need", async () => {
     const w = world();
     w.configure(w.defaultGenerative, w.defaultEmbedding);
     w.newMail.available = false; // the event does not exist without the permission
@@ -243,6 +243,10 @@ describe("AC-ONB-4: future indexing is its own choice", () => {
     w.events.added({ permissions: ["accountsRead", "messagesRead"] });
     expect(w.newMail.subscriptions).toHaveLength(1);
     expect(w.newMail.subscriptions[0]!.monitorAllFolders).toBe(true);
+    // AC-CLS-5: no subscriber needs a folder other than the inbox (no opt-in, classifier off), so the same listener narrows.
+    await new Promise((r) => setTimeout(r, 20));
+    expect(w.newMail.registrations).toEqual([true, false]);
+    expect(w.newMail.subscriptions).toHaveLength(1);
   });
 });
 

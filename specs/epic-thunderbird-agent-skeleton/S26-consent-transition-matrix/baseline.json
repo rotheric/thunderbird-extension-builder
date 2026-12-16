@@ -1,0 +1,11 @@
+{
+  "story_id": "S26",
+  "captured_at": "2026-12-16T08:10:00Z",
+  "head": "842d8daa3e545a70ee3a5579430e993e377abce9",
+  "working_tree": "uncommitted S12 + S25 epic work (the base of this story)",
+  "tests": { "status": "PASS", "passed": 3098, "skipped": 15, "files": 197 },
+  "lint": "NO_LINT",
+  "typecheck": "clean",
+  "check_deps": "clean",
+  "check_exports": "clean"
+}

@@ -4,7 +4,7 @@ import { isRealFolder, refOf } from "./mail-model";
 
 interface NewMailApi {
   messages?: {
-    onNewMailReceived?: { addListener(listener: (folder: TbFolder, messages: TbMessageList) => void, monitorAllFolders?: boolean): void };
+    onNewMailReceived?: { addListener(listener: (folder: TbFolder, messages: TbMessageList) => void, monitorAllFolders?: boolean): void; removeListener?(listener: (folder: TbFolder, messages: TbMessageList) => void): void };
     /** The next page of a paged message list. Looked up when a delivery has more than one page. */
     continueList?(messageListId: string): Promise<TbMessageList>;
   };
@@ -31,7 +31,37 @@ interface NewMailSourceOptions {
  * `onError` is told.
  */
 export function createBrowserNewMailSource(api: NewMailApi | undefined = (globalThis as unknown as { browser?: NewMailApi }).browser, options: NewMailSourceOptions = {}): NewMailSource {
+  /**
+   * The one registered host listener and the folder option it is registered with, so `update` can register the same function again with another
+   * option, or restore the previous one. `undefined` once no registration exists.
+   */
+  let registered: { event: NonNullable<NonNullable<NewMailApi["messages"]>["onNewMailReceived"]>; listener: (folder: TbFolder, list: TbMessageList) => void; monitorAllFolders: boolean } | undefined;
   return {
+    // AC-CONS-16: true = registered with the new option; false = nothing changed (also when `removeListener` throws, or `addListener` throws and the
+    // previous option is restored); throws = the restore failed too, no registration exists and `subscribe` may register again.
+    update({ monitorAllFolders }) {
+      const current = registered;
+      if (current === undefined || typeof current.event.removeListener !== "function") return false;
+      const wanted = monitorAllFolders === true;
+      try {
+        current.event.removeListener(current.listener);
+      } catch {
+        return false;
+      }
+      try {
+        current.event.addListener(current.listener, wanted);
+      } catch (error) {
+        try {
+          current.event.addListener(current.listener, current.monitorAllFolders);
+        } catch {
+          registered = undefined;
+          throw error;
+        }
+        return false;
+      }
+      current.monitorAllFolders = wanted;
+      return true;
+    },
     subscribe<A>(listener: (event: NewMailEvent, arrival: A) => void, subscription: { monitorAllFolders?: boolean; arrival?: () => A; beforePage?: (folder: MailFolderRef, arrival: A) => Promise<boolean> } = {}) {
       const resolved = () => api ?? (globalThis as unknown as { browser?: NewMailApi }).browser;
       const event = resolved()?.messages?.onNewMailReceived;
@@ -69,7 +99,7 @@ export function createBrowserNewMailSource(api: NewMailApi | undefined = (global
         const delivered: NewMailEvent = { folder: where, refs };
         listener(delivered, arrival);
       };
-      event.addListener((folder, list) => {
+      const raw = (folder: TbFolder, list: TbMessageList) => {
         if (!isRealFolder(folder)) return;
         // The arrival seam: taken here, synchronously, when Thunderbird fires the event; the pages read below (`continueList`) belong to this arrival.
         let arrival: A;
@@ -80,7 +110,10 @@ export function createBrowserNewMailSource(api: NewMailApi | undefined = (global
           return;
         }
         void deliver(folder, list, arrival).catch((error: unknown) => options.onError?.(error));
-      }, subscription.monitorAllFolders === true);
+      };
+      const monitorAllFolders = subscription.monitorAllFolders === true;
+      event.addListener(raw, monitorAllFolders);
+      registered = { event, listener: raw, monitorAllFolders };
       return true;
     },
   };

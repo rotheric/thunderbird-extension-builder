@@ -10,7 +10,7 @@ const sources = readdirSync(DIR).filter((f) => f.endsWith(".ts")).map((f) => [f,
 
 describe("the chat never turns a string into markup", () => {
   it("has sources to check", () => {
-    expect(sources.map(([f]) => f).sort()).toEqual(["errors.ts", "index.ts", "prompts.ts", "session.ts", "tools.ts", "view.ts"]);
+    expect(sources.map(([f]) => f).sort()).toEqual(["errors.ts", "index.ts", "prompts.ts", "remote.ts", "requests.ts", "session.ts", "tools.ts", "view.ts"]);
   });
 
   it.each(sources)("%s uses no HTML-building API and no markdown or sanitiser library", (file, code) => {

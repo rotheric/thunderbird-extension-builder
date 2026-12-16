@@ -166,6 +166,18 @@ export const QUARANTINE_BASE_DELAY_MS = 60_000;
  */
 export const MAX_RUNS_WITHOUT_PROGRESS = 5;
 
+/**
+ * A batch reached its cap (a module batch's bounded keep-alive) and its signal was aborted. Settled within the grace that followed: the run ends as
+ * a suspension ends it (the job stays `running`, this run counts toward `no_progress`). Still pending after the grace (`unsettled`): the runner
+ * keeps waiting for it (idle, cancelAll and Clear all see it) and holds the job back, so no second batch starts in this page while it is pending.
+ */
+export class BatchCappedError extends Error {
+  override readonly name = "BatchCappedError";
+  constructor(readonly unsettled?: Promise<unknown>) {
+    super(unsettled ? "the batch reached its time cap and did not stop within its grace" : "the batch reached its time cap");
+  }
+}
+
 /** `restore` of `cancelMatchingUndoable` could not write back every record it cancelled: `failed` of them are still cancelled (the user sees them stopped and can start them). */
 export class JobRestoreIncompleteError extends Error {
   override readonly name = "JobRestoreIncompleteError";

@@ -1,0 +1,11 @@
+{
+  "story_id": "S14",
+  "captured_at": "2026-12-16T10:26:00Z",
+  "head": "842d8daa3e545a70ee3a5579430e993e377abce9",
+  "working_tree": "uncommitted S12 + S25 + S26 + S13 epic work (the base of this story)",
+  "tests": { "status": "PASS_WITH_UNHANDLED_ERRORS", "passed": 3871, "skipped": 16, "files": 205, "exit_code": 1, "unhandled_errors": 157, "unhandled_source": "tests/application/consent-matrix.test.ts (S26): the tag_write reader's WorkflowModels double returns a rejected promise as its model client" },
+  "lint": "NO_LINT",
+  "typecheck": "clean",
+  "check_deps": "clean",
+  "check_exports": "clean"
+}

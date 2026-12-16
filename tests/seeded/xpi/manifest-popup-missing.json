@@ -1,5 +1,5 @@
 {
   "description": "action.default_popup names an HTML page that is not in the archive",
   "expect": "MANIFEST_FILE_MISSING",
-  "manifestPatch": { "action": { "default_popup": "./ui/pages/popup.html" } }
+  "manifestPatch": { "action": { "default_popup": "./ui/pages/absent-popup.html" } }
 }

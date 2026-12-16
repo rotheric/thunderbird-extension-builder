@@ -190,3 +190,76 @@ describe("Provider schema limits", () => {
     });
   });
 });
+
+describe("allOf over objects that closing would make conflict", () => {
+  // S12 (deferred review finding S4.2): every object node is closed, so an `allOf` whose object branches (or whose closed owner)
+  // declare different properties would demand of one value that it hold only A's keys and only B's keys at once. Such a schema
+  // has no native form; the executor falls back to prompt+validate against the original schema.
+
+  type Schema = Record<string, unknown>;
+  const validator = createJsonSchemaValidator();
+  const attention = { type: "object", properties: { requiresAttention: { type: "boolean" } }, required: ["requiresAttention"] };
+  const reason = { type: "object", properties: { reason: { type: "string" } }, required: ["reason"] };
+
+  it.each<[string, Schema]>([
+    [
+      "the classifier schema: branches declare different properties under a closed owner",
+      { type: "object", properties: { requiresAttention: { type: "boolean" }, reason: { type: "string", maxLength: 300 } }, required: ["requiresAttention", "reason"], additionalProperties: false, allOf: [attention, reason] },
+    ],
+    ["branches declare different properties under a closed owner without properties", { type: "object", additionalProperties: false, allOf: [attention, reason] }],
+    ["the owner declares more properties than the (identical) branches", { type: "object", properties: { a: { type: "string" }, b: { type: "string" } }, allOf: [{ type: "object", properties: { a: { type: "string" } } }, { properties: { a: { type: "string" } } }] }],
+    ["nested: a property whose allOf branches differ", { type: "object", properties: { o: { allOf: [attention, reason] } } }],
+  ])("%s: undefined", (_name, schema) => {
+    expect(anthropicSchema(schema)).toBeUndefined();
+  });
+
+  it("branches that declare the same properties keep a native form, each branch closed", () => {
+    const flag = { requiresAttention: { type: "boolean" } };
+    const sent = anthropicSchema({ type: "object", properties: flag, allOf: [{ type: "object", properties: flag, required: ["requiresAttention"] }, { properties: flag, description: "same keys" }] });
+    expect(sent).toMatchObject({
+      properties: flag,
+      additionalProperties: false,
+      allOf: [
+        { type: "object", properties: flag, required: ["requiresAttention"], additionalProperties: false },
+        { properties: flag, description: "same keys", additionalProperties: false },
+      ],
+    });
+  });
+
+  it("property: for any allOf the transform keeps, a value valid under the original satisfies the sent schema and every closed branch", () => {
+    const keys = fc.subarray(["a", "b", "c"], { minLength: 1 });
+    const props = (names: string[]) => Object.fromEntries(names.map((k) => [k, { type: "string" }]));
+    const branch = fc.tuple(keys, fc.boolean(), fc.boolean()).chain(([names, typed, closed]) =>
+      fc.subarray(names).map((required) => ({ ...(typed ? { type: "object" } : {}), properties: props(names), required, ...(closed ? { additionalProperties: false } : {}) }) as Schema),
+    );
+    const owner = fc.option(keys, { nil: undefined }).chain((names) =>
+      fc.boolean().map((closed) => ({ type: "object", ...(names ? { properties: props(names) } : {}), ...(closed || !names ? { additionalProperties: false } : {}) }) as Schema),
+    );
+    const witness = fc.subarray(["a", "b", "c"]).chain((present) => fc.tuple(...present.map(() => fc.stringMatching(/^[a-z]{0,4}$/))).map((vs) => Object.fromEntries(present.map((k, i) => [k, vs[i]]))));
+    let kept = 0;
+    let refused = 0;
+    fc.assert(
+      fc.property(owner, fc.array(branch, { minLength: 2, maxLength: 3 }), witness, (base, allOf, drawn) => {
+        const schema = { ...base, allOf };
+        // closing drops undeclared keys by design (as in the property above): the witness uses declared keys only
+        const declared = new Set([base, ...allOf].flatMap((n) => Object.keys((n.properties as Schema | undefined) ?? {})));
+        const value = Object.fromEntries(Object.entries(drawn).filter(([k]) => declared.has(k)));
+        fc.pre(validator.validate(schema, value).ok);
+        const sent = anthropicSchema(schema);
+        if (sent === undefined) {
+          refused++;
+          return;
+        }
+        kept++;
+        expect(validator.validate(sent, value).ok, `${JSON.stringify(sent)} rejects ${JSON.stringify(value)}`).toBe(true);
+        for (const closed of sent.allOf as Schema[]) {
+          expect(closed.additionalProperties).toBe(false);
+          expect(validator.validate(closed, value).ok, `${JSON.stringify(closed)} rejects ${JSON.stringify(value)}`).toBe(true);
+        }
+      }),
+      { numRuns: 400 },
+    );
+    expect(kept).toBeGreaterThan(10);
+    expect(refused).toBeGreaterThan(10);
+  });
+});

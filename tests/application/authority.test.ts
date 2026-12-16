@@ -36,7 +36,7 @@ describe("interactive actions are per dispatch and revoked when it ends", () => 
           id: "x",
           title: "x",
           contexts: ["message_list"],
-          onClick: async (actions) => {
+          onClick: async (_click, actions) => {
             saved = actions;
             during = (await tagOnce(actions)).status;
           },
@@ -63,12 +63,12 @@ describe("interactive actions are per dispatch and revoked when it ends", () => 
     build({
       id: "m",
       menus: [
-        { id: "sync", title: "s", contexts: [], onClick: (a) => void saved.push(a) },
+        { id: "sync", title: "s", contexts: [], onClick: (_click, a) => void saved.push(a) },
         {
           id: "throws",
           title: "t",
           contexts: [],
-          onClick: (a) => {
+          onClick: (_click, a) => {
             saved.push(a);
             throw new Error("boom");
           },
@@ -77,7 +77,7 @@ describe("interactive actions are per dispatch and revoked when it ends", () => 
           id: "rejects",
           title: "r",
           contexts: [],
-          onClick: async (a) => {
+          onClick: async (_click, a) => {
             saved.push(a);
             throw new Error("boom");
           },
@@ -95,7 +95,7 @@ describe("interactive actions are per dispatch and revoked when it ends", () => 
   it("each dispatch gets its own actions: revoking one leaves the next live", async () => {
     const { host, build } = setup();
     const saved: GuardedActions[] = [];
-    build({ id: "m", menus: [{ id: "x", title: "x", contexts: [], onClick: (a) => void saved.push(a) }] });
+    build({ id: "m", menus: [{ id: "x", title: "x", contexts: [], onClick: (_click, a) => void saved.push(a) }] });
     await host.menus()[0]!.onClick();
     await host.menus()[0]!.onClick();
     expect(saved[0]).not.toBe(saved[1]);
@@ -317,7 +317,7 @@ describe("a module has no raw scheduler", () => {
   it("the context carries only the declared services, even if the host's services object holds more", () => {
     const { build } = setup();
     const ctx = build({ id: "a" });
-    expect(Object.keys(ctx).sort()).toEqual(["agent", "clock", "logger", "mail", "projection", "promptExecutor", "records", "requestReadAccess", "resolver", "search", "selection", "workflows"]);
+    expect(Object.keys(ctx).sort()).toEqual(["agent", "background", "clock", "logger", "mail", "projection", "promptExecutor", "records", "requestReadAccess", "resolver", "search", "selection", "workflows"]);
     expect("scheduler" in ctx).toBe(false);
   });
 

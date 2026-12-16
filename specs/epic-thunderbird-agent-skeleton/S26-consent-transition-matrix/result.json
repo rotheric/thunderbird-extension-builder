@@ -1,0 +1,207 @@
+{
+  "story_id": "S26",
+  "status": "done",
+  "modules_touched": [
+    "application"
+  ],
+  "files_created": [
+    "tests/application/consent-matrix.test.ts",
+    "tests/application/consent-matrix-clear.test.ts",
+    "specs/epic-thunderbird-agent-skeleton/S26-consent-transition-matrix/architecture.json",
+    "specs/epic-thunderbird-agent-skeleton/S26-consent-transition-matrix/baseline.json",
+    "specs/epic-thunderbird-agent-skeleton/S26-consent-transition-matrix/result.json"
+  ],
+  "files_modified": [
+    "docs/architecture.md",
+    "src/application/workflow-grants.ts",
+    "scripts/check-deps.mjs",
+    "tests/build/check-deps.test.ts"
+  ],
+  "implementation_summary": {
+    "AC-CONS-18": "Closed. tests/application/consent-matrix.test.ts: 8 transitions (grant after a switch-off, replace, user revoke, permission removal delivered while the host switch-off is held, host switch-off committed, model change A->B->A with switch-offs held, Clear all, background restart with a permission lost while not running) x 4 readers (WorkflowGrants.status; WorkflowModels.run pre-send check, with a status double that delivers the real status one await late; classificationArrivals.handle after the arrival snapshot and one pagination await; classificationJob.runBatch head + per-message check) x every await point of each reader (await 0 = before the reader goes on, then each port await in turn; the restart transition has one cell per reader, since a restart ends every reader of the earlier session). The primitive is real (WorkflowGrants, ConsentEpoch, ClearLatch, in-memory records); its ports read when called and then await, so a reader's reply is stale whenever the transition lands during that await. Each cell asserts nothing is authorized under the old approval: status not active for it, no model send, no job submitted, no runModels under it. tests/application/consent-matrix-clear.test.ts: the Clear-all column of the pre-send reader over the default composition with a tagger module, the shipping PiModelClient, guardedSend and permittedModelFetch, fed by the fetch-level double (countingFetch): Clear all (LocalDataCleaner.run, latch taken synchronously) begun during each of the 12 awaits of the send path sends nothing; begun while the request is at the endpoint, the signal fetch received aborts with reason ClearInProgressError (the chain latch.allSignal -> WorkflowModels.run -> prompt executor -> PiModelClient -> pi-ai -> retrying fetch -> permittedModelFetch -> guardedSend -> fetch). This closes the S25 deferral at workflow-models-epoch.test.ts:106 (opus S25 r6 sev3).",
+    "matrix_shape": {
+      "transitions": 8,
+      "readers": 4,
+      "await_points": {
+        "status": 4,
+        "pre_send": 32,
+        "arrival": 8,
+        "job": 8
+      },
+      "cells_unit": 396,
+      "cells_formula": "7 transitions x (5 + 33 + 9 + 9) + restart x 4 readers x 1",
+      "cells_composition_clear_all": 13,
+      "other_tests": "4 await-count pins (each reader authorizes when nothing changes) + 1 shape test + 1 no-clear baseline in the composition file"
+    }
+  },
+  "defects_found_and_fixed": [
+    {
+      "defect": "WorkflowGrants.status() reported a grant active after a Clear all that began and completed during its awaits: it judged the record read before the clear, and neither the dead-identity set nor the consent epoch records a clear. Reached by the status reader directly, by the classifier's arrival check (a delivery accepted, i.e. a job with message refs submitted, under a grant Clear all deleted) and by the job-time check in isolation (in the composition the job's own signal also aborts).",
+      "harm_class": "D3 (a): consent read as present after Clear all removed it; in the composition no send follows (WorkflowModels.run's signal includes latch.allSignal()), but a durable job holding message refs can be created after Clear all",
+      "fix": "status() captures latch.allSignal() before its first await and reports inactive when it aborted, in the same post-await check as isRevoked (the pattern of background-module-host.ts). 3 lines in src/application/workflow-grants.ts.",
+      "cells_failing_before_fix": "12 cells: clear_all x status at awaits 1-4, x arrival at awaits 5-8, x job at awaits 5-8 (numbering of the final matrix)"
+    }
+  ],
+  "revert_evidence": [
+    {
+      "final_check": "WorkflowGrants.status: isRevoked(grant) after the last await",
+      "reverted": "removed `this.isRevoked(grant) ||`",
+      "failing_cells": 24,
+      "failing": "replace and revoke x status (awaits 1-4), x arrival (awaits 5-8), x job (awaits 5-8)"
+    },
+    {
+      "final_check": "WorkflowGrants.status: superseded(grant) after the last await",
+      "reverted": "`const reason = live;`",
+      "failing_cells": 46,
+      "failing": "permission_removed and model_change x status (0-4), x arrival (0-8), x job (0-8)"
+    },
+    {
+      "final_check": "WorkflowGrants.status: Clear all began (S26 fix)",
+      "reverted": "removed `|| all.aborted`",
+      "failing_cells": 12,
+      "failing": "clear_all x status (1-4), x arrival (5-8), x job (5-8)"
+    },
+    {
+      "final_check": "WorkflowModels.run active(): isRevoked(live) && superseded(live) after the last await",
+      "reverted": "replaced by `true`",
+      "failing_cells": 5,
+      "failing": "replace, revoke, permission_removed, switch_off, model_change x pre_send at await 32 (the last await before the send)"
+    },
+    {
+      "final_check": "classificationArrivals.handle: sameGrant(seen, now)",
+      "reverted": "`if (grant === undefined)`",
+      "failing_cells": 1,
+      "failing": "replace x arrival at await 4 (the pagination await between the arrival snapshot and handle)"
+    },
+    {
+      "final_check": "classification job-time check (runBatch head check and the per-message check in classifyOrThrow)",
+      "reverted": "both identity comparisons removed",
+      "failing_cells": 2,
+      "failing": "grant x job at await 0, replace x job at await 0 (cells where the transition landed; the run also fails the await-count pin and the cells at 5-8, whose awaits no longer exist)",
+      "note": "Each comparison alone is masked by the other: classifyOrThrow's per-message readGrant starts synchronously after the head check's (no await between), so they compare the same instant. Reverting the per-message comparison alone fails 0 cells; reverting the head check alone fails only the await-count pin and cells whose await no longer exists (no landed cell). Not a defect: defence in depth with one redundant comparison."
+    },
+    {
+      "final_check": "signal chain: PiModelClient passes request.signal to pi-ai (and so to fetch)",
+      "reverted": "dropped `...(request.signal ? { signal: request.signal } : {})` in src/adapters/pi/model-client.ts",
+      "failing_cells": 1,
+      "failing": "consent-matrix-clear: Clear all begun while the request is at the endpoint: fetch's own signal aborts, for the clear's reason"
+    },
+    {
+      "final_check": "signal chain: WorkflowModels.run passes its signal to client.complete",
+      "reverted": "`client.complete({ ...input })`",
+      "failing_cells": 1,
+      "failing": "consent-matrix-clear: the in-fetch Clear all cell"
+    },
+    {
+      "final_check": "guardedSend: init.signal.throwIfAborted() after check()",
+      "reverted": "removed",
+      "failing_cells": 0,
+      "note": "Masked: check() itself awaits under untilAborted(signal) and rejects first; no await lies between check() resolving and the throwIfAborted. Kept as a belt-and-braces check."
+    }
+  ],
+  "adjacent_fixes": [
+    {
+      "what": "docs/architecture.md repeated the words 'Share model capacity across index batches' (concatenated twice in one sentence).",
+      "why": "Typo in the section this story already edits (consent readers paragraph two lines above).",
+      "files": [
+        "docs/architecture.md"
+      ]
+    },
+    {
+      "what": "AC-CONS-8 budget: the normative part of docs/architecture.md had grown to 337 lines (292 at HEAD; S12, S25 and S26 prose); brought back to 299, and check:deps now fails above 300 lines (DOC_NORMATIVE_SIZE).",
+      "why": "Remediation round 1 (lead): an accepted AC from S19 was silently exceeded; the story already edits docs/architecture.md, and check-deps.mjs already carries the 600-line source budget.",
+      "files": [
+        "docs/architecture.md",
+        "scripts/check-deps.mjs",
+        "tests/build/check-deps.test.ts"
+      ],
+      "test": "tests/build/check-deps.test.ts: 'enforces the 300-line budget of the normative part of docs/architecture.md (AC-CONS-8)' and seeds oversize-normative-guide, normative-guide-at-budget, normative-guide-unmarked"
+    }
+  ],
+  "tests_added": {
+    "parameterized": 412,
+    "unit": 6,
+    "integration": 1
+  },
+  "test_counts": {
+    "baseline": 3098,
+    "final": 3517
+  },
+  "verification": {
+    "tests": "3517 passed, 15 skipped (199 files)",
+    "typecheck": "clean",
+    "lint": "NO_LINT",
+    "check_deps": "OK",
+    "check_exports": "OK",
+    "build": "OK",
+    "check_bundle": "OK",
+    "line_budget": "src/application/workflow-grants.ts 318 lines; test files 330 and 113 lines",
+    "normative_part": "docs/architecture.md normative part 299 lines (limit 300, enforced by check:deps DOC_NORMATIVE_SIZE)"
+  },
+  "mocks": [],
+  "remediation_rounds": 1,
+  "retrospective": {
+    "skipped": false,
+    "harder_than_needed": "AC-CONS-18 requires the matrix to fail when any one reader's final check is reverted, but two of the readers' checks cannot be isolated by any interleaving. The classifier's job-time check repeats one identity comparison at the start of the batch and again per message, with no await between them. guardedSend's throwIfAborted sits directly behind an untilAborted check. Reverting either one alone fails nothing, and that has to be reported rather than tested. With the real status() underneath, the pre-send and arrival readers' own final checks were also invisible at first. They only discriminate once the status reply is made one await stale (pre-send) and once the pagination await between the arrival snapshot and handle is modelled (arrival). The switch-off write also marks the identity dead, which hid status()'s epoch check, so the epoch-only transitions had to hold the host's switch-off pass.",
+    "surprised_by": "WorkflowGrants.status() had no Clear-all observation of its own. S25's consent design relied on every consumer's signal including latch.allSignal(), and nothing stated that dependency, so a status read spanning a Clear all reported a deleted grant as active.",
+    "scope": "project_specific",
+    "outcome": "merged",
+    "commits_made": [],
+    "absorbed_from": [],
+    "lead_clarifications": []
+  },
+  "completed_at": "2026-12-16T18:00:00Z",
+  "ac_interpretation": "AC-CONS-18: the lead ruled (2026-12-16, with Stage-1 reviewer agreement) that the job-time final check is the head-check plus per-message identity comparison pair. Reverting both fails 2 cells. Each alone is masked by its twin with only microtask gaps between them. guardedSend throwIfAborted (composition.ts:453) is transport-level defence in depth behind a check on the same signal. Both redundancies are kept.",
+  "rule_map_round_1": {
+    "source": "docs/architecture.md before remediation round 1 (normative part 337 lines, counted from '## Normative guide' up to, not including, '## Defect checklist')",
+    "result": "299 lines; no rule moved out of the normative part and no companion document was needed",
+    "moved": [],
+    "tightened": {
+      "Background model execution / Trust boundary: the host owns consent records (S25)": "18 lines -> 12 in place; every rule kept (grant only from a trusted page request while its interactive actions are live, re-checked in the final atomic step; background code status/revoke only; hostOwnedRecords; host-minted approvalId and declared tagKey; pending -> active in one atomic write with the epoch check; inactive on failure/timeout/abort/Clear all; earlier-session pending made inactive; epoch logged synchronously by PermissionWatcher and EndpointOps; bounded epoch; supersession, switch-off for good, only a new grant is consent; reader post-await checks and AC-CONS-18 tests; the lead's consent-reader contract sentence (status() after the last await or latch.allSignal()) verbatim; revoker capability; start re-check; Clear all deletes the collection). Added: status is active only for an active, unsuperseded grant whose model and permissions hold live (was implied by the S12 hook rules removed below).",
+      "Module background contributions": "31 lines -> 13 in place; kept: registration-only declaration, jobs/newMail/requests, page-only background.request and BackgroundSelfRequestError, permissions in the click, runModels only, restricted actions, projection.project scope, modelDestination().permitted reads the host permission live, clearMailEffects/untagScope/tagKeys, write-ahead ledger and report rules, hook deadline, keep-alive cap, grace, suspension/no_progress, orphan and quarantine, InflightMutations and Clear all wait/deadline/force, runModels settle grace.",
+      "line joins": "23 pairs of consecutive lines of one paragraph or list item joined (Markdown renders them identically): header, module rules, E1, E2, E4, endpoint, display, onboarding 3/5/6, settings, MCP, new mail, job lifecycle, indexing, identity, S3."
+    },
+    "superseded_rules_removed": [
+      {
+        "rule": "Pass the approval read at arrival and a current() that reads it again (runModels)",
+        "superseded_by": "S25 WorkflowRequest {workflowId, approvalId, refs, signal}; the host reads its own grant before every send (Background model execution paragraph)"
+      },
+      {
+        "rule": "lifecycle.modelChanged: read the approval, then the model, switch off with a revision-bound compare-and-set",
+        "superseded_by": "S25: the host switches off grants (WorkflowGrants.modelChanged); the hook now serves module state, never consent (Module background contributions, src/application/module-background.ts LifecycleContribution)"
+      },
+      {
+        "rule": "lifecycle.permissionsRemoved: switch off at once, revision-bound; re-read permissions before the write",
+        "superseded_by": "S25 consent epoch and host switch-off (Consent epoch paragraph); the hook is for module state only"
+      },
+      {
+        "rule": "lifecycle.started: switch off approvals for another model or with a missing permission",
+        "superseded_by": "S25: WorkflowGrants.started() re-checks every active grant live at start (trust-boundary paragraph)"
+      },
+      {
+        "rule": "Trust boundary of background.runModels: the module owns and attests its approval record; the host does NOT verify the user gave consent; review a module's approval writes",
+        "superseded_by": "S25 trust boundary: the host owns the grant, which only a trusted page request with live interactive actions can create; modules cannot write the collection"
+      }
+    ]
+  },
+  "final_outcome": "accepted",
+  "matrix_coverage_note": "The matrix covers four readers: status, the pre-send check, arrival and job time. The tag-write reader (mail-actions.ts rewriteTags final live()) is NOT yet covered. It is a required follow-up carried into S13.",
+  "deferred_review_findings": [
+    {
+      "source": "codex S26 P1",
+      "file": "src/adapters/thunderbird/mail-actions.ts:49-58",
+      "finding": "The final live() before messages.update checks only scope revocation and the caller signal. A user revoke, replacing grant or epoch change during the last messages.get can still let one already-computed tag land. Pass a synchronous grant-liveness predicate (dead id plus superseded) into the scope live(), and add the tag write as a fifth reader in the consent matrix.",
+      "target_story": "S13",
+      "required": true,
+      "ruling": "required follow-up, not D3 (fable D4 ruling, 2026-12-16)"
+    },
+    {
+      "source": "codex S26 P2",
+      "file": "src/reference/classification/requests.ts:85-88",
+      "finding": "Enable awaits the post-commit followNewMail and readGrant; a stall past the 30 s request deadline reports failure while the grant is active. Answer from the grant outcome. Test: a stalled newMailChanged still yields ok with active settings.",
+      "target_story": "S13",
+      "required": true,
+      "ruling": "required follow-up, not D3"
+    }
+  ]
+}

@@ -59,7 +59,7 @@ that every `browser.*` call in `src/adapters/thunderbird` and `src/background` h
 | `browser.spaces.*`, `browser.mailTabs.update/create/query`, `browser.windows.*` | none | n/a | n/a |
 | `browser.accounts.list/get`, `browser.folders.query/get/getSubFolders/getTagFolder`, `browser.messages.list/continueList`, `browser.messages.onNewMailReceived`, `browser.mailTabs.getSelectedFolders` | `accountsRead` | optional | yes |
 | `browser.messages.query/get/getFull/getRaw/listAttachments/getAttachmentFile/listInlineTextParts`, `browser.messageDisplay.*`, `browser.mailTabs.getSelectedMessages/getListedMessages` | `messagesRead` | optional | yes |
-| `browser.scripting.messageDisplay.registerScripts/unregisterScripts/getRegisteredScripts` | `messagesRead` | optional | yes |
+| `browser.scripting.messageDisplay.registerScripts/unregisterScripts/getRegisteredScripts` | `scripting` + `messagesRead` | optional | yes |
 | `browser.messages.update` (tags, read and flagged state) | `messagesUpdate` | optional | yes |
 | `browser.messages.tags.create/update/delete` | `messagesTags` | optional | yes |
 | `browser.messages.tags.list/get`, `browser.messages.tags.onCreated/onUpdated/onDeleted` | `messagesTagsList` | optional | yes |

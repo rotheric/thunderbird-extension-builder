@@ -67,13 +67,35 @@ export function createMailActions(api: ThunderbirdMailApi, options: { logger?: L
     if (found === undefined) throw new Error("folder not found (or not a real folder)");
     return found.id;
   };
+  /**
+   * A folder parent: a real folder, or the account's root folder (its path, "/" in Thunderbird, names the account itself).
+   * `realFolders` leaves roots out because no message lives there and nothing may be moved there; a top-level folder is
+   * created under the root, so only this lookup accepts one. Anything else (virtual, tag, unknown) is still refused.
+   */
+  const parentFolderId = async (parent: MailFolderRef): Promise<string> => {
+    const real = (await realFolders(api)).find((f) => f.accountId === parent.accountId && f.path === parent.path);
+    if (real !== undefined) return real.id;
+    const root = (await api.accounts.list(false)).find((a) => a.id === parent.accountId)?.rootFolder;
+    if (root === undefined || root.isRoot !== true || root.path !== parent.path) throw new Error("folder not found (or not a real folder)");
+    return root.id;
+  };
   return {
     async addTag(refs, tagKey, restriction) {
       if (refs.length === 0) return;
       const known = await api.messages.tags.list();
       if (!known.some((t) => t.key === tagKey)) {
         if (restriction && !(await restriction.current().catch(() => false))) throw new TagAuthorizationError();
-        await api.messages.tags.create(tagKey, tagLabel(tagKey), TAG_COLOR);
+        // Two first tag writes at once (a batch tags several messages concurrently) both find the key unknown; the second `create` is refused
+        // because the first defined it meanwhile. That refusal is fine exactly when the key is defined now.
+        await api.messages.tags.create(tagKey, tagLabel(tagKey), TAG_COLOR).catch(async (refused: unknown) => {
+          const defined = await api.messages.tags.list().then(
+            (tags) => tags.some((t) => t.key === tagKey),
+            () => {
+              throw new Error(`the tag ${tagKey} could not be defined, and the tags could not be listed again`, { cause: refused });
+            },
+          );
+          if (!defined) throw refused;
+        });
       }
       let changed = 0;
       for (const ref of refs) {
@@ -97,7 +119,7 @@ export function createMailActions(api: ThunderbirdMailApi, options: { logger?: L
     },
     async createFolder(parent, name) {
       if (typeof name !== "string" || name.trim() === "" || /[/\\]/.test(name)) throw new Error("folder name must be non-empty and contain no path separator");
-      const created = await api.folders.create(await folderId(parent), name);
+      const created = await api.folders.create(await parentFolderId(parent), name);
       if (created.accountId === undefined) throw new Error("created folder carries no account id");
       options.logger?.info("folder created", {});
       return { accountId: created.accountId, path: created.path };

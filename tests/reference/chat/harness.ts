@@ -5,7 +5,9 @@ import { IDBFactory } from "fake-indexeddb";
 import { allowAllOrigins } from "../../doubles/origins";
 import { compose, type Composition } from "../../../src/composition";
 import { ChatSession, type ChatUpdate } from "../../../src/reference/chat";
-import type { Logger, ModelConfig } from "../../../src/domain";
+import type { AgentEvent, JsonValue, Logger, ModelConfig } from "../../../src/domain";
+import { READ_PERMISSIONS, type BackgroundAccess } from "../../../src/application";
+import { world } from "../../application/onboarding-rig";
 import { countingFetch, type CountingFetch, type Responder } from "../../adapters/models/fetch-double";
 import { sse, streamResponse } from "../../adapters/pi/recorded";
 import { FakeMailbox, standardMailbox } from "../../doubles/mailbox";
@@ -35,19 +37,31 @@ export interface ChatWorld {
   updates(session: ChatSession): ChatUpdate[];
 }
 
-export async function chatWorld(options: { responses: Responder[]; config?: ModelConfig | null; logger?: Logger; confirmation?: ScriptedConfirmation; mailbox?: FakeMailbox } = { responses: [] }): Promise<ChatWorld> {
+interface ChatWorldOptions {
+  responses: Responder[];
+  config?: ModelConfig | null;
+  logger?: Logger;
+  confirmation?: ScriptedConfirmation;
+  mailbox?: FakeMailbox;
+  /** The settings storage the composition is built over (fresh when absent): share one to build a second composition over what a first one stored. */
+  settingsStorage?: MemorySettingsStorage;
+  /** Likewise the IndexedDB (fresh when absent). */
+  indexedDB?: IDBFactory;
+}
+
+export async function chatWorld(options: ChatWorldOptions = { responses: [] }): Promise<ChatWorld> {
   const standard = standardMailbox();
   const mailbox = options.mailbox ?? standard.mailbox;
   const confirmation = options.confirmation ?? new ScriptedConfirmation(true);
   const net = countingFetch({ [OLLAMA]: options.responses });
   const c = compose({
     alarms: new FakeAlarms(),
-    indexedDB: new IDBFactory(),
+    indexedDB: options.indexedDB ?? new IDBFactory(),
     mailApi: mailbox,
     logger: options.logger ?? quietLogger,
     clock: new FakeClock(NOW),
     confirmation,
-    settingsStorage: new MemorySettingsStorage(),
+    settingsStorage: options.settingsStorage ?? new MemorySettingsStorage(),
     fetch: net.fetch,
     origins: allowAllOrigins,
     sleep: async () => {},
@@ -81,3 +95,60 @@ export async function until(check: () => boolean, ms = 2_000): Promise<void> {
 
 /** The text a session streamed to the user, in order, per assistant message id. */
 export const deltasOf = (updates: ChatUpdate[]): string[] => updates.flatMap((u) => (u.type === "assistant_delta" ? [u.text] : []));
+
+/** The destination a scripted background reports for `status`. */
+export const SCRIPTED_DESTINATION = { signature: { provider: "ollama", model: "recorded-model", endpoint: `${OLLAMA}/v1` }, text: "Ollama, recorded-model at localhost:11434", permitted: true };
+
+export interface ScriptedTurn {
+  payload: Record<string, unknown>;
+  signal: AbortSignal | undefined;
+  /** Streams one run event to the page, as the background's progress (a terminal one too, which the page must not act on). */
+  progress(event: AgentEvent): void;
+  /** The authoritative answer of the turn request. */
+  answer(answer: JsonValue): void;
+  /** Streams `event` as progress, and for a terminal event also answers with the outcome it stands for. */
+  push(event: AgentEvent): void;
+}
+
+/** A page's `BackgroundAccess` the test drives: `status` answers `destination`; each `turn` waits for the test (`turns`). */
+export function scriptedBackground(destination: unknown = SCRIPTED_DESTINATION) {
+  const turns: ScriptedTurn[] = [];
+  const background: Pick<BackgroundAccess, "request"> = {
+    request: (type, payload = {}, options = {}) => {
+      if (type === "status") return Promise.resolve({ ok: true, destination } as JsonValue);
+      return new Promise<JsonValue>((resolve, reject) => {
+        const { signal, onProgress } = options;
+        signal?.addEventListener("abort", () => reject(signal.reason), { once: true });
+        const turn: ScriptedTurn = {
+          payload,
+          signal,
+          progress: (event) => onProgress?.(structuredClone(event) as unknown as JsonValue),
+          answer: (a) => resolve(a),
+          push: (event) => {
+            turn.progress(event);
+            if (event.type === "final") resolve({ ok: true, status: "completed", text: event.text, ...(event.incomplete ? { incomplete: event.incomplete } : {}) });
+            else if (event.type === "cancelled") resolve({ ok: true, status: "cancelled" });
+            else if (event.type === "error") resolve({ ok: true, status: "error", message: event.message, ...(event.failure ? { failure: event.failure as unknown as JsonValue } : {}) });
+          },
+        };
+        turns.push(turn);
+      });
+    },
+  };
+  return { background, turns };
+}
+
+/** The Space as it runs: a background composition with the chat module and a page composition whose chat view sends it turns (the onboarding rig). */
+export function chatPageWorld(options: { responses: Responder[]; config?: ModelConfig | null }) {
+  const w = world({ inbox: 0, archive: 0, fetchRoutes: { [OLLAMA]: options.responses } });
+  if (options.config !== null) w.configure(options.config ?? OLLAMA_CONFIG);
+  w.origins.granted.add("http://localhost/*");
+  for (const p of READ_PERMISSIONS) w.mailPermissions.granted.add(p);
+  const hello = w.mailbox.add("acct", "/Inbox", { headerMessageId: "hello@example.test", date: Date.UTC(2026, 11, 10), author: "Alice <alice@example.test>", subject: "Hello", size: 10, text: "Hello there" });
+  const background = w.startBackground();
+  const page = w.startPage();
+  /** Only the model requests (a status request contacts nothing). */
+  const modelRequests = () => w.fetchDouble.requests.filter((r) => r.url.startsWith(OLLAMA));
+  const mount = (target: Element) => page.modules.views().find((v) => v.id === "chat")!.mount(target) as unknown as () => void;
+  return { w, background, page, hello, modelRequests, mount };
+}

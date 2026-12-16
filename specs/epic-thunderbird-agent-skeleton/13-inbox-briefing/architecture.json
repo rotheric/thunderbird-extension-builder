@@ -1,0 +1,58 @@
+{
+  "module_name": "reference/briefing",
+  "purpose": "User-started inbox briefing over the unread or recent scope: the newest B messages of the inbox folders are planned, summarized one by one (map, cached in the shared SummaryCache) and synthesized into developments with source references (reduce), read-only. Every model call is user-started and runs on the interactive path (the trusted page request's host-minted interactive actions through ModuleContext.promptExecutor); no grant, no job, no GuardedActions call.",
+  "public_api": [
+    { "name": "briefingModule", "signature": "(context: ModuleContext) => ModuleRegistration", "description": "Registers the 'briefing' view, its trusted page requests (tbas.module.briefing.{status,plan,summarize,synthesize}) and lifecycle.started (summary-cache pruning). No workflow, job, newMail or tag." },
+    { "name": "renderBriefingView", "signature": "(target: HTMLElement, deps: BriefingViewDeps, actions: GuardedActions) => () => void", "description": "Vanilla-DOM view: scope choice (unread / recent N days / since last briefing), destination shown before sending, Generate drives plan -> summarize chunks -> synthesize through background.request, renders developments grouped with source links opened via actions.mail.open (GuardedMail.open reconciles through the resolver)." },
+    { "name": "briefingRequests", "signature": "(deps: BriefingDeps) => RequestContribution", "description": "Background request handler; validates payloads at the boundary; binds every model-using request to the destination the page displayed (E2-style 'changed')." },
+    { "name": "SummaryCache (application)", "signature": "new SummaryCache({records, clock, collection, promptVersion, maxAgeMs?}); key(input, signature): Promise<string>; get(key): Promise<string|undefined>; put(key, summary): Promise<void>; prune({signal?}): Promise<number>", "description": "Shared per-message summary cache (spec Decision 17, seam result-cache): key = SHA-256 of [SHA-256(input), promptVersion, provider, endpoint, model] (no mail text in the key); entries older than maxAgeMs are not served and are pruned by compare-and-delete at most once a day." }
+  ],
+  "private_files": [
+    "src/reference/briefing/index.ts",
+    "src/reference/briefing/prompts.ts",
+    "src/reference/briefing/briefing.ts",
+    "src/reference/briefing/requests.ts",
+    "src/reference/briefing/view.ts",
+    "src/application/summary-cache.ts"
+  ],
+  "owned_data": [
+    "records collection briefing-summaries (SummaryCache entries: model-written summary text + time; deleted by Clear all, pruned after 30 days)",
+    "records collection briefing-summaries-maintenance (last pruning time)",
+    "records collection briefing-state, key watermark ({at}: the 'since last briefing' watermark; advanced monotonically only by a completed since-last briefing)"
+  ],
+  "dependencies_allowed": ["domain", "application (public surface: ModuleContext, RequestContribution, GuardedActions types, SummaryCache, sha256Hex, sameModelSignature)"],
+  "dependencies_forbidden": ["adapters", "ui", "background", "composition", "feasibility", "other reference modules", "MailActions", "McpClient", "WorkflowModels / runModels (no unattended path)", "BackgroundAccess.grants (no consent record)"],
+  "external_ports": ["MailAccess.search / read (read-only)", "ModuleContext.promptExecutor (interactive path; background promptFor requires live host-minted interactive actions)", "BackgroundAccess.request / modelDestination", "RecordStore (hostOwnedRecords view)"],
+  "events_emitted": [],
+  "events_consumed": ["lifecycle.started (prune SummaryCache)"],
+  "seams": {
+    "result-cache": { "role": "consumer+extends", "cross_story": true, "consumed_by": ["S14"], "note": "SummaryCache lives in src/application per spec Decision 17 so S14 can reuse it without importing a reference module." },
+    "module-background": { "role": "consumer", "cross_story": false },
+    "prompt-executor": { "role": "consumer", "cross_story": false },
+    "mail-adapters": { "role": "consumer", "cross_story": false }
+  },
+  "carry_overs": {
+    "S26-P1-tag-write-liveness": {
+      "files": ["src/application/guarded-actions.ts", "src/application/workflow-models.ts", "tests/application/consent-matrix.test.ts"],
+      "design": "WorkflowGrants-backed synchronous grant liveness (dead identity + superseded) passed by WorkflowModels.run into the restricted workflowScope as restriction.live; GuardedMail.addTag folds it into the adapter's final live() before messages.update. The consent matrix gains a fifth reader, tag_write (WorkflowModels.run -> restricted GuardedMail.addTag -> shipping createMailActions over a port-counting mail API)."
+    },
+    "S26-P2-enable-answer": {
+      "files": ["src/reference/classification/requests.ts", "tests/reference/classification/follow-ups.test.ts"],
+      "design": "Enable answers from the GrantOutcome (the activated grant) and waits for the new-mail listener refresh only up to a short bound; a stalled newMailChanged never turns a committed grant into a failed answer. Disable likewise does not wait unboundedly."
+    }
+  },
+  "test_targets": [
+    "tests/application/summary-cache.test.ts",
+    "tests/reference/briefing/briefing.test.ts (AC-BRF-1..4 over the default composition, recorded model replies)",
+    "tests/reference/briefing/view.test.ts (AC-BRF-6, jsdom, open through the real resolver)",
+    "tests/live/briefing.live.test.ts (AC-BRF-5, non-gating, skipped without a live model)",
+    "tests/application/consent-matrix.test.ts (fifth reader tag_write)",
+    "tests/reference/classification/follow-ups.test.ts (stalled newMailChanged)"
+  ],
+  "decisions": [
+    "Briefings are user-started only (no scheduled briefing): every model call uses the interactive path; no grant reader is added, so the consent matrix gains only the tag-write reader.",
+    "The page drives the map-reduce in steps (plan, summarize in chunks of 4, synthesize) because one module request is bounded by the 30 s BackgroundModuleHost deadline; every step is a trusted page request with fresh interactive authority. Summaries never travel through the page: synthesize re-reads each message and takes its summary from the cache by content key.",
+    "Scope folders are the account inboxes (isInboxFolder). B (budget) defaults to 25 (1..50), B_full to 10.",
+    "The watermark advances only after a completed 'since last briefing' (synthesis answered and validated), to the plan's asOf time, monotonically (update with max)."
+  ]
+}

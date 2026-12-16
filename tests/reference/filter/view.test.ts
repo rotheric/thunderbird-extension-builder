@@ -1,11 +1,14 @@
 // @vitest-environment jsdom
 // The prompt filter view in a DOM: AC-FILT-2 (a dry run makes zero GuardedActions calls), AC-FILT-3 (labelled controls
-// whose values reach the PromptExecutor request), AC-PERM-3 and AC-TAG-2/5 through the buttons.
+// whose values reach the PromptExecutor request), AC-PERM-3 and AC-TAG-2/5 through the buttons. The view only sends requests (E3'): here they
+// reach the filter's own background handler in-process (`localBackground`), over the projection harness; tests/reference/filter/space.test.ts
+// drives the same view through a page and a background composition.
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createBrowserMailApi, createBrowserPermissionGate, createMailSelection } from "../../../src/adapters/thunderbird";
-import { ProjectionServiceImpl, PromptExecutorImpl, TAG_PERMISSIONS, requestReadAccess, type ProjectionService } from "../../../src/application";
-import type { BatchRun, PromptExecutor, PromptRunRequest } from "../../../src/domain";
+import { ProjectionServiceImpl, PromptExecutorImpl, TAG_PERMISSIONS, requestReadAccess, type GuardedActions, type ProjectionService } from "../../../src/application";
+import type { BatchRun, JsonValue, MailSelection, PromptExecutor, PromptRunRequest } from "../../../src/domain";
 import { renderFilterView, TAG_SYNC_NOTICE, type FilterViewDeps } from "../../../src/reference/filter";
+import { localBackground } from "./local-background";
 import { FakeMailbox } from "../../doubles/mailbox";
 import { keywordModel } from "../../doubles/filter-model";
 import { FakeClock, ScriptedConfirmation } from "../../doubles/ports";
@@ -34,8 +37,21 @@ function world(options: { permissions?: FakePermissions; confirmation?: Scripted
   (h.clock as FakeClock).time = NOW;
   const model = keywordModel("invoice");
   const executor = new PromptExecutorImpl({ models: async () => model });
-  const deps = (over: Partial<FilterViewDeps> = {}): FilterViewDeps => ({ executor, mail: h.mail, selection: h.selection, projection: h.projection, requestReadAccess: () => requestReadAccess(h.permissions), ...over });
+  /** The view's deps: its requests answered by a filter background over the harness (`over` replaces the executor, selection or projection there). */
+  const deps = (over: MountOptions = {}, actions: GuardedActions = h.actions): FilterViewDeps => {
+    const projection = over.projection ?? h.projection;
+    const background = localBackground({ mail: h.mail, selection: over.selection ?? h.selection, projection, executor: over.executor ?? executor, records: h.records, clock: h.clock, actions });
+    return { background, requestReadAccess: over.requestReadAccess ?? (() => requestReadAccess(h.permissions)), enableProjection: over.enableProjection ?? (() => projection.enable()) };
+  };
   return { ...h, uids, model, executor, deps };
+}
+
+interface MountOptions {
+  executor?: PromptExecutor;
+  selection?: MailSelection;
+  projection?: ProjectionService;
+  requestReadAccess?: FilterViewDeps["requestReadAccess"];
+  enableProjection?: FilterViewDeps["enableProjection"];
 }
 
 const $ = <T extends Element>(root: ParentNode, selector: string): T => {
@@ -52,10 +68,10 @@ const setValue = (root: ParentNode, id: string, value: string) => {
   e.dispatchEvent(new Event("input", { bubbles: true }));
 };
 
-function mount(w: ReturnType<typeof world>, deps: Partial<FilterViewDeps> = {}, actions = w.actions) {
+function mount(w: ReturnType<typeof world>, options: MountOptions = {}, actions = w.actions) {
   const target = document.createElement("div");
   document.body.append(target);
-  const unmount = renderFilterView(target, w.deps(deps), actions);
+  const unmount = renderFilterView(target, w.deps(options, actions));
   return { target, unmount };
 }
 
@@ -271,7 +287,7 @@ describe("AC-PERM-3 through the view with the real browser PermissionGate", () =
     };
     const w = world();
     const projection = new ProjectionServiceImpl({ records: w.records, resolver: w.resolver, permissions: createBrowserPermissionGate(), clock: w.clock });
-    const { target } = mount(w, { projection });
+    const { target } = mount(w, { enableProjection: () => projection.enable() });
     click(target, "filter-enable");
     expect(requested).toEqual([[...TAG_PERMISSIONS]]);
   });
@@ -678,7 +694,7 @@ describe("the browser.permissions namespace is absent", () => {
     const w = world();
     const gate = createBrowserPermissionGate();
     const projection = new ProjectionServiceImpl({ records: w.records, resolver: w.resolver, permissions: gate, clock: w.clock });
-    const { target } = mount(w, { projection, requestReadAccess: () => requestReadAccess(gate) });
+    const { target } = mount(w, { enableProjection: () => projection.enable(), requestReadAccess: () => requestReadAccess(gate) });
     const errors: unknown[] = [];
     const onError = (e: ErrorEvent) => (errors.push(e.error), e.preventDefault());
     window.addEventListener("error", onError);
@@ -696,13 +712,10 @@ describe("the browser.permissions namespace is absent", () => {
 
   it("a dependency that throws synchronously still ends in a message, not a throw", async () => {
     const w = world();
-    const throwingProjection = wrapProjection(w.projection, {
-      enable: () => {
+    const { target } = mount(w, {
+      enableProjection: () => {
         throw new Error("no api");
       },
-    });
-    const { target } = mount(w, {
-      projection: throwingProjection,
       requestReadAccess: () => {
         throw new Error("no api");
       },
@@ -738,5 +751,48 @@ describe("partly evaluated messages are shown as such", () => {
     expect(items.filter((t) => /only partly evaluated/.test(t))).toHaveLength(1);
     expect(items.find((t) => /only partly evaluated/.test(t))).toMatch(/^Very long/);
     expect(items).toHaveLength(4);
+  });
+});
+
+describe("every background request carries an abort signal, and unmounting aborts the ones in flight", () => {
+  type Kind = "status" | "run" | "project" | "cleanup" | "acknowledge";
+  /** A background that holds `held` until its signal aborts and answers the rest at once (enough to reach the held step). */
+  function holding(held: Kind) {
+    const seen: Array<{ type: string; signal: AbortSignal | undefined }> = [];
+    const answers: Record<Kind, JsonValue> = {
+      status: { ok: true, destination: { signature: { provider: "ollama", model: "m", endpoint: null }, text: "Ollama (m)", permitted: true }, handoff: null },
+      run: { ok: true, resultId: "r-1", result: { status: "completed", matches: [{ subject: "S", from: "F", reason: "R", partial: false }], nonMatches: 0, errors: [], truncated: false, partlyEvaluated: 0 }, source: null },
+      project: { ok: false, error: "notice_required" },
+      cleanup: { ok: true, report: { removed: 0, missing: 0, remaining: 0 } },
+      acknowledge: { ok: true },
+    };
+    const background: FilterViewDeps["background"] = {
+      request: (type, _payload, options = {}) => {
+        seen.push({ type, signal: options.signal });
+        if (type !== held) return Promise.resolve(answers[type as Kind]);
+        return new Promise((_, reject) => options.signal?.addEventListener("abort", () => reject(new DOMException("aborted", "AbortError")), { once: true }));
+      },
+    };
+    return { seen, background };
+  }
+  /** The clicks that lead to a `held` request, after the status answered. */
+  const steps: Record<Kind, string[]> = { status: [], run: ["filter-run"], project: ["filter-run", "filter-project"], cleanup: ["filter-cleanup"], acknowledge: ["filter-run", "filter-project", "filter-notice-ack"] };
+
+  it.each(Object.keys(steps) as Kind[])("%s", async (held) => {
+    const { seen, background } = holding(held);
+    const target = document.createElement("div");
+    document.body.append(target);
+    const unmount = renderFilterView(target, { background, requestReadAccess: async () => ({ granted: true, message: "" }), enableProjection: async () => ({ enabled: true, message: "" }) });
+    await settle(5);
+    for (const id of steps[held]) {
+      click(target, id);
+      await settle(5);
+    }
+    const inFlight = seen.find((s) => s.type === held);
+    expect(inFlight, `a ${held} request was sent`).toBeDefined();
+    expect(seen.every((s) => s.signal !== undefined)).toBe(true);
+    expect(inFlight!.signal!.aborted).toBe(false);
+    unmount();
+    expect(inFlight!.signal!.aborted).toBe(true);
   });
 });

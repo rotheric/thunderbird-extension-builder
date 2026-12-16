@@ -1,0 +1,315 @@
+{
+  "story_id": "S13",
+  "status": "done",
+  "completed_at": "2026-12-16T22:00:00Z",
+  "modules_touched": [
+    "reference/briefing",
+    "application",
+    "reference/classification"
+  ],
+  "files_created": [
+    "src/reference/briefing/index.ts",
+    "src/reference/briefing/prompts.ts",
+    "src/reference/briefing/briefing.ts",
+    "src/reference/briefing/requests.ts",
+    "src/reference/briefing/view.ts",
+    "src/application/summary-cache.ts",
+    "tests/application/summary-cache.test.ts",
+    "tests/reference/briefing/rig.ts",
+    "tests/reference/briefing/briefing.test.ts",
+    "tests/reference/briefing/view.test.ts",
+    "tests/live/briefing.live.test.ts",
+    "tests/live/README.md",
+    "specs/epic-thunderbird-agent-skeleton/13-inbox-briefing/architecture.json",
+    "specs/epic-thunderbird-agent-skeleton/13-inbox-briefing/baseline.json",
+    "specs/epic-thunderbird-agent-skeleton/13-inbox-briefing/result.json",
+    "tests/reference/briefing/plan-integrity.test.ts",
+    "tests/reference/briefing/model-limits.test.ts"
+  ],
+  "files_modified": [
+    "src/composition.ts",
+    "src/application/index.ts",
+    "src/application/guarded-actions.ts",
+    "src/application/workflow-models.ts",
+    "src/reference/classification/requests.ts",
+    "tests/application/consent-matrix.test.ts",
+    "tests/reference/classification/follow-ups.test.ts",
+    "tests/application/composition.test.ts",
+    "tests/application/mail-registry.test.ts",
+    "docs/architecture.md",
+    "docs/architecture-history.md",
+    "docs/privacy-and-safety.md",
+    "specs/epic-thunderbird-agent-skeleton/architecture.md",
+    "src/application/workflow-grants.ts",
+    "src/application/module-background.ts",
+    "tests/application/workflow-models-epoch.test.ts",
+    "tests/application/workflow-grants.test.ts",
+    "src/reference/classification/classifier.ts",
+    "tests/reference/classification/consent-and-concurrency.test.ts"
+  ],
+  "implementation_summary": {
+    "design": "User-started briefing only. Every model call runs on the interactive path: ModuleContext.promptExecutor under the host-minted interactive actions of a trusted page request (tbas.module.briefing.*), which the background promptFor accepts only while live. No workflow, job, schedule, new-mail subscriber, tag or grant, so no new consent reader. The 30 s BackgroundModuleHost deadline bounds each request, so the view drives the map-reduce as plan -> summarize (chunks of 4, only when more than B_full are in scope) -> synthesize. Summaries never pass through the page: synthesize re-reads each message and takes its summary from the shared SummaryCache by content key. Each model-using request carries the destination the page displayed and is refused as changed, not_configured or endpoint_permission_denied before anything is sent.",
+    "SummaryCache": "src/application/summary-cache.ts (spec Decision 17, seam result-cache, reusable by S14). Key = SHA-256([SHA-256(input), promptVersion, provider, endpoint, model]), value {summary, at}. Entries older than 30 days are not served. prune() does compare-and-delete at most once a day and records only a complete pass. The briefing prunes it in lifecycle.started. A summary is stored only while the configured model is still the displayed one.",
+    "scope": "Inbox folders (isInboxFolder) of every account. unread = unreadOnly with no age limit. recent = all messages dated within an exact window: N days (1..90), or since the watermark (first time: the last day). B defaults to 25 (1..50), B_full to 10.",
+    "watermark": "records briefing-state/watermark {at}. Advanced only by a completed since_last briefing, to the plan's asOf (clamped to now), monotonically (RecordStore.update with max). A failed synthesis, or an unread or window briefing, leaves it in place."
+  },
+  "ac_evidence": {
+    "AC-BRF-1": "tests/reference/briefing/briefing.test.ts 'a read new message is only in recent, an unread old message only in unread' (exact window, hour-level), 'since last briefing: the watermark advances only on a completed briefing, never on a failed or a window briefing', 'the watermark never moves back'.",
+    "AC-BRF-2": "briefing.test.ts 'of 60 messages with B = 25 the 25 newest are processed ...': total 60, plan = the 25 newest, counts {processed 23, omitted 35, failed 2} sum to 60, fullCoverage false, no older message sent. 'claims full coverage only when ...'. view.test.ts coverageText never claims full coverage with omitted or failed messages.",
+    "AC-BRF-3": "briefing.test.ts 'every source reference names a processed message ...' (sources 99/0/-1/duplicates and a failed message's place dropped; each kept source ref resolves through the resolver), 'with more than B_full (10) messages in scope the synthesis reads cached summaries, not bodies' (synthesis request contains 'Summary: ...' and no body sentinel), the B_full counter-case (bodies, zero summary calls), and the cache test (second briefing: zero summary calls; keys are hashes; values carry no mail text).",
+    "AC-BRF-4": "briefing.test.ts 'plan, summarize and synthesize never touch the request's actions ...' (a Proxy records every property access on the request's GuardedActions: none; the actions are only handed to the prompt executor as authority). 'a whole briefing makes no mailbox write, no open, no tag, no confirmation, and leaves every unread message unread' over the default composition (mailbox update/move/create/open/tagCreate all empty, read flags unchanged).",
+    "AC-BRF-6": "tests/reference/briefing/view.test.ts 'renders the recorded synthesis by development ...': page composition mounts the briefing view, the background answers, the recorded synthesis groups 6 messages of 3 threads into 3 developments, an item cites 2 messages, and clicking a source opens that very message (GuardedMail.open -> resolver -> messageDisplay.open with its numeric id). Also a moved source is followed and a deleted one opens nothing.",
+    "AC-BRF-5": "tests/live/briefing.live.test.ts (non-gating, skipped without LIVE_OPENAI_KEY): 5 runs over a 3-thread related fixture; each run must have an item citing 2+ threads; judge gpt-4.1-mini (named in tests/live/README.md) must rate >= 3 of 5 runs as synthesis. Not run here (no live key)."
+  },
+  "carry_over_dispositions": [
+    {
+      "finding": "codex S26 P1, src/adapters/thunderbird/mail-actions.ts:49-58: the final live() before messages.update checks only scope revocation and the caller signal.",
+      "disposition": "closed",
+      "fix": "WorkflowModels.run passes a synchronous grant liveness to the restricted workflowScope as restriction.live = !isRevoked(approved) && superseded(approved) === undefined (src/application/workflow-models.ts:105-108). GuardedMail.addTag folds it into the adapter's final live() (src/application/guarded-actions.ts:372). The adapter needed no change, because its live() is the restriction it is handed.",
+      "matrix": "tests/application/consent-matrix.test.ts gains a fifth reader, tag_write: WorkflowModels.run -> restricted GuardedMail.addTag -> shipping createMailActions over a port-counting mail API. It has 42 await points, so 7 x 43 + 1 = 302 new cells (704 tests in the file).",
+      "revert_evidence": [
+        {
+          "reverted": "removed `&& restriction.live?.() !== false` from the adapter live() in guarded-actions.ts",
+          "failing_cells": 5,
+          "failing": "replace, revoke, permission_removed, switch_off, model_change x tag_write at await 42 (the adapter's last messages.get)"
+        },
+        {
+          "reverted": "WorkflowModels.run no longer passes `live` to workflowScope",
+          "failing_cells": 5,
+          "failing": "the same 5 cells"
+        },
+        {
+          "reverted": "(pre-existing check, for completeness) removed `!isRevoked() && !options?.signal?.aborted` from the adapter live()",
+          "failing_cells": 1,
+          "failing": "clear_all x tag_write at await 42"
+        }
+      ]
+    },
+    {
+      "finding": "codex S26 P2, src/reference/classification/requests.ts:85-88: Enable awaited the post-commit followNewMail and readGrant, so a stall past the 30 s deadline reported failure while the grant was active.",
+      "disposition": "closed",
+      "fix": "Enable answers from the GrantOutcome, shown({grant: granted.grant, revision, active: true}). followNewMail waits for the listener refresh at most FOLLOW_NEW_MAIL_WAIT_MS (1 s) and lets it go on by itself; Disable uses the same bounded follow.",
+      "test": "tests/reference/classification/follow-ups.test.ts 'a stalled newMailChanged still yields ok with the settings on, well within the request deadline, from the outcome alone' (newMailChanged and grants.status never settle).",
+      "revert_evidence": [
+        {
+          "reverted": "answer from `shown(await readGrant(background))`",
+          "result": "the test fails (hangs to the 120 s test timeout)"
+        },
+        {
+          "reverted": "followNewMail awaits the refresh unboundedly",
+          "result": "the test fails (hangs to the 120 s test timeout)"
+        }
+      ]
+    }
+  ],
+  "adjacent_fixes": [
+    {
+      "what": "Classifier Disable also awaited newMailChanged() without a bound before answering, the same stall as Enable.",
+      "why": "Same function and file as the required Enable carry-over. One bounded follow serves both.",
+      "files": [
+        "src/reference/classification/requests.ts"
+      ]
+    },
+    {
+      "what": "Two module-list assertions (composition.test.ts, mail-registry.test.ts) enumerate the default modules and now include briefing.",
+      "why": "The briefing module registers in the default composition. These lists pin exactly that set.",
+      "files": [
+        "tests/application/composition.test.ts",
+        "tests/application/mail-registry.test.ts"
+      ]
+    },
+    {
+      "what": "Five revoke assertions (consent-matrix, workflow-models-epoch, workflow-grants tests) used toEqual({ok, changed}) and now match objects, because revoke also returns the written record. One of them now asserts that record.",
+      "why": "Required by item 4's RevokeOutcome change, which these tests pin.",
+      "files": [
+        "tests/application/consent-matrix.test.ts",
+        "tests/application/workflow-models-epoch.test.ts",
+        "tests/application/workflow-grants.test.ts"
+      ]
+    }
+  ],
+  "tests_added": {
+    "parameterized": 303,
+    "integration": 36,
+    "unit": 15
+  },
+  "test_counts": {
+    "baseline": 3517,
+    "final": 3871
+  },
+  "verification": {
+    "tests": "3871 passed, 16 skipped (203 files passed, 2 skipped), in each of two full runs after remediation round 4",
+    "typecheck": "clean",
+    "lint": "NO_LINT",
+    "check_deps": "OK",
+    "check_exports": "OK",
+    "build": "OK",
+    "check_bundle": "OK",
+    "line_budget": "largest touched source: src/application/guarded-actions.ts 598 lines; briefing files at most 239 lines; summary-cache.ts 79 lines",
+    "normative_part": "docs/architecture.md normative part kept at 299 lines (no line added; three rules tightened into existing lines: SummaryCache, the interactive path of user-started model calls with request splitting, the tag-write reader of the consent matrix). Detail went to docs/architecture-history.md (S13 section)."
+  },
+  "mocks": [],
+  "remediation_rounds": 4,
+  "deferred_review_findings": [
+    {
+      "source": "S13 review round 1 (sev 4), architect self-review",
+      "file": "src/reference/briefing/requests.ts:1-8, src/composition.ts promptFor",
+      "finding": "The interactive path refuses a briefing request when another model is configured when the request starts. The send is not compared again: the interactive PromptExecutor's model resolver takes no expected signature, so a generative configuration saved while the request runs is used for its send. Fix: an expected-signature option on the interactive executor's model resolver, checked at provider build before each send (as search passes its expected destination). S14 shares this gap: the filter's `run` (src/reference/filter/requests.ts) and the popup's `message-classify` / `message-summarize` (src/reference/classification/message-requests.ts, src/reference/briefing/message-requests.ts), and the chat `turn` (src/reference/chat/requests.ts), bind the displayed destination only when the request starts; the same expected-signature fix covers them.",
+      "target_story": "S16",
+      "required": true
+    },
+    {
+      "source": "architect (S13 self-review)",
+      "file": "src/reference/briefing/view.ts",
+      "finding": "Cancel and unmount abandon the run in the page, but a request already sent keeps running in the background until it ends or hits its 30 s deadline. BackgroundAccess.request exposes no request id, so the page cannot cancel it. A module-request cancel (like tbas.search.cancel) would need a platform change.",
+      "target_story": "S14",
+      "required": false
+    },
+    {
+      "source": "architect (S13 self-review)",
+      "file": "src/reference/briefing/briefing.ts synthesizeBriefing",
+      "finding": "A single synthesis call over 25 summaries, or over 10 full messages, can exceed the 30 s request deadline on a slow local model (answered timeout). The map step is split. The reduce step is one call by design.",
+      "target_story": "S16",
+      "required": false
+    },
+    {
+      "source": "codex S13 r4 P2",
+      "file": "src/reference/classification/requests.ts:92-96",
+      "finding": "The 1 s followNewMail bound ignores the time left on the 30 s request deadline. Enable or Disable can still time out after the grant commits. Bound the post-commit wait by the time remaining, or do not await it.",
+      "target_story": "S16",
+      "required": true,
+      "ruling": "required follow-up, not D3 (fable D4 ruling, 2026-12-16)"
+    },
+    {
+      "source": "codex S13 r4 P2",
+      "file": "src/reference/briefing/requests.ts:65-69",
+      "finding": "An epoch mismatch calls plans.clear(), which also drops valid plans made after the clear. Delete only the plans whose epoch does not match.",
+      "target_story": "S16",
+      "required": true,
+      "ruling": "required follow-up, not D3 (fable D4 ruling, 2026-12-16)"
+    },
+    {
+      "source": "codex S13 r4 P2",
+      "file": "src/application/module-background.ts:350-358",
+      "finding": "After the cap fires, batch stays in Promise.race through the grace period. A handler that resolves late commits its own checkpoint, and a generic abort rejection is recorded as an ordinary failure. Once the cap wins, always end with BatchCappedError. Fix together with the orphan registration and the Clear all deadline.",
+      "target_story": "S16",
+      "required": true,
+      "ruling": "required follow-up, not D3 (fable D4 ruling, 2026-12-16)"
+    },
+    {
+      "source": "opus S13 r4 sev2",
+      "file": "src/application/summary-cache.ts:53",
+      "finding": "The prune doc says it deletes damaged entries, but keep checks only the age. Align keep with get(), or reword the doc.",
+      "target_story": "S16",
+      "required": false,
+      "ruling": "nit"
+    }
+  ],
+  "retrospective": {
+    "skipped": false,
+    "harder_than_needed": "The story notes ask for the briefing to 'use the background module host and authorized model path', and the brief adds that an unattended call must use the grant path. Neither says whether a briefing may be scheduled, so I had to decide that before any design. A scheduled briefing would need a grant, but GrantSpec requires a declared tag and folders, and a read-only briefing has neither. The other hidden constraint was the fixed 30 s deadline of BackgroundModuleHost: 26 model calls (25 summaries + 1 synthesis) cannot fit in one request, so the view must drive the steps. Nothing in the spec, the seam table or docs/architecture.md mentions this for model work. In round 1 the location check (item 3) at first could not fail any test. The plan's refs came from a listing without copy counts, and the resolver already answers such a moved ref as ambiguous, which masked the check. Only a mutation run revealed this. The plan now counts copies for its B messages, which also makes the refs open after a move. In round 2, a module had no way to learn that Clear all had started. LifecycleContribution offers clearMailEffects but no hook for in-memory state, and modules cannot see the ClearLatch generation. To end its plans, the briefing therefore binds them to an id in its own records, which Clear all deletes. In round 3, the fake-clock test of the summarize deadline was flaky at first. WebCrypto hashing settles on a real macrotask, so advancing 31 s in one step could fire the deadline before the keys were computed. Advancing in 100 ms steps, with a settle between steps, made it deterministic. In round 4, the first real-client truncation test passed before the fix for the wrong reason. The model client reserves maxOutputTokens (default 8192 in the Pi model table) from the context budget, so a small budget also cut the synthesis. The briefing also caps bodies at 6000 characters. The test needed an explicit maxOutputTokens, and a mutation run to show that the truncation came from the summary.",
+    "surprised_by": "The normative docs/architecture.md was at 299 of its 300 lines before S13. Every new rule had to be folded into an existing line.",
+    "scope": "project_specific",
+    "outcome": "merged",
+    "commits_made": [],
+    "absorbed_from": [],
+    "lead_clarifications": []
+  },
+  "remediation": {
+    "round_1": [
+      {
+        "item": 1,
+        "disposition": "fixed (test)",
+        "detail": "Added the case 30 messages, B=25, all summaries valid: counts {25, 5 omitted, 0 failed}, processed+omitted=total, fullCoverage false. The code already computed omitted===0 && failed===0, so the test was green at once. It discriminates: mutating fullCoverage to failed===0 fails exactly this test."
+      },
+      {
+        "item": 2,
+        "disposition": "fixed (comments) + deferred",
+        "detail": "requests.ts header and bound() doc, view.ts header: 'refused when another model is configured when the request starts'. The send-time check is a required S16 follow-up in deferred_review_findings[0], replacing the earlier non-required deferral."
+      },
+      {
+        "item": 3,
+        "disposition": "fixed",
+        "detail": "briefing.ts readOrNull: after mail.read, a message whose resolved accountId or folderPath differs from the planned ref, or whose folder is not an inbox, is null (failed, never sent). Two tests move a planned message to /Archive between plan and summarize, and between plan and synthesize. To make the check decisive, the plan now counts copies for its B processed messages with one bounded scope.refs search. Before, uncounted listing refs resolved a moved message as ambiguous, so the check was masked, as the first mutation run showed. Reverting the check now fails both tests."
+      },
+      {
+        "item": 4,
+        "disposition": "fixed",
+        "detail": "WorkflowGrants.revoke resolves the record as written (RevokeOutcome.grant). ModuleGrants.revoke uses that type. Classifier Disable answers from the outcome. follow-ups.test.ts: Disable with grants.status and newMailChanged never settling answers ok, enabled false, revision 2, at once (red before: 5 s timeout)."
+      },
+      {
+        "item": 5,
+        "disposition": "fixed",
+        "detail": "Plans are held in the background request handler (in memory, at most 8, 15-minute lifetime PLAN_LIFETIME_MS), keyed by a random id the page echoes. summarize accepts only refs of that plan. synthesize takes only {planId, destination} and uses the plan's own scope, asOf, total and messages. An unknown or expired id is plan_expired. A page-sent total or asOf is ignored. Tests: unknown id, expiry, total/asOf ignored, ref not in the plan."
+      },
+      {
+        "item": 6,
+        "disposition": "fixed",
+        "detail": "docs/privacy-and-safety.md reworded as given."
+      }
+    ],
+    "round_2": [
+      {
+        "item": 1,
+        "disposition": "fixed (test first, red then green)",
+        "detail": "Before it writes a tag, the classifier now gets a counted ref through mail.search({refs:[ref]}) and stores that ref in the ledger. If the lookup fails, the ledger keeps the delivery ref, as before. addTag still uses the delivery ref under the approval's original-folder restriction. New test in follow-ups.test.ts: tag in the inbox, archive, Clear all. The result is cleared, tagsLeft 0, the tag is removed and the ledger is empty. Before the fix it was red with cleanup_incomplete."
+      },
+      {
+        "item": 2,
+        "disposition": "fixed (tests first)",
+        "detail": "synthesizeBriefing no longer moves the watermark. A successful synthesis marks its plan as synthesized. A new request, accept {planId}, moves the watermark to the plan's asOf (monotonic, since_last only) and uses up the plan. Accept is refused when the plan has no synthesis or its synthesis failed (invalid_request), and when the plan is unknown, used up or from before a clear (plan_expired). The view sends accept only after it has drawn the briefing for the current run, so a result that was cancelled or unmounted is never accepted. Tests: plan-integrity.test.ts (synthesize alone leaves the watermark; accept moves it once; a failed synthesis cannot be accepted; accepting a window briefing has no effect) and view.test.ts (a drawn briefing is accepted by its id before the status is read again; an abandoned run sends no accept). Mutation check: putting the watermark move back into synthesize fails the plan-integrity test, and marking a failed synthesis as synthesized fails the failed-synthesis test."
+      },
+      {
+        "item": 3,
+        "disposition": "fixed (test first, red then green)",
+        "detail": "In planBriefing, budgeted messages whose copies share one folder and identity (placeKey) are not planned. They are counted in a new plan field, ambiguous, which the synthesis adds to failed (omitted = total - refs - ambiguous). Every planned chunk is now accepted, the other messages are processed, and processed + omitted + failed = total. Test: two identical copies plus 11 others give total 13, processed 11, failed 2, every summarize step ok, no twin text sent, and no full-coverage claim. The no-dedupe mutation fails the test."
+      },
+      {
+        "item": 4,
+        "disposition": "fixed (test first, red then green)",
+        "detail": "The search asks for one day more than the window (lastDays + 1). The plan then filters since <= date <= asOf against its captured asOf. The upper bound applies to the window scopes only: unread has no window. Test: the clock is injected and advanced 2 h at the first messages.list. The oldest message in the window is kept, and one dated after asOf is excluded. Removing the margin or the upper bound each fails the test."
+      },
+      {
+        "item": 5,
+        "disposition": "fixed (test first, red then green)",
+        "detail": "Option chosen: a clear generation captured with each plan. Each plan is bound to a random id held in the owned records (briefing-state/plans, created with update if it is absent). Clear all deletes that record, so every request that resolves a plan (summarize, synthesize, accept) finds a mismatch. That request then empties the plan store and answers plan_expired. A lifecycle clear hook was not added, because that is a platform change and the normative doc has one line left. Test: plan, Clear all, configure the same model again, then synthesize with the old id. The answer is plan_expired, accept is also plan_expired, and nothing is sent. Removing the id check fails the test. The privacy document now names the id."
+      },
+      {
+        "item": 6,
+        "disposition": "fixed",
+        "detail": "The 20 fixed ticks are replaced by an observed condition. When a message starts waiting on another message's model call for the same content, the classifier writes the debug line SHARED_WAIT_LOG (no mail data). The test waits for that line and only then moves the first message. Red first: with the test changed and the log not yet added, the wait timed out. The file then passed 3 times in a row, and the test passed in both full runs."
+      }
+    ],
+    "round_3": [
+      {
+        "item": "A",
+        "disposition": "fixed (tests first, red then green)",
+        "detail": "synthesizeBriefing reads answer.truncated, and the Briefing now has truncated:boolean. When truncated is true, fullCoverage is false. The background does not mark a truncated plan as synthesized, so accept answers invalid_request. The view draws the briefing with the line 'the briefing's input was cut to fit the model: the older messages may be missing from it', does not send accept, and reads the status again. Tests: an executor double answering truncated:true (no full-coverage claim, accept refused, watermark unchanged); the real Pi client with contextBudget 2500 and four long messages, where truncation comes from the client; a view test showing the partial-coverage text and no accept request; and coverageText. Mutation checks: ignoring truncated in fullCoverage, accepting a truncated plan, and the view sending accept each fail a test."
+      },
+      {
+        "item": "B",
+        "disposition": "fixed (tests first, red then green)",
+        "detail": "SUMMARIZE_CHUNK = DEFAULT_CONCURRENCY (3), and summarizeMessages passes concurrency: SUMMARIZE_CHUNK explicitly, so the two cannot drift. A cross-check test asserts SUMMARIZE_CHUNK <= DEFAULT_CONCURRENCY. The comments at the constants are corrected. Fake-clock tests use a real PromptExecutorImpl under a 30 s deadline: a full chunk of misses at 16 s each is all stored (red with chunk 4: deadline), and one miss at 26 s fails alone while the other two are stored. Tests that had chunk size 4 hard-coded now derive it from SUMMARIZE_CHUNK."
+      },
+      {
+        "item": "optional changed refresh",
+        "disposition": "done",
+        "detail": "On a changed, not_configured or endpoint_permission_denied refusal, the view awaits refresh() before it shows the refusal, and only if the run is still current. Tests: the status is read again and the new destination is shown; the existing refusal test now expects exactly one extra status request. The mutation that removes the refresh fails both tests."
+      }
+    ],
+    "round_4": [
+      {
+        "item": 1,
+        "disposition": "fixed (tests first, red then green)",
+        "detail": "Choice: summaries stay cached, and each SummaryCache entry now carries truncated:boolean. put(key, summary, {truncated}) stores the flag and get returns {summary, truncated}. An entry without the flag counts as damaged and is not served, so it is summarized again. I did not choose 'do not cache truncated summaries': the next briefing would re-send the long message every time, and the cut message would then count as failed rather than as cut. summarizeMessages stores item.truncated. In summaries mode, synthesizeBriefing marks the briefing truncated when any summary it uses was truncated, so there is no full-coverage claim and the plan cannot be accepted. Test (real Pi client, 11 messages, contextBudget 2000 with maxOutputTokens 500, so only the long message's summary input is cut): truncated, no full-coverage claim, accept refused, watermark null. A second briefing makes no new summary call and still reports truncated, and its accept is refused. Cache unit tests cover the stored flag and a flagless entry being refused. Mutation checks: synthesis ignoring the flag, the cache always storing false, and serving flagless entries each fail a test."
+      },
+      {
+        "item": 2,
+        "disposition": "fixed (test first, red then green)",
+        "detail": "held.synthesized = outcome.ok && !outcome.briefing.truncated, so only the latest synthesis decides. Test: a clean synthesis, then a truncated synthesis of the same plan; accept is refused and no watermark is written. Red before the fix (accept answered ok)."
+      }
+    ]
+  },
+  "final_outcome": "accepted",
+  "review_note": "Accepted under D4 after 4 remediation rounds. Opus converged; round-4 Codex findings ruled not D3. Round 3 fixed two D3 (e) items (truncated synthesis, chunk size versus executor concurrency); round 4 extended truncation to the map step."
+}

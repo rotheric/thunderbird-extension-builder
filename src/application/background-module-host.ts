@@ -23,8 +23,11 @@ type Interruption = "clearing" | "cancelled" | "timeout";
 export class BackgroundModuleHost {
   constructor(private readonly options: HostOptions) {}
 
-  async run<T>(signal: AbortSignal | undefined, interrupted: (reason: Interruption) => T, work: (context: RequestContext) => Promise<T>): Promise<T> {
-    const { authority, latch, index, timeoutMs } = this.options;
+  /** `options` override, for this one dispatch, the deadline and the authority (a request whose scope asks its own page to confirm, S14). */
+  async run<T>(signal: AbortSignal | undefined, interrupted: (reason: Interruption) => T, work: (context: RequestContext) => Promise<T>, options: { timeoutMs?: number; authority?: () => ActionsScope } = {}): Promise<T> {
+    const { latch, index } = this.options;
+    const authority = options.authority ?? this.options.authority;
+    const timeoutMs = options.timeoutMs ?? this.options.timeoutMs;
     const all = latch?.allSignal?.();
     const cleared = index ? observeClear(latch) : () => !!all?.aborted || !!latch?.held() && latch.reason?.() !== "index";
     if (cleared()) return interrupted("clearing");
