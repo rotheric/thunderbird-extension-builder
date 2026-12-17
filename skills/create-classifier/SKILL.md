@@ -5,17 +5,17 @@ description: Build or change an automatic classifier that labels new mail in cho
 
 # Create a classifier
 
-The reference is `src/reference/classification/` (the "requires attention" classifier, tag `tbas_attention`). It is the one
+The reference is `src/reference/classification/` (per-account rules and user-defined tags). It is the one
 reference module that sends mail to a model without a click, so it shows every rule unattended work must follow.
 
 1. Define the labels with the user, with examples and counterexamples, and decide the scope (which folders, at most
    `CLASSIFIER_MAX_FOLDERS` in the reference) and what the tag means. Unattended background classification must be explicitly
    activated and have a defined scope.
-2. Put the instructions, schema, prompt version and tag key in `prompts.ts`. Change the prompt version whenever the question or
+2. Keep rule text and concrete tags user-configurable under Automation. Put the schema and prompt version in `prompts.ts`. Change the prompt version whenever the question or
    schema changes: it is part of the verdict cache key, so an old answer is never reused for a new question.
 3. Declare a workflow with the smallest allow-list (`allowedActions: ["mail_tag"]` in the reference) and a job kind for it
    (`jobs`), and subscribe to new mail (`newMail`): each arrival is captured with the current grant and persisted as a job before
-   any model work. Declare the tag in `lifecycle.tagKeys` and remove what you tagged in `lifecycle.clearMailEffects`, from a ledger
+   any model work. Declare the tag or reserved namespace in `lifecycle.tagKeys` and bind exact tags to accounts in the host grant and remove what you tagged in `lifecycle.clearMailEffects`, from a ledger
    written before each tag, so "Clear all local data" can find every tag it may have to remove. Work through the ledger with
    `cleanupChunks`, check `options.signal` before each removal and each ledger delete, delete an entry once its tag is removed and
    leave unfinished ones in place, so every attempt makes durable progress. A hook that fails counts as one tag left; one still

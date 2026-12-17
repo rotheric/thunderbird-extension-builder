@@ -29,6 +29,7 @@ export type SearchOutcome =
 export class SearchService {
   readonly #vectors: VectorStore;
   readonly #provider: (options?: { signal?: AbortSignal; expectedDestination?: string }) => Promise<EmbeddingProvider>;
+  readonly #accountIds: (() => Promise<string[]>) | undefined;
   readonly #space: (() => Promise<JobSpace>) | undefined;
 
   /**
@@ -38,10 +39,11 @@ export class SearchService {
    * With a planned space the provider is asked for with that space's destination (`expectedDestination`, as the indexing path does), so a
    * configuration that changed in between is refused before a client exists and not even the dimension probe goes to the new endpoint.
    */
-  constructor(options: { vectors: VectorStore; provider: (options?: { signal?: AbortSignal; expectedDestination?: string }) => Promise<EmbeddingProvider>; space?: () => Promise<JobSpace> }) {
+  constructor(options: { vectors: VectorStore; provider: (options?: { signal?: AbortSignal; expectedDestination?: string }) => Promise<EmbeddingProvider>; space?: () => Promise<JobSpace>; accountIds?: () => Promise<string[]> }) {
     this.#vectors = options.vectors;
     this.#provider = options.provider;
     this.#space = options.space;
+    this.#accountIds = options.accountIds;
   }
 
   /**
@@ -57,6 +59,9 @@ export class SearchService {
       signal?.throwIfAborted();
       request.guard?.();
     };
+    const ids = this.#accountIds ? (await untilAborted(this.#accountIds(), signal)).filter(id => request.scope?.accountIds?.includes(id) ?? true) : undefined;
+    if (ids?.length === 0) return { status: "reindex_required" };
+    const scope = ids === undefined ? request.scope : { ...request.scope, accountIds: ids };
     let planned: EmbeddingSpace | undefined;
     if (request.space !== undefined || this.#space !== undefined) {
       let space: JobSpace;
@@ -68,7 +73,7 @@ export class SearchService {
       }
       if (space.dimensions === undefined) return { status: "reindex_required" };
       planned = { providerId: space.providerId, modelId: space.modelId, dimensions: space.dimensions, ...(space.revision === undefined ? {} : { revision: space.revision }) };
-      if ((await untilAborted(this.#vectors.count(planned), signal)) === 0) return { status: "reindex_required" };
+      if ((await untilAborted(this.#vectors.count(planned, ids), signal)) === 0) return { status: "reindex_required" };
     }
     let provider: EmbeddingProvider;
     try {
@@ -81,7 +86,7 @@ export class SearchService {
     }
     // One destination: the query goes to the endpoint whose vectors it is compared with (the space id names the endpoint and the model).
     if (planned !== undefined && !sameSpace(planned, provider.space)) return { status: "space_changed" };
-    if (planned === undefined && (await untilAborted(this.#vectors.count(provider.space), signal)) === 0) return { status: "reindex_required" };
+    if (planned === undefined && (await untilAborted(this.#vectors.count(provider.space, ids), signal)) === 0) return { status: "reindex_required" };
     beforeSend();
     const { input } = truncateEmbeddingInput(request.query, provider.maxInputChars);
     const [query] = await untilAborted(provider.embed([input], signal ? { signal } : {}), signal);
@@ -89,7 +94,7 @@ export class SearchService {
     // Nothing is read again by id, so a re-key or a re-embedding that lands after the ranking can neither empty a valid hit (it would read as
     // `missing`) nor pair a score with another record's metadata. A hit whose message moved since is followed by the reconcile (S2), from its ref.
     // The ranking observes the signal itself (its cursor stops and its transaction ends), so it has settled when this call has.
-    const hits = await this.#vectors.search({ space: provider.space, query: query!, limit: request.limit ?? 10, ...(request.scope ? { scope: request.scope } : {}), ...(signal ? { signal } : {}) });
+    const hits = await this.#vectors.search({ space: provider.space, query: query!, limit: request.limit ?? 10, ...(scope ? { scope } : {}), ...(signal ? { signal } : {}) });
     const results: SearchHit[] = [];
     for (const { id, score, record } of hits) {
       // The store answers for its query's space only; a record of another space would be a broken store, and is dropped rather than shown.

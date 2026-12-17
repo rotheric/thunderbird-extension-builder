@@ -1,3 +1,4 @@
+import { MemorySettingsStorage } from "../doubles/settings-storage";
 // Enumeration tests over the composition: AC-MAIL-1 (read-only modules get only MailAccess), AC-POL-3 (no delete, send,
 // forward or upload anywhere), AC-MAIL-6 (move and createFolder are adapter-only). They enumerate whatever is registered
 // when they run, so every later module story re-runs them by registering its module in the composition.
@@ -12,12 +13,12 @@ import { FakeAlarms } from "../doubles/ports";
 import { INSTALLED_MODULES } from "../installed-modules";
 
 const quietLogger = { debug() {}, info() {}, warn() {}, error() {} };
-const build = (): Composition => compose({ alarms: new FakeAlarms(), indexedDB: new IDBFactory(), mailApi: standardMailbox().mailbox, logger: quietLogger });
+const build = (): Composition => compose({ alarms: new FakeAlarms(), indexedDB: new IDBFactory(), mailApi: standardMailbox().mailbox, settingsStorage: new MemorySettingsStorage(["acct"]), logger: quietLogger });
 
 /** The names that must never be an operation of MailActions, a tool, a policy action or a workflow allow-list entry. */
 const OUTBOUND_OR_DESTRUCTIVE = /delet|trash|expunge|purge|send|forward|reply|compose|upload|transfer/i;
 const MOVE_OR_FOLDER = /move|folder|archive|copy|rename/i;
-const MAIL_ACCESS_METHODS = ["getAttachment", "listAttachments", "listFolders", "read", "search"];
+const MAIL_ACCESS_METHODS = ["getAttachment", "isAccountActive", "listAttachments", "listFolders", "read", "search"];
 
 /** Own and inherited method names of an object (a class instance or a literal). */
 function methodNames(o: object): string[] {
@@ -131,7 +132,7 @@ describe("move and createFolder are adapter-only (AC-MAIL-6)", () => {
 
   it("through the composition's guarded actions they are denied by policy and the mailbox sees no call", async () => {
     const { mailbox, uids } = standardMailbox();
-    const c = compose({ alarms: new FakeAlarms(), indexedDB: new IDBFactory(), mailApi: mailbox, logger: quietLogger });
+    const c = compose({ alarms: new FakeAlarms(), indexedDB: new IDBFactory(), mailApi: mailbox, settingsStorage: new MemorySettingsStorage(["acct"]), logger: quietLogger });
     const ref = (await c.context.mail.search({}, "Hello"))[0]!.ref;
     expect(mailbox.numericId(uids.hello)).toBe(ref.lastNumericId);
     const actions = c.guarded.interactive();

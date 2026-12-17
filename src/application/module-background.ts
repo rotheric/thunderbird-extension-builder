@@ -1,3 +1,4 @@
+import { overlap } from "./tag-ownership";
 import type { JsonValue, Logger, MailFolderRef, MailMessage, MailRef, NewMailEvent, UserConfirmation } from "../domain";
 import { DEFAULT_RESULT_TAG_KEY, cloneJson, isExtensionTagKey, untilAborted } from "../domain";
 import { BackgroundModuleHost, BackgroundRequests } from "./background-module-host";
@@ -177,6 +178,8 @@ export interface BackgroundAccess {
    */
   request(type: string, payload?: Record<string, JsonValue>, options?: { signal?: AbortSignal; onProgress?: (data: JsonValue) => void }): Promise<JsonValue>;
   /** Persists a job of the module's own kind (`workflowId`) before any model work; the same id again is the same job. */
+  listJobs?(kind: string): Promise<JobView[]>;
+  cancelJob?(kind: string, id: string): Promise<JobView | undefined>;
   submitJob(workflowId: string, spec: { id: string; params: JsonValue }): Promise<JobView>;
   /** Lends unattended model access for one delivery under the active grant `approvalId` of one of the module's own workflows (S21, `WorkflowModels.run`). */
   runModels<T>(request: WorkflowRequest, work: (services: WorkflowServices) => Promise<T>): Promise<T>;
@@ -202,6 +205,8 @@ interface ModuleGrants {
 export interface BackgroundServices {
   /** `options.onProgress` receives the interim results the background sends for this request (a page's send only; see `PageRelay`). */
   send(message: { type: string } & Record<string, JsonValue>, options?: { onProgress?: (data: JsonValue) => void }): Promise<unknown>;
+  listJobs?(kind: string): Promise<JobView[]>;
+  cancelJob?(kind: string, id: string): Promise<JobView | undefined>;
   submitJob(kind: string, spec: { id: string; params: JsonValue }): Promise<JobView>;
   runModels<T>(request: WorkflowRequest, work: (services: WorkflowServices) => Promise<T>): Promise<T>;
   modelDestination(): Promise<ModelDestination | undefined>;
@@ -252,6 +257,8 @@ export function bindBackground(services: BackgroundServices, moduleId: () => str
         signal.removeEventListener("abort", cancel);
       }
     },
+    listJobs: async (kind: string) => services.listJobs?.(own(kind)) ?? [],
+    cancelJob: async (kind: string, id: string) => services.cancelJob?.(own(kind), id),
     submitJob: async (workflowId: string, spec: { id: string; params: JsonValue }) => services.submitJob(own(workflowId), { id: String(spec.id), params: cloneJson(spec.params) }),
     runModels: async <T>(request: WorkflowRequest, work: (services: WorkflowServices) => Promise<T>): Promise<T> => {
       own(request?.workflowId);
@@ -305,11 +312,11 @@ export function checkBackground(id: string, background: BackgroundContributions,
   const { lifecycle } = background;
   if (lifecycle !== undefined && ![lifecycle.started, lifecycle.modelChanged, lifecycle.permissionsRemoved, lifecycle.clearMailEffects].every((f) => f === undefined || typeof f === "function")) throw new Error(`module ${id}: lifecycle hooks must be functions`);
   const keys = lifecycle?.tagKeys;
-  if (keys !== undefined && (!Array.isArray(keys) || !keys.every((k) => typeof k === "string" && isExtensionTagKey(k)))) throw new Error(`module ${id}: lifecycle.tagKeys must be extension-owned tag keys (tbas_...)`);
+  if (keys !== undefined && (!Array.isArray(keys) || !keys.every((k) => typeof k === "string" && (isExtensionTagKey(k) || /^tbas_[a-z0-9_]+_\*$/.test(k))))) throw new Error(`module ${id}: lifecycle.tagKeys must be extension-owned tag keys (tbas_...)`);
   if (lifecycle?.clearMailEffects !== undefined && (keys === undefined || keys.length === 0)) throw new Error(`module ${id}: lifecycle.clearMailEffects needs the tagKeys it removes`);
   // A tag key has one owner: a module's cleanup never removes the projection's result tag or another module's tag.
   for (const [i, key] of (keys ?? []).entries()) {
-    if (key === DEFAULT_RESULT_TAG_KEY || tagKeyTaken(key) || keys!.indexOf(key) !== i) throw new Error(`module ${id}: lifecycle tag key ${key} is the projection's or another module's, or declared twice`);
+    if (overlap(key, DEFAULT_RESULT_TAG_KEY) || tagKeyTaken(key) || keys!.slice(0, i).some(other => overlap(key, other))) throw new Error(`module ${id}: lifecycle tag key ${key} is the projection's or another module's, or declared twice`);
   }
 }
 
@@ -460,13 +467,17 @@ export class ModuleRequests extends BackgroundRequests<ModuleResponse> {
   /** The module of each live request (by id): a cancel stops only a request of its own module, whatever the ids look like. */
   readonly #owners = new Map<string, string>();
 
+  /** Interactive requests can retain messages from several accounts across calls. */
+  readonly #accountSignal: (() => AbortSignal) | undefined;
+
   /**
    * `grants` mints the grant capability of one request (`ModuleHost.requestGrants`); without it no request can grant. `confirmation` is who a
    * request's confirm-class actions ask (`relayConfirmation`: the page that sent it); without it, the authority's own. `keepAlive` keeps the event
    * page alive around a request whose type declares a deadline longer than the default.
    */
-  constructor(private readonly handlers: (moduleId: string) => RequestContribution | undefined, options: { authority: (confirmation?: UserConfirmation) => ActionsScope; latch?: ClearGate; timeoutMs?: number; grants?: (moduleId: string, actions: GuardedActions, signal: AbortSignal) => RequestGrants; confirmation?: (requestId: string) => UserConfirmation; progress?: (requestId: string) => (data: JsonValue) => void; keepAlive?: <T>(work: () => Promise<T>) => Promise<T> }) {
+  constructor(private readonly handlers: (moduleId: string) => RequestContribution | undefined, options: { accountSignal?: () => AbortSignal; authority: (confirmation?: UserConfirmation) => ActionsScope; latch?: ClearGate; timeoutMs?: number; grants?: (moduleId: string, actions: GuardedActions, signal: AbortSignal) => RequestGrants; confirmation?: (requestId: string) => UserConfirmation; progress?: (requestId: string) => (data: JsonValue) => void; keepAlive?: <T>(work: () => Promise<T>) => Promise<T> }) {
     super(MODULE_REQUEST_PREFIX, () => ({ ok: false, error: "forbidden" }));
+    this.#accountSignal = options.accountSignal;
     this.#grants = options.grants ?? (() => NO_REQUEST_GRANTS);
     this.#authority = options.authority;
     this.#confirmation = options.confirmation;
@@ -512,6 +523,7 @@ export class ModuleRequests extends BackgroundRequests<ModuleResponse> {
     };
     return this.dispatch(requestId, () => ({ ok: false, error: "busy" }), (signal) => {
       this.#owners.set(requestId, moduleId);
+      if (this.#accountSignal) signal = AbortSignal.any([signal, this.#accountSignal()]);
       return (timeoutMs > this.#timeoutMs ? this.#keepAlive(() => run(signal)) : run(signal)).finally(() => this.#owners.delete(requestId));
     });
   }

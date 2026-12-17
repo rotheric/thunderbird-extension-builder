@@ -24,7 +24,7 @@ export function itemOf(request: RecordedRequest): string | undefined {
 export const textReply = (text: string): Response => streamResponse([sse.role(), sse.text(text), sse.finish("stop"), sse.usage(), sse.done()]);
 
 /**
- * Answers `requiresAttention: true` when the email contains "URGENT", an invalid reply when it contains "GARBAGE", `false` otherwise. `delayMs`
+ * Answers `matches: true` when the email contains "URGENT", an invalid reply when it contains "GARBAGE", `false` otherwise. `delayMs`
  * keeps each call in flight a while; `inFlight`/`maxInFlight` count the model calls being answered at once.
  */
 export function attentionModel(options: { delayMs?: number } = {}) {
@@ -47,7 +47,7 @@ export function attentionModel(options: { delayMs?: number } = {}) {
       state.items.push(item);
       if (item.includes("GARBAGE")) return textReply("I would rather not say.");
       const attention = item.includes("URGENT");
-      return textReply(JSON.stringify({ requiresAttention: attention, reason: attention ? "asks for an urgent reply" : "only informs" }));
+      return textReply(JSON.stringify({ matches: attention, reason: attention ? "asks for an urgent reply" : "only informs" }));
     } finally {
       state.inFlight--;
     }
@@ -70,10 +70,17 @@ export function classifierWorld(options: WorldOptions & { delayMs?: number; resp
 export const ARCHIVE = folder("acct", "/Archive");
 export const INBOX = folder("acct", "/Inbox");
 
+export function testAccounts(folders: MailFolderRef[]) {
+  return [...new Set(folders.map(f => f.accountId))].map(accountId => ({
+    accountId, folders: folders.filter(f => f.accountId === accountId), enabled: true,
+    rules: [{ tagKey: "tbas_attention", prompt: "Match urgent requests", enabled: true }],
+  }));
+}
+
 /** The page's Enable, without the page: the trusted request the settings section sends after the tag permissions were granted. */
 export async function enable(w: World, c: Composition, folders: MailFolderRef[], revision?: number): Promise<any> {
   const status = (await c.handleModuleMessage({ type: "tbas.module.classification.status", id: "s" }, true)) as any;
-  return c.handleModuleMessage({ type: "tbas.module.classification.enable", id: "e", folders, destination: modelSignature(w.defaultGenerative), revision: revision ?? status.settings.revision }, true);
+  return c.handleModuleMessage({ type: "tbas.module.classification.enable", id: "e", accounts: testAccounts(folders), destination: modelSignature(w.defaultGenerative), revision: revision ?? status.settings.revision }, true);
 }
 
 export async function status(c: Composition): Promise<any> {

@@ -35,7 +35,7 @@ it("deep links to contributed preferences, keeping drafts through category chang
 it("omits unused setup, models, indexing and tools for a custom module", async () => {
   const { page, show } = await setup([]);
   show("#privacy");
-  expect([...page.querySelectorAll("nav a")].map(link => link.textContent)).toEqual(["Automation", "Privacy & data"]);
+  expect([...page.querySelectorAll("nav a")].map(link => link.textContent)).toEqual(["General", "Automation", "Privacy & data"]);
   expect(page.querySelector(".preferences-group:not([hidden]) #section-clear-all")).toBeTruthy();
   expect(page.querySelector(".preferences-group:not([hidden])")!.textContent).toContain("Read mail");
 });

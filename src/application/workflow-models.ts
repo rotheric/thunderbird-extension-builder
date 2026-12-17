@@ -32,6 +32,7 @@ interface Dependencies {
   grants: Pick<WorkflowGrants, "status" | "superseded" | "isRevoked">;
   latch: ClearLatch;
   resolver: MailIdentityResolver;
+  accountSignal?: (ids: string[]) => AbortSignal;
   registry: ToolRegistry;
   capacity: ModelCapacity;
   config: () => Promise<ModelConfig | undefined>;
@@ -66,7 +67,8 @@ export class WorkflowModels {
     const { workflowId, approvalId } = request;
     const refs = structuredClone(request.refs);
     const done = new AbortController();
-    const signal = AbortSignal.any([d.latch.allSignal(), request.signal, done.signal]);
+    const accounts = d.accountSignal?.(refs.map(ref => ref.accountId));
+    const signal = AbortSignal.any([d.latch.allSignal(), request.signal, done.signal, ...(accounts ? [accounts] : [])]);
     const refused = () => new AgentRefusedError("background");
     signal.throwIfAborted();
     // The grant as the host holds it now: active, this very grant (host-minted identity), its model, and live every permission it depends on.
@@ -104,8 +106,9 @@ export class WorkflowModels {
     signal.throwIfAborted();
     // `live`: synchronous, read by the tag write after its last read of the message: a revoke, a replacing grant or a logged removal or model
     // change that landed during that read refuses the write (`current` above cannot see what lands after it answered).
-    const live = (): boolean => !d.grants.isRevoked(approved) && d.grants.superseded(approved) === undefined;
-    const scope = d.guarded.workflowScope(workflowId, { tagKey: approved.tagKey, refs, current, live });
+    const live = (): boolean => !signal.aborted && !d.grants.isRevoked(approved) && d.grants.superseded(approved) === undefined;
+    const tagKeys = approved.tagBindings?.filter(binding => refs.every(ref => ref.accountId === binding.accountId)).map(binding => binding.tagKey);
+    const scope = d.guarded.workflowScope(workflowId, { tagKey: approved.tagKey, ...(tagKeys ? { tagKeys } : {}), refs, current, live });
     signal.addEventListener("abort", scope.revoke, { once: true });
     try {
       const client = d.client(config, check);

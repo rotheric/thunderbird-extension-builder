@@ -1,3 +1,4 @@
+import { testAccounts } from "./rig";
 import { describe, expect, it } from "vitest";
 import { INDEX_EMBED, MAIL_OPEN, MAIL_READ, MAIL_SEARCH, MAIL_SELECTED, MAIL_SHOW_TAG_FOLDER, MAIL_TAG, MAIL_UNTAG, SEARCH_SEMANTIC, modelSignature } from "../../../src/application";
 import { mcpAction } from "../../../src/domain";
@@ -29,7 +30,7 @@ describe("AC-CLS-2: the classifier is off by default", () => {
   });
 });
 
-describe("AC-CLS-1: an in-scope message whose validated answer is requiresAttention=true gets the example tag", () => {
+describe("AC-CLS-1: an in-scope message whose validated answer is matches=true gets the example tag", () => {
   it("tags only the in-scope message the model judged true, in a folder that is not the inbox", async () => {
     const w = classifierWorld();
     const [urgent, plain, garbage] = w.uids.archive as [number, number, number];
@@ -111,7 +112,7 @@ describe("AC-CLS-3: results are cached by content hash, prompt version and model
       // Every stored verdict now says "requires attention", at the time it was stored: only a verdict the job trusts can tag the message.
       for (const key of await c.records.listKeys(CACHE_COLLECTION)) {
         const stored = (await c.records.get(CACHE_COLLECTION, key)) as { at: number };
-        await c.records.put(CACHE_COLLECTION, key, { requiresAttention: true, at: stored.at });
+        await c.records.put(CACHE_COLLECTION, key, { matches: true, at: stored.at });
       }
       if (expired) w.clock.time += CACHE_MAX_AGE_MS + 1;
       await deliver(w, [uid]);
@@ -180,12 +181,12 @@ describe("approval binding", () => {
     const w = classifierWorld();
     const c = start(w);
     const revision = (await status(c)).settings.revision;
-    const send = (extra: Record<string, unknown>) => c.handleModuleMessage({ type: "tbas.module.classification.enable", id: "e", folders: [ARCHIVE], destination: modelSignature(w.defaultGenerative), revision, ...extra }, true);
+    const send = (extra: Record<string, unknown>) => c.handleModuleMessage({ type: "tbas.module.classification.enable", id: "e", accounts: testAccounts([ARCHIVE]), destination: modelSignature(w.defaultGenerative), revision, ...extra }, true);
     expect(await send({ destination: { ...modelSignature(w.defaultGenerative), model: "another" } })).toEqual({ ok: false, error: "changed" });
     expect(await send({ revision: revision + 5 })).toEqual({ ok: false, error: "stale" });
-    expect(await send({ folders: [{ accountId: "acct", path: "/Nowhere" }] })).toEqual({ ok: false, error: "unknown_folder" });
-    expect(await send({ folders: [] })).toEqual({ ok: false, error: "invalid_request" });
-    expect(await c.handleModuleMessage({ type: "tbas.module.classification.enable", id: "x", folders: [ARCHIVE] }, false)).toEqual({ ok: false, error: "forbidden" });
+    expect(await send({ accounts: testAccounts([{ accountId: "acct", path: "/Nowhere" }]) })).toEqual({ ok: false, error: "unknown_folder" });
+    expect(await send({ accounts: [] })).toEqual({ ok: false, error: "invalid_request" });
+    expect(await c.handleModuleMessage({ type: "tbas.module.classification.enable", id: "x", accounts: testAccounts([ARCHIVE]) }, false)).toEqual({ ok: false, error: "forbidden" });
     expect((await status(c)).settings.enabled).toBe(false);
   });
 
@@ -219,12 +220,12 @@ describe("the classifier's structured output exercises object allOf branches", (
     expect(anthropicSchema(CLASSIFIER_JSON_SCHEMA as never)).toBeUndefined();
     const validator = createJsonSchemaValidator();
     const samples: unknown[] = [
-      { requiresAttention: true, reason: "asks for a reply" },
-      { requiresAttention: false, reason: "" },
-      { requiresAttention: "yes", reason: "x" },
-      { requiresAttention: true },
+      { matches: true, reason: "asks for a reply" },
+      { matches: false, reason: "" },
+      { matches: "yes", reason: "x" },
+      { matches: true },
       { reason: "x" },
-      { requiresAttention: true, reason: "x", extra: 1 },
+      { matches: true, reason: "x", extra: 1 },
       [],
       null,
     ];
@@ -233,9 +234,9 @@ describe("the classifier's structured output exercises object allOf branches", (
       expect(classifierSchema.parse(sample).ok, JSON.stringify(sample)).toBe(schemaSays);
     }
     // The schema does not limit the reason; the parse keeps 300 characters of it (a presentation bound, never a re-ask).
-    const long = { requiresAttention: true, reason: "r".repeat(301) };
+    const long = { matches: true, reason: "r".repeat(301) };
     expect(validator.validate(CLASSIFIER_JSON_SCHEMA as never, long).ok).toBe(true);
-    expect(classifierSchema.parse(long)).toEqual({ ok: true, value: { requiresAttention: true, reason: "r".repeat(300) } });
+    expect(classifierSchema.parse(long)).toEqual({ ok: true, value: { matches: true, reason: "r".repeat(300) } });
   });
 });
 
@@ -279,7 +280,7 @@ describe("approval binding: a changed generative model switches the classifier o
     expect((await c.jobs.list()).filter((j) => j.kind === CLASSIFIER_WORKFLOW_ID)).toEqual([]);
     expect(w.newMail.registrations.at(-1)).toBe(false);
     // Enabling again for the model now configured works, and a save of that same model leaves the new approval alone.
-    const again = await c.handleModuleMessage({ type: "tbas.module.classification.enable", id: "e2", folders: [ARCHIVE], destination: modelSignature(gen2(w)), revision: shown.settings.revision }, true);
+    const again = await c.handleModuleMessage({ type: "tbas.module.classification.enable", id: "e2", accounts: testAccounts([ARCHIVE]), destination: modelSignature(gen2(w)), revision: shown.settings.revision }, true);
     expect(again).toMatchObject({ ok: true, settings: { enabled: true } });
     expect(await w.startPage().setup.saveModel("generative", gen2(w))).toMatchObject({ status: "saved" });
     expect((await status(c)).settings).toMatchObject({ enabled: true });
@@ -295,7 +296,7 @@ describe("approval binding: a changed generative model switches the classifier o
     expect(await page.setup.saveModel("generative", genB)).toMatchObject({ status: "saved" });
     expect(await page.setup.saveModel("generative", genC)).toMatchObject({ status: "saved" });
     const revision = (await status(c)).settings.revision;
-    expect(await c.handleModuleMessage({ type: "tbas.module.classification.enable", id: "ec", folders: [ARCHIVE], destination: modelSignature(genC), revision }, true)).toMatchObject({ ok: true });
+    expect(await c.handleModuleMessage({ type: "tbas.module.classification.enable", id: "ec", accounts: testAccounts([ARCHIVE]), destination: modelSignature(genC), revision }, true)).toMatchObject({ ok: true });
     // A save of that same model C again is logged too, and leaves the grant for C alone.
     expect(await page.setup.saveModel("generative", genC)).toMatchObject({ status: "saved" });
     expect((await status(c)).settings).toMatchObject({ enabled: true, revision: revision + 1 });

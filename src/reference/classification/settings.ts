@@ -16,7 +16,7 @@ const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "obj
 const PROVIDERS: readonly string[] = ["ollama", "openai-compatible", "openai", "anthropic"];
 
 /** Parses folder pairs; `undefined` for anything that is not a list of distinct `{accountId, path}` strings within the bound. */
-export function parseFolders(value: unknown): MailFolderRef[] | undefined {
+function parseFolders(value: unknown): MailFolderRef[] | undefined {
   if (!Array.isArray(value) || value.length > CLASSIFIER_MAX_FOLDERS) return undefined;
   const out: MailFolderRef[] = [];
   for (const f of value) {
@@ -38,7 +38,7 @@ export function parseDestination(value: unknown): { provider: ProviderKind; mode
  */
 export async function readGrant(background: Pick<BackgroundAccess, "grants">): Promise<GrantStatus> {
   const status = await background.grants.status(CLASSIFIER_WORKFLOW_ID);
-  return status.grant !== undefined && status.grant.tagKey !== CLASSIFIER_TAG_KEY ? { ...status, active: false } : status;
+  return status.grant !== undefined && (status.grant.tagKey !== CLASSIFIER_TAG_KEY || !parseAccounts(status.grant.configuration) || !status.grant.tagBindings) ? { ...status, active: false } : status;
 }
 
 /** The active grant, or `undefined`. */
@@ -50,3 +50,34 @@ export const inScope = (grant: Pick<WorkflowGrant, "folders">, ref: Pick<MailRef
 
 /** AC-CLS-5: the listener must watch all folders only while the classifier is on for a folder that is not an inbox. */
 export const needsAllFolders = (status: GrantStatus): boolean => status.active && status.grant!.folders.some((f) => !isInboxFolder(f));
+
+export interface ClassifierAccount {
+  accountId: string;
+  enabled: boolean;
+  folders: MailFolderRef[];
+  rules: { tagKey: string; prompt: string; enabled: boolean }[];
+}
+
+/** Parse both the page submission and stored configuration. No implicit criteria. */
+export function parseAccounts(value: unknown): ClassifierAccount[] | undefined {
+  if (!Array.isArray(value) || value.length > 100) return undefined;
+  const accounts: ClassifierAccount[] = [];
+  for (const raw of value) {
+    if (!isRecord(raw) || typeof raw.accountId !== "string" || !raw.accountId || raw.accountId.length > 200 ||
+        accounts.some(a => a.accountId === raw.accountId) || typeof raw.enabled !== "boolean" ||
+        !Array.isArray(raw.rules) || raw.rules.length > 20) return undefined;
+    const folders = parseFolders(raw.folders);
+    if (!folders || folders.some(f => f.accountId !== raw.accountId)) return undefined;
+    const rules: ClassifierAccount["rules"] = [];
+    for (const rule of raw.rules) {
+      if (!isRecord(rule) || typeof rule.tagKey !== "string" ||
+          !(rule.tagKey === CLASSIFIER_TAG_KEY || /^tbas_class_[a-z0-9_]{1,32}$/.test(rule.tagKey)) ||
+          rules.some(r => r.tagKey === rule.tagKey) || typeof rule.enabled !== "boolean" ||
+          typeof rule.prompt !== "string" || !rule.prompt.trim() || rule.prompt.length > 4000) return undefined;
+      rules.push({ tagKey: rule.tagKey, prompt: rule.prompt.trim(), enabled: rule.enabled });
+    }
+    if (raw.enabled && (!folders.length || !rules.some(r => r.enabled))) return undefined;
+    accounts.push({ accountId: raw.accountId, enabled: raw.enabled, folders, rules });
+  }
+  return accounts;
+}

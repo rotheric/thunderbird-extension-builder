@@ -26,7 +26,7 @@ import { createInMemoryRecordStore } from "../doubles/record-store";
  * The workflow and tag key the matrix grants. A module's own readers (the classifier's, with its tests) set their workflow and tag before
  * any cell runs; vitest gives every test file its own copy of this module.
  */
-export const MATRIX = { workflowId: "consent-matrix", tagKey: "tbas_matrix" };
+export const MATRIX = { options: {} as Partial<import("../../src/application/workflow-grants").GrantSpec>, workflowId: "consent-matrix", tagKey: "tbas_matrix" };
 const CONFIG: ModelConfig = { provider: "openai-compatible", baseUrl: "https://gen.example.test/v1", model: "gen-1", apiKey: "k" };
 const OTHER: ModelConfig = { ...CONFIG, model: "gen-2" };
 const ORIGIN = "https://gen.example.test/*";
@@ -35,7 +35,7 @@ export const REF = { accountId: "acct", folderPath: "/Archive", messageId: "m1",
 const SERVER = "files";
 /** The fingerprint of the MCP server's configuration (its binding): the user reviews it, and the grant names and binds it. */
 const SERVER_FP = "fp-files";
-const spec = () => ({ folders: [FOLDER], destination: modelSignature(CONFIG), tagKey: MATRIX.tagKey, mcpServers: [{ server: SERVER, fingerprint: SERVER_FP }] });
+const spec = () => ({ ...MATRIX.options, folders: [FOLDER], destination: modelSignature(CONFIG), tagKey: MATRIX.tagKey, mcpServers: [{ server: SERVER, fingerprint: SERVER_FP }] });
 const request = { input: "mail", instructions: "classify", schema: { jsonSchema: { type: "object" }, parse: () => ({ ok: true as const, value: true }) }, options: { maxRetries: 0 } };
 
 export const TRANSITIONS = ["grant", "replace", "revoke", "permission_removed", "switch_off", "model_change", "clear_all", "restart"] as const;

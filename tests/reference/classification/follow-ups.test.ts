@@ -1,3 +1,4 @@
+import { testAccounts } from "./rig";
 // S25 (AC-CONS-17): the S12 follow-ups of the classifier, each closed with its own test. Tag cleanup groups the ledger in linear time; the settings
 // view enforces and explains the 50-folder limit; Enable re-checks after its commit that every chosen folder still exists; old cached verdicts are
 // pruned when the background starts. S13 (S26 carry-over): Enable answers from the grant's outcome, not from what follows its commit.
@@ -56,7 +57,7 @@ describe("Enable re-checks after its commit that every chosen folder still exist
       },
     });
     const c = start(w, { mailApi: new Proxy(w.mailbox, { get: (t, k, r) => (k === "accounts" ? accounts : Reflect.get(t, k, r)) }) as never });
-    const answer = await c.handleModuleMessage({ type: "tbas.module.classification.enable", id: "e", folders: [ARCHIVE], destination: modelSignature(w.defaultGenerative), revision: shown.settings.revision }, true);
+    const answer = await c.handleModuleMessage({ type: "tbas.module.classification.enable", id: "e", accounts: testAccounts([ARCHIVE]), destination: modelSignature(w.defaultGenerative), revision: shown.settings.revision }, true);
     expect(armed).toBe(false);
     expect(answer).toEqual({ ok: false, error: "unknown_folder" });
     // The host's final step lists the folders again: the grant never became active (and no reason: it was never on).
@@ -80,10 +81,10 @@ describe("the result cache is pruned by age when the background starts", () => {
     // The first start pruned (an empty cache): the next pruning is due a day later.
     w.clock.time += PRUNE_INTERVAL_MS;
     const now = w.clock.now();
-    await first.records.put(CACHE_COLLECTION, "old", { requiresAttention: true, at: now - CACHE_MAX_AGE_MS - 1 });
-    await first.records.put(CACHE_COLLECTION, "edge", { requiresAttention: false, at: now - CACHE_MAX_AGE_MS });
-    await first.records.put(CACHE_COLLECTION, "recent", { requiresAttention: true, at: now - 1_000 });
-    await first.records.put(CACHE_COLLECTION, "damaged", { requiresAttention: true });
+    await first.records.put(CACHE_COLLECTION, "old", { matches: true, at: now - CACHE_MAX_AGE_MS - 1 });
+    await first.records.put(CACHE_COLLECTION, "edge", { matches: false, at: now - CACHE_MAX_AGE_MS });
+    await first.records.put(CACHE_COLLECTION, "recent", { matches: true, at: now - 1_000 });
+    await first.records.put(CACHE_COLLECTION, "damaged", { matches: true });
     const c = start(w);
     await quiesce(c);
     expect((await c.records.listKeys(CACHE_COLLECTION)).sort()).toEqual(["edge", "recent"]);
@@ -96,7 +97,7 @@ describe("the cache is pruned at most once a day, each entry by an atomic compar
     const c = start(w);
     await quiesce(c);
     expect(await c.records.get(MAINTENANCE_COLLECTION, "lastPrunedAt")).toEqual({ at: w.clock.now() });
-    await c.records.put(CACHE_COLLECTION, "old", { requiresAttention: true, at: w.clock.now() - CACHE_MAX_AGE_MS - 1 });
+    await c.records.put(CACHE_COLLECTION, "old", { matches: true, at: w.clock.now() - CACHE_MAX_AGE_MS - 1 });
     const deps = { records: c.records, clock: w.clock, logger: w.log.logger };
     w.clock.time += PRUNE_INTERVAL_MS - 1;
     expect(await pruneVerdictCache(deps)).toBe(0);
@@ -111,7 +112,7 @@ describe("the cache is pruned at most once a day, each entry by an atomic compar
     const c = start(w);
     await quiesce(c);
     w.clock.time += PRUNE_INTERVAL_MS;
-    await c.records.put(CACHE_COLLECTION, "k", { requiresAttention: true, at: w.clock.now() - CACHE_MAX_AGE_MS - 1 });
+    await c.records.put(CACHE_COLLECTION, "k", { matches: true, at: w.clock.now() - CACHE_MAX_AGE_MS - 1 });
     const listKeys = c.records.listKeys.bind(c.records);
     const records = {
       ...c.records,
@@ -121,12 +122,12 @@ describe("the cache is pruned at most once a day, each entry by an atomic compar
       listKeys: async (collection: string) => {
         const keys = await listKeys(collection);
         // A classification stores a fresh verdict under the same key after the listing.
-        await c.records.put(CACHE_COLLECTION, "k", { requiresAttention: false, at: w.clock.now() });
+        await c.records.put(CACHE_COLLECTION, "k", { matches: false, at: w.clock.now() });
         return keys;
       },
     } as typeof c.records;
     expect(await pruneVerdictCache({ records, clock: w.clock, logger: w.log.logger })).toBe(0);
-    expect(await c.records.get(CACHE_COLLECTION, "k")).toEqual({ requiresAttention: false, at: w.clock.now() });
+    expect(await c.records.get(CACHE_COLLECTION, "k")).toEqual({ matches: false, at: w.clock.now() });
   });
 });
 
@@ -151,8 +152,8 @@ describe("Enable answers from the grant's outcome (S26 carry-over)", () => {
   it("a stalled newMailChanged still yields ok with the settings on, well within the request deadline, from the outcome alone", async () => {
     const { handler, context, calls } = stalled();
     const started = Date.now();
-    const answer = await handler.handle({ type: "enable", folders: [ARCHIVE], destination, revision: 0 }, context);
-    expect(answer).toEqual({ ok: true, changed: true, settings: { enabled: true, revision: 1, folders: [ARCHIVE], tagKey: CLASSIFIER_TAG_KEY } });
+    const answer = await handler.handle({ type: "enable", accounts: testAccounts([ARCHIVE]), destination, revision: 0 }, context);
+    expect(answer).toEqual({ ok: true, changed: true, settings: { accounts: [], enabled: true, revision: 1, folders: [ARCHIVE], tagKey: CLASSIFIER_TAG_KEY } });
     expect(Date.now() - started).toBeLessThan(FOLLOW_NEW_MAIL_WAIT_MS + 1_000);
     // The refresh was asked for (and goes on by itself); no read of the grant after the commit decided the answer.
     expect(calls).toEqual({ newMailChanged: 1, status: 0 });
@@ -162,7 +163,7 @@ describe("Enable answers from the grant's outcome (S26 carry-over)", () => {
     const { handler, context, calls } = stalled();
     const started = Date.now();
     const answer = await handler.handle({ type: "disable", revision: 1 }, context);
-    expect(answer).toEqual({ ok: true, changed: true, settings: { enabled: false, revision: 2, folders: [ARCHIVE], tagKey: CLASSIFIER_TAG_KEY } });
+    expect(answer).toEqual({ ok: true, changed: true, settings: { accounts: [], enabled: false, revision: 2, folders: [ARCHIVE], tagKey: CLASSIFIER_TAG_KEY } });
     expect(Date.now() - started).toBeLessThan(FOLLOW_NEW_MAIL_WAIT_MS + 1_000);
     expect(calls).toEqual({ newMailChanged: 1, status: 0 });
   });

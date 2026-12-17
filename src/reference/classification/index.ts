@@ -6,25 +6,18 @@ import { MESSAGE_REQUEST_TYPES, MESSAGE_VIEW_TITLE, classificationInsights, mess
 import { renderClassificationMessageView } from "./message-view";
 import { classificationRequests } from "./requests";
 import { CLASSIFIER_TAG_KEY } from "./prompts";
-import { CLASSIFIER_ALLOWED_ACTIONS, CLASSIFIER_WORKFLOW_ID } from "./settings";
+import { type ClassifierAccount, CLASSIFIER_ALLOWED_ACTIONS, CLASSIFIER_WORKFLOW_ID } from "./settings";
 import { renderClassifierSettings } from "./view";
 
 export { CLASSIFIER_JSON_SCHEMA, CLASSIFIER_PROMPT_VERSION, CLASSIFIER_TAG_KEY, classifierSchema } from "./prompts";
 export { CLASSIFIER_ALLOWED_ACTIONS, CLASSIFIER_MAX_FOLDERS, CLASSIFIER_WORKFLOW_ID } from "./settings";
 export { CACHE_COLLECTION, TAGGED_COLLECTION, cacheKey } from "./classifier";
-export { PERMISSION_DENIED_TEXT } from "./view";
 
-/**
- * The example "requires attention" classifier (spec Decision 5; AC-CLS-*): off by default. When the user enables it for chosen folders (the tag
- * permissions are requested in that click), each new message there is made a durable job, classified once with a structured prompt under the
- * workflow authorization of the background (S21) and tagged `tbas_attention` when the validated answer says so. Its only policy action is
- * `mail_tag` (AC-CLS-4). Model egress happens only under that approval: no click, no folder choice, no call (spec 11.1). A change of the
- * generative model switches it off; "Clear all local data" removes the tags it applied.
- */
+/** Configured rules run under one versioned approval. Popup decisions are dry runs. */
 export function classificationModule(context: ModuleContext): ModuleRegistration {
   const { mail, records, projection, background, logger, clock } = context;
   const deps = { inflight: classifierInflight(), mail, records, projection, background, logger, clock };
-  const folderDraft = new Map<string, boolean>();
+  const accountDraft = new Map<string, ClassifierAccount>();
   const settingsRequests = classificationRequests(deps);
   const perMessage = messageRequests({ mail, records, clock, logger, background, prompts: context.promptExecutor });
   return {
@@ -44,8 +37,8 @@ export function classificationModule(context: ModuleContext): ModuleRegistration
     // The inline panel: the cached verdict for the model configured now, never computed for it.
     insights: classificationInsights({ mail, records, clock, logger, background }),
     lifecycle: {
-      // The one tag it applies, and so the one tag its clear-all cleanup may remove.
-      tagKeys: [CLASSIFIER_TAG_KEY],
+      // The legacy tag and the namespace reserved for configurable tags.
+      tagKeys: [CLASSIFIER_TAG_KEY, "tbas_class_*"],
       // AC-CONS-17: cached verdicts older than CACHE_MAX_AGE_MS are dropped (at most once a day), so the cache does not grow until Clear all; and
       // (AC-HARD-5) tag-ledger entries whose message no longer carries the tag, on a fresh read of it. A model change, a permission removal or a change
       // while the background was not running needs nothing here: the host's grant handles them.
@@ -53,6 +46,6 @@ export function classificationModule(context: ModuleContext): ModuleRegistration
       // AC-SEC-5: the tags it applied are removed with "Clear all local data", from its own tag ledger.
       clearMailEffects: (actions, options) => clearClassifierTags(deps, actions, options),
     },
-    settingsSections: [{ category: "automation", id: "classification", title: "Automatic classification", mount: (target, actions) => renderClassifierSettings(target, { folderDraft, background, projection, requestReadAccess: context.requestReadAccess, openTagged: async () => (await actions.mail.showTagFolder(CLASSIFIER_TAG_KEY)).status === "ok" }) }],
+    settingsSections: [{ category: "automation", id: "classification", title: "Automatic classification", mount: (target, actions) => renderClassifierSettings(target, { accountDraft, background, projection, ...(context.hasReadAccess ? { hasReadAccess: context.hasReadAccess } : {}), requestReadAccess: context.requestReadAccess, openTagged: async (tagKey: string) => (await actions.mail.showTagFolder(tagKey)).status === "ok" }) }],
   };
 }

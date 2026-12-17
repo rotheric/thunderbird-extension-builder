@@ -92,9 +92,9 @@ export interface VectorStore {
   /** The ids of every record of `space`, read in ONE transaction without reading any vector (an index scan of keys). */
   idsInSpace(space: EmbeddingSpace): Promise<Set<string>>;
   /** Records of `space`, or of every space when omitted. */
-  count(space?: EmbeddingSpace): Promise<number>;
+  count(space?: EmbeddingSpace, accountIds?: readonly string[]): Promise<number>;
   /** Total and matching records from one snapshot. Omitted dimensions match every length for the same provider, model and revision. */
-  countSpaces(space: Omit<EmbeddingSpace, "dimensions"> & { dimensions?: number }): Promise<{ total: number; active: number }>;
+  countSpaces(space: Omit<EmbeddingSpace, "dimensions"> & { dimensions?: number }, accountIds?: readonly string[]): Promise<{ total: number; active: number }>;
   /** Removes every vector of every space. */
   clear(): Promise<void>;
 }

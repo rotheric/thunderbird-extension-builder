@@ -72,9 +72,9 @@ Each module lives in one directory and one `// <module:ID>` block of `src/compos
 
 | Module | What it shows |
 |---|---|
-| `src/reference/chat/` | Agent chat with three read-only mail tools: in a user-started turn the model can search every folder and read unselected messages without a further prompt; MCP tools (confirmed per call) when the user selects them. |
+| `src/reference/chat/` | Agent chat with three read-only mail tools: in a user-started turn the model can search every folder of active accounts and read unselected messages without a further prompt; MCP tools (confirmed per call) when the user selects them. |
 | `src/reference/filter/` | Prompt filter: one model question per message, then an explicit step that tags the matches and opens the native tag folder. |
-| `src/reference/classification/` | Automatic "requires attention" classification of new mail, off until the user grants it for chosen folders; tags `tbas_attention`. |
+| `src/reference/classification/` | Per-account prompt rules for new mail and confirmed rescans, off until approved. Each matching rule adds its configured tag. |
 | `src/reference/semantic-search/` | Semantic search over the local vector index, results ranked by relevance in an extension-owned list. |
 | `src/reference/briefing/` | Inbox briefing: user-started summaries of recent or unread inbox mail, synthesized with sources; changes nothing in the mailbox. |
 

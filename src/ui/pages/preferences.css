@@ -34,7 +34,9 @@ main:has(#settings) { max-width: 64rem; }
 .classification-state { font-weight: 650; }
 .classification-state.ok { color: var(--ok); }
 .classifier-settings fieldset > label { display: block; padding-block: .3rem; font-weight: 400; }
-.classifier-settings fieldset { max-height: 18rem; overflow: auto; }
+.classifier-settings .classifier-folders { max-height: 18rem; overflow: auto; }
+.classifier-settings textarea { display: block; width: 100%; }
+.classifier-settings > button { margin: 0 .4rem .4rem 0; }
 .preferences .job { border-top: 1px solid var(--border); padding-block: .8rem; }
 .preferences .job progress { display: block; width: 100%; margin-bottom: .75rem; }
 .preferences .job button { margin: 0 .4rem .4rem 0; }

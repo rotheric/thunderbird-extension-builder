@@ -56,6 +56,7 @@ describe("AC-CONS-13: a delivery captured under one grant is never accepted unde
 
     expect(await w.startPage().link.clearAll({ confirmed: true })).toMatchObject({ status: "cleared" });
     // The user sets everything up again: the same model, the same folder. The revision restarts and comes out the same.
+    await w.startPage().setAccountActive("acct", true);
     w.configure(w.defaultGenerative);
     w.origins.granted.add(`${GEN_ORIGIN}/*`);
     expect(await enable(w, c, [ARCHIVE])).toMatchObject({ ok: true });
@@ -76,6 +77,7 @@ describe("AC-CONS-13: a delivery captured under one grant is never accepted unde
     const c = start(w, { newMail: paged.source });
     await enable(w, c, [ARCHIVE]);
     expect(await w.startPage().link.clearAll({ confirmed: true })).toMatchObject({ status: "cleared" });
+    await w.startPage().setAccountActive("acct", true);
     w.configure(w.defaultGenerative);
     w.origins.granted.add(`${GEN_ORIGIN}/*`);
     await enable(w, c, [ARCHIVE]);
@@ -110,7 +112,7 @@ describe("AC-CONS-14: a tag permission revoked mid-batch stops the next send bef
       responder: (_request: RecordedRequest) => {
         // Revoked while the first call is answered; `permissions.onRemoved` is never delivered, so no hook switches the classifier off.
         w.mailPermissions.granted.delete("messagesTags");
-        return textReply(JSON.stringify({ requiresAttention: false, reason: "only informs" }));
+        return textReply(JSON.stringify({ matches: false, reason: "only informs" }));
       },
     });
     const [first, second] = w.uids.archive as [number, number];

@@ -13,10 +13,11 @@ interface Destination {
 }
 
 const REFUSAL_TEXT: Record<string, string> = {
+  no_rules: "Set up an enabled classification rule for this account in Automation.",
   invalid_request: "This message cannot be classified.",
   not_configured: "No generative model is configured. Configure one in the settings.",
   changed: "The model settings changed, so nothing was sent. The view now shows where the message would go. Classify again.",
-  changed_after_send: "The model settings changed after the message may already have been sent; nothing more was sent. The view now shows where the message would go. Classify again.",
+  changed_after_send: "The message or model changed after classification started. No further rules ran. Review the current message and model before trying again.",
   endpoint_permission_denied: "The model's endpoint may not be contacted (permission denied). Grant it in the settings and classify again.",
   moved: "The message was moved since it was displayed, so nothing was sent. Open it again to classify it.",
   missing: "The message cannot be found any more.",
@@ -26,6 +27,8 @@ const REFUSAL_TEXT: Record<string, string> = {
   cancelled: "Classification cancelled.",
 };
 const refusalText = (code: string): string => REFUSAL_TEXT[code] ?? "The message could not be classified.";
+
+const matchesOf = (value: unknown): string[] | undefined => Array.isArray(value) && value.every((tag) => typeof tag === "string") ? value : undefined;
 
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 
@@ -54,7 +57,7 @@ export function renderClassificationMessageView(target: Element, deps: { backgro
     const answer = await deps.background.request(type, payload, { signal: unmounted.signal }).catch(() => ({ ok: false, error: "failed" }));
     return isRecord(answer) ? answer : { ok: false, error: "failed" };
   };
-  const showVerdict = (verdict: boolean) => {
+  const showVerdict = (verdict: string[]) => {
     say(status, verdictText(verdict));
     say(where, "");
     classify.hidden = true;
@@ -62,7 +65,7 @@ export function renderClassificationMessageView(target: Element, deps: { backgro
   const offer = () => {
     say(status, "Not classified yet.");
     where.toggleAttribute("data-needs-model", shown === undefined);
-    say(where, shown === undefined ? refusalText("not_configured") : `Classifying sends this message to ${shown.text}. It is not tagged.`);
+    say(where, shown === undefined ? refusalText("not_configured") : `Classifying sends this message to ${shown.text}. This is a dry run.`);
     classify.hidden = shown === undefined;
     classify.disabled = false;
   };
@@ -72,9 +75,11 @@ export function renderClassificationMessageView(target: Element, deps: { backgro
     shown = isRecord(answer.destination) ? (answer.destination as unknown as Destination) : undefined;
     if (answer.ok !== true) {
       classify.hidden = true;
+      say(where, "");
       return say(status, refusalText(String(answer.error)));
     }
-    if (typeof answer.verdict === "boolean") showVerdict(answer.verdict);
+    const matches = matchesOf(answer.matches);
+    if (matches !== undefined) showVerdict(matches);
     else offer();
   };
   classify.addEventListener("click", () => {
@@ -83,10 +88,11 @@ export function renderClassificationMessageView(target: Element, deps: { backgro
     say(status, "Classifying…");
     void ask("message-classify", { ref, destination: shown.signature as unknown as JsonValue }).then(async (answer) => {
       if (!alive()) return;
-      if (answer.ok === true && typeof answer.verdict === "boolean") return showVerdict(answer.verdict);
+      const matches = matchesOf(answer.matches);
+      if (answer.ok === true && matches !== undefined) return showVerdict(matches);
       const error = String(answer.error);
       // The destination changed: show where the message would go now before saying why nothing was sent.
-      if (error === "changed" || error === "changed_after_send" || error === "not_configured" || error === "endpoint_permission_denied") await refresh();
+      if (error === "no_rules" || error === "changed" || error === "changed_after_send" || error === "not_configured" || error === "endpoint_permission_denied") await refresh();
       classify.disabled = false;
       say(status, refusalText(error));
     });

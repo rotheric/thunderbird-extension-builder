@@ -55,9 +55,9 @@ const model = (over: Partial<SettingsModel> = {}): SettingsModel => ({
 const headings = (root: ParentNode) => [...root.querySelectorAll("section > h2")].map((h) => h.textContent);
 
 describe("AC-SET-1: the settings render as labelled sections", () => {
-  it("has the six sections, each labelled by its heading", () => {
+  it("has the seven sections, each labelled by its heading", () => {
     const root = renderSettings(document, model({ mcp: [{ id: "crm", name: "CRM", url: "https://crm.example.test/mcp", origin: "https://crm.example.test/*", originGranted: true, auth: { kind: "bearer" }, tools: [{ name: "lookup", enabled: true }, { name: "wipe", enabled: false }] }] }), stubActions());
-    expect(headings(root)).toEqual(["Generative model", "Embedding model", "MCP servers", "Indexing", "Setup", "Clear all local data"]);
+    expect(headings(root)).toEqual(["Mail accounts", "Generative model", "Embedding model", "MCP servers", "Indexing", "Setup", "Clear all local data"]);
     for (const section of root.querySelectorAll("section")) {
       const label = root.querySelector(`#${section.getAttribute("aria-labelledby")}`);
       expect(label?.textContent).toBeTruthy();

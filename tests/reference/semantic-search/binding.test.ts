@@ -27,7 +27,7 @@ describe("search destination binding: an endpoint change in another tab", () => 
     // A vector's id is the message's, not the space's: the two indexes cover different folders so that both exist side by side.
     const mailbox = new FakeMailbox().addAccount("acct").addFolder("acct", "/Inbox").addFolder("acct", "/Archive");
     for (let i = 1; i <= 3; i++) mailbox.add("acct", i === 3 ? "/Inbox" : "/Archive", { headerMessageId: `m${i}@x.test`, date: Date.UTC(2026, 10, i), author: "A <a@x.test>", subject: `Subject ${i}`, size: 100 + i, text: `Body ${i}` });
-    const settingsStorage = new MemorySettingsStorage();
+    const settingsStorage = new MemorySettingsStorage(["acct"]);
     const fetchDouble = countingFetch({ "https://a.example.test": embedReply, "https://b.example.test": embedReply });
     const indexedDB = new IDBFactory();
     const clock = new FakeClock();

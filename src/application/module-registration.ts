@@ -1,3 +1,4 @@
+import { overlap } from "./tag-ownership";
 import type { ClearLatch } from "./clear-latch";
 import type { Clock, ExecutionLog, Logger, MailAccess, MailIdentityResolver, MailSelection, PromptExecutor, PromptRunRequest, BatchRun, ItemResult, RecordStore, Scheduler, ToolCallContext, ToolRegistry, ToolResult, ToolSpec } from "../domain";
 import { cloneJson } from "../domain";
@@ -482,7 +483,7 @@ export class ModuleHost {
     for (const wf of workflows) if (!Array.isArray(wf.allowedActions)) throw new Error(`module ${id}: workflow ${wf.id}: allowedActions must be an array`);
     for (const wid of workflowIds) if (typeof runs.get(wid) !== "function") throw new Error(`module ${id}: workflow ${wid}: run must be a function`);
     // A job kind is one of the module's own workflows (its runs get that workflow's authority), and a kind exists once.
-    checkBackground(id, background, workflowIds, (kind) => this.#jobs.has(kind) || this.#reservedJobKinds.includes(kind), (key) => this.#lifecycle.some((l) => l.tagKeys?.includes(key) === true));
+    checkBackground(id, background, workflowIds, (kind) => this.#jobs.has(kind) || this.#reservedJobKinds.includes(kind), (key) => this.#lifecycle.some((l) => l.tagKeys?.some(other => overlap(key, other)) === true));
     // The only step that can still fail for a tool-level reason (spec shape, wire-name collision) is atomic itself;
     // the workflow declarations below cannot fail after the checks above.
     try {

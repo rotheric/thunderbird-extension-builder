@@ -91,6 +91,7 @@ export class MailUnresolvedError extends Error {
  * elsewhere is treated as missing there and nothing of it is fetched. A caller that judged the ref's location (a scope check) passes it.
  */
 export interface MailAccess {
+  isAccountActive?(accountId: string): Promise<boolean>;
   /** Real folders only: virtual (saved-search), tag and unified folders are never sources. */
   listFolders(): Promise<MailFolderInfo[]>;
   /**

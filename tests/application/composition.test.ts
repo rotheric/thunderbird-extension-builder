@@ -13,7 +13,7 @@ import { INSTALLED_MODULES, installed } from "../installed-modules";
 function app(extra: { confirmation?: ScriptedConfirmation; alarms?: FakeAlarms; mailbox?: FakeMailbox } = {}) {
   const clock = new FakeClock();
   const alarms = extra.alarms ?? new FakeAlarms(new Map(), clock);
-  const composition = compose({ alarms, clock, indexedDB: new IDBFactory(), mailApi: extra.mailbox ?? standardMailbox().mailbox, confirmation: extra.confirmation ?? new ScriptedConfirmation(true), settingsStorage: new MemorySettingsStorage(), logger: { debug() {}, info() {}, warn() {}, error() {} } });
+  const composition = compose({ alarms, clock, indexedDB: new IDBFactory(), mailApi: extra.mailbox ?? standardMailbox().mailbox, confirmation: extra.confirmation ?? new ScriptedConfirmation(true), settingsStorage: new MemorySettingsStorage(["acct"]), logger: { debug() {}, info() {}, warn() {}, error() {} } });
   return { ...composition, alarms, clock };
 }
 
@@ -64,7 +64,7 @@ describe("composition root", () => {
     await expect(c.guarded.interactive().mcp.callTool("s", "t", {})).rejects.toMatchObject({ name: "McpError", kind: "connect_failed", code: "unknown_server", delivery: "no" });
     expect((await c.context.mail.listFolders()).map((f) => f.path).sort()).toEqual(["/Archive", "/Inbox"]);
     // Default confirmation declines (fail closed): nothing reaches the port.
-    const declined = compose({ alarms: new FakeAlarms(), indexedDB: new IDBFactory(), mailApi: standardMailbox().mailbox });
+    const declined = compose({ settingsStorage: new MemorySettingsStorage(["acct"]), alarms: new FakeAlarms(), indexedDB: new IDBFactory(), mailApi: standardMailbox().mailbox });
     const some = (await declined.context.mail.search({})).map((s) => s.ref).slice(0, 2);
     expect(await declined.guarded.interactive().mail.addTag(some, "tbas_result")).toEqual({ status: "denied", reason: "declined", action: "mail_tag" });
   });

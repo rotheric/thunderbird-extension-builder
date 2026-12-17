@@ -28,7 +28,7 @@ export class NewMailDispatcher {
   /** Immediate retries left after a lost registration; reset once subscribed again. A later refresh (wake, permission grant, approval change) retries too. */
   #retries = LOST_RETRIES;
 
-  constructor(private readonly logger?: Logger, private readonly gateTimeoutMs = 10_000) {}
+  constructor(private readonly logger?: Logger, private readonly gateTimeoutMs = 10_000, private readonly activeIds?: () => Promise<string[]>, private readonly accountSignal?: () => AbortSignal) {}
 
   add<A>(subscriber: Subscriber<A>): void {
     if (this.#subscribed) throw new Error("new mail listener already registered");
@@ -108,16 +108,26 @@ export class NewMailDispatcher {
   }
 
   #register(source: NewMailSource): boolean {
-    return source.subscribe<Delivery[]>((event, deliveries) => {
-      const pending = Promise.all(deliveries.map((delivery) => delivery.handle(event))).then(() => undefined);
+    type Arrival = { deliveries: Delivery[]; accounts?: Promise<string[]>; signal?: AbortSignal };
+    const eligible = async (folder: MailFolderRef, arrival: Arrival): Promise<boolean> => {
+      if (!this.activeIds || !arrival.accounts) return true;
+      return (await arrival.accounts).includes(folder.accountId) && (await this.activeIds()).includes(folder.accountId) && !arrival.signal?.aborted;
+    };
+    return source.subscribe<Arrival>((event, arrival) => {
+      const pending = (async () => {
+        if (!(await eligible(event.folder, arrival))) return;
+        const refs = event.refs.filter(ref => ref.accountId === event.folder.accountId);
+        await Promise.all(arrival.deliveries.map(delivery => delivery.handle({ ...event, refs })));
+      })().catch(() => undefined);
       this.#pending.add(pending);
       void pending.then(() => this.#pending.delete(pending));
     }, {
       monitorAllFolders: this.#monitorAllFolders,
-      arrival: () => this.#captures.map((capture) => capture()),
-      beforePage: async (folder, deliveries) => {
+      arrival: () => ({ deliveries: this.#captures.map(capture => capture()), ...(this.activeIds ? { accounts: this.activeIds().catch(() => []) } : {}), ...(this.accountSignal ? { signal: this.accountSignal() } : {}) }),
+      beforePage: async (folder, arrival) => {
+        if (!(await eligible(folder, arrival))) return false;
         // One current approval suffices. A slow sibling cannot hold it past revocation.
-        return Promise.any(deliveries.map(async (delivery) => {
+        return Promise.any(arrival.deliveries.map(async (delivery) => {
           if (!(await delivery.eligible(folder))) throw new Error("ineligible");
           return true;
         })).catch(() => false);

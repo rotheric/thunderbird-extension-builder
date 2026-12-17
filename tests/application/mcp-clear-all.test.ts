@@ -18,7 +18,7 @@ describe("McpService.clearAll", () => {
     await c.mcp.clearAll();
 
     expect([...w.storage.data.keys()].filter((k) => k.startsWith("tbas.credentials.mcp.") || k.startsWith("tbas.mcp."))).toEqual([]);
-    expect([...w.storage.data.keys()].sort()).toEqual(["tbas.model.generative", "unrelated.key"]);
+    expect([...w.storage.data.keys()].sort()).toEqual(["tbas.accounts.active", "tbas.model.generative", "unrelated.key"]);
     expect(await c.mcp.list()).toEqual([]);
     expect(c.mcp.registeredTools("crm")).toEqual([]);
   });

@@ -47,7 +47,7 @@ Decision it supports: manual entry points per message or per selection.
 
 ## Native tags, tag folders and saved searches
 
-- **Location:** filter results tagged `tbas_result` (or classifier results tagged `tbas_attention`) appear in Thunderbird's own
+- **Location:** filter results tagged `tbas_result` (or classifier results with configured tags such as `tbas_class_invoice`) appear in Thunderbird's own
   message list, through the virtual tag folder `folders.getTagFolder` opens in the current mail tab.
 - **Rendering:** native (Thunderbird's message list, sorting, threading and actions).
 - **Permissions:** `messagesUpdate`, `messagesTags` and `messagesTagsList` to write tags, `accountsRead` and `messagesRead` to find

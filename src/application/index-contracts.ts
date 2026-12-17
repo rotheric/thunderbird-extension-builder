@@ -304,6 +304,7 @@ export interface IndexingServiceOptions {
    * the destination is the same, and every message of the batch is in a chosen folder. Without it a future-sourced operation is refused.
    */
   futureConsent?: () => Promise<FutureConsent>;
+  accountSignal?: (scope: MailScope) => AbortSignal;
   permissions: PermissionGate;
   jobs: JobRunner;
   /** Holds the persisted work set of a job with a `limit` (`INDEX_SELECTION_COLLECTION`). */

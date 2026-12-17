@@ -23,6 +23,7 @@ const GEN_ORIGIN = new URL(GEN_URL).origin;
 /** The classifier's tag (documented in AGENTS.md); a message whose body says URGENT needs attention. */
 const ATTENTION = "tbas_attention";
 const ARCHIVE = folder("acct", "/Archive");
+const approvedAccounts = [{ accountId: "acct", enabled: true, folders: [ARCHIVE], rules: [{ tagKey: ATTENTION, prompt: "Match urgent requests", enabled: true }] }];
 
 const contentOf = (m: { content?: unknown }): string => (typeof m.content === "string" ? m.content : Array.isArray(m.content) ? m.content.map((p: { text?: string }) => p.text ?? "").join("") : "");
 const textReply = (text: string): Response => streamResponse([sse.role(), sse.text(text), sse.finish("stop"), sse.usage(), sse.done()]);
@@ -49,7 +50,7 @@ function burstModel(latencyMs: number, gate?: Promise<void>) {
       });
       state.answered.push(uid);
       const attention = text.includes("URGENT");
-      return textReply(JSON.stringify({ requiresAttention: attention, reason: attention ? "asks for an urgent reply" : "only informs" }));
+      return textReply(JSON.stringify({ matches: attention, reason: attention ? "asks for an urgent reply" : "only informs" }));
     } finally {
       state.inFlight.set(uid, state.inFlight.get(uid)! - 1);
     }
@@ -98,7 +99,7 @@ describe.skipIf(!installed("classification"))("AC-INV-4: new-mail bursts into th
         const boot = () => w.startBackground({ backgroundModelConcurrency: concurrency, workSettleGraceMs: 20 });
         let c = boot();
         const status = (await c.handleModuleMessage({ type: "tbas.module.classification.status", id: "s" }, true)) as { settings: { revision: number } };
-        const enabled = (await c.handleModuleMessage({ type: "tbas.module.classification.enable", id: "e", folders: [ARCHIVE], destination: modelSignature(w.defaultGenerative), revision: status.settings.revision }, true)) as { ok?: boolean };
+        const enabled = (await c.handleModuleMessage({ type: "tbas.module.classification.enable", id: "e", accounts: approvedAccounts, destination: modelSignature(w.defaultGenerative), revision: status.settings.revision }, true)) as { ok?: boolean };
         expect(enabled.ok).toBe(true);
         // A restart may cut a call short: that message may be asked once more for each restart that found it in flight.
         const allowance = new Map<number, number>();
@@ -155,7 +156,7 @@ describe.skipIf(!installed("classification"))("AC-INV-4: new-mail bursts into th
     const boot = () => w.startBackground({ backgroundModelConcurrency: 1, workSettleGraceMs: 20 });
     let c = boot();
     const status = (await c.handleModuleMessage({ type: "tbas.module.classification.status", id: "s" }, true)) as { settings: { revision: number } };
-    expect(await c.handleModuleMessage({ type: "tbas.module.classification.enable", id: "e", folders: [ARCHIVE], destination: modelSignature(w.defaultGenerative), revision: status.settings.revision }, true)).toMatchObject({ ok: true });
+    expect(await c.handleModuleMessage({ type: "tbas.module.classification.enable", id: "e", accounts: approvedAccounts, destination: modelSignature(w.defaultGenerative), revision: status.settings.revision }, true)).toMatchObject({ ok: true });
     const uid = w.uids.archive.find((u) => urgent(u))!;
     await deliver(w, [uid]);
     // The first call is held open: wait until it is in flight, then restart.
@@ -194,7 +195,7 @@ describe.skipIf(!installed("classification"))("AC-INV-4: constructed: the page d
       const boot = (api?: ThunderbirdMailApi) => w.startBackground({ backgroundModelConcurrency: 1, workSettleGraceMs: 20, ...(api ? { mailApi: api } : {}) });
       const c = boot(mail.api);
       const status = (await c.handleModuleMessage({ type: "tbas.module.classification.status", id: "s" }, true)) as { settings: { revision: number } };
-      expect(await c.handleModuleMessage({ type: "tbas.module.classification.enable", id: "e", folders: [ARCHIVE], destination: modelSignature(w.defaultGenerative), revision: status.settings.revision }, true)).toMatchObject({ ok: true });
+      expect(await c.handleModuleMessage({ type: "tbas.module.classification.enable", id: "e", accounts: approvedAccounts, destination: modelSignature(w.defaultGenerative), revision: status.settings.revision }, true)).toMatchObject({ ok: true });
       // Die at the first tag write of the classifier's tag.
       mail.arm({ when: (method, args) => method === "messages.update" && ((args[1] as { tags?: string[] } | undefined)?.tags ?? []).includes(ATTENTION), after });
       await deliver(w, [uid]);

@@ -284,6 +284,7 @@ export class OnboardingFlow {
     try {
       if (!(await this.#d.mailAllowed().catch(() => false))) return { status: "permission_needed", message: "Reading your mail folders needs permission. Click \"Allow reading mail\"." };
       this.#accounts = groupAccounts(await this.#d.mail.listFolders());
+      this.selectFolders(this.#folders);
       return { status: "ok", accounts: this.#accounts };
     } catch (error) {
       if (isPermissionMissing(error)) return { status: "permission_needed", message: "Reading your mail folders needs permission. Click \"Allow reading mail\"." };

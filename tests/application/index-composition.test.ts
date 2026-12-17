@@ -27,7 +27,7 @@ function world(opts: { generative?: ModelConfig; embedding?: ModelConfig; fetchF
   for (let i = 1; i <= (opts.messages ?? 5); i++) mailbox.add("acct", "/Inbox", { headerMessageId: `m${i}@x.test`, date: Date.UTC(2026, 10, i), author: "A <a@x.test>", subject: `Subject ${i}`, size: 100 + i, text: `Body ${i} ${BODY_SENTINEL}` });
   const generative: ModelConfig = opts.generative ?? { provider: "openai-compatible", baseUrl: "https://gen.example.test/v1", model: "gen-1", apiKey: GEN_KEY };
   const embedding: ModelConfig = opts.embedding ?? { provider: "openai-compatible", baseUrl: "https://emb.example.test/v1", model: "emb-1", apiKey: EMB_KEY, dimensions: 4 };
-  const settingsStorage = new MemorySettingsStorage();
+  const settingsStorage = new MemorySettingsStorage(["acct"]);
   settingsStorage.data.set(MODEL_SETTINGS_KEYS.generative, generative);
   settingsStorage.data.set(MODEL_SETTINGS_KEYS.embedding, embedding);
   const genOrigin = new URL(generative.baseUrl!).origin;

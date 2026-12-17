@@ -1,3 +1,4 @@
+import { testAccounts } from "./rig";
 // AC-HARD-7: Enable and Disable bound their post-commit wait (the new-mail listener following the grant) by the time left on the request's deadline,
 // so a committed change never turns into a timed-out answer. The host tells a request handler its deadline (`ModuleRequestContext.deadline`).
 import { describe, expect, it } from "vitest";
@@ -38,7 +39,7 @@ describe("AC-HARD-7: the post-commit wait is bounded by the request's deadline",
   it.each(["enable", "disable"] as const)("%s answers with the committed change before the deadline when the listener stalls", async (type) => {
     const handle = handler();
     const started = Date.now();
-    const request = type === "enable" ? { type, folders: [FOLDER], destination: modelSignature(CONFIG), revision: 1 } : { type, revision: 1 };
+    const request = type === "enable" ? { type, accounts: testAccounts([FOLDER]), destination: modelSignature(CONFIG), revision: 1 } : { type, revision: 1 };
     const answer = await handle(request as never, context(started + 150));
     expect(Date.now() - started).toBeLessThan(150);
     expect(answer).toMatchObject({ ok: true, changed: true });

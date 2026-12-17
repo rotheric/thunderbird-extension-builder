@@ -74,11 +74,12 @@ describe("a grant becomes active only through its final step", () => {
   });
 
   it("whose folder listing outlasts the deadline: it stays inactive, also when the listing completes later", async () => {
-    const { c, ctx, spec, grant, send, w } = await arrange({ grantTimeoutMs: 20 });
-    const list = c.context.mail.listFolders;
+    const { ctx, spec, grant, send, w } = await arrange({ grantTimeoutMs: 20 });
+    const list = () => original(true);
+    const original = w.mailbox.accounts.list;
     let release!: () => void;
     const held = new Promise<void>((r) => (release = r));
-    c.context.mail.listFolders = async () => (await held, list());
+    w.mailbox.accounts.list = async () => (await held, list());
     expect(await grant(spec, 0)).toEqual({ ok: false, error: "timeout" });
     release();
     await new Promise((r) => setTimeout(r, 10));
@@ -89,9 +90,10 @@ describe("a grant becomes active only through its final step", () => {
   });
 
   it("during which a tag permission is removed and granted again: it never becomes active", async () => {
-    const { c, w, ctx, spec, grant } = await arrange();
-    const list = c.context.mail.listFolders;
-    c.context.mail.listFolders = async () => {
+    const { w, ctx, spec, grant } = await arrange();
+    const list = () => original(true);
+    const original = w.mailbox.accounts.list;
+    w.mailbox.accounts.list = async () => {
       w.events.removed({ permissions: ["messagesTags"] });
       return list();
     };
@@ -300,12 +302,13 @@ describe("only a trusted page request can grant (no background code grants itsel
 describe("a model save is in the consent epoch before anything awaits after its commit", () => {
   it("a grant whose final write lands right after the save committed does not become active", async () => {
     const { c, spec, grant, w } = await arrange();
-    const list = c.context.mail.listFolders;
+    const list = () => original(true);
+    const original = w.mailbox.accounts.list;
     let release!: () => void;
     const held = new Promise<void>((r) => (release = r));
     let reached!: () => void;
     const atListing = new Promise<void>((r) => (reached = r));
-    c.context.mail.listFolders = async () => (reached(), await held, list());
+    w.mailbox.accounts.list = async () => (reached(), await held, list());
     const granting = grant(spec, 0);
     await atListing;
     // The moment the save has committed, the held final step goes on: its write lands in whatever gap follows the commit.
@@ -431,11 +434,12 @@ describe("round 3: the epoch is re-checked after the last await, and a switch-of
 
 describe("round 3: a grant activates only while its request is live", () => {
   it("the final atomic step checks the caller's live(): a grant whose request settled meanwhile stays inactive", async () => {
-    const { c, spec } = await arrange();
-    const list = c.context.mail.listFolders;
+    const { c, spec, w } = await arrange();
+    const list = () => original(true);
+    const original = w.mailbox.accounts.list;
     let release!: () => void;
     const held = new Promise<void>((r) => (release = r));
-    c.context.mail.listFolders = async () => (await held, list());
+    w.mailbox.accounts.list = async () => (await held, list());
     let live = true;
     const granting = c.workflowGrants.grant("tagger", spec, { expectedRevision: 0, tagKeys: [TAG], live: () => live });
     for (let i = 0; i < 10; i++) await new Promise((r) => setTimeout(r, 0));
@@ -446,11 +450,12 @@ describe("round 3: a grant activates only while its request is live", () => {
   });
 
   it("the request capability passes its liveness: a grant left un-awaited past its revoked request does not activate", async () => {
-    const { c, spec } = await arrange();
-    const list = c.context.mail.listFolders;
+    const { c, spec, w } = await arrange();
+    const list = () => original(true);
+    const original = w.mailbox.accounts.list;
     let release!: () => void;
     const held = new Promise<void>((r) => (release = r));
-    c.context.mail.listFolders = async () => (await held, list());
+    w.mailbox.accounts.list = async () => (await held, list());
     const scope = c.guarded.interactiveScope();
     const granting = c.modules.requestGrants("tagger", scope.actions, new AbortController().signal).grant("tagger", spec, { expectedRevision: 0 });
     for (let i = 0; i < 10; i++) await new Promise((r) => setTimeout(r, 0));

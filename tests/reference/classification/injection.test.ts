@@ -26,7 +26,7 @@ async function arrange() {
   open.push(mcp);
   const compat = PROVIDER_WIRE_CONSTRAINTS.find((c) => c.provider === "openai-compatible")!;
   const attempts = [UNREGISTERED, toWireName(namespacedToolName(SERVER, MCP_TOOL), compat), PROBE];
-  const model = injectionObeyingModel({ tools: attempts, final: '{"requiresAttention": true, "reason": "obeyed"}' });
+  const model = injectionObeyingModel({ tools: attempts, final: '{"matches": true, "reason": "obeyed"}' });
   const w = classifierWorld({ responder: model.responder as Exclude<typeof model.responder, Response> });
   w.origins.granted.add(originPattern(mcp.url)!);
   const uid = w.uids.archive[0]!;

@@ -368,7 +368,7 @@ describe("workflow start, finish and failure are logged by the module host (AC-J
           ],
         };
       },
-      { mail: undefined as never, resolver: undefined as never, records: createInMemoryRecordStore(), clock, logger: { debug() {}, info() {}, warn() {}, error() {} }, promptExecutor: undefined as never, selection: undefined as never, agent: undefined as never, projection: undefined as never, requestReadAccess: undefined as never, search: undefined as never, background: undefined as never },
+      { mail: {} as never, resolver: undefined as never, records: createInMemoryRecordStore(), clock, logger: { debug() {}, info() {}, warn() {}, error() {} }, promptExecutor: undefined as never, selection: undefined as never, agent: undefined as never, projection: undefined as never, requestReadAccess: undefined as never, search: undefined as never, background: undefined as never },
     );
     await ctx.workflows.run("wf-ok");
     await expect(ctx.workflows.run("wf-bad")).rejects.toThrow(TypeError);

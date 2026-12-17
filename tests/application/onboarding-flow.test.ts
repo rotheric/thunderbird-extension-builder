@@ -116,6 +116,17 @@ describe("AC-ONB-7: accounts and folders come from MailAccess; only the chosen f
     expect(inputs.some((t) => t.includes("inbox") || t.includes("other"))).toBe(false);
   });
 
+  it("refreshing removes hidden selections when an account was disabled in Settings", async () => {
+    const { w, c } = await ready();
+    const flow = c.createOnboarding();
+    await flow.loadMail();
+    flow.selectFolders([folder("acct", "/Inbox"), folder("other", "/Inbox")]);
+    expect(flow.folders).toHaveLength(2);
+    await w.startPage().setAccountActive("other", false);
+    await flow.loadMail();
+    expect(flow.folders).toEqual([folder("acct", "/Inbox")]);
+  });
+
   it("a folder that was never listed cannot be selected", async () => {
     const { c } = await ready();
     const flow = c.createOnboarding();

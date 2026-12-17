@@ -119,9 +119,44 @@ export function renderClearAllSection(doc: Document, actions: SettingsActions): 
   );
 }
 
+function renderAccountsSection(doc: Document, accounts: SettingsModel["accounts"], actions: SettingsActions): HTMLElement {
+  const ui = status(doc);
+  const rows = accounts?.map((account, index) => {
+    const input = h(doc, "input", { id: `account-active-${index}`, attrs: { type: "checkbox" } });
+    input.checked = account.active;
+    input.addEventListener("change", async () => {
+      const wanted = input.checked;
+      input.disabled = true;
+      try {
+        await actions.setAccountActive?.(account.id, wanted);
+        actions.refresh(["section-accounts"]);
+      } catch {
+        input.checked = !wanted;
+        ui.show("The account setting could not be saved.", "error");
+      } finally {
+        input.disabled = false;
+      }
+    });
+    input.disabled = actions.setAccountActive === undefined;
+    return h(doc, "div", { class: "field check" }, input, h(doc, "label", { text: account.name, attrs: { for: input.id } }));
+  }) ?? [];
+  return section(doc, "section-accounts", "Mail accounts",
+    h(doc, "p", { text: "Enable the accounts this extension may use. Disabling an account keeps its local data." }),
+    ...(rows.length ? rows : [h(doc, "p", { text: accounts ? "No mail accounts found." : "Mail accounts are unavailable." })]),
+    ...(!accounts && actions.requestAccountAccess ? [button(doc, "Grant mail access", () => {
+      run(ui, "Requesting mail access...", actions.requestAccountAccess!().then(granted => {
+        if (granted) actions.refresh(["section-accounts"]);
+        return granted;
+      }), granted => ({ text: granted ? "Mail access granted." : "Mail access was declined.", kind: granted ? "ok" : "error" }));
+    })] : []),
+    ui.el,
+  );
+}
+
 /** The whole settings page: model, embedding, MCP, indexing, rerun onboarding, clear all (AC-SET-1). */
 export function renderSettings(doc: Document, model: SettingsModel, actions: SettingsActions): HTMLElement {
   return h(doc, "div", { class: "settings" },
+    renderAccountsSection(doc, model.accounts, actions),
     renderModelSection(doc, model.generative, actions),
     renderModelSection(doc, model.embedding, actions),
     renderMcpSection(doc, model.mcp, actions),

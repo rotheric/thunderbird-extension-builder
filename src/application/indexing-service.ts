@@ -125,6 +125,19 @@ export class IndexingService implements JobHandler {
    * `hold` stores the job not runnable (`JobRecord.hold`): a caller whose authorising state is committed AFTER the start (the wizard's completion
    * record) passes it and releases the job once that state is durable, so nothing is read or sent before.
    */
+  #accountSignal(scope: IndexJobParams["scope"], signal?: AbortSignal): AbortSignal | undefined {
+    const accounts = this.#o.accountSignal?.(scope);
+    return accounts && signal ? AbortSignal.any([accounts, signal]) : accounts ?? signal;
+  }
+
+  async #activeScope(scope: IndexJobParams["scope"]): Promise<boolean> {
+    const active = this.#o.mail.isAccountActive;
+    if (!active) return true;
+    const ids = new Set([...(scope.accountIds ?? []), ...(scope.folders ?? []).map(f => f.accountId), ...(scope.refs ?? []).map(ref => ref.accountId)]);
+    if (!ids.size) return (await this.#o.mail.listFolders()).some(folder => !scope.folderPaths || scope.folderPaths.includes(folder.path));
+    return (await Promise.all([...ids].map(id => active(id)))).every(Boolean);
+  }
+
   async start(request: { scope: IndexJobParams["scope"]; limit?: number; signal?: AbortSignal; expectedDestination?: string; restartDone?: boolean; hold?: JobHold; onSubmitted?: (submitted: { id: string; how: StartMode; previous?: JobRecord }) => void }, actions: GuardedActions): Promise<StartOutcome> {
     if (actions.context.kind !== "interactive") return { status: "denied", reason: "needs_user_action" };
     if (!actions.isLive()) return { status: "denied", reason: "revoked" };
@@ -138,7 +151,8 @@ export class IndexingService implements JobHandler {
     if (limit !== undefined && (!Number.isInteger(limit) || limit < 1 || limit > MAX_INDEX_LIMIT)) return { status: "invalid", message: `The number of messages must be an integer from 1 to ${MAX_INDEX_LIMIT}.` };
     // Tracked like a direct operation (invariant (c)): `clear()` aborts a start that is still resolving the provider or hashing,
     // and awaits it before it empties the job store, so a start can never persist a job after the user cleared local data.
-    return this.#runtime.tracked(request.signal, async (signal, generation) => {
+    return this.#runtime.tracked(this.#accountSignal(scope, request.signal), async (signal, generation) => {
+      if (!(await this.#activeScope(scope))) return { status: "invalid", message: "Choose an enabled mail account." };
       let space: JobSpace;
       try {
         // The planned space first, with no request: it says whether the configuration STATES the dimensions (the job's identity depends on it, never on a probed value).
@@ -166,6 +180,7 @@ export class IndexingService implements JobHandler {
       // in force, and local data must not have been cleared, at the moment the job is persisted.
       if (generation !== this.#runtime.generation || this.#o.latch?.held()) return { status: "denied", reason: "cleared" };
       if (!actions.isLive()) return { status: "denied", reason: "revoked" };
+      signal.throwIfAborted();
       try {
         const submitted = await this.#o.jobs.submitDetailed({ id, kind: INDEX_JOB_KIND, params: params as unknown as JsonValue }, { restartDone: request.restartDone === true, ...(request.hold === undefined ? {} : { hold: request.hold }) });
         // The record a resume or restart replaced goes to the caller that must be able to undo it (the wizard's rollback), not into the outcome that crosses the wire.
@@ -187,7 +202,8 @@ export class IndexingService implements JobHandler {
    */
   async submitRefs(refs: MailRef[], context: { actions: GuardedActions; future: FutureOrigin; signal?: AbortSignal; expectedDestination?: string }): Promise<JobView> {
     refuseWhileClearing(this.#o.latch, "indexing new mail");
-    return this.#runtime.tracked(context.signal, async (_signal, generation) => {
+    return this.#runtime.tracked(this.#accountSignal({ refs }, context.signal), async (signal, generation) => {
+      if (!(await this.#activeScope({ refs }))) throw new JobFailureError("account_inactive");
       if (!context.actions.isLive()) throw new JobFailureError("revoked");
       for (const action of INDEX_WORKFLOW_ACTIONS) if (context.actions.decide(action) !== "allow") throw new JobFailureError("policy_denied");
       if (!(await this.#o.permissions.has([...READ_PERMISSIONS]))) throw new JobFailureError("permission_denied");
@@ -208,6 +224,7 @@ export class IndexingService implements JobHandler {
       // A job is not made for consent that no longer holds (it would only fail at its first batch): same check as every egress.
       this.#runtime.checkConsent(context.future, await this.#runtime.readConsent(), refs);
       if (generation !== this.#runtime.generation) throw new JobFailureError("cleared");
+      signal.throwIfAborted();
       const job = await this.#o.jobs.submit({ id, kind: INDEX_JOB_KIND, params: params as unknown as JsonValue });
       // The history of finished new-mail jobs is bounded: one job per delivery would otherwise grow without end. Housekeeping: a failure changes nothing.
       await this.#o.jobs
@@ -253,8 +270,11 @@ export class IndexingService implements JobHandler {
   }
 
   async #runBatch(context: JobBatchContext, generation: number): Promise<JobBatchResult> {
-    const { job, signal, actions } = context;
+    const { job, actions } = context;
     let params = asParams(job.params);
+    const signal = this.#accountSignal(params.scope, context.signal) ?? context.signal;
+    if (!(await this.#activeScope(params.scope))) throw new JobFailureError("account_inactive");
+    signal.throwIfAborted();
     // E2': a new-mail job carries the consent epoch and destination it was made under (a record without an epoch is never current).
     const future: FutureOrigin | undefined = params.source === "future" ? { epoch: params.epoch ?? -1, destination: consentKey(params.space.providerId, params.space.modelId) } : undefined;
     const gate: Gate = { actions, signal, generation, scope: params.scope, ...(future ? { future } : {}) };
@@ -373,7 +393,8 @@ export class IndexingService implements JobHandler {
     refuseWhileClearing(this.#o.latch, "indexing messages");
     // `future`: the batch is sourced from the opt-in (new mail). It is tracked as such, so a change of the opt-in aborts it (`abortFutureOperations`),
     // and its embed is checked against the consent record (E2').
-    return this.#runtime.tracked(context.signal, async (signal, generation) => {
+    return this.#runtime.tracked(this.#accountSignal({ refs }, context.signal), async (signal, generation) => {
+      if (!(await this.#activeScope({ refs }))) throw new JobFailureError("account_inactive");
       const provider = await this.#runtime.ready(context.actions, signal, context.expectedDestination);
       const batch = () => this.#batch.execute(refs, { gate: { actions: context.actions, signal, generation, ...(context.future ? { future: context.future } : {}) }, provider });
       return this.#o.keepAlive ? this.#o.keepAlive(batch) : batch();

@@ -296,7 +296,7 @@ describe("the composition wires S1 and S2 (background host, page remote, E1)", (
   function world(embedding: ModelConfig) {
     const mailbox = new FakeMailbox().addAccount("acct").addFolder("acct", "/Inbox");
     for (let i = 1; i <= 3; i++) mailbox.add("acct", "/Inbox", { headerMessageId: `m${i}@x.test`, date: Date.UTC(2026, 10, i), author: "A <a@x.test>", subject: `Subject ${i}`, size: 100 + i, text: `Body ${i}` });
-    const settingsStorage = new MemorySettingsStorage();
+    const settingsStorage = new MemorySettingsStorage(["acct"]);
     settingsStorage.data.set(MODEL_SETTINGS_KEYS.embedding, embedding);
     const origin = new URL(embedding.baseUrl!).origin;
     const fetchDouble = countingFetch({ [origin]: embedReply });
@@ -333,6 +333,26 @@ describe("the composition wires S1 and S2 (background host, page remote, E1)", (
     expect(sent).toHaveLength(1);
     expect(new URL(sent[0]!.url).origin).toBe(w.origin);
     expect(JSON.stringify(sent[0]!.body)).not.toContain("Body "); // the query only, no mail text
+  });
+
+  it("hides retained vectors and coverage while their account is disabled", async () => {
+    const w = world({ provider: "openai-compatible", baseUrl: "https://emb.example.test/v1", model: "emb-1", apiKey: "test-key", dimensions: 4 });
+    const c = w.background;
+    w.mailbox.addAccount("other").addFolder("other", "/Inbox");
+    await c.handleSetupMessage({ type: "tbas.setup.account-active", id: "other", active: true }, true);
+    expect((await c.indexing.start({ scope: { accountIds: ["acct"] } }, c.guarded.interactive())).status).toBe("started");
+    await c.jobs.idle();
+    const shown = await c.context.search.coverage();
+    if (shown.status !== "ok") throw new Error("expected coverage");
+    const count = await c.vectors.count();
+    expect(count).toBe(3);
+    await c.handleSetupMessage({ type: "tbas.setup.account-active", id: "acct", active: false }, true);
+    const sends = w.fetchDouble.requests.length;
+    expect(await pageSearch(c, { space: shown.space, query: "Subject" })).toMatchObject({ status: "no_index", coverage: { state: "empty", inIndex: 0 } });
+    expect(w.fetchDouble.requests).toHaveLength(sends);
+    expect(await c.vectors.count()).toBe(count);
+    await c.handleSetupMessage({ type: "tbas.setup.account-active", id: "acct", active: true }, true);
+    expect(await pageSearch(c, { space: shown.space, query: "Subject" })).toMatchObject({ status: "ok", coverage: { indexed: count } });
   });
 
   it("a page composition's modules search through the background: the page builds no host and sends tbas.search messages", async () => {

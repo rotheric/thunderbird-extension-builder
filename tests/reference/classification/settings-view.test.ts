@@ -1,206 +1,149 @@
 // @vitest-environment jsdom
-// AC-PERM-4: enabling the classifier requests the tag permissions of the permission table through PermissionGate, in the click; a denial leaves it
-// off with a user-visible message. The section is mounted in a PAGE composition (E3'): it writes nothing itself and asks the background.
-import { describe, expect, it } from "vitest";
-import { TAG_PERMISSIONS } from "../../../src/application";
-import { CLASSIFIER_MAX_FOLDERS, PERMISSION_DENIED_TEXT } from "../../../src/reference/classification";
-import { ARCHIVE, GEN_ORIGIN, classifierWorld, start, status } from "./rig";
+import { afterEach, expect, it, vi } from "vitest";
+import { renderClassifierSettings, PERMISSION_DENIED_TEXT } from "../../../src/reference/classification/view";
+import type { ScanProgress } from "../../../src/reference/classification/requests";
+import type { ClassifierAccount } from "../../../src/reference/classification/settings";
 
-const until = async (check: () => boolean) => {
-  for (let i = 0; i < 200 && !check(); i++) await new Promise((r) => setTimeout(r, 5));
-  expect(check()).toBe(true);
-};
+const rule = { tagKey: "tbas_class_invoice", prompt: "Is this an invoice?", enabled: true };
+const archive = { accountId: "work", path: "/Archive" };
+const inbox = { accountId: "home", path: "/Inbox" };
+const work = { accountId: "work", enabled: true, folders: [archive], rules: [rule] };
+const hidden = { accountId: "hidden", enabled: true, folders: [{ accountId: "hidden", path: "/Secret" }], rules: [rule] };
+const destination = { signature: { provider: "openai", model: "model", endpoint: "https://example.test/v1" }, text: "model at example.test" };
+const cleanup: Array<() => void> = [];
+afterEach(() => {
+  for (const dispose of cleanup.splice(0)) dispose();
+  vi.useRealTimers();
+});
 
-async function mounted(allow: boolean, arrange: (w: ReturnType<typeof classifierWorld>) => void = () => {}) {
-  const w = classifierWorld();
-  arrange(w);
-  for (const p of TAG_PERMISSIONS) w.mailPermissions.granted.delete(p);
-  w.mailPermissions.grantRead();
-  w.mailPermissions.allow = allow;
-  const background = start(w);
-  const page = w.startPage();
-  const section = page.modules.settingsSections().find((s) => s.id === "classification");
-  expect(section?.title).toBe("Automatic classification");
+function mount({
+  configs = [] as ClassifierAccount[],
+  allow = true,
+  hasReadAccess = false,
+  scans = [] as ScanProgress[],
+  folders = [{ ...archive, name: "Archive", accountName: "Work" }, { ...inbox, name: "Inbox", accountName: "Home" }],
+  answer = (_type: string): unknown => ({ ok: true }),
+  draft = new Map<string, ClassifierAccount>(),
+} = {}) {
+  const request = vi.fn(async (type: string, _args?: unknown) => type === "status" ? {
+    ok: true, settings: { accounts: configs, revision: 3, enabled: configs.some(config => config.enabled) }, folders, destination, scans,
+  } : answer(type)) as ReturnType<typeof vi.fn>;
+  const enable = vi.fn(async () => ({ enabled: allow }));
+  const requestReadAccess = vi.fn(async () => ({ granted: false, message: "Reading mail is blocked." }));
   const target = document.createElement("div");
   document.body.append(target);
-  const unmount = section!.mount(target);
-  await until(() => target.querySelectorAll("input[type=checkbox]").length > 0);
-  const box = [...target.querySelectorAll("label")].find((l) => l.textContent?.includes("(/Archive)"))!.querySelector("input")!;
-  box.checked = true;
-  const button = [...target.querySelectorAll("button")].find((b) => b.textContent === "Enable classification")!;
-  return { w, background, target, button, unmount: unmount as () => void };
+  const dispose = renderClassifierSettings(target, { background: { request: request as never }, accountDraft: draft, projection: { enable: enable as never }, hasReadAccess: async () => hasReadAccess, requestReadAccess });
+  const unmount = () => { dispose(); target.remove(); };
+  cleanup.push(unmount);
+  const button = (text: string, within: ParentNode = target) => [...within.querySelectorAll("button")].find(node => node.textContent === text)!;
+  const box = (text: string, within: ParentNode = target) => [...within.querySelectorAll("label")].find(node => node.textContent?.trim() === text)!.querySelector("input")!;
+  const account = (id: string) => target.querySelector(`[data-account="${id}"]`)!;
+  const set = (input: HTMLInputElement | HTMLTextAreaElement, value: string) => {
+    input.value = value;
+    input.dispatchEvent(new Event("input"));
+  };
+  return { target, button, box, account, set, request, enable, requestReadAccess, unmount };
 }
 
-describe("AC-PERM-4: enabling the classifier requests the tag permissions", () => {
-  it("a denial leaves the classifier off and says so", async () => {
-    const { w, background, target, button, unmount } = await mounted(false);
-    expect(target.textContent).toContain("New mail in the chosen folders is sent to:");
-    button.click();
-    // Requested synchronously in the click, exactly the permission table's tag permissions.
-    expect(w.mailPermissions.requests).toEqual([[...TAG_PERMISSIONS]]);
-    await until(() => target.querySelector("[role=alert]")?.textContent === PERMISSION_DENIED_TEXT);
-    expect((await status(background)).settings.enabled).toBe(false);
-    expect(target.querySelector("[role=status]")?.textContent).toContain("off");
-    unmount();
-  });
-
-  it("a grant enables it through the background for the chosen folder", async () => {
-    const { w, background, target, button, unmount } = await mounted(true);
-    button.click();
-    expect(w.mailPermissions.requests).toEqual([[...TAG_PERMISSIONS]]);
-    await until(() => target.querySelector("[role=status]")?.textContent?.includes("on for 1 folder") === true);
-    expect((await status(background)).settings).toMatchObject({ enabled: true, folders: [ARCHIVE] });
-    unmount();
-  });
-
-  it("without the model endpoint's host permission Enable is refused and says why", async () => {
-    const { w, background, target, button, unmount } = await mounted(true);
-    w.origins.granted.delete(`${GEN_ORIGIN}/*`);
-    button.click();
-    await until(() => target.querySelector("[role=alert]")?.textContent?.includes("may not reach the model's endpoint") === true);
-    expect((await status(background)).settings.enabled).toBe(false);
-    unmount();
-  });
-
-  it("asks for nothing when no folder is chosen", async () => {
-    const { w, target, button, unmount } = await mounted(true);
-    for (const box of target.querySelectorAll("input")) (box as HTMLInputElement).checked = false;
-    button.click();
-    expect(w.mailPermissions.requests).toEqual([]);
-    expect(target.querySelector("[role=alert]")?.textContent).toBe("Choose at least one folder.");
-    unmount();
-  });
+it("edits multiple rules and saves independent account configuration without sending hidden accounts", async () => {
+  const view = mount({ configs: [work, hidden] });
+  await vi.waitFor(() => expect(view.account("work")).toBeTruthy());
+  expect(view.account("hidden")).toBeNull();
+  expect(view.target.textContent).toContain("retain their saved folders and rules");
+  const home = view.account("home");
+  view.box("Inbox (/Inbox)", home).click();
+  view.button("Add rule", home).click();
+  const edit = view.account("home");
+  view.set(edit.querySelector("input[type=text]")!, "newsletter");
+  view.set(edit.querySelector("textarea")!, "Is this a newsletter?");
+  expect(edit.textContent).toContain("Tag applied: tbas_class_newsletter");
+  view.box("Rule active", edit).click();
+  view.button("Add rule", edit).click();
+  const second = view.account("home");
+  view.set(second.querySelectorAll<HTMLInputElement>("input[type=text]")[1]!, "receipt");
+  view.set(second.querySelectorAll("textarea")[1]!, "Is this a receipt?");
+  view.button("Save classification settings").click();
+  expect(view.enable).toHaveBeenCalledOnce();
+  await vi.waitFor(() => expect(view.request).toHaveBeenCalledWith("enable", {
+    accounts: [work, { accountId: "home", enabled: false, folders: [inbox], rules: [
+      { tagKey: "tbas_class_newsletter", prompt: "Is this a newsletter?", enabled: false },
+      { tagKey: "tbas_class_receipt", prompt: "Is this a receipt?", enabled: true },
+    ] }],
+    revision: 3, destination: destination.signature,
+  }, expect.anything()));
 });
 
-describe("AC-CONS-17: the view enforces and explains the limit of folders one approval may cover", () => {
-  it("says the limit next to the folder list, and with more folders chosen asks for no permission and sends nothing", async () => {
-    const { w, target, button, unmount } = await mounted(true, (world) => {
-      for (let i = 0; i < CLASSIFIER_MAX_FOLDERS; i++) world.mailbox.addFolder("acct", `/Project ${i}`);
-    });
-    expect(target.querySelector("legend")?.textContent).toContain(`at most ${CLASSIFIER_MAX_FOLDERS}`);
-    const boxes = [...target.querySelectorAll("input[type=checkbox]")] as HTMLInputElement[];
-    expect(boxes.length).toBeGreaterThan(CLASSIFIER_MAX_FOLDERS);
-    for (const box of boxes) box.checked = true;
-    const sent = w.fetchDouble.requests.length;
-    button.click();
-    expect(w.mailPermissions.requests).toEqual([]);
-    expect(target.querySelector("[role=alert]")?.textContent).toBe(`Choose at most ${CLASSIFIER_MAX_FOLDERS} folders (${boxes.length} are chosen).`);
-    expect(w.fetchDouble.requests).toHaveLength(sent);
-    unmount();
-  });
+it("asks for tag permissions in the click and reports denial without sending settings", async () => {
+  const view = mount({ configs: [work], allow: false });
+  await vi.waitFor(() => expect(view.button("Save classification settings").disabled).toBe(false));
+  view.button("Save classification settings").click();
+  expect(view.enable).toHaveBeenCalledOnce();
+  await vi.waitFor(() => expect(view.target.querySelector("[role=alert]")?.textContent).toBe(PERMISSION_DENIED_TEXT));
+  expect(view.request.mock.calls.some(([type]) => type === "enable")).toBe(false);
 });
 
-describe("the folder list needs the mail-read permission, which the section asks for in a click", () => {
-  it("without it the section offers the request; the click asks synchronously, then the folders are listed", async () => {
-    const { READ_PERMISSIONS } = await import("../../../src/application");
-    const w = classifierWorld();
-    for (const p of READ_PERMISSIONS) w.mailPermissions.granted.delete(p);
-    // Without `accountsRead` Thunderbird does not expose the accounts: listing the folders fails.
-    const accounts = new Proxy(w.mailbox.accounts, {
-      get: (target, key, receiver) => {
-        const value = Reflect.get(target, key, receiver) as (...a: unknown[]) => Promise<unknown>;
-        return typeof value === "function" ? (...args: unknown[]) => (w.mailPermissions.granted.has("accountsRead") ? value.apply(target, args) : Promise.reject(new Error("accounts is not available"))) : value;
-      },
-    });
-    const mailApi = new Proxy(w.mailbox, { get: (t, k, r) => (k === "accounts" ? accounts : Reflect.get(t, k, r)) }) as never;
-    start(w, { mailApi });
-    const page = w.startPage();
-    const section = page.modules.settingsSections().find((s) => s.id === "classification")!;
-    const target = document.createElement("div");
-    document.body.append(target);
-    const unmount = section.mount(target) as () => void;
-    const allow = () => [...target.querySelectorAll("button")].find((b) => b.textContent === "Allow reading mail folders");
-    await until(() => allow() !== undefined && !allow()!.hidden);
-    expect(target.querySelectorAll("input[type=checkbox]")).toHaveLength(0);
-    allow()!.click();
-    // Requested in the click, before anything was awaited.
-    expect(w.mailPermissions.requests).toEqual([[...READ_PERMISSIONS]]);
-    await until(() => target.querySelectorAll("input[type=checkbox]").length > 0);
-    expect(allow()!.hidden).toBe(true);
-    unmount();
-  });
+it("checks enabled accounts have a folder and active rule before asking for permissions", async () => {
+  const view = mount();
+  await vi.waitFor(() => expect(view.account("work")).toBeTruthy());
+  view.box("Classify new mail", view.account("work")).click();
+  view.button("Save classification settings").click();
+  expect(view.enable).not.toHaveBeenCalled();
+  expect(view.target.querySelector("[role=alert]")?.textContent).toContain("Choose at least one folder");
 });
 
-describe("a status read that fails after an action leaves the controls usable", () => {
-  const onStatus = { ok: true, settings: { enabled: true, revision: 1, folders: [], tagKey: "tbas_attention" }, folders: [], destination: { signature: { provider: "openai", model: "m", endpoint: "https://gen.example.test/v1" }, text: "m" }, tagPermission: true };
-  async function section(answers: { status: Array<"ok" | "reject"> }) {
-    const { renderClassifierSettings } = await import("../../../src/reference/classification/view");
-    const request = async (type: string) => {
-      if (type === "status") {
-        if (answers.status.shift() === "reject") throw new Error("the background did not answer");
-        return onStatus as never;
-      }
-      return { ok: true, changed: true, settings: { ...onStatus.settings, enabled: false, revision: 2 } } as never;
-    };
-    const target = document.createElement("div");
-    document.body.append(target);
-    const unmount = renderClassifierSettings(target, { background: { request }, projection: { enable: async () => ({ enabled: true }) } as never, requestReadAccess: async () => ({ granted: true, message: "" }) });
-    const button = (text: string) => [...target.querySelectorAll("button")].find((b) => b.textContent === text)!;
-    await until(() => button("Turn off") !== undefined && !button("Turn off").disabled);
-    return { target, button, unmount };
-  }
-
-  it("Turn off succeeded, then status failed: the notice is shown and Turn off and Save folders are not disabled", async () => {
-    const { target, button, unmount } = await section({ status: ["ok", "reject"] });
-    button("Turn off").click();
-    await until(() => target.querySelector("[role=alert]")?.textContent === "The classifier settings could not be read.");
-    expect(button("Turn off").disabled).toBe(false);
-    expect(button("Save folders").disabled).toBe(false);
-    unmount();
-  });
-
-  it("the folder-read request, then status failed: the notice is shown and the controls are not disabled", async () => {
-    const { target, button, unmount } = await section({ status: ["ok", "reject"] });
-    button("Allow reading mail folders").click();
-    await until(() => target.querySelector("[role=alert]")?.textContent === "The classifier settings could not be read.");
-    expect(button("Allow reading mail folders").disabled).toBe(false);
-    expect(button("Turn off").disabled).toBe(false);
-    expect(button("Save folders").disabled).toBe(false);
-    unmount();
-  });
+it("requests folder read access in a click when no folders are available", async () => {
+  const view = mount({ folders: [] });
+  await vi.waitFor(() => expect(view.button("Allow reading mail folders").hidden).toBe(false));
+  view.button("Allow reading mail folders").click();
+  expect(view.requestReadAccess).toHaveBeenCalledOnce();
+  await vi.waitFor(() => expect(view.target.querySelector("[role=alert]")?.textContent).toBe("Reading mail is blocked."));
 });
 
-it("offers model setup and a recoverable tag-folder action without enabling automation", async () => {
-  const { renderClassifierSettings } = await import("../../../src/reference/classification/view");
-  const target = document.createElement("div");
-  const unmount = renderClassifierSettings(target, {
-    background: { request: async () => ({ ok: true, settings: { enabled: false, folders: [] }, folders: [], destination: null }) } as never,
-    requestReadAccess: async () => ({ granted: false, message: "" }),
-    projection: { enable: async () => { throw new Error("unexpected"); } },
-    openTagged: async () => false,
-  });
-  await until(() => target.querySelector<HTMLAnchorElement>('[href="#models"]')?.hidden === false);
-  const review = [...target.querySelectorAll("button")].find(b => b.textContent === "View tagged messages")!;
-  review.click();
-  await until(() => target.querySelector("[role=alert]")!.textContent!.includes("could not be opened"));
-  expect(review.disabled).toBe(false);
-  unmount();
+it("retains explicit edits on settings refresh and discards them when settings close", async () => {
+  const draft = new Map<string, ClassifierAccount>();
+  const first = mount({ draft });
+  await vi.waitFor(() => expect(first.account("work")).toBeTruthy());
+  first.box("Archive (/Archive)", first.account("work")).click();
+  first.target.dispatchEvent(new Event("settingsrefresh"));
+  first.unmount();
+  const second = mount({ draft });
+  await vi.waitFor(() => expect(second.account("work")).toBeTruthy());
+  expect(second.box("Archive (/Archive)", second.account("work")).checked).toBe(true);
+  second.unmount();
+  expect(draft.size).toBe(0);
 });
 
-it("retains explicit edits across ordinary refreshes without restoring authority or keeping drafts on reset", async () => {
-  const { mountModuleSections } = await import("../../../src/ui/settings-view");
-  const w = classifierWorld();
-  const background = start(w);
-  const page = w.startPage();
-  const sections = page.modules.settingsSections().filter(s => s.id === "classification");
-  const mount = async () => {
-    const target = document.createElement("div");
-    document.body.append(target);
-    const off = mountModuleSections(document, target, sections);
-    await until(() => target.querySelector("input") !== null);
-    const box = [...target.querySelectorAll("label")].find(l => l.textContent?.includes("(/Archive)"))!.querySelector("input")!;
-    return { target, box, off };
-  };
-  const first = await mount();
-  first.box.click();
-  expect(first.box.checked).toBe(true);
-  first.off(true);
-  const second = await mount();
-  expect(second.box.checked).toBe(true);
-  expect([...second.target.querySelectorAll("p")].some(p => !p.hidden && p.textContent?.includes("Unsaved folder edits"))).toBe(true);
-  expect((await status(background)).settings.enabled).toBe(false);
-  second.off(false);
-  const third = await mount();
-  expect(third.box.checked).toBe(false);
-  third.off();
+it("reviews a rescan of saved folders, shows progress, and cancels the submitted job", async () => {
+  const job = { id: "job", accountId: "work", total: 5, processed: 2, skipped: 1 };
+  const view = mount({ configs: [work], answer: type => ({
+    ok: true,
+    job: { ...job, state: type === "cancel-scan" ? "cancelled" : "running" },
+  }) });
+  await vi.waitFor(() => expect(view.button("Rescan existing messages")).toBeTruthy());
+  view.button("Rescan existing messages").click();
+  expect(view.target.textContent).toContain("from /Archive to model at example.test");
+  expect(view.request.mock.calls.some(([type]) => type === "rescan")).toBe(false);
+  view.button("Confirm rescan").click();
+  expect(view.request).toHaveBeenCalledWith("rescan", { accountId: "work", revision: 3 }, expect.anything());
+  await vi.waitFor(() => expect(view.target.textContent).toContain("2 of 5 messages processed, 1 skipped"));
+  view.button("Cancel scan").click();
+  expect(view.request).toHaveBeenCalledWith("cancel-scan", { jobId: "job" }, expect.anything());
+  await vi.waitFor(() => expect(view.target.textContent).toContain("Rescan cancelled for Work."));
+});
+
+it("links to account activation when mail-read permission is granted but no folders are visible", async () => {
+  const view = mount({ folders: [], hasReadAccess: true });
+  const activation = view.target.querySelector<HTMLAnchorElement>('[href="#general"]')!;
+  await vi.waitFor(() => expect(activation.hidden).toBe(false));
+  expect(view.button("Allow reading mail folders").hidden).toBe(true);
+});
+
+it("finds a paused scan after reopening settings and offers cancellation", async () => {
+  const job = { id: "paused", accountId: "work", state: "paused", total: 7, processed: 4, skipped: 0 };
+  const view = mount({ configs: [work], scans: [job], answer: () => ({ ok: true, job: { ...job, state: "cancelled" } }) });
+  await vi.waitFor(() => expect(view.target.textContent).toContain("Rescan paused for Work."));
+  expect(view.button("Cancel scan").hidden).toBe(false);
+  view.button("Cancel scan").click();
+  expect(view.request).toHaveBeenCalledWith("cancel-scan", { jobId: job.id }, expect.anything());
+  await vi.waitFor(() => expect(view.target.textContent).toContain("Rescan cancelled for Work."));
 });

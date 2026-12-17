@@ -1,3 +1,4 @@
+import { testAccounts } from "./rig";
 // The classifier's approval under permission changes, and its work under concurrency: a permission removed while idle switches it off for
 // good (AC-PERM-2), a cancel or Clear all waits for every in-flight tag write of a batch, a write whose outcome is unknown keeps its ledger entry
 // and stops Clear all (AC-SEC-5), concurrent identical messages share one model call (AC-CLS-3), and a redelivery in another order or with refreshed
@@ -92,7 +93,7 @@ describe("AC-SEC-5: a batch settles every tag write before a cancel or Clear all
     // "SLOW" mail waits at the model until it is aborted; everything else is answered at once as requiring attention.
     const responder = async (request: RecordedRequest, signal: AbortSignal | undefined): Promise<Response> => {
       if ((itemOf(request) ?? "").includes("SLOW")) await new Promise((_, reject) => signal?.addEventListener("abort", () => reject(new DOMException("aborted", "AbortError")), { once: true }));
-      return textReply(JSON.stringify({ requiresAttention: true, reason: "asks for a reply" }));
+      return textReply(JSON.stringify({ matches: true, reason: "asks for a reply" }));
     };
     const w = classifierWorld({ responder });
     const [slow, fast] = w.uids.archive as [number, number];
@@ -255,7 +256,7 @@ describe("E2: Enable binds the model that is configured when it commits", () => 
     });
     const racing = classifierWorldWith(w, { accounts });
     const c2 = start(w, { mailApi: racing });
-    const answer = await c2.handleModuleMessage({ type: "tbas.module.classification.enable", id: "e", folders: [ARCHIVE], destination: modelSignature(w.defaultGenerative), revision: shown.settings.revision }, true);
+    const answer = await c2.handleModuleMessage({ type: "tbas.module.classification.enable", id: "e", accounts: testAccounts([ARCHIVE]), destination: modelSignature(w.defaultGenerative), revision: shown.settings.revision }, true);
     expect(armed).toBe(false);
     expect(answer).toEqual({ ok: false, error: "changed" });
     expect((await c2.workflowGrants.read("classification"))?.state).not.toBe("active");
@@ -286,7 +287,7 @@ describe("AC-PERM-2: Enable binds the tag permissions that are granted when it c
       },
     });
     const c2 = start(w, { mailApi: classifierWorldWith(w, { accounts }) });
-    const answer = await c2.handleModuleMessage({ type: "tbas.module.classification.enable", id: "e", folders: [ARCHIVE], destination: modelSignature(w.defaultGenerative), revision: shown.settings.revision }, true);
+    const answer = await c2.handleModuleMessage({ type: "tbas.module.classification.enable", id: "e", accounts: testAccounts([ARCHIVE]), destination: modelSignature(w.defaultGenerative), revision: shown.settings.revision }, true);
     expect(armed).toBe(false);
     expect(answer).toEqual({ ok: false, error: "permission_denied" });
     // The host's final step found the permission missing: the grant never became active.
@@ -355,7 +356,7 @@ describe("AC-CLS-3: a verdict is asked for once per content, also across an awai
         return new Response("unavailable", { status: 503 });
       }
       const attention = (itemOf(request) ?? "").includes("URGENT");
-      return textReply(JSON.stringify({ requiresAttention: attention, reason: "asks for a reply" }));
+      return textReply(JSON.stringify({ matches: attention, reason: "asks for a reply" }));
     };
     const w = classifierWorld({ responder });
     const one = w.mailbox.add("acct", "/Archive", { ...same, headerMessageId: "one@x.test" });
@@ -445,7 +446,7 @@ describe("a tag authorization that no longer applies is final", () => {
     const { approvalId } = (await c.workflowGrants.read("classification"))!;
     let tagCalls = 0;
     const actions = { mail: { addTag: async () => (tagCalls++, Promise.reject(new TagAuthorizationError())) } };
-    const promptExecutor = { runOne: async () => ({ status: "ok", value: { requiresAttention: true, reason: "asks for a reply" } }) };
+    const promptExecutor = { runOne: async () => ({ status: "ok", value: { matches: true, reason: "asks for a reply" } }) };
     const real = c.modules.contexts().get("classification")!.background;
     const background = { ...real, runModels: (_request: unknown, work: (services: never) => Promise<unknown>) => work({ actions, promptExecutor } as never) } as never;
     const job = classificationJob({ inflight: classifierInflight(), mail: c.context.mail, records: c.records, projection: c.projection, background, logger: w.log.logger, clock: { now: () => 0 } } as never);

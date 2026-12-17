@@ -147,6 +147,7 @@ describe("AC-SEC-5: a tag cleanup whose lookup never settles", () => {
     expect(await page.link.clearAll({ confirmed: true, force: true, leaveTags: true })).toMatchObject({ status: "cleared", tagsLeft: "unknown" });
     expect(await c.records.get(PROJECTION_COLLECTION, LEDGER_KEY)).toBeUndefined();
 
+    await page.setAccountActive("acct", true);
     for (const uid of w.uids.archive) w.mailbox.setTags(uid, []);
     await c.projection.acknowledgeTagSync();
     const refs = await refsOf(w, w.uids.archive);

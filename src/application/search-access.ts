@@ -4,6 +4,7 @@ import { refuseIfCleared, type ClearGate } from "./clear-latch";
 import { consentKey } from "./consent";
 import { summarizeDestination } from "./destination-text";
 import type { ActionsScope } from "./guarded-actions";
+import { INDEX_JOB_KIND, asParams, parseIndexScope } from "./index-contracts";
 import { fitsJobSpace, indexCoverage, jobSpaceKey, type IndexCoverage, type JobSpace } from "./indexing-service";
 import { READ_PERMISSIONS } from "./permission-requests";
 import { SEARCH_SEMANTIC } from "./policy";
@@ -75,6 +76,8 @@ export interface SearchAccess {
 export interface SearchHostDeps {
   search: SearchService;
   vectors: Pick<VectorStore, "count" | "countSpaces">;
+  accountIds?: () => Promise<string[]>;
+  accountSignal?: () => AbortSignal;
   /** The stored jobs (the job store's `list`): coverage reads their counts and spaces. */
   jobs: () => Promise<JobRecord[]>;
   /** The active space with no request (the composition's `plannedSpace`); rejects `ModelNotConfiguredError` when none is configured. */
@@ -169,17 +172,31 @@ export class SearchHost implements SearchAccess {
 
   async #coverageOf(space: JobSpace, signal: AbortSignal): Promise<IndexCoverage> {
     // Search needs a known length before any stored vector can be compared with the query.
-    const { total, active } = space.dimensions === undefined ? { total: await this.#d.vectors.count(), active: 0 } : await this.#d.vectors.countSpaces(space);
+    const ids = await this.#d.accountIds?.();
+    const { total, active } = space.dimensions === undefined ? { total: await this.#d.vectors.count(undefined, ids), active: 0 } : await this.#d.vectors.countSpaces(space, ids);
     signal.throwIfAborted();
-    return indexCoverage({ space, activeVectors: active, allVectors: total, jobs: await this.#d.jobs() });
+    const jobs = await this.#d.jobs();
+    const available = ids === undefined ? jobs : jobs.filter(job => {
+      if (job.kind !== INDEX_JOB_KIND) return false;
+      const parsed = parseIndexScope(asParams(job.params)?.scope);
+      if (!parsed.ok) return false;
+      const { scope } = parsed;
+      const scopedAccounts = [...(scope.accountIds ?? []), ...(scope.folders ?? []).map(f => f.accountId), ...(scope.refs ?? []).map(ref => ref.accountId)];
+      return scopedAccounts.length > 0 && scopedAccounts.every(id => ids.includes(id));
+    });
+    const coverage = indexCoverage({ space, activeVectors: active, allVectors: total, jobs: available });
+    const comparableHistory = available.length === jobs.filter(job => job.kind === INDEX_JOB_KIND).length;
+    return !comparableHistory && coverage.state === "new_mail_only" ? { ...coverage, state: "account_scope" } : coverage;
   }
 
   async search(request: { query: string; limit?: number; space: string }, options: { signal?: AbortSignal } = {}): Promise<SearchViewOutcome> {
     const invalid = validateSearchRequest(request);
     if (invalid !== undefined) return { status: "invalid", message: invalid };
-    return this.#host.run<SearchViewOutcome>(options.signal, (status) => ({ status }), async ({ actions, operation, cleared }) => {
+    const accounts = this.#d.accountSignal?.();
+    const requestSignal = accounts && options.signal ? AbortSignal.any([accounts, options.signal]) : accounts ?? options.signal;
+    return this.#host.run<SearchViewOutcome>(requestSignal, (status) => ({ status }), async ({ actions, operation, cleared }) => {
       const { signal } = operation;
-      const ended = (): SearchViewOutcome => (cleared() ? { status: "clearing" } : options.signal?.aborted ? { status: "cancelled" } : { status: "timeout" });
+      const ended = (): SearchViewOutcome => (cleared() ? { status: "clearing" } : requestSignal?.aborted ? { status: "cancelled" } : { status: "timeout" });
       // The egress check of this request, called by the service immediately before the provider build and before `embed()`.
       const guard = (): void => {
         signal.throwIfAborted();
@@ -226,12 +243,18 @@ export class SearchHost implements SearchAccess {
           if (error instanceof ModelNotConfiguredError) return undefined;
           throw error;
         });
+        const active = this.#d.mail.isAccountActive;
+        let visible = results;
+        if (active && found.status === "ok") {
+          const enabled = await untilAborted(Promise.all(found.results.map(hit => hit.ref ? active(hit.ref.accountId) : false)), signal);
+          visible = results.filter((_, index) => enabled[index]);
+        }
         if (signal.aborted) return ended();
         if (cleared()) return { status: "clearing" };
         const stillCurrent = current !== undefined && searchSpaceKey(current) === request.space && (found.status !== "ok" || fitsJobSpace(found.space, current));
         if (!stillCurrent) return { status: "changed" };
         if (found.status === "reindex_required") return { status: "no_index", coverage, destination: destinationOf(searched), space: request.space };
-        return { status: "ok", results, coverage, destination: destinationOf(searched), space: request.space };
+        return { status: "ok", results: visible, coverage, destination: destinationOf(searched), space: request.space };
       } catch (error) {
         if (signal.aborted || cleared()) return ended();
         if (error instanceof ModelNotConfiguredError) return { status: "not_configured" };

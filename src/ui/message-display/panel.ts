@@ -13,7 +13,11 @@
     sendMessage(message: unknown): Promise<unknown>;
     getManifest(): { name?: string };
   }
-  const runtime = (globalThis as unknown as { browser?: { runtime?: Runtime } }).browser?.runtime;
+  interface StorageEvents {
+    onChanged?: { addListener(listener: (changes: object, area: string) => void): void };
+  }
+  const api = (globalThis as unknown as { browser?: { runtime?: Runtime; storage?: StorageEvents } }).browser;
+  const runtime = api?.runtime;
   const HOST_ID = "tbas-inline-panel";
   const STYLE = [
     ":host { all: initial; display: block; margin: 0 0 12px; }",
@@ -71,13 +75,22 @@
     document.body.prepend(host);
   };
 
-  if (runtime === undefined) return;
-  void runtime.sendMessage({ type: "tbas.inline.insights" }).then(
-    (answer: unknown) => {
-      const a = answer as { ok?: unknown; insights?: unknown } | undefined;
-      if (a?.ok !== true || !Array.isArray(a.insights)) return;
-      render(a.insights.filter(isInsight).slice(0, 10), runtime.getManifest().name ?? "this extension");
-    },
-    () => undefined,
-  );
+  if (runtime === undefined || document.getElementById(HOST_ID) !== null) return;
+  let generation = 0;
+  const refresh = () => {
+    const current = ++generation;
+    document.getElementById(HOST_ID)?.remove();
+    void runtime.sendMessage({ type: "tbas.inline.insights" }).then(
+      (answer: unknown) => {
+        const a = answer as { ok?: unknown; insights?: unknown } | undefined;
+        if (current !== generation || a?.ok !== true || !Array.isArray(a.insights)) return;
+        render(a.insights.filter(isInsight).slice(0, 10), runtime.getManifest().name ?? "this extension");
+      },
+      () => undefined,
+    );
+  };
+  api?.storage?.onChanged?.addListener((changes, area) => {
+    if (area === "local" && Object.hasOwn(changes, "tbas.accounts.active")) refresh();
+  });
+  refresh();
 })();

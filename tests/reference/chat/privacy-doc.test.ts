@@ -20,7 +20,7 @@ describe("docs/privacy-and-safety.md, Agent chat", () => {
 
   it("states that a search reaches every folder, not only the selection", () => {
     const chat = flat(chatSection());
-    expect(chat).toMatch(/every folder of every account/);
+    expect(chat).toMatch(/every folder of every active account/);
     expect(chat).toMatch(/not only the selected messages/);
   });
 

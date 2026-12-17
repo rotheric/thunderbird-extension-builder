@@ -51,6 +51,7 @@ describe("AC-PERM-1: the origin is requested synchronously, once per click, and 
 describe("AC-PERM-2: a denied request fails the operation with permission_denied and a message", () => {
   it("saving stores nothing and testing sends nothing", async () => {
     const w = world();
+    w.storage.data.clear(); // Start without any saved preferences.
     w.origins.allow = false;
     const c = w.startPage();
     const saved = await c.setup.saveModel("embedding", embCfg);
@@ -225,6 +226,7 @@ describe("ProjectionService busy", () => {
 
 it.each(["saveMcp", "saveAndTestMcp"] as const)("%s requests the configured origin before storage or transport", async (action) => {
   const w = world();
+  w.storage.data.clear(); // Start without any saved preferences.
   w.origins.allow = false;
   const c = w.startPage();
   const result = c.setup[action]({ id: "srv", name: "S", url: "https://mcp.example.test/mcp", auth: { kind: "none" }, enabledTools: [] });

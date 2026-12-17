@@ -68,7 +68,7 @@ and a restart, and the briefing, against the real `messages`, `folders`, `mailTa
 4. Run the projection again and, while it is tagging, quit Thunderbird. Start Thunderbird again, open the filter view and click
    "Remove result tags" (or run the filter again): check that every tag of the interrupted run is removed, none stays behind on a
    message, and "Later" is kept.
-5. In the classifier settings grant classification for `Projects` only (a non-inbox scope), the target of `tbas_attention`. Deliver a
+5. In General activate the test account. In Automation enable classification for `Projects` only (a non-inbox scope). Create a rule with the tag key `attention` and instructions to match direct requests. Save it. Confirm a rescan of existing mail and verify that matching messages receive `tbas_class_attention`. Add another matching rule, verify both tags, then disable and re-enable the account to check preservation. Deliver a
    message that requires attention into `Projects` as new mail (from another IMAP client or by a server-side rule, see "Before you
    start") and check that it is tagged. Then deliver one that requires attention into the Inbox the same way: check that Thunderbird
    shows it as new (unread, with its new-mail notification), so the event did fire, and that it is not tagged. Finally deliver one

@@ -138,7 +138,7 @@ export function world(options: WorldOptions = {}) {
   uids.other.push(mailbox.add("other", "/Inbox", msg(1, "other")));
   for (const u of [...uids.inbox.slice(0, 2)]) mailbox.show("acct", "/Virtual", u);
 
-  const storage = new MemorySettingsStorage();
+  const storage = new MemorySettingsStorage(["acct", "other"]);
   const indexedDB = new IDBFactory();
   const clock = new FakeClock();
   const log = capturingLogger();

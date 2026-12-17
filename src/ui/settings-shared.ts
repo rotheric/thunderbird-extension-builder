@@ -17,6 +17,8 @@ export interface RefreshNotice {
 }
 
 export interface SettingsActions {
+  requestAccountAccess?(): Promise<boolean>;
+  setAccountActive?(id: string, active: boolean): Promise<void>;
   saveModel(role: ModelRole, form: ModelForm): Promise<SaveOutcome>;
   testModel(role: ModelRole, form: ModelForm): Promise<TestOutcome>;
   /** Bound to the configuration the page displayed (`ModelSignature`): a stored one that differs is `stale` and nothing is removed. */
@@ -79,7 +81,7 @@ export interface SettingsActions {
  */
 export const mcpServerToken = (serverId: string): string => `section-mcp/${serverId}`;
 
-export const SECTION_IDS = { generative: "section-generative", embedding: "section-embedding", mcp: "section-mcp", indexing: "section-indexing" } as const;
+export const SECTION_IDS = { accounts: "section-accounts", generative: "section-generative", embedding: "section-embedding", mcp: "section-mcp", indexing: "section-indexing" } as const;
 
 export const value = (root: ParentNode, name: string): string => (root.querySelector<HTMLInputElement | HTMLSelectElement>(`[name="${name}"]`)?.value ?? "");
 

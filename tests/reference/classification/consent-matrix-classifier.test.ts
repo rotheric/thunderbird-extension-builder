@@ -15,6 +15,10 @@ import { createInMemoryRecordStore } from "../../doubles/record-store";
 
 MATRIX.workflowId = CLASSIFIER_WORKFLOW_ID;
 MATRIX.tagKey = CLASSIFIER_TAG_KEY;
+MATRIX.options = {
+  tagBindings: [{ accountId: FOLDER.accountId, tagKey: CLASSIFIER_TAG_KEY }],
+  configuration: [{ accountId: FOLDER.accountId, enabled: true, folders: [{ ...FOLDER }], rules: [{ tagKey: CLASSIFIER_TAG_KEY, prompt: "Match urgent requests", enabled: true }] }],
+};
 
 const READERS = {
   // The arrival is taken when the event fires (as the reader is built: its record read is not one of the walked awaits, await 0 lands right

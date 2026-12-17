@@ -1,3 +1,4 @@
+import { onAccountChange } from "../account-changes";
 import { organizeSettings } from "../settings-navigation";
 // The settings page (`options_ui`, opened in a tab). A page composition, like the onboarding tab.
 import { compose } from "../../composition";
@@ -54,11 +55,13 @@ document.addEventListener("visibilitychange", () => poller.visibilityChanged());
 
 // createSettingsRenderer coalesces overlapping reads. Start immediately so stale
 // approval buttons never sit waiting on a presentation timer after a model save.
-const actions = createSettingsActions(app, {
+const actions = { ...createSettingsActions(app, {
   openOnboarding: async () => {
     window.location.assign("./onboarding.html");
   },
   refresh: (affected, notice) => { void draw(affected, notice); },
-});
+}), setAccountActive: app.setAccountActive, requestAccountAccess: async () => (await app.requestReadAccess()).granted };
 
 void draw();
+
+onAccountChange(() => { void draw(["section-accounts"]); });

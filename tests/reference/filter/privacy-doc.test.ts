@@ -19,7 +19,7 @@ describe("docs/privacy-and-safety.md, Prompt filter", () => {
 
   it("states that the unread and last-days scopes cover all folders, with each limit in its own phrase", () => {
     const filter = flat(section());
-    expect(filter).toMatch(/all folders of all accounts/);
+    expect(filter).toMatch(/all folders of all active accounts/);
     expect(filter).toContain(`A run takes at most ${DEFAULT_LIMIT} messages`);
     expect(filter).toContain(`up to ${MAX_BODY_CHARS} characters of each message's text`);
   });

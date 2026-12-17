@@ -105,6 +105,7 @@ export interface IndexingSectionModel {
 }
 
 export interface SettingsModel {
+  accounts?: { id: string; name: string; active: boolean }[] | undefined;
   generative: ModelSectionModel;
   embedding: ModelSectionModel;
   mcp: McpServerModel[];

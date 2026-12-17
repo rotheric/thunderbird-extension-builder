@@ -118,6 +118,11 @@ export class IndexRuntime {
     if (!(await untilAborted(this.#o.permissions.has([...READ_PERMISSIONS]), gate.wait ?? gate.signal))) throw new JobFailureError("permission_denied");
     // E2': work sourced from the opt-in re-reads the consent record here, next to the permission, and checks it in the same synchronous step as the rest.
     const consent = gate.future ? await this.readConsent() : undefined;
+    if (this.#o.mail.isAccountActive && refs) {
+      const ids = new Set(refs.map(ref => ref.accountId));
+      const active = await untilAborted(Promise.all([...ids].map(id => this.#o.mail.isAccountActive!(id))), gate.wait ?? gate.signal);
+      if (active.some(enabled => !enabled)) throw new JobFailureError("account_inactive");
+    }
     gate.signal?.throwIfAborted();
     if (!gate.actions.isLive()) throw new JobFailureError("revoked");
     if (gate.generation !== this.#generation) throw new JobFailureError("cleared");

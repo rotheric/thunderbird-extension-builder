@@ -4,6 +4,10 @@ import type { SettingsStorage } from "../../src/domain";
 export class MemorySettingsStorage implements SettingsStorage {
   readonly data = new Map<string, unknown>();
   readonly writes: string[] = [];
+
+  constructor(activeAccounts: string[] = []) {
+    if (activeAccounts.length) this.data.set("tbas.accounts.active", [...activeAccounts]);
+  }
   async get(key: string) {
     return this.data.has(key) ? structuredClone(this.data.get(key)) : undefined;
   }

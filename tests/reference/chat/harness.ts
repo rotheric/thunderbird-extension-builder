@@ -54,6 +54,8 @@ export async function chatWorld(options: ChatWorldOptions = { responses: [] }): 
   const mailbox = options.mailbox ?? standard.mailbox;
   const confirmation = options.confirmation ?? new ScriptedConfirmation(true);
   const net = countingFetch({ [OLLAMA]: options.responses });
+  const storage = options.settingsStorage ?? new MemorySettingsStorage();
+  storage.data.set("tbas.accounts.active", (await mailbox.accounts.list(false)).map(account => account.id));
   const c = compose({
     alarms: new FakeAlarms(),
     indexedDB: options.indexedDB ?? new IDBFactory(),
@@ -61,7 +63,7 @@ export async function chatWorld(options: ChatWorldOptions = { responses: [] }): 
     logger: options.logger ?? quietLogger,
     clock: new FakeClock(NOW),
     confirmation,
-    settingsStorage: options.settingsStorage ?? new MemorySettingsStorage(),
+    settingsStorage: storage,
     fetch: net.fetch,
     origins: allowAllOrigins,
     sleep: async () => {},

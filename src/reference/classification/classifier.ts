@@ -9,7 +9,7 @@
 import { cleanupChunks, sha256Hex, type BackgroundAccess, type GuardedActions, type JobBatchContext, type JobBatchResult, type JobContribution, type ProjectionService } from "../../application";
 import { TagAuthorizationError, emptyCounts, untilAborted, type Clock, type JsonValue, type Logger, type MailAccess, type MailRef, type RecordStore } from "../../domain";
 import { CLASSIFIER_PROMPT_VERSION, CLASSIFIER_ROLE, classifierInstructions, classifierSchema, renderClassifierInput } from "./prompts";
-import { CLASSIFIER_WORKFLOW_ID, activeGrant, inScope, readGrant } from "./settings";
+import { CLASSIFIER_WORKFLOW_ID, activeGrant, inScope, parseAccounts, readGrant, type ClassifierAccount } from "./settings";
 
 /** The result cache (seam `result-cache`): verdicts by key, never mail text. */
 export const CACHE_COLLECTION = "classification-cache";
@@ -18,6 +18,8 @@ const CLASSIFY_BATCH = 8;
 
 /** A job is bound to the grant it was made under (AC-CONS-13): the host-minted identity, which never repeats, also across Clear all. */
 interface JobParams {
+  scanAccount?: string;
+  listed?: boolean;
   approvalId: string;
   refs: MailRef[];
 }
@@ -40,8 +42,8 @@ const pause = (ms: number, signal: AbortSignal): Promise<void> =>
   });
 
 /** The cache key (AC-CLS-3): the content hash, the prompt version and the model the answer came from, hashed together. */
-export async function cacheKey(contentHash: string, signature: { provider: string; endpoint: string | null; model: string }): Promise<string> {
-  return sha256Hex(JSON.stringify([contentHash, CLASSIFIER_PROMPT_VERSION, signature.provider, signature.endpoint, signature.model]));
+export async function cacheKey(contentHash: string, signature: { provider: string; endpoint: string | null; model: string }, prompt = ""): Promise<string> {
+  return sha256Hex(JSON.stringify([contentHash, CLASSIFIER_PROMPT_VERSION, prompt, signature.provider, signature.endpoint, signature.model]));
 }
 
 /** How long a cached verdict is kept and trusted (by the time it was stored). */
@@ -52,8 +54,8 @@ export const CACHE_MAX_AGE_MS = 30 * 24 * 60 * 60 * 1000;
  * neither reused nor shown, whether or not the daily pruning has dropped it yet. The one reader of the cache, for the job and the popup alike.
  */
 export function readVerdict(value: JsonValue | undefined, now: number): boolean | undefined {
-  if (typeof value !== "object" || value === null || Array.isArray(value) || typeof value.requiresAttention !== "boolean") return undefined;
-  return typeof value.at === "number" && now - value.at <= CACHE_MAX_AGE_MS ? value.requiresAttention : undefined;
+  if (typeof value !== "object" || value === null || Array.isArray(value) || typeof value.matches !== "boolean") return undefined;
+  return typeof value.at === "number" && now - value.at <= CACHE_MAX_AGE_MS ? value.matches : undefined;
 }
 
 /** The tag ledger (owned data): one entry per message the classifier may have tagged, written before the tag. Refs and the tag key only, never mail text. */
@@ -81,9 +83,9 @@ export async function jobIdOf(approvalId: string, refs: readonly MailRef[]): Pro
 
 function parseParams(params: JsonValue): JobParams | undefined {
   if (typeof params !== "object" || params === null || Array.isArray(params)) return undefined;
-  const { approvalId, refs } = params as Record<string, unknown>;
+  const { approvalId, refs, scanAccount, listed } = params as Record<string, unknown>;
   if (typeof approvalId !== "string" || approvalId === "" || !Array.isArray(refs)) return undefined;
-  return { approvalId, refs: refs as unknown as MailRef[] };
+  return { approvalId, refs: refs as unknown as MailRef[], ...(typeof scanAccount === "string" ? { scanAccount, listed: listed === true } : {}) };
 }
 
 /**
@@ -126,7 +128,7 @@ async function classifyOne(deps: Deps, approvalId: string, ref: MailRef, signal:
 }
 
 async function classifyOrThrow(deps: Deps, approvalId: string, ref: MailRef, signal: AbortSignal): Promise<Classified> {
-  const { mail, records, background, clock } = deps;
+  const { mail, background } = deps;
   const approved = activeGrant(await readGrant(background));
   // Bound to the grant the delivery was accepted under: switched off, re-scoped or granted again since then (also after Clear all) means nothing is sent.
   if (approved === undefined || approved.approvalId !== approvalId || !inScope(approved, ref)) return "skipped";
@@ -134,12 +136,32 @@ async function classifyOrThrow(deps: Deps, approvalId: string, ref: MailRef, sig
   const message = await mail.read(ref, { countCopies: false, signal });
   if (message === null) return "skipped";
   const input = renderClassifierInput(message);
-  const key = await cacheKey(await sha256Hex(input), approved.destination);
+  const account = parseAccounts(approved.configuration)?.find(a => a.enabled && a.accountId === ref.accountId);
+  if (!account) return "skipped";
+  const hash = await sha256Hex(input);
+  let outcome: Classified = "cached";
+  for (const rule of account.rules) {
+    if (!rule.enabled) continue;
+    signal.throwIfAborted();
+    const key = await cacheKey(hash, approved.destination, rule.prompt);
+    const result = await classifyRule(deps, approvalId, ref, signal, rule, input, key).catch(error => {
+      if (signal.aborted) throw error;
+      deps.logger.info("a rule could not be evaluated", { errorName: error instanceof Error ? error.name : "error" });
+      return "skipped" as const;
+    });
+    if (result === "skipped" || (result === "classified" && outcome === "cached")) outcome = result;
+  }
+  return outcome;
+}
+
+async function classifyRule(deps: Deps, approvalId: string, ref: MailRef, signal: AbortSignal,
+  rule: ClassifierAccount["rules"][number], input: string, key: string): Promise<Classified> {
+  const { mail, records, clock, background } = deps;
   const cached = readVerdict(await records.get(CACHE_COLLECTION, key), clock.now());
-  // Known and not worth attention: nothing to send and nothing to tag.
+  // Known non-match: nothing to send and nothing to tag.
   if (cached === false) return "cached";
   return background.runModels({ workflowId: CLASSIFIER_WORKFLOW_ID, approvalId, refs: [ref], signal }, async ({ actions, promptExecutor }) => {
-    let attention: boolean | undefined = cached;
+    let matched: boolean | undefined = cached;
     let asked = false;
     // One model call per cache key at a time: a concurrent miss for the same content (in this batch or another job) waits for that answer. The
     // authorization and the tag stay this message's own (this run's actions). The shared call resolves `undefined` for an answer that did not
@@ -150,31 +172,31 @@ async function classifyOrThrow(deps: Deps, approvalId: string, ref: MailRef, sig
         const known = readVerdict(await records.get(CACHE_COLLECTION, key), clock.now());
         if (known !== undefined) return known;
         asked = true;
-        const result = await promptExecutor.runOne({ instructions: classifierInstructions(), schema: classifierSchema, input, role: CLASSIFIER_ROLE, options: { signal, maxRetries: 1 } });
+        const result = await promptExecutor.runOne({ instructions: classifierInstructions(rule.prompt), schema: classifierSchema, input, role: CLASSIFIER_ROLE, options: { signal, maxRetries: 1 } });
         if (result.status === "invalid_output") return undefined;
         if (result.status !== "ok") throw new Error(`no verdict: ${result.status}`);
         signal.throwIfAborted();
-        await records.put(CACHE_COLLECTION, key, { requiresAttention: result.value.requiresAttention, at: clock.now() });
-        return result.value.requiresAttention;
+        await records.put(CACHE_COLLECTION, key, { matches: result.value.matches, at: clock.now() });
+        return result.value.matches;
       })().finally(() => deps.inflight.verdicts.delete(key));
       deps.inflight.verdicts.set(key, shared);
       shared.catch(() => undefined); // whoever waits sees the failure; an abandoned wait must not leave it unhandled
       return shared;
     };
-    while (attention === undefined) {
+    while (matched === undefined) {
       const waiting = deps.inflight.verdicts.get(key);
       if (waiting !== undefined) deps.logger.debug(SHARED_WAIT_LOG);
       try {
-        attention = await untilAborted(waiting ?? ask(), signal);
-        if (attention === undefined) return "skipped";
+        matched = await untilAborted(waiting ?? ask(), signal);
+        if (matched === undefined) return "skipped";
       } catch (error) {
         // Another message's call that brought no verdict (it moved, was refused or cancelled) must not skip this one: it asks again, under its own
         // authorization. Its own call that failed, or its own cancel, ends it.
         if (waiting === undefined || signal.aborted) throw error;
       }
     }
-    if (attention) {
-      const entry = await ledgerKey(ref);
+    if (matched) {
+      const entry = await ledgerKey(ref, rule.tagKey);
       // The ledger keeps a ref with its copies counted, so Clear all can still find the message after the user moved it (an uncounted ref
       // resolves a moved message `ambiguous`; without a count, as before, it is still found where it was tagged). The tag itself is written to the
       // delivery's `ref`, under the approval's folder restriction.
@@ -182,11 +204,11 @@ async function classifyOrThrow(deps: Deps, approvalId: string, ref: MailRef, sig
       signal.throwIfAborted();
       // Write-ahead: the ledger names the message before it can carry the tag, so "Clear all local data" finds every tag it may have to remove.
       // `at`: the daily maintenance drops an entry only long after it was written (`pruneTagLedger`), never while its tag write may be on its way.
-      await records.put(TAGGED_COLLECTION, entry, JSON.parse(JSON.stringify({ ref: counted?.ref ?? ref, tagKey: approved.tagKey, at: clock.now() })) as JsonValue);
+      await records.put(TAGGED_COLLECTION, entry, JSON.parse(JSON.stringify({ ref: counted?.ref ?? ref, tagKey: rule.tagKey, at: clock.now() })) as JsonValue);
       // A transient failure is tried again here, with the verdict already cached (no model call). Known limitation: a tag that fails on every
       // attempt is lost (the message is skipped and the job goes on to `done`); nothing retries it later.
       for (let attempt = 1; ; attempt++) {
-        const tagged = await actions.mail.addTag([ref], approved.tagKey, { signal }).catch((error: unknown) => {
+        const tagged = await actions.mail.addTag([ref], rule.tagKey, { signal }).catch((error: unknown) => {
           if (signal.aborted) throw error;
           // The authorization no longer applies (the message changed or the approval went): as final as a `policy` refusal.
           if (error instanceof TagAuthorizationError) return { status: "denied" as const, reason: "policy" as const };
@@ -205,7 +227,7 @@ async function classifyOrThrow(deps: Deps, approvalId: string, ref: MailRef, sig
   });
 }
 
-const ledgerKey = (ref: MailRef): Promise<string> => sha256Hex(refKey(ref));
+const ledgerKey = (ref: MailRef, tagKey: string): Promise<string> => sha256Hex(JSON.stringify([refKey(ref), tagKey]));
 
 /** A ledger entry's ref and tag key, or undefined for a damaged one. Its `at` (when it was written) is the maintenance's to read (`pruneTagLedger`). */
 export const parseLedgerEntry = (value: JsonValue | undefined): { ref: MailRef; tagKey: string } | undefined => {
@@ -309,9 +331,10 @@ export function classificationJob(deps: Deps): JobContribution {
       // same job and resumes it.
       identity: (params) => {
         const parsed = parseParams(params);
+        if (parsed?.scanAccount) return { approvalId: parsed.approvalId, scanAccount: parsed.scanAccount };
         return parsed === undefined ? params : { approvalId: parsed.approvalId, refs: [...new Set(parsed.refs.map(refKey))].sort() };
       },
-      describe: (params) => ({ source: "new_mail", messageCount: parseParams(params)?.refs.length ?? 0 }),
+      describe: (params) => ({ source: parseParams(params)?.scanAccount ? "initial" : "new_mail", messageCount: parseParams(params)?.refs.length ?? 0 }),
       async runBatch(context: JobBatchContext): Promise<JobBatchResult> {
         const params = parseParams(context.job.params);
         const start = typeof context.job.checkpoint === "number" ? context.job.checkpoint : 0;
@@ -320,10 +343,23 @@ export function classificationJob(deps: Deps): JobContribution {
         counts.total = params.refs.length;
         // Not under the grant it was made for any more (switched off, granted again, or a permission or the model it needs went: the host says
         // which, AC-PERM-2): nothing is sent, and the rest of the job is skipped.
-        if (activeGrant(await readGrant(deps.background))?.approvalId !== params.approvalId) {
+        const grant = activeGrant(await readGrant(deps.background));
+        if (grant?.approvalId !== params.approvalId) {
           return { checkpoint: params.refs.length, counts: { ...counts, processed: params.refs.length, skipped: counts.skipped + params.refs.length - start }, done: true };
         }
-        const batch = params.refs.slice(start, start + CLASSIFY_BATCH);
+        if (params.scanAccount && !params.listed) {
+          const folders = grant.folders.filter(f => f.accountId === params.scanAccount);
+          if (!folders.length || (deps.mail.isAccountActive && !(await deps.mail.isAccountActive(params.scanAccount)))) throw new Error("Account unavailable");
+          const found = await deps.mail.search({ folders }, undefined, undefined, { signal: context.signal, countCopies: false });
+          const refs = distinctRefs(found.map(m => m.ref).filter(r => r.accountId === params.scanAccount && inScope(grant, r)));
+          context.signal.throwIfAborted();
+          await context.bindParams(JSON.parse(JSON.stringify({ ...params, listed: true, refs })) as JsonValue);
+          return { checkpoint: 0, counts: { ...counts, total: refs.length }, done: refs.length === 0 };
+        }
+        // Bound the number of model calls between checkpoints for accounts with many rules.
+        const rules = parseAccounts(grant.configuration)?.find(a => a.accountId === params.refs[start]?.accountId)?.rules;
+        const enabled = rules?.filter(rule => rule.enabled).length || 1;
+        const batch = params.refs.slice(start, start + Math.max(1, Math.floor(CLASSIFY_BATCH / enabled)));
         // Every member settles before the batch ends, also when one is cancelled: a sibling's tag write that is already at the mail API lands before a
         // cancel, a pause or Clear all goes on.
         const settled = await Promise.allSettled(batch.map((ref) => classifyOne(deps, params.approvalId, ref, context.signal)));

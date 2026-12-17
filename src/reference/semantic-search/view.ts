@@ -27,6 +27,8 @@ export function coverageNotice(coverage: IndexCoverage): string | undefined {
   switch (coverage.state) {
     case "new_mail_only":
       return `${coverage.inIndex} messages indexed (new mail only). ${tail} Index your existing mail to search it too.`;
+    case "account_scope":
+      return `${coverage.inIndex} messages indexed in enabled accounts. ${tail}`;
     case "running":
       return `Indexing is in progress: ${count}. ${tail}`;
     case "cancelled":
@@ -42,7 +44,7 @@ export function coverageNotice(coverage: IndexCoverage): string | undefined {
  * Whether the view offers indexing setup (AC-SRCH-2): nothing is indexed in the active space and no index job is working on it, or only new
  * mail is (the offer is then to index existing mail, next to the results).
  */
-export const offersSetup = (coverage: IndexCoverage): boolean => coverage.state === "empty" || coverage.state === "reindex_required" || coverage.state === "new_mail_only";
+export const offersSetup = (coverage: IndexCoverage): boolean => coverage.state === "empty" || coverage.state === "reindex_required" || coverage.state === "new_mail_only" || coverage.state === "account_scope";
 /** Whether nothing can be searched in the active space: no results, and the setup offer is the answer. */
 const nothingSearchable = (coverage: IndexCoverage): boolean => coverage.state === "empty" || coverage.state === "reindex_required";
 /** The label of the setup offer. */

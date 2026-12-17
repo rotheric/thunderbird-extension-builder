@@ -29,7 +29,8 @@ function fixture(manifest) {
         folder: { accountId: "work", path: "/Inbox", name: "Inbox" }, size: 123,
       }] },
     } : {}),
-    storage: { local: { get: async () => ({}) } },
+    accounts: { list: async () => [{ id: "work", name: "Work" }, { id: "home", name: "Home" }] },
+    storage: { local: { get: async () => ({ "tbas.accounts.active": ["work"] }) } },
     permissions: { contains: async () => false, getAll: async () => ({ permissions: [], origins: [] }) },
     runtime: {
       getManifest: () => manifest, getURL: path => new URL(path, location.origin).href, onMessage: { addListener() {} },
@@ -39,7 +40,12 @@ function fixture(manifest) {
           case "tbas.search.query": return { ok: true, outcome: { ...overview, results } };
           case "tbas.jobs.list": return { ok: true, jobs: [] };
           case "tbas.jobs.index-stats": return { ok: true, stats: { otherSpaceVectors: 0 } };
-          case "tbas.module.classification.status": return { ok: true, folders: [], settings: { enabled: false, folders: [] }, destination: null };
+          case "tbas.module.classification.status": {
+            const folder = { accountId: "work", path: "/Inbox" };
+            const rules = [{ tagKey: "tbas_class_invoice", prompt: "Match invoices awaiting payment.", enabled: true }];
+            const accounts = [{ accountId: "work", enabled: true, folders: [folder], rules }];
+            return { ok: true, folders: [{ ...folder, accountName: "Work", name: "Inbox" }], settings: { enabled: true, accounts, revision: 1 }, destination: { text: "Ollama on localhost" } };
+          }
           default: return { ok: true, destination: null };
         }
       },

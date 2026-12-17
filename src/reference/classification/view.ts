@@ -1,45 +1,38 @@
-// The classifier's settings section: a vanilla-DOM render function. It holds no writable store and no model (E3'): it reads the status from the
-// background and asks the background to enable or disable. Enable requests the tag permissions FIRST, synchronously in the click (AC-PERM-4,
-// through `ProjectionService.enable`, i.e. `PermissionGate`); a denial leaves the classifier off and says so, and nothing is sent.
 import type { BackgroundAccess, ProjectionService } from "../../application";
-import type { MailFolderRef } from "../../domain";
-import type { ClassifierAnswer, ClassifierStatus } from "./requests";
-import { CLASSIFIER_MAX_FOLDERS } from "./settings";
+import type { ClassifierAnswer, ClassifierStatus, ScanProgress } from "./requests";
+import { CLASSIFIER_MAX_FOLDERS, type ClassifierAccount } from "./settings";
 
 interface ClassifierViewDeps {
-  folderDraft?: Map<string, boolean>;
-  openTagged?: () => Promise<boolean>;
+  accountDraft?: Map<string, ClassifierAccount>;
+  openTagged?: (tagKey: string) => Promise<boolean>;
   background: Pick<BackgroundAccess, "request">;
   projection: Pick<ProjectionService, "enable">;
-  /** Requests the mail-read permissions (`ModuleContext.requestReadAccess`): synchronously, inside the click. */
+  hasReadAccess?: () => Promise<boolean>;
   requestReadAccess: () => Promise<{ granted: boolean; message: string }>;
 }
 
-/** Shown before Enable: tags are stored with the message, so on an IMAP account the server and every other mail program see the classifier's tag. */
-const TAG_SYNC_TEXT =
-  "Tags are stored with the message. On an IMAP account Thunderbird syncs them to the server as keywords, so the tag “tbas_attention” becomes visible to every other mail program on that account and stays there until it is removed.";
-
-export const PERMISSION_DENIED_TEXT = "The tag permissions were not granted, so automatic classification stays off.";
+const TAG_PREFIX = "tbas_class_";
+export const PERMISSION_DENIED_TEXT = "Grant the tag permissions to save classification settings.";
 
 const ERROR_TEXT: Record<string, string> = {
-  invalid_request: "Choose at least one folder.",
+  invalid_request: "Check the selected folders, tag keys and rule instructions.",
   too_many_folders: `Choose at most ${CLASSIFIER_MAX_FOLDERS} folders.`,
-  stale: "The settings changed in another tab. They are shown again; check them and try once more.",
-  changed: "The model changed since this page was shown. Check where mail will be sent and enable again.",
-  not_configured: "Configure a model first: classification sends each new message in the chosen folders to it.",
+  stale: "The settings changed in another tab. Review them before trying again.",
+  changed: "The model changed. Review the current destination before trying again.",
+  not_configured: "Configure a model before enabling classification.",
   permission_denied: PERMISSION_DENIED_TEXT,
-  endpoint_permission_denied: "The extension may not reach the model's endpoint (its permission was removed). Save the model again in the settings to grant it, then enable.",
-  unknown_folder: "A chosen folder no longer exists. Choose the folders again.",
+  endpoint_permission_denied: "The extension may not reach the model's endpoint. Save the model again to grant access.",
+  unknown_folder: "A chosen folder no longer exists. Review the selected folders.",
   clearing: "Local data is being cleared. Try again when it is done.",
+  busy: "The classifier is busy. Try again shortly.",
+  cancelled: "The operation was cancelled.",
+  timeout: "The operation timed out. Try again.",
 };
-const errorText = (code: string): string => ERROR_TEXT[code] ?? "The classifier settings could not be saved. Try again.";
 
 const REASON_TEXT: Record<string, string> = {
-  permission_removed: "It was switched off because a permission it needs was removed (the tag permissions or the model's endpoint).",
-  model_changed: "It was switched off because the model changed. Check where mail will be sent and enable it again.",
+  permission_removed: "Review and save your settings again after restoring permissions.",
+  model_changed: "Review the new model destination and save your settings again.",
 };
-
-const folderKey = (f: { accountId: string; path: string }) => JSON.stringify([f.accountId, f.path]);
 
 export function renderClassifierSettings(target: Element, deps: ClassifierViewDeps): () => void {
   const doc = target.ownerDocument;
@@ -48,187 +41,367 @@ export function renderClassifierSettings(target: Element, deps: ClassifierViewDe
     if (text !== undefined) node.textContent = text;
     return node;
   };
+  const button = (text: string, click: () => void) => {
+    const node = el("button", text);
+    node.type = "button";
+    node.addEventListener("click", click);
+    return node;
+  };
+  const checkbox = (text: string, checked: boolean, update: (value: boolean) => void) => {
+    const label = el("label");
+    const box = el("input");
+    box.type = "checkbox";
+    box.checked = checked;
+    box.addEventListener("change", () => update(box.checked));
+    label.append(box, doc.createTextNode(` ${text}`));
+    return label;
+  };
+
   const root = el("div");
   root.className = "classifier-settings";
-  const intro = el("p", "When this is on, each new message in the chosen folders is sent to the configured model, which decides whether it requires your attention. Those messages get the tag “tbas_attention”. Nothing else is changed. Off by default. Turning it off keeps the tags it applied; “Clear all local data” removes them.");
-  // AC-HARD-7, as the prompt filter's notice before its first tag (AC-TAG-2): the tag leaves this computer on an IMAP account.
-  const tagSync = el("p", TAG_SYNC_TEXT);
   const state = el("p");
   state.setAttribute("role", "status");
   const destination = el("p");
-  const fieldset = el("fieldset");
-  fieldset.append(el("legend", `Folders to classify (at most ${CLASSIFIER_MAX_FOLDERS})`));
-  // Listing the folders needs the optional mail-read permission: without it there is nothing to choose, so the section asks for it (in the click).
-  const allowButton = el("button", "Allow reading mail folders");
-  allowButton.type = "button";
-  allowButton.hidden = true;
-  fieldset.append(allowButton);
-  const enableButton = el("button", "Enable classification");
-  enableButton.type = "button";
-  const disableButton = el("button", "Turn off");
-  disableButton.type = "button";
-  const notice = el("p");
-  notice.setAttribute("role", "alert");
   const modelLink = el("a", "Configure a model");
   modelLink.href = "#models";
-  modelLink.hidden = true;
-  const actions = el("div");
-  actions.className = "row";
-  enableButton.className = "primary";
-  state.className = "classification-state";
-  tagSync.className = "hint warn";
-  const draftNotice = el("p", "Unsaved folder edits. Check the destination and selected folders before approving.");
-  draftNotice.hidden = true;
-  const draft = deps.folderDraft ?? new Map<string, boolean>();
+  const sync = el("p", "On an IMAP account Thunderbird syncs tags to the server as keywords, where they can be visible to other mail programs until removed.");
+  sync.className = "hint warn";
+  const accounts = el("div");
+  const hiddenAccounts = el("p", "Accounts hidden by the Active accounts setting retain their saved folders and rules.");
+  hiddenAccounts.className = "hint";
+  hiddenAccounts.hidden = true;
+  const scanStatus = el("p");
+  scanStatus.setAttribute("aria-live", "polite");
+  const review = el("div");
+  review.hidden = true;
+  const reviewText = el("p");
+  const notice = el("p");
+  notice.setAttribute("role", "alert");
+  const draftNotice = el("p", "Unsaved classification settings.");
+  const drafts = deps.accountDraft ?? new Map<string, ClassifierAccount>();
+  const visible = new Map<string, ClassifierAccount>();
+  let shown: ClassifierStatus | undefined;
   let preserve = false;
+  let busy = false;
+  let hasReadAccess = false;
+  let unmounted = false;
+  let scan: ScanProgress | undefined;
+  let pendingScan: string | undefined;
+  let scanRequest = 0;
+  let timer: ReturnType<typeof setTimeout> | undefined;
   const retain = () => { preserve = true; };
   target.addEventListener("settingsrefresh", retain);
-  actions.append(enableButton, disableButton);
-  root.append(state, intro, destination, modelLink, fieldset, draftNotice, tagSync, actions, notice);
+  const lifecycle = new AbortController();
+  const request = (...args: Parameters<BackgroundAccess["request"]>) =>
+    deps.background.request(args[0], args[1], { signal: lifecycle.signal });
+
+  const allow = button("Allow reading mail folders", () => {
+    const asked = deps.requestReadAccess();
+    void act(async () => {
+      const result = await asked;
+      hasReadAccess = result.granted;
+      return result.granted ? "" : result.message;
+    });
+  });
+  const activate = el("a", "Manage active accounts in General");
+  activate.href = "#general";
+  const save = button("Save classification settings", () => {
+    const status = shown;
+    if (busy || !status) return;
+    const edits = [...visible.values()];
+    const error = validateAccounts(edits);
+    if (error) {
+      notice.textContent = error;
+      return;
+    }
+    if (!status.destination) {
+      notice.textContent = ERROR_TEXT.not_configured!;
+      return;
+    }
+    // Thunderbird requires requesting the optional tag permissions in the click.
+    const permission = edits.some(a => a.enabled) ? deps.projection.enable() : undefined;
+    const signature = status.destination.signature;
+    void act(async () => {
+      if (permission && !(await permission).enabled) return PERMISSION_DENIED_TEXT;
+      const answer = (await request("enable", { accounts: edits.map(account => ({ ...account, folders: account.folders.map(folder => ({ ...folder })), rules: account.rules.map(rule => ({ ...rule })) })), revision: status.settings.revision, destination: signature })) as unknown as ClassifierAnswer;
+      if (!answer.ok) {
+        if (answer.error === "stale") for (const account of edits) drafts.delete(account.accountId);
+        return failure(answer.error);
+      }
+      for (const account of edits) drafts.delete(account.accountId);
+      return "Classification settings saved.";
+    });
+  });
+  save.className = "primary";
+  const off = button("Turn off automatic classification", () => {
+    if (busy || !shown) return;
+    const revision = shown.settings.revision;
+    void act(async () => {
+      const answer = (await request("disable", { revision })) as unknown as ClassifierAnswer;
+      return answer.ok ? "Automatic classification turned off." : failure(answer.error);
+    });
+  });
+  const cancel = button("Cancel scan", () => {
+    if (scan && scanActive(scan)) void askScan("cancel-scan", { jobId: scan.id });
+  });
+  const confirm = button("Confirm rescan", () => {
+    if (!pendingScan || !shown || busy || hasVisibleDrafts() || (scan && scanActive(scan))) return;
+    const accountId = pendingScan;
+    closeReview();
+    void askScan("rescan", { accountId, revision: shown.settings.revision });
+  });
+  review.append(reviewText, confirm, button("Back", () => closeReview()));
+  root.append(state, destination, modelLink, sync, allow, activate, accounts, hiddenAccounts, draftNotice, save, off, scanStatus, cancel, review, notice);
   target.append(root);
 
-  let shown: ClassifierStatus | undefined;
-  let generation = 0;
-  let busy = false;
-  let unmounted = false;
-  const boxes = new Map<string, { box: HTMLInputElement; folder: MailFolderRef }>();
-
-  const open = deps.openTagged;
-  if (open) {
-    const review = el("button", "View tagged messages");
-    review.type = "button";
-    review.addEventListener("click", async () => {
-      if (unmounted) return;
-      review.disabled = true;
-      const opened = await open().catch(() => false);
-      if (unmounted) return;
-      review.disabled = false;
-      notice.textContent = opened ? "" : "The tag folder could not be opened. Check whether any messages have been tagged.";
-    });
-    actions.append(review);
+  function failure(code: string): string {
+    return ERROR_TEXT[code] ?? "The classifier could not complete the request. Try again.";
   }
-  const controls = () => {
-    const on = shown?.settings.enabled === true;
-    enableButton.disabled = busy || shown === undefined || shown.destination === null;
-    enableButton.textContent = on ? "Save folders" : "Enable classification";
-    disableButton.disabled = busy || !on;
-    disableButton.hidden = !on;
+
+  function closeReview(): void {
+    pendingScan = undefined;
+    review.hidden = true;
+  }
+
+  function hasVisibleDrafts(): boolean {
+    return [...visible.keys()].some(id => drafts.has(id));
+  }
+
+  function controls(): void {
+    const scanning = scan !== undefined && scanActive(scan);
+    save.disabled = busy || !shown || !visible.size;
+    off.disabled = busy || !shown?.settings.enabled;
+    off.hidden = !shown?.settings.enabled;
     modelLink.hidden = shown?.destination !== null;
-    for (const { box } of boxes.values()) box.disabled = busy;
-    allowButton.hidden = shown === undefined || shown.folders.length > 0;
-    allowButton.disabled = busy;
-  };
-  const draw = (status: ClassifierStatus) => {
-    shown = status;
-    const s = status.settings;
-    state.classList.toggle("ok", s.enabled);
-    state.textContent = s.enabled ? `Automatic classification is on for ${s.folders.length} folder${s.folders.length === 1 ? "" : "s"}.` : `Automatic classification is off.${s.disabledReason ? ` ${REASON_TEXT[s.disabledReason] ?? ""}` : ""}`;
-    destination.textContent = status.destination === null ? "No model is configured, so classification cannot be enabled." : `New mail in the chosen folders is sent to: ${status.destination.text}.`;
-    for (const { box } of boxes.values()) box.parentElement?.remove();
-    boxes.clear();
-    const chosen = new Set(s.folders.map(folderKey));
-    // Restore only explicit edits to folders still offered. The grant, revision
-    // and destination always come from the newly fetched status.
-    const available = new Set(status.folders.map(folderKey));
-    for (const key of draft.keys()) if (!available.has(key) || draft.get(key) === chosen.has(key)) draft.delete(key);
-    draftNotice.hidden = !draft.size;
-    for (const f of status.folders) {
-      const label = el("label");
-      const box = el("input");
-      box.type = "checkbox";
-      const key = folderKey(f);
-      box.checked = draft.get(key) ?? chosen.has(key);
-      box.addEventListener("change", () => {
-        if (unmounted || boxes.get(key)?.box !== box) return;
-        if (box.checked === chosen.has(key)) draft.delete(key);
-        else draft.set(key, box.checked);
-        draftNotice.hidden = !draft.size;
-      });
-      label.append(box, doc.createTextNode(` ${f.accountName ?? f.accountId}: ${f.name} (${f.path})`));
-      fieldset.append(label);
-      boxes.set(folderKey(f), { box, folder: { accountId: f.accountId, path: f.path } });
+    const noFolders = shown?.folders.length === 0;
+    allow.hidden = !noFolders || hasReadAccess;
+    activate.hidden = !noFolders || !hasReadAccess;
+    allow.disabled = busy;
+    draftNotice.hidden = !hasVisibleDrafts();
+    cancel.hidden = !scanning;
+    cancel.disabled = busy;
+    for (const field of accounts.querySelectorAll("fieldset")) field.disabled = busy;
+    for (const rescan of accounts.querySelectorAll<HTMLButtonElement>("[data-rescan]")) {
+      rescan.disabled = busy || scanning || hasVisibleDrafts();
     }
+  }
+
+  function edit(account: ClassifierAccount): void {
+    drafts.set(account.accountId, account);
+    closeReview();
     controls();
-  };
-  const load = async () => {
-    const mine = ++generation;
-    try {
-      const answer = (await deps.background.request("status")) as unknown as ClassifierAnswer;
-      if (unmounted || mine !== generation) return;
-      if (answer.ok && "folders" in answer && "destination" in answer) draw(answer);
-      else notice.textContent = "The classifier settings could not be read.";
-    } catch {
-      if (!unmounted && mine === generation) notice.textContent = "The classifier settings could not be read.";
+  }
+
+  function fields(account: ClassifierAccount, folders: ClassifierStatus["folders"], accountName: string): HTMLFieldSetElement {
+    const section = el("fieldset");
+    section.dataset.account = account.accountId;
+    section.append(el("legend", accountName));
+    section.append(checkbox("Classify new mail", account.enabled, enabled => {
+      account.enabled = enabled;
+      edit(account);
+    }));
+    const folderFields = el("fieldset");
+    folderFields.className = "classifier-folders";
+    folderFields.append(el("legend", `Folders (at most ${CLASSIFIER_MAX_FOLDERS} across accounts)`));
+    const unavailable = account.folders.filter(folder => !folders.some(candidate => candidate.path === folder.path));
+    for (const { accountId, path, name } of [...folders, ...unavailable.map(folder => ({ ...folder, name: "Unavailable folder" }))]) {
+      folderFields.append(checkbox(`${name} (${path})`, account.folders.some(folder => folder.path === path), checked => {
+        account.folders = account.folders.filter(folder => folder.path !== path);
+        if (checked) account.folders.push({ accountId, path });
+        edit(account);
+      }));
     }
-  };
-  const act = async (send: () => Promise<unknown>) => {
+    section.append(folderFields);
+    const rules = el("fieldset");
+    rules.append(el("legend", "Classification rules"));
+    for (const [index, rule] of account.rules.entries()) {
+      const keyLabel = el("label", "Tag key");
+      const key = el("input");
+      key.type = "text";
+      key.maxLength = TAG_PREFIX.length + 32;
+      key.value = rule.tagKey;
+      const tagPreview = el("p", `Tag applied: ${rule.tagKey}`);
+      keyLabel.append(key);
+      const promptLabel = el("label", "Matching instructions");
+      const prompt = el("textarea");
+      prompt.maxLength = 4000;
+      prompt.rows = 3;
+      prompt.value = rule.prompt;
+      promptLabel.append(prompt);
+      key.addEventListener("input", () => {
+        const value = key.value.trim();
+        rule.tagKey = value.startsWith(TAG_PREFIX) || value === "tbas_attention" ? value : TAG_PREFIX + value;
+        tagPreview.textContent = `Tag applied: ${rule.tagKey}`;
+        edit(account);
+      });
+      prompt.addEventListener("input", () => {
+        rule.prompt = prompt.value;
+        edit(account);
+      });
+      const row = el("fieldset");
+      row.append(el("legend", `Rule ${index + 1}`), checkbox("Rule active", rule.enabled, enabled => {
+        rule.enabled = enabled;
+        edit(account);
+      }), keyLabel, tagPreview, promptLabel, button("Remove rule", () => {
+        account.rules.splice(index, 1);
+        edit(account);
+        renderAccounts();
+      }));
+      if (deps.openTagged) row.append(button("View tagged messages", () => {
+        void deps.openTagged!(rule.tagKey).then(opened => {
+          if (!unmounted) notice.textContent = opened ? "" : "The tag folder could not be opened.";
+        }, () => {
+          if (!unmounted) notice.textContent = "The tag folder could not be opened.";
+        });
+      }));
+      rules.append(row);
+    }
+    const add = button("Add rule", () => {
+      account.rules.push({ tagKey: TAG_PREFIX, prompt: "", enabled: true });
+      edit(account);
+      renderAccounts();
+      const accountIndex = [...visible.keys()].indexOf(account.accountId);
+      accounts.querySelectorAll("[data-account]")[accountIndex]
+        ?.querySelectorAll<HTMLInputElement>("input[type=text]")[account.rules.length - 1]?.focus();
+    });
+    add.disabled = account.rules.length >= 20;
+    rules.append(add);
+    section.append(rules);
+    const saved = shown?.settings.accounts.find(config => config.accountId === account.accountId);
+    if (shown?.settings.enabled && shown.destination && saved?.enabled && saved.folders.length) {
+      const rescan = button("Rescan existing messages", () => {
+        pendingScan = account.accountId;
+        reviewText.textContent = `Send existing messages in ${accountName} from ${saved.folders.map(folder => folder.path).join(", ")} to ${shown?.destination?.text} and apply every matching tag?`;
+        review.hidden = false;
+        confirm.focus();
+      });
+      rescan.dataset.rescan = "";
+      section.append(rescan);
+    }
+    return section;
+  }
+
+  function renderAccounts(): void {
+    if (!shown) return;
+    const groups = new Map<string, ClassifierStatus["folders"]>();
+    for (const folder of shown.folders) {
+      const group = groups.get(folder.accountId) ?? [];
+      group.push(folder);
+      groups.set(folder.accountId, group);
+    }
+    visible.clear();
+    const sections = [];
+    for (const [accountId, folders] of groups) {
+      const saved = shown.settings.accounts.find(account => account.accountId === accountId);
+      const account = structuredClone(drafts.get(accountId) ?? saved ?? { accountId, enabled: false, folders: [], rules: [] });
+      visible.set(accountId, account);
+      sections.push(fields(account, folders, folders[0]?.accountName ?? accountId));
+    }
+    accounts.replaceChildren(...sections);
+    hiddenAccounts.hidden = shown.settings.accounts.every(account => groups.has(account.accountId));
+    controls();
+  }
+
+  async function load(): Promise<void> {
+    try {
+      const [raw, readAccess] = await Promise.all([request("status"), deps.hasReadAccess?.().catch(() => undefined)]);
+      const answer = raw as unknown as ClassifierAnswer;
+      if (unmounted) return;
+      if (!answer.ok || !("folders" in answer) || !("destination" in answer)) throw new Error("Status unavailable");
+      shown = answer;
+      if (readAccess !== undefined) hasReadAccess = readAccess;
+      const settings = answer.settings;
+      state.textContent = settings.enabled ? "Automatic classification is on." : `Automatic classification is off.${settings.disabledReason ? ` ${REASON_TEXT[settings.disabledReason] ?? ""}` : ""}`;
+      destination.textContent = answer.destination ? `Classification sends mail from the selected folders to ${answer.destination.text}. Each matching rule adds its tag.` : "Configure a model to classify mail.";
+      renderAccounts();
+      if (!scan || !scanActive(scan)) {
+        const active = answer.scans?.find(scanActive);
+        if (active) showScan(active);
+      }
+    } catch {
+      if (!unmounted) notice.textContent = "The classifier settings could not be read.";
+    }
+  }
+
+  async function act(run: () => Promise<string>): Promise<void> {
+    closeReview();
     busy = true;
     controls();
     try {
-      const answer = (await send()) as ClassifierAnswer;
-      if (unmounted) return;
-      if (answer.ok) draft.clear();
-      notice.textContent = answer.ok ? "Saved." : errorText(answer.error);
+      const message = await run();
+      if (!unmounted) notice.textContent = message;
     } catch {
-      if (!unmounted) notice.textContent = errorText("failed");
+      if (!unmounted) notice.textContent = failure("failed");
     } finally {
+      if (!unmounted) await load();
       busy = false;
       controls();
-      if (!unmounted) await load();
     }
-  };
+  }
 
-  enableButton.addEventListener("click", () => {
-    if (busy || shown === undefined || shown.destination === null) return;
-    const status = shown;
-    const folders = [...boxes.values()].filter((b) => b.box.checked).map((b) => b.folder);
-    if (folders.length === 0) {
-      notice.textContent = errorText("invalid_request");
-      return;
-    }
-    // One approval covers at most this many folders (the background refuses more): said here, before any permission is asked for.
-    if (folders.length > CLASSIFIER_MAX_FOLDERS) {
-      notice.textContent = `Choose at most ${CLASSIFIER_MAX_FOLDERS} folders (${folders.length} are chosen).`;
-      return;
-    }
-    // The permission request comes before any await, inside the user gesture (AC-PERM-4).
-    const asked = deps.projection.enable();
-    void act(async () => {
-      const granted = await asked;
-      if (!granted.enabled) return { ok: false, error: "permission_denied" };
-      return deps.background.request("enable", { folders: folders.map((f) => ({ ...f })), destination: { ...status.destination!.signature }, revision: status.settings.revision });
-    });
-  });
-  allowButton.addEventListener("click", () => {
-    if (busy) return;
-    // The permission request comes before any await, inside the user gesture.
-    const asked = deps.requestReadAccess();
-    busy = true;
+  function showScan(job: ScanProgress): void {
+    scan = job;
+    const name = shown?.folders.find(folder => folder.accountId === job.accountId)?.accountName ?? job.accountId;
+    scanStatus.textContent = `Rescan ${job.state} for ${name}. ${job.processed} of ${job.total} messages processed, ${job.skipped} skipped.`;
+    clearTimeout(timer);
+    if (scanActive(job)) timer = setTimeout(() => void askScan("scan-status", { jobId: job.id }), 1000);
     controls();
-    void asked
-      .then((answer) => {
-        if (!unmounted && !answer.granted) notice.textContent = answer.message;
-      }, () => {
-        if (!unmounted) notice.textContent = "The mail permissions could not be requested.";
-      })
-      .finally(() => {
-        busy = false;
-        controls();
-        if (!unmounted) void load();
-      });
-  });
-  disableButton.addEventListener("click", () => {
-    if (busy || shown === undefined) return;
-    const revision = shown.settings.revision;
-    void act(() => deps.background.request("disable", { revision }));
-  });
+  }
+
+  async function askScan(type: string, args: { accountId: string; revision: number } | { jobId: string }): Promise<void> {
+    const mine = ++scanRequest;
+    const tracking = type === "scan-status";
+    if (!tracking) {
+      clearTimeout(timer);
+      busy = true;
+      controls();
+    }
+    try {
+      const answer = (await request(type, args)) as { ok: true; job: ScanProgress } | { ok: false; error: string };
+      if (unmounted || mine !== scanRequest) return;
+      if (answer.ok) showScan(answer.job);
+      else {
+        notice.textContent = failure(answer.error);
+        if (scan && scanActive(scan)) timer = setTimeout(() => void askScan("scan-status", { jobId: scan!.id }), 1000);
+      }
+    } catch {
+      if (!unmounted && mine === scanRequest) {
+        notice.textContent = failure("failed");
+        if (scan && scanActive(scan)) timer = setTimeout(() => void askScan("scan-status", { jobId: scan!.id }), 1000);
+      }
+    } finally {
+      if (!tracking) busy = false;
+      controls();
+    }
+  }
 
   controls();
   void load();
   return () => {
     unmounted = true;
+    lifecycle.abort();
+    clearTimeout(timer);
     target.removeEventListener("settingsrefresh", retain);
-    if (!preserve) draft.clear();
-    generation++;
+    if (!preserve) drafts.clear();
   };
+}
+
+const scanActive = (job: ScanProgress) => job.state === "queued" || job.state === "running" || job.state === "paused";
+
+function validateAccounts(accounts: ClassifierAccount[]): string | undefined {
+  const count = accounts.reduce((sum, account) => sum + (account.enabled ? account.folders.length : 0), 0);
+  if (count > CLASSIFIER_MAX_FOLDERS) return `Choose at most ${CLASSIFIER_MAX_FOLDERS} folders (${count} are chosen).`;
+  for (const account of accounts) {
+    if (account.enabled && (!account.folders.length || !account.rules.some(rule => rule.enabled))) {
+      return "Choose at least one folder and activate at least one rule for each enabled account.";
+    }
+    const keys = new Set<string>();
+    for (const rule of account.rules) {
+      if (rule.tagKey !== "tbas_attention" && !/^tbas_class_[a-z0-9_]{1,32}$/.test(rule.tagKey)) return "Tag keys must start with tbas_class_ and end with 1 to 32 lowercase letters, digits or underscores.";
+      if (keys.has(rule.tagKey)) return "Use each tag key only once per account.";
+      keys.add(rule.tagKey);
+      if (!rule.prompt.trim()) return "Enter matching instructions for every rule.";
+    }
+  }
+  return undefined;
 }

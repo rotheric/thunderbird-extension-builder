@@ -34,6 +34,27 @@ export function createIndexedDbVectorStore(options: IndexedDbOptions = {}): Vect
   const tx = <T>(mode: IDBTransactionMode, body: (store: IDBObjectStore, resolve: (value: T) => void, fail: (error: unknown) => void) => void) =>
     runTransaction<T>(connection, [VECTORS_STORE], mode, ([store], resolve, fail) => body(store!, resolve, fail));
 
+  const scopedCounts = (accountIds: readonly string[], space?: { providerId: string; modelId: string; dimensions?: number; revision?: string }, includeTotal = false) =>
+    tx<{ total: number; active: number }>("readonly", (store, done) => {
+      const counts = { total: 0, active: 0 };
+      done(counts);
+      if (accountIds.length === 0) return;
+      const ids = new Set(accountIds);
+      const source = space?.dimensions !== undefined && !includeTotal ? store.index(VECTORS_BY_SPACE) : store;
+      const cursor = source.openCursor(space?.dimensions !== undefined && !includeTotal ? spaceKey({ ...space, dimensions: space.dimensions }) : undefined);
+      cursor.onsuccess = () => {
+        const at = cursor.result;
+        if (!at) return;
+        const row = at.value as StoredVector;
+        const ref = row.metadata.ref;
+        if (typeof ref === "object" && ref !== null && !Array.isArray(ref) && typeof ref.accountId === "string" && ids.has(ref.accountId)) {
+          counts.total++;
+          if (space !== undefined && row.spaceKey === spaceKey({ ...space, dimensions: space.dimensions ?? row.space.dimensions })) counts.active++;
+        }
+        at.continue();
+      };
+    });
+
   return {
     async upsert(records) {
       // Everything is checked and copied before a transaction opens: a bad record writes nothing of its batch.
@@ -185,14 +206,14 @@ export function createIndexedDbVectorStore(options: IndexedDbOptions = {}): Vect
         request.onsuccess = () => done(new Set(request.result as string[]));
       }),
 
-    count: (space) =>
-      tx<number>("readonly", (store, done) => {
+    count: (space, accountIds) =>
+      accountIds !== undefined ? scopedCounts(accountIds, space).then(counts => counts.total) : tx<number>("readonly", (store, done) => {
         const request = space === undefined ? store.count() : store.index(VECTORS_BY_SPACE).count(spaceKey(space));
         request.onsuccess = () => done(request.result);
       }),
 
-    countSpaces: (space) =>
-      tx<{ total: number; active: number }>("readonly", (store, done, fail) => {
+    countSpaces: (space, accountIds) =>
+      accountIds !== undefined ? scopedCounts(accountIds, space, true) : tx<{ total: number; active: number }>("readonly", (store, done, fail) => {
         // runTransaction returns the accumulated counts only after all requests in this snapshot complete.
         const counts = { total: 0, active: 0 };
         done(counts);

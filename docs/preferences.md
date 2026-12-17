@@ -4,12 +4,22 @@ Open Settings from the Space or Thunderbird's Add-ons Manager. A hash in `ui/pag
 
 | Hash | Content |
 |---|---|
-| `#general` | Run setup again. Also the default location of contributed sections. |
+| `#general` | Choose active mail accounts and run setup again. Also the default location of contributed sections. |
 | `#models` | Configured destinations and model names. Expand a model to edit or test it. Testing a model does not save it. |
 | `#search` | Open folder setup, monitor indexing, manage jobs or clear the index. |
-| `#automation` | Review the classifier's approved folders, destination, tag and current status. Turning it off leaves existing tags in place. |
+| `#automation` | Edit per-account classification rules and folders, review the model, and start or cancel rescans. |
 | `#tools` | Expand an MCP server or add one. Test, discovery and sign-in save the submitted configuration first. Tool selection saves immediately. |
 | `#privacy` | Check the last observed mail and tag permissions and manage local data. Review current permissions in Add-ons Manager. |
+
+## Activate accounts and classify mail
+
+1. Under **General → Mail accounts**, grant mail access and select the accounts this extension may use. All accounts start off, including accounts added later. This switch also controls chat mail tools, briefing, prompt filtering, indexing, search and message analysis. Indexing and automatic classification have separate approvals.
+2. Save a generative model under **Models**. Under **Automation**, choose an account, check **Classify new mail**, then select its folders. Subfolders need their own selection. Up to 50 folders can be approved in total.
+3. Choose **Add rule**. Enter a short tag key such as `invoice` and your own matching instructions, for example “Match invoices requesting payment. Exclude payment confirmations.” The resulting Thunderbird tag is `tbas_class_invoice`. Up to 20 rules per account can run independently. A message matching several receives every matching tag.
+4. Review the model destination and choose **Save classification settings**. Grant the tag permissions when prompted. New deliveries are now eligible. The message popup can preview the account’s rules without applying tags.
+5. For existing mail, choose **Rescan existing messages** on that account. Review the folders and destination, then **Confirm rescan**. You can monitor progress or **Cancel scan** in Automation. Cancellation leaves tags already applied. Scans reuse current cached decisions and evaluate changed prompts again. Removing a rule or changing a match never strips earlier tags.
+
+Disabling an account keeps settings, indexes and tags. Reactivating restores access under approvals that are still valid. Model changes or revoked permissions can require fresh approval. Upgrading from the fixed classifier leaves earlier tags in place. Enter your own rules and save them before classification can run.
 
 ## Add a preference
 
@@ -38,4 +48,4 @@ A mounted section receives interactive authority until unmount. Full refreshes a
 3. Review automation with no model, follow the configuration link, then return after saving. Check that the selected destination and tag synchronization notice appear before approval.
 4. Remove a module in a temporary build. Verify that unrelated categories still work and the removed module's section is gone.
 
-Before an ordinary redraw the settings host dispatches `settingsrefresh` on each mounted target just before unmount. The classifier uses this to retain explicit checkbox edits in memory for the next mount. It fetches the latest approval, folders and model again, restores edits only for available folders, and labels them as unsaved. Clearing data and leaving the page unmount without this event. Never retain actions, grants, destination signatures or credentials in a module draft.
+Before an ordinary redraw the settings host dispatches `settingsrefresh` on each mounted target just before unmount. The classifier uses this to retain explicit account and rule edits in memory for the next mount. It fetches the latest approval, folders and model again, restores edits only for available folders, and labels them as unsaved. Clearing data and leaving the page unmount without this event. Never retain actions, grants, destination signatures or credentials in a module draft.

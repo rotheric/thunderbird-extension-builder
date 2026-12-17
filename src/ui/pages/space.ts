@@ -1,3 +1,4 @@
+import { onAccountChange } from "../account-changes";
 // The Space page (`spaces.create`) and the page a module menu opens (`space.html#<view>`). A page composition (E3'): its module views reach the
 // model, the records and the projection only through their module's background requests; a confirm-class action inside one of them asks here.
 import { compose } from "../../composition";
@@ -18,3 +19,5 @@ const shell = renderSpace(document, document.getElementById("space")!, app.modul
 window.addEventListener("hashchange", () => shell.show(viewOf()));
 window.addEventListener("pagehide", () => shell.unmount());
 window.addEventListener("pageshow", event => { if (event.persisted) shell.show(viewOf()); });
+
+onAccountChange(() => { shell.unmount(); shell.show(viewOf()); });

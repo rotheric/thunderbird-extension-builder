@@ -19,7 +19,7 @@ export function organizeSettings(
   const doc = page.ownerDocument;
   const index = model.indexing;
   const search = features.includes("search") || !!model.embedding.config || !!index.jobs.length || index.future.enabled || !!index.otherSpaceVectors;
-  const sections = new Map<string, string>([["section-clear-all", "privacy"]]);
+  const sections = new Map<string, string>([["section-accounts", "general"], ["section-clear-all", "privacy"]]);
   if (appearance.showOnboarding && (features.some(f => f !== "tools") || hasWizardSteps)) sections.set("section-onboarding", "general");
   if (features.includes("generative") || !!model.generative.config) sections.set("section-generative", "models");
   if (search) {

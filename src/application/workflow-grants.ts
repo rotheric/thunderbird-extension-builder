@@ -1,10 +1,11 @@
+import { tagOwnedBy } from "./tag-ownership";
 // Host-owned workflow grants (S25): the consent records of unattended background work. A module asks the host to grant one of its own workflows
 // for folders, a destination and one of its declared tags; the host mints the identity, writes the grant PENDING, checks every precondition (the
 // model configured now is the destination, the tag and endpoint permissions are granted, every folder exists) and only then makes it ACTIVE, in one
 // atomic write that also checks nothing in the consent epoch took a dependency away meanwhile. A check that fails, rejects, overruns or is aborted
 // leaves it INACTIVE: it never was active. A module cannot write these records (`hostOwnedRecords` hides the collection from it), invent or reuse an
 // identity, or switch a grant back on: only a new grant is consent again. "Clear all local data" deletes the collection with every other record.
-import { isExtensionTagKey, untilAborted, type Logger, type MailFolderInfo, type MailFolderRef, type ModelConfig, type OriginPermissions, type PermissionGate, type PermissionRemoval, type RecordStore } from "../domain";
+import { isExtensionTagKey, untilAborted, type JsonValue, type Logger, type MailFolderInfo, type MailFolderRef, type ModelConfig, type OriginPermissions, type PermissionGate, type PermissionRemoval, type RecordStore } from "../domain";
 import { observeClear, type ClearLatch } from "./clear-latch";
 import { ConsentEpoch, type ConsentChange } from "./consent-epoch";
 import { modelOrigin, modelSignature, sameModelSignature, type ModelSignature } from "./endpoint-setup";
@@ -32,6 +33,9 @@ export interface WorkflowGrant {
   folders: MailFolderRef[];
   destination: ModelSignature;
   tagKey: string;
+  /** Immutable module settings and the exact per-account tag allow-list reviewed with this grant. */
+  configuration?: JsonValue;
+  tagBindings?: Array<{ accountId: string; tagKey: string }>;
   /** The endpoint's host-permission pattern, recorded at activation. */
   origin?: string;
   /** The consent epoch it was activated under. */
@@ -52,6 +56,9 @@ export interface GrantSpec {
   folders: MailFolderRef[];
   destination: ModelSignature;
   tagKey: string;
+  /** Immutable module settings and the exact per-account tag allow-list reviewed with this grant. */
+  configuration?: JsonValue;
+  tagBindings?: Array<{ accountId: string; tagKey: string }>;
   /**
    * The MCP servers the workflow may call unattended (unique ids, at most `GRANT_MAX_MCP_SERVERS`; none when absent), each with the fingerprint of its
    * configuration the user reviewed (`McpServerBinding.fingerprint`). Activation refuses a server whose fingerprint is another one now (`changed`).
@@ -126,8 +133,10 @@ const validServers = (servers: unknown): boolean =>
     typeof b.fingerprint === "string" && b.fingerprint !== "" && b.fingerprint.length <= MAX_SERVER_ID && servers.findIndex((o) => isRecord(o) && o.server === b.server) === i));
 
 const validSpec = (spec: GrantSpec, tagKeys: readonly string[]): boolean =>
-  Array.isArray(spec.folders) && spec.folders.length > 0 && spec.folders.every((f, i) => typeof f.accountId === "string" && f.accountId !== "" && typeof f.path === "string" && f.path.startsWith("/") && spec.folders.findIndex((o) => sameFolder(o, f)) === i) &&
-  isRecord(spec.destination) && typeof spec.destination.model === "string" && typeof spec.tagKey === "string" && isExtensionTagKey(spec.tagKey) && tagKeys.includes(spec.tagKey) && validServers(spec.mcpServers);
+  Array.isArray(spec.folders) && (spec.folders.length > 0 || (spec.tagBindings?.length === 0 && spec.configuration !== undefined)) && spec.folders.every((f, i) => typeof f.accountId === "string" && f.accountId !== "" && typeof f.path === "string" && f.path.startsWith("/") && spec.folders.findIndex((o) => sameFolder(o, f)) === i) &&
+  isRecord(spec.destination) && typeof spec.destination.model === "string" && typeof spec.tagKey === "string" && isExtensionTagKey(spec.tagKey) && tagOwnedBy(tagKeys, spec.tagKey) &&
+  (spec.tagBindings === undefined || (Array.isArray(spec.tagBindings) && spec.tagBindings.every(b =>
+    typeof b?.tagKey === "string" && tagOwnedBy(tagKeys, b.tagKey) && spec.folders.some(f => f.accountId === b.accountId)))) && validServers(spec.mcpServers);
 
 export class WorkflowGrants {
   /** Identities of active grants that a committed write made inactive or replaced (a user revoke changes the record, never the epoch). */
@@ -199,7 +208,9 @@ export class WorkflowGrants {
     const since = d.epoch.generation();
     const ends = (spec.mcpServers ?? []).map((b) => [b.server, this.#serverEnds.get(b.server) ?? 0] as const);
     const serverEnded = (): GrantError | undefined => (ends.some(([server, n]) => (this.#serverEnds.get(server) ?? 0) !== n) ? "changed" : undefined);
-    const pending: Omit<WorkflowGrant, "revision"> = { workflowId, approvalId: crypto.randomUUID(), state: "pending", pendingIn: d.epoch.session, folders: spec.folders.map((f) => ({ accountId: f.accountId, path: f.path })), destination: { ...spec.destination }, tagKey: spec.tagKey };
+    const pending: Omit<WorkflowGrant, "revision"> = { workflowId, approvalId: crypto.randomUUID(), state: "pending", pendingIn: d.epoch.session, folders: spec.folders.map((f) => ({ accountId: f.accountId, path: f.path })), destination: { ...spec.destination }, tagKey: spec.tagKey,
+      ...(spec.configuration !== undefined ? { configuration: structuredClone(spec.configuration) } : {}),
+      ...(spec.tagBindings ? { tagBindings: structuredClone(spec.tagBindings) } : {}) };
     let stale = false;
     try {
       await this.#write(workflowId, (current) => {
@@ -231,7 +242,7 @@ export class WorkflowGrants {
         error ??= stopped() ?? (options.live !== undefined && !options.live() ? "cancelled" : undefined) ?? (change === undefined ? undefined : CHANGE_ERROR[change]) ?? serverEnded();
         if (error !== undefined) return { ...current, state: "inactive" };
         const { pendingIn: _done, ...granted } = current;
-        activated = { ...granted, state: "active", ...(origin === undefined ? {} : { origin }), ...(mcp === undefined ? {} : { mcp }), activation: { session: d.epoch.session, generation: d.epoch.generation() } };
+        activated = { ...granted, state: granted.folders.length ? "active" : "inactive", ...(origin === undefined ? {} : { origin }), ...(mcp === undefined ? {} : { mcp }), activation: { session: d.epoch.session, generation: d.epoch.generation() } };
         this.#boundAfter.set(activated.approvalId, new Map(ends));
         return activated;
       });
@@ -410,6 +421,8 @@ export class WorkflowGrants {
     const config = await d.config();
     if (config === undefined) return "not_configured";
     if (!sameModelSignature(modelSignature(config), spec.destination)) return "changed";
+    // A settings-only save produces an inactive record and can grant no access.
+    if (!spec.folders.length && !spec.servers.length) return undefined;
     const origin = modelOrigin(config);
     if (origin === undefined) return "endpoint_permission_denied";
     checkedOrigin(origin);

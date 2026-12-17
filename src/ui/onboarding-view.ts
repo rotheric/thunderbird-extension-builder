@@ -187,7 +187,11 @@ function mailStep(doc: Document, flow: OnboardingFlow, actions: WizardActions, l
     }
     add(root, set);
   }
-  if (load.accounts.length === 0) add(root, h(doc, "p", { text: "No accounts were found." }));
+  if (load.accounts.length === 0) add(root, h(doc, "p", { text: "Enable a mail account in Settings, then refresh this list." }));
+  add(root, h(doc, "div", { class: "row" },
+    settingsLink(doc, "general", "Manage mail accounts"),
+    button(doc, "Refresh folders", rerender),
+  ));
   return root;
 }
 

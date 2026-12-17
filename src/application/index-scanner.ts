@@ -148,12 +148,12 @@ export class IndexScanner {
           // The resolution took time: every mutation below goes through the gate again (permission, signal, liveness, generation).
           if (resolution.status === "missing") {
             // Conditional: a record rewritten since the page was read (a job indexed the message again) is newer than this verdict and stays.
-            const [outcome] = await this.#runtime.egress(gate, () => vectors.replaceIf([{ expect: [{ id: record.id, version: vectorVersion(record) }], remove: [record.id] }]));
+            const [outcome] = await this.#runtime.egress(gate, () => vectors.replaceIf([{ expect: [{ id: record.id, version: vectorVersion(record) }], remove: [record.id] }]), [ref]);
             if (outcome === "applied") report.deleted++;
           } else if (resolution.status === "ambiguous") {
             report.ambiguous++;
           } else if (resolution.moved) {
-            const written = await this.#runtime.rekey(gate, record, resolution.ref);
+            const written = await this.#runtime.rekey(gate, record, resolution.ref, [ref, resolution.ref]);
             if (written !== undefined) rekeyed.add(written);
             report.moved++;
           }

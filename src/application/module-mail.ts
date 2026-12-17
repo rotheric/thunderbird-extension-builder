@@ -19,6 +19,7 @@ type AttachmentOptions = NonNullable<Parameters<MailAccess["listAttachments"]>[1
 
 /** `MailAccess` as a module holds it (still assignable to `MailAccess`): each call may name the authority it is made under. */
 export interface ModuleMail {
+  isAccountActive?(accountId: string): Promise<boolean>;
   listFolders(options?: MailReadAuthority): Promise<MailFolderInfo[]>;
   search(scope: MailScope, query?: string, limit?: number, options?: SearchOptions & MailReadAuthority): Promise<MailSummary[]>;
   read(ref: MailRef, options?: ReadOptions & MailReadAuthority): Promise<MailMessage | null>;
@@ -162,6 +163,7 @@ export function scopedModuleMail(deps: Deps): ModuleMail {
     return outcome.value as T;
   };
   return Object.freeze({
+    ...(deps.mail.isAccountActive ? { isAccountActive: deps.mail.isAccountActive } : {}),
     listFolders: (options?: MailReadAuthority) => run(options?.actions, () => undefined, () => deps.mail.listFolders(), (folders, scope) => folders.filter((f) => covers(scope, f.accountId, f.path))),
     search: (scope: MailScope, query?: string, limit?: number, options?: SearchOptions & MailReadAuthority) =>
       run(options?.actions, (granted) => void (allowedSearch(scope, granted) || refuse()), () => deps.mail.search(scope, query, limit, plain(options)), (found, granted) => found.filter((s) => coversRef(granted, s.ref))),
@@ -174,6 +176,7 @@ export function scopedModuleMail(deps: Deps): ModuleMail {
 /** The module's mail unscoped (a page composition: user-facing, no background code runs there): the authority is dropped, every read passes. */
 export function unscopedModuleMail(mail: MailAccess): ModuleMail {
   return Object.freeze({
+    ...(mail.isAccountActive ? { isAccountActive: mail.isAccountActive } : {}),
     listFolders: () => mail.listFolders(),
     search: (scope: MailScope, query?: string, limit?: number, options?: SearchOptions & MailReadAuthority) => mail.search(scope, query, limit, plain(options)),
     read: (ref: MailRef, options?: ReadOptions & MailReadAuthority) => mail.read(ref, plain(options)),
@@ -185,6 +188,7 @@ export function unscopedModuleMail(mail: MailAccess): ModuleMail {
 /** `mail` bound to `actions` for every call: for code that takes a `MailAccess` (a request handler hands its own interactive actions). */
 export function mailActingFor(mail: ModuleMail, actions: GuardedActions): MailAccess {
   return Object.freeze({
+    ...(mail.isAccountActive ? { isAccountActive: mail.isAccountActive } : {}),
     listFolders: () => mail.listFolders({ actions }),
     search: (scope: MailScope, query?: string, limit?: number, options?: SearchOptions) => mail.search(scope, query, limit, { ...options, actions }),
     read: (ref: MailRef, options?: ReadOptions) => mail.read(ref, { ...options, actions }),

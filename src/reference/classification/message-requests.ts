@@ -1,32 +1,24 @@
-// The classifier's per-message requests for the analysis popup (AC-UI-2) and its inline-panel insight (S14). Answered in the background:
-// - `message-cached` {ref}: the cached verdict of that message for the model configured now (the cache key holds the content hash, the prompt
-//   version and the model, so a verdict of another model or an older prompt is never shown as current), and where mail would go;
-// - `message-classify` {ref, destination}: one message classified on the INTERACTIVE path (the module's prompt executor under this request's
-//   actions), never under the workflow grant and never tagged: a verdict asked for in the popup is a dry verdict. It is bound to the destination
-//   the view showed (`changed`, nothing sent: when the request starts and again at the send, AC-HARD-1) and to where the page displayed the
-//   message: the ref is page-supplied, so it is resolved again and a message that is no longer in the ref's account and folder is refused
-//   (`moved`, nothing sent).
-// The verdict is stored in the classifier's own cache under the same key the job uses: the same content, prompt and model give the same answer,
-// so the job reuses it (and tags only under its own grant), and the popup shows a verdict the job made. Only the boolean is stored (the cache
-// keeps no mail or model text), and only while the model is still the one the request was bound to.
+// The popup shows cached matches for the displayed account's enabled rules and can test those rules interactively.
+// Every model call is bound to the destination the popup showed. The background resolves the page's message ref
+// and refuses a message that has moved. The popup never applies tags. The inline panel uses the cache only.
 import { sameModelSignature, sha256Hex, type BackgroundAccess, type GuardedActions, type InsightContribution, type ModelSignature, type ModuleContext, type ModuleMail, type ModuleRequestContext } from "../../application";
 import type { Clock, JsonValue, Logger, MailMessage, MailRef, RecordStore } from "../../domain";
 import { CACHE_COLLECTION, cacheKey, readVerdict } from "./classifier";
 import { CLASSIFIER_ROLE, classifierInstructions, classifierSchema, renderClassifierInput } from "./prompts";
-import { parseDestination } from "./settings";
+import { parseAccounts, parseDestination, readGrant } from "./settings";
 
 /** The view's and the insight's title. */
-export const MESSAGE_VIEW_TITLE = "Requires attention?";
-export const verdictText = (attention: boolean): string => (attention ? "Requires attention" : "Does not require attention");
+export const MESSAGE_VIEW_TITLE = "Classification";
+export const verdictText = (tags: string[]): string => (tags.length === 0 ? "No rules matched." : `Matching tags: ${tags.join(", ")}`);
 
-type MessageRefusal = "invalid_request" | "not_configured" | "changed" | "changed_after_send" | "endpoint_permission_denied" | "moved" | "missing" | "invalid_output" | "failed";
+type MessageRefusal = "invalid_request" | "no_rules" | "not_configured" | "changed" | "changed_after_send" | "endpoint_permission_denied" | "moved" | "missing" | "invalid_output" | "failed";
 
 interface Deps {
   mail: ModuleMail;
   records: RecordStore;
   clock: Clock;
   logger: Logger;
-  background: Pick<BackgroundAccess, "modelDestination">;
+  background: Pick<BackgroundAccess, "modelDestination" | "grants">;
   prompts: ModuleContext["promptExecutor"];
 }
 
@@ -57,10 +49,22 @@ async function readAt(deps: Pick<Deps, "mail" | "logger">, ref: MailRef, signal:
   }
 }
 
-const keyOf = async (message: MailMessage, signature: ModelSignature): Promise<string> => cacheKey(await sha256Hex(renderClassifierInput(message)), signature);
+async function enabledRules(background: Deps["background"], ref: MailRef) {
+  const { grant } = await readGrant(background);
+  return parseAccounts(grant?.configuration)?.find((account) => account.accountId === ref.accountId)?.rules.filter((rule) => rule.enabled) ?? [];
+}
 
-async function cachedVerdict(deps: Pick<Deps, "records" | "clock">, message: MailMessage, signature: ModelSignature): Promise<boolean | undefined> {
-  return readVerdict(await deps.records.get(CACHE_COLLECTION, await keyOf(message, signature)), deps.clock.now());
+type Rules = Awaited<ReturnType<typeof enabledRules>>;
+
+async function cachedMatches(deps: Pick<Deps, "records" | "clock">, input: string, signature: ModelSignature, rules: Rules): Promise<string[] | null> {
+  const hash = await sha256Hex(input);
+  const tags = new Set<string>();
+  for (const rule of rules) {
+    const verdict = readVerdict(await deps.records.get(CACHE_COLLECTION, await cacheKey(hash, signature, rule.prompt)), deps.clock.now());
+    if (verdict === undefined) return null;
+    if (verdict) tags.add(rule.tagKey);
+  }
+  return [...tags];
 }
 
 const asJson = (answer: unknown): JsonValue => JSON.parse(JSON.stringify(answer)) as JsonValue;
@@ -74,12 +78,14 @@ export function messageRequests(deps: Deps) {
     if (ref === undefined) return { ok: false, error: "invalid_request" };
     const now = await deps.background.modelDestination();
     const destination = now === undefined ? null : { signature: now.signature, text: now.text, permitted: now.permitted };
-    if (now === undefined) return { ok: true, verdict: null, destination };
+    const rules = await enabledRules(deps.background, ref);
+    if (rules.length === 0) return { ok: false, error: "no_rules", destination };
+    if (now === undefined) return { ok: true, matches: null, destination };
     const message = await readAt(deps, ref, context.signal, context.actions);
     if (typeof message === "string") return { ok: false, error: message, destination };
-    return { ok: true, verdict: (await cachedVerdict(deps, message, now.signature)) ?? null, destination };
+    return { ok: true, matches: await cachedMatches(deps, renderClassifierInput(message), now.signature, rules), destination };
   };
-  const classify = async (request: Record<string, unknown>, context: ModuleRequestContext): Promise<{ ok: true; verdict: boolean } | { ok: false; error: MessageRefusal }> => {
+  const classify = async (request: Record<string, unknown>, context: ModuleRequestContext): Promise<{ ok: true; matches: string[] } | { ok: false; error: MessageRefusal }> => {
     const ref = parseRef(request.ref);
     const shown = parseDestination(request.destination);
     if (ref === undefined || shown === undefined) return { ok: false, error: "invalid_request" };
@@ -90,20 +96,38 @@ export function messageRequests(deps: Deps) {
     if (!now.permitted) return { ok: false, error: "endpoint_permission_denied" };
     const message = await readAt(deps, ref, context.signal, context.actions);
     if (typeof message === "string") return { ok: false, error: message };
-    const key = await keyOf(message, shown);
-    const known = readVerdict(await deps.records.get(CACHE_COLLECTION, key), deps.clock.now());
-    if (known !== undefined) return { ok: true, verdict: known };
-    context.signal.throwIfAborted();
-    const answer = await deps.prompts.runOne({ instructions: classifierInstructions(), schema: classifierSchema, input: renderClassifierInput(message), role: CLASSIFIER_ROLE, options: { signal: context.signal, maxRetries: 1 }, actions: context.actions, expectedSignature: shown });
-    // A change after the message was sent once (a re-ask or a retry refused) is told apart: something was sent, nothing more was.
-    if (answer.status === "error" && answer.error.kind === "destination_changed") return { ok: false, error: answer.sent ? "changed_after_send" : "changed" };
-    if (answer.status === "invalid_output") return { ok: false, error: "invalid_output" };
-    if (answer.status !== "ok") return { ok: false, error: "failed" };
-    const after = await deps.background.modelDestination();
-    // Once Clear all (or the deadline) aborted the request, nothing is stored; nor is one model's answer filed under another's key.
-    context.signal.throwIfAborted();
-    if (after !== undefined && sameModelSignature(after.signature, shown)) await deps.records.put(CACHE_COLLECTION, key, { requiresAttention: answer.value.requiresAttention, at: deps.clock.now() });
-    return { ok: true, verdict: answer.value.requiresAttention };
+    const rules = await enabledRules(deps.background, ref);
+    if (rules.length === 0) return { ok: false, error: "no_rules" };
+    const input = renderClassifierInput(message);
+    const hash = await sha256Hex(input);
+    const tags = new Set<string>();
+    let sent = false;
+    for (const rule of rules) {
+      context.signal.throwIfAborted();
+      const key = await cacheKey(hash, shown, rule.prompt);
+      const known = readVerdict(await deps.records.get(CACHE_COLLECTION, key), deps.clock.now());
+      if (known !== undefined) {
+        if (known) tags.add(rule.tagKey);
+        continue;
+      }
+      // Each additional rule is a new send. Check both the account and location again.
+      if (sent) {
+        const current = await readAt(deps, ref, context.signal, context.actions);
+        if (typeof current === "string" || renderClassifierInput(current) !== input) return { ok: false, error: "changed_after_send" };
+      }
+      if (deps.mail.isAccountActive && !(await deps.mail.isAccountActive(ref.accountId))) return { ok: false, error: "missing" };
+      context.signal.throwIfAborted();
+      const answer = await deps.prompts.runOne({ instructions: classifierInstructions(rule.prompt), schema: classifierSchema, input, role: CLASSIFIER_ROLE, options: { signal: context.signal, maxRetries: 1 }, actions: context.actions, expectedSignature: shown });
+      if (answer.status === "error" && answer.error.kind === "destination_changed") return { ok: false, error: sent || answer.sent ? "changed_after_send" : "changed" };
+      if (answer.status === "invalid_output") return { ok: false, error: "invalid_output" };
+      if (answer.status !== "ok") return { ok: false, error: "failed" };
+      sent = true;
+      const after = await deps.background.modelDestination();
+      context.signal.throwIfAborted();
+      if (after !== undefined && sameModelSignature(after.signature, shown)) await deps.records.put(CACHE_COLLECTION, key, { matches: answer.value.matches, at: deps.clock.now() });
+      if (answer.value.matches) tags.add(rule.tagKey);
+    }
+    return { ok: true, matches: [...tags] };
   };
   return {
     async handle(request: { type: string } & Record<string, unknown>, context: ModuleRequestContext): Promise<JsonValue> {
@@ -120,20 +144,18 @@ export function messageRequests(deps: Deps) {
   };
 }
 
-/**
- * The inline panel's answer: the cached verdict of the displayed message for the model configured now, or nothing. Cache only: never a model
- * call, and nothing is written. The message is read because the cache key is its content hash, through the host's read of exactly the displayed
- * message (`read`: the displayed message may lie outside the grant's folders): the ref comes from the host, so no location check applies.
- */
+/** Show matches once all enabled rules have cached answers. The host supplies the displayed message's ref and read. */
 export function classificationInsights(deps: Pick<Deps, "mail" | "records" | "clock" | "logger" | "background">): InsightContribution {
   return {
-    async cached(_ref, { read }) {
+    async cached(ref, { read }) {
       const now = await deps.background.modelDestination();
       if (now === undefined) return undefined;
+      const rules = await enabledRules(deps.background, ref);
+      if (rules.length === 0) return undefined;
       const message = await read({ countCopies: false });
       if (message === null) return undefined;
-      const verdict = await cachedVerdict(deps, message, now.signature);
-      return verdict === undefined ? undefined : { title: MESSAGE_VIEW_TITLE, text: verdictText(verdict) };
+      const matches = await cachedMatches(deps, renderClassifierInput(message), now.signature, rules);
+      return matches === null ? undefined : { title: MESSAGE_VIEW_TITLE, text: verdictText(matches) };
     },
   };
 }

@@ -1,3 +1,4 @@
+import { MemorySettingsStorage } from "../../doubles/settings-storage";
 // AC-CHAT-4: a model or tool failure is shown with WHO failed (the provider or the tool), WHY (its own words) and WHAT TO DO.
 // The tool-failure texts come from the real producers (registry, gate, guarded actions), so a change of their wording that the
 // chat no longer recognises fails here.
@@ -111,7 +112,7 @@ describe("tool failures from the real producers (AC-CHAT-4)", () => {
   });
 
   it("the gate's denial (not permitted by policy)", async () => {
-    const c = compose({ alarms: new FakeAlarms(), indexedDB: new IDBFactory(), mailApi: standardMailbox().mailbox, logger: quietLogger });
+    const c = compose({ alarms: new FakeAlarms(), indexedDB: new IDBFactory(), mailApi: standardMailbox().mailbox, settingsStorage: new MemorySettingsStorage(["acct"]), logger: quietLogger });
     const verdict = await toolGate(c.guarded.forWorkflow("nobody"), c.registry, "ollama")({ name: "mail_search", args: {} });
     if (verdict.allow) throw new Error("expected a denial");
     const view = describeToolFailure("mail_search", verdict.reason);

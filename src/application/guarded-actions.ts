@@ -1,3 +1,4 @@
+import { tagOwnedBy } from "./tag-ownership";
 import type { ActionContext, ExecutionPolicy, Logger, MailActions, MailFolderRef, MailIdentityResolver, MailOpener, MailRef, McpClient, McpToolResult, PolicyDecision, UserConfirmation } from "../domain";
 import { TagAuthorizationError, deepFreeze, isExtensionTagKey, untilAborted } from "../domain";
 import type { McpDedup, McpPriorOutcome } from "./mcp-dedup";
@@ -115,7 +116,7 @@ export interface ActionsScope {
 }
 
 /** The approval an unattended tag write is bound to: the tag, the messages, its async re-check and its synchronous liveness. */
-interface TagRestriction { tagKey: string; refs: readonly MailRef[]; current: () => Promise<boolean>; live?: () => boolean }
+interface TagRestriction { tagKey: string; tagKeys?: readonly string[]; refs: readonly MailRef[]; current: () => Promise<boolean>; live?: () => boolean }
 
 export interface GuardedActionsHost {
   /** A user-initiated action (chat, a button). Never revoked: for the shell and the composition root, not for modules. */
@@ -126,6 +127,7 @@ export interface GuardedActionsHost {
   interactiveScope(confirmation?: UserConfirmation): ActionsScope;
   /** The user's click, narrowed for one consumer (context `cleanup`): every action is denied except `mail_untag`, and that only for `tagKeys` (Clear all's module cleanup). */
   untagScope(tagKeys: readonly string[]): ActionsScope;
+  clearProjectionActions(): GuardedActions;
   /**
    * Actions bound to `workflowId` for one run; unattended tagging requires the approved restriction. `live`, synchronous, is the grant's own
    * liveness (a dead identity, a superseding consent change): checked with the scope's after the adapter's last read, right before the write.
@@ -154,6 +156,7 @@ interface GuardedActionsDeps {
    * with the resolver's updated ref (current numeric id, current folder), never the caller's.
    */
   resolver: MailIdentityResolver;
+  cleanupResolver?: MailIdentityResolver;
   /** Where `callToolOnce` persists its keys (AC-MCP-8). Without it a background workflow cannot call MCP at all. */
   dedup?: McpDedup;
   latch?: ClearLatch;
@@ -203,7 +206,7 @@ export function createGuardedActions(deps: GuardedActionsDeps): GuardedActionsHo
     // a caller (cast or not) nor a module that was handed the actions can change who the actions act as.
     const context: ActionContext = deepFreeze(structuredClone(given));
     const exposed: ActionContext = deepFreeze(structuredClone(given));
-    const decide = (action: string): PolicyDecision => (isRevoked() || (restriction && action !== MAIL_TAG) || (untag && action !== MAIL_UNTAG) || (context.kind === "background" && (!restriction && action === MAIL_TAG || action === MAIL_UNTAG)) ? "deny" : policy.decide({ action, context }));
+    const decide = (action: string): PolicyDecision => (isRevoked() || (restriction && action !== MAIL_TAG) || (context.kind === "cleanup" && action !== MAIL_UNTAG) || (context.kind === "background" && (!restriction && action === MAIL_TAG || action === MAIL_UNTAG)) ? "deny" : policy.decide({ action, context }));
     const revokedDenial = <T>(action: string): Guarded<T> => ({ status: "denied", reason: "revoked", action });
     /** A raw mail mutation concerning `messages` messages; registered with the host until it settles when this scope is tracked. */
     const mutation = <T>(messages: number, effect: () => Promise<T>): Promise<T> => (tracked && deps.inflight ? deps.inflight.track(messages, effect) : effect());
@@ -219,7 +222,8 @@ export function createGuardedActions(deps: GuardedActionsDeps): GuardedActionsHo
       const resolved: MailRef[] = [];
       for (const r of refs) {
         if (signal?.aborted) break;
-        const outcome = await untilAborted(deps.resolver.resolve(structuredClone(r), signal ? { signal } : undefined), signal).catch((error: unknown) => {
+        const resolver = context.kind === "cleanup" && deps.latch?.held() ? deps.cleanupResolver ?? deps.resolver : deps.resolver;
+        const outcome = await untilAborted(resolver.resolve(structuredClone(r), signal ? { signal } : undefined), signal).catch((error: unknown) => {
           if (!signal?.aborted) throw error;
           return undefined;
         });
@@ -310,7 +314,7 @@ export function createGuardedActions(deps: GuardedActionsDeps): GuardedActionsHo
           const key = String(tagKey);
           if (isRevoked()) return revokedDenial(MAIL_TAG);
           if (context.kind === "background" && (!isExtensionTagKey(key) || !restriction)) return denyByPolicy(MAIL_TAG);
-          if (restriction && (key !== restriction.tagKey || r.some((ref) => !approvedRef(ref)) || decide(MAIL_TAG) === "deny")) return denyByPolicy(MAIL_TAG);
+          if (restriction && (!(restriction.tagKeys ?? [restriction.tagKey]).includes(key) || r.some((ref) => !approvedRef(ref)) || decide(MAIL_TAG) === "deny")) return denyByPolicy(MAIL_TAG);
           if (r.length === 0) return { status: "ok", value: undefined };
           if (!restriction) return guard(MAIL_TAG, () => tagRequest("add", key, r), (ok) => mutation(ok.length, () => deps.mail.addTag(ok, key)), options?.signal, () => reconcile(r, options?.signal));
           // Reconciliation may find a moved message; approval covers the original folder only.
@@ -339,7 +343,7 @@ export function createGuardedActions(deps: GuardedActionsDeps): GuardedActionsHo
           const r = snapshot(refs);
           const key = String(tagKey);
           if (isRevoked()) return revokedDenial(MAIL_UNTAG);
-          if (context.kind === "background" || !isExtensionTagKey(key) || (untag && !untag.includes(key))) return denyByPolicy(MAIL_UNTAG);
+          if (context.kind === "background" || !isExtensionTagKey(key) || (untag && !tagOwnedBy(untag, key))) return denyByPolicy(MAIL_UNTAG);
           if (r.length === 0) return { status: "ok", value: undefined };
           return guard(MAIL_UNTAG, () => tagRequest("remove", key, r), (ok) => mutation(ok.length, () => deps.mail.removeTag(ok, key)), options?.signal, () => reconcile(r, options?.signal));
         },
@@ -388,6 +392,7 @@ export function createGuardedActions(deps: GuardedActionsDeps): GuardedActionsHo
     // Workflow and module scopes are tracked (AC-CONS-15); the shell's `interactive()` and Clear all's own `untagScope` are not.
     forWorkflow: (workflowId) => make({ kind: "background", workflowId }, undefined, undefined, undefined, undefined, true).actions,
     interactiveScope: (asks) => make({ kind: "interactive" }, undefined, undefined, undefined, undefined, true, asks ?? confirmation),
+    clearProjectionActions: () => make({ kind: "cleanup" }, () => !deps.latch?.held()).actions,
     untagScope: (tagKeys) => make({ kind: "cleanup" }, undefined, undefined, undefined, Object.freeze(tagKeys.map(String))),
     workflowScope: (workflowId, restriction) => make({ kind: "background", workflowId }, undefined, undefined, restriction ? { ...restriction, refs: structuredClone(restriction.refs) } : undefined, undefined, true),
     owns: (actions, kind) => minted.has(actions) && (kind === undefined || minted.get(actions)!.kind === kind),

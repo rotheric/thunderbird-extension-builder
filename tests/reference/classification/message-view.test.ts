@@ -5,10 +5,10 @@
 import { afterEach, describe, expect, it } from "vitest";
 import { modelSignature } from "../../../src/application";
 import type { MailRef, UiHost } from "../../../src/domain";
-import { CACHE_COLLECTION, CLASSIFIER_TAG_KEY } from "../../../src/reference/classification";
+import { CACHE_COLLECTION } from "../../../src/reference/classification";
 import { CACHE_MAX_AGE_MS } from "../../../src/reference/classification/classifier";
 import { refsOf } from "../../application/onboarding-rig";
-import { GEN_ORIGIN, classifierWorld, textReply, type ClassifierWorld } from "./rig";
+import { ARCHIVE, GEN_ORIGIN, classifierWorld, enable, textReply, type ClassifierWorld } from "./rig";
 
 const tick = () => new Promise((resolve) => setTimeout(resolve, 0));
 async function until(check: () => boolean, rounds = 400): Promise<void> {
@@ -29,16 +29,17 @@ const displaying = (shown: () => MailRef[]): UiHost => ({
   openPage: async () => {},
 });
 
-async function popup(options: { subject?: string; text?: string; responder?: NonNullable<Parameters<typeof classifierWorld>[0]>["responder"] } = {}) {
+async function popup(options: { configureRules?: boolean; subject?: string; text?: string; responder?: NonNullable<Parameters<typeof classifierWorld>[0]>["responder"] } = {}) {
   const w: ClassifierWorld = classifierWorld({ inbox: 0, archive: 0, ...(options.responder ? { responder: options.responder } : {}) });
   w.mailPermissions.grantRead();
   const uid = w.mailbox.add("acct", "/Inbox", { headerMessageId: "pop@x.test", date: Date.UTC(2026, 10, 1), author: "A <a@x.test>", subject: options.subject ?? "Please reply", size: 120, text: options.text ?? "URGENT: answer by noon" });
   const [ref] = await refsOf(w, [uid]);
   const c = w.startBackground({ uiHost: displaying(() => [structuredClone(ref!)]) });
+  if (options.configureRules !== false) await enable(w, c, [ARCHIVE]);
   const page = w.startPage();
   const mount = () => {
     const target = document.body.appendChild(document.createElement("div"));
-    const view = page.modules.messageViews().find((v) => v.title === "Requires attention?")!;
+    const view = page.modules.messageViews().find((v) => v.title === "Classification")!;
     const unmount = view.mount(target, { ref: structuredClone(ref!) });
     return { target, unmount };
   };
@@ -50,6 +51,14 @@ const statusOf = (target: Element) => target.querySelector('[role="status"]')?.t
 const classifyButton = (target: Element) => [...target.querySelectorAll("button")].find((b) => b.textContent === "Classify this message" && !b.hidden && !b.disabled);
 
 describe("AC-UI-2: the classifier's view of the displayed message", () => {
+  it("points to Automation when the displayed account has no rules", async () => {
+    const { mount, fetches } = await popup({ configureRules: false });
+    const { target } = mount();
+    await until(() => statusOf(target).includes("Automation"));
+    expect(classifyButton(target)).toBeUndefined();
+    expect(fetches()).toBe(0);
+  });
+
   it("offers to classify an unclassified message, classifies it on click without tagging, and the next mount shows the cached verdict", async () => {
     const { w, uid, mount, fetches } = await popup();
     const first = mount();
@@ -59,16 +68,16 @@ describe("AC-UI-2: the classifier's view of the displayed message", () => {
     expect(fetches()).toBe(0);
 
     classifyButton(first.target)!.click();
-    await until(() => statusOf(first.target).includes("Requires attention"));
+    await until(() => statusOf(first.target).includes("Matching tags: tbas_attention"));
     expect(fetches()).toBe(1);
     expect(classifyButton(first.target)).toBeUndefined();
     // A verdict computed in the popup is a dry verdict: the message is not tagged.
-    expect(w.mailbox.tagsOf(uid)).not.toContain(CLASSIFIER_TAG_KEY);
+    expect(w.mailbox.tagsOf(uid)).not.toContain("tbas_attention");
     expect(w.mailbox.calls.update).toEqual([]);
     first.unmount();
 
     const second = mount();
-    await until(() => statusOf(second.target).includes("Requires attention"));
+    await until(() => statusOf(second.target).includes("Matching tags: tbas_attention"));
     expect(classifyButton(second.target)).toBeUndefined();
     expect(fetches()).toBe(1);
   });
@@ -78,16 +87,16 @@ describe("AC-UI-2: the classifier's view of the displayed message", () => {
     const first = mount();
     await until(() => classifyButton(first.target) !== undefined);
     classifyButton(first.target)!.click();
-    await until(() => statusOf(first.target).includes("Requires attention"));
+    await until(() => statusOf(first.target).includes("Matching tags: tbas_attention"));
     first.unmount();
-    expect(await c.ui.handleInlineMessage(1)).toMatchObject({ insights: [{ text: "Requires attention" }] });
+    expect(await c.ui.handleInlineMessage(1)).toMatchObject({ insights: [{ text: "Matching tags: tbas_attention" }] });
     w.clock.time += CACHE_MAX_AGE_MS + 1;
     expect(await c.ui.handleInlineMessage(1)).toEqual({ ok: true, insights: [] });
     const second = mount();
     await until(() => classifyButton(second.target) !== undefined);
     expect(second.target.textContent).toContain("Not classified yet");
     classifyButton(second.target)!.click();
-    await until(() => statusOf(second.target).includes("Requires attention"));
+    await until(() => statusOf(second.target).includes("Matching tags: tbas_attention"));
     expect(fetches()).toBe(2);
   });
 
@@ -111,7 +120,7 @@ describe("AC-UI-2: the classifier's view of the displayed message", () => {
     const first = mount();
     await until(() => classifyButton(first.target) !== undefined);
     classifyButton(first.target)!.click();
-    await until(() => statusOf(first.target).includes("Requires attention"));
+    await until(() => statusOf(first.target).includes("Matching tags: tbas_attention"));
     w.configure({ ...w.defaultGenerative, model: "gen-2" });
     const second = mount();
     await until(() => classifyButton(second.target) !== undefined);
@@ -137,8 +146,8 @@ describe("AC-UI-2: the classifier's view of the displayed message", () => {
     const { target } = mount();
     await until(() => classifyButton(target) !== undefined);
     classifyButton(target)!.click();
-    await until(() => statusOf(target).includes("model settings changed"));
-    expect(statusOf(target)).toMatch(/after the message may already have been sent; nothing more was sent/);
+    await until(() => statusOf(target).includes("message or model changed"));
+    expect(statusOf(target)).toMatch(/No further rules ran/);
     expect(fetches()).toBe(1);
   });
 
@@ -168,11 +177,11 @@ describe("AC-UI-2: the classifier's view of the displayed message", () => {
   });
 
   it("renders model and mail text as text: a model answer carrying markup creates no element", async () => {
-    const { mount } = await popup({ responder: () => textReply(JSON.stringify({ requiresAttention: false, reason: '<img src=x onerror="alert(1)">' })) });
+    const { mount } = await popup({ responder: () => textReply(JSON.stringify({ matches: false, reason: '<img src=x onerror="alert(1)">' })) });
     const { target } = mount();
     await until(() => classifyButton(target) !== undefined);
     classifyButton(target)!.click();
-    await until(() => statusOf(target).includes("Does not require attention"));
+    await until(() => statusOf(target).includes("No rules matched."));
     expect(target.querySelector("img")).toBeNull();
   });
 });
@@ -210,8 +219,8 @@ describe("AC-UI-2: the classifier's inline-panel insight is read from the cache 
     const { target } = mount();
     await until(() => classifyButton(target) !== undefined);
     classifyButton(target)!.click();
-    await until(() => statusOf(target).includes("Requires attention"));
-    expect(await c.ui.handleInlineMessage(1)).toEqual({ ok: true, insights: [{ title: "Requires attention?", text: "Requires attention" }] });
+    await until(() => statusOf(target).includes("Matching tags: tbas_attention"));
+    expect(await c.ui.handleInlineMessage(1)).toEqual({ ok: true, insights: [{ title: "Classification", text: "Matching tags: tbas_attention" }] });
     expect(fetches()).toBe(1);
   });
 });

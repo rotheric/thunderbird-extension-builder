@@ -3,6 +3,10 @@
 What this extension keeps, what it sends and where, and how to remove it. Everything stays on this computer except what you
 configure it to send.
 
+## Account activation
+
+Each account starts inactive. The extension limits mail reads and semantic results to activated accounts. Turning an account off stops new work and can interrupt an interactive request covering several accounts. It cannot recall requests already sent or undo tag writes already handed to Thunderbird. Previously stored indexes, approvals, rule text, tags and job records remain subject to normal retention. Reactivation restores access and any still-valid approvals. Thunderbird itself can still display tags, including in its native tag folders. Explicit **Clear all local data** also attempts to remove ledger tags from disabled accounts.
+
 ## What leaves this computer
 
 - **Model requests** go to the generative endpoint you configure, and **embedding requests** to the embedding endpoint you
@@ -22,9 +26,9 @@ configure it to send.
 ## What is stored locally
 
 - `storage.local`: the endpoint settings with their **API keys**, MCP server settings and **credentials**, the onboarding flag
-  and the future-indexing choice. This is not an operating-system vault: anyone who can read your Thunderbird profile can read
+  the active account IDs and the future-indexing choice. This is not an operating-system vault: anyone who can read your Thunderbird profile can read
   these. Use keys with the least access that works.
-- IndexedDB: index vectors and the text hashes they came from, jobs, the execution log, and the projection ledger. Message text
+- IndexedDB: index vectors and the text hashes they came from, classifier settings including your prompts and tag keys, jobs, the execution log, and the projection ledger. Message text
   is not stored; vectors, hashes and message references (account, folder, message id) are, and the briefing's short model-written
   summaries (see "Inbox briefing").
 - Mail is read only after you grant the read permissions (`accountsRead`, `messagesRead`), and then only by something you started
@@ -37,7 +41,7 @@ configure it to send.
 ## Agent chat
 
 A chat turn runs only when you send a message, but the model then decides which mail to look at. Its `mail_search` tool searches
-every folder of every account (real folders, not saved searches or tag folders), not only the selected messages, by words in the
+every folder of every active account (real folders, not saved searches or tag folders), not only the selected messages, by words in the
 subject or sender, optionally only unread or recent mail. Each search returns up to 10 messages (at most 25) with subject, sender,
 date, tags and unread flag, and the message's reference: account id, folder path and Message-ID (folder names can be sensitive,
 for example a folder named after a person or a case). Its `mail_read` tool reads any message whose reference the model has, from
@@ -50,7 +54,7 @@ chat calls is confirmed by you each time, and what the model puts in its argumen
 
 The prompt filter sends each message in the scope you pick to the generative model, one question per message, after you click **Preview matches**. **Check selection** reads selection information locally without contacting the model. The scopes are
 the selected messages, the displayed folder, the messages handed over from the context menu, or all unread messages or the last N
-days, which cover all folders of all accounts. A run takes at most 200 messages (the newest) and sends up to 8000 characters of
+days, which cover all folders of all active accounts. A run takes at most 200 messages (the newest) and sends up to 8000 characters of
 each message's text with its subject, sender and date; the view shows its progress, and Cancel stops it. So that Tag matches still works
 after Thunderbird pauses the extension's background, the filter keeps in IndexedDB the message references (account, folder, message id,
 never text) of the matches of its newest 4 results and of the selection last handed over from the context menu. A handed-over selection
@@ -74,12 +78,12 @@ account syncs tags (IMAP keywords) and is visible to other mail clients.
 removed, so nothing removes the tags. Use "Clear all local data" in the settings first. It removes the tags from exactly the
 messages the ledger lists, then deletes the ledger.
 
-The automatic classifier (off by default) adds the tag `tbas_attention` to new messages it judges to require your attention. It
+Automatic classification starts off. Saving enabled rules approves the displayed generative destination for new deliveries in the chosen account and folder pairs. A separately confirmed rescan includes existing mail in that account’s selected folders. On a cache miss each enabled rule can send its instructions, subject, sender, date and up to 6,000 body characters to the model. The popup uses the same rules without tagging. Each match adds the rule’s extension-owned tag. The classifier
 keeps its own ledger of the messages it tagged (message references only), written before each tag. An entry is dropped at the daily start-up maintenance once it is more than a day old and a fresh look at the message shows it no longer carries the tag (you removed it); otherwise it stays until Clear all. Finished classification jobs (message references only) are kept for a day, and at least the newest 25. "Clear all local data" removes
-`tbas_attention` from exactly those messages as well; turning the classifier off leaves the tags it already applied in place. A tag
+the recorded tags from those messages as well. Turning the classifier off leaves the tags it already applied in place. A tag
 write that is still on its way when the clear runs is waited for (a few seconds); one that has still not finished stops the clear before
 anything is removed or deleted, unless you clear anyway, and then counts as a tag that may be left. The classifier remembers its
-verdicts (never mail text) for 30 days, so the same message is not sent twice; older ones are dropped when the extension starts (at most once a day).
+verdicts (never mail text) for 30 days per message content, prompt and model. A changed prompt needs a new verdict. Rescans reuse current verdicts. The extension drops older ones when the extension starts (at most once a day).
 Removing the tag permissions or the permission for the generative model's endpoint switches the classifier off; granting it again
 does not switch it back on, you enable it again.
 
@@ -103,7 +107,7 @@ From the first moment to the last, nothing new is started: new mail is not index
 tools are not restored. Then it:
 
 1. cancels every job and waits for running work to stop (indexing of new mail, endpoint tests and sign-ins, the setup's completion), and for tag writes already on their way (nothing is deleted yet); all of clearing, these waits included, has one limit of 30 seconds: if some work has not stopped by then, clearing stops with your data in place and offers to try again (clearing anyway would not help: that work could still write; if it keeps stopping there, restart Thunderbird, which ends that work, and clear again); if the limit is reached while the result tags are being removed, clearing says so (the tags removed so far stay removed, nothing is deleted) and you run it again to continue where it stopped (each run keeps what it did, so very many tags are removed over several runs), or, if removing them never finishes in time, choose "Clear anyway and leave the remaining tags" (it needs a fresh tick): that clear removes no tags, still waits for running work like any other, deletes everything else and says that some result tags may stay on messages without knowing how many; if the limit is reached while the stores are being deleted, clearing says which step it stopped at and that part of it may be done; once the limit is reached clearing starts no further deletion, so nothing you save afterwards is deleted by it (a single deletion already under way then still completes, before anything you save afterwards);
-2. removes the result tag from the messages in the ledger, and the classifier's tag from the messages in its ledger (if some cannot be reached, for example because the permissions are
+2. removes the result tag from the messages in the ledger, and the classifier's tags from the messages in its ledger (if some cannot be reached, for example because the permissions are
    not granted, it stops with your data still in place, and says so; you can allow the permissions and retry, or clear anyway and
    leave those tags);
 3. deletes the ledger;

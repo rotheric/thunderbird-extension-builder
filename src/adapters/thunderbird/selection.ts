@@ -14,7 +14,7 @@ import { appendAll, drain, isRealFolder, refOf } from "./mail-model";
  * not granted), a failing `continueList`, or an unexpected API error, so the caller never reports "nothing selected" for a selection it could not read.
  * The same holds for `displayedMessages`: without `messagesRead` the host has no `messageDisplay.getDisplayedMessages`, which rejects.
  */
-export function createMailSelection(api: ThunderbirdMailApi): MailSelection {
+export function createMailSelection(api: ThunderbirdMailApi, isActive?: (accountId: string) => Promise<boolean>): MailSelection {
   const mailTab = async (signal?: AbortSignal): Promise<{ tab: TbMailTab & { id: number }; active: boolean } | undefined> => {
     const hasId = (t: TbMailTab | undefined): t is TbMailTab & { id: number } => typeof t?.id === "number";
     signal?.throwIfAborted();
@@ -52,7 +52,8 @@ export function createMailSelection(api: ThunderbirdMailApi): MailSelection {
     async source(options?: { signal?: AbortSignal }): Promise<SelectionSource | undefined> {
       const found = await mailTab(options?.signal);
       if (found === undefined) return undefined;
-      const folder = found.tab.displayedFolder?.name;
+      const displayed = found.tab.displayedFolder;
+      const folder = !isActive || (displayed?.accountId && await isActive(displayed.accountId)) ? displayed?.name : undefined;
       return { tabId: found.tab.id, active: found.active, ...(typeof folder === "string" && folder !== "" ? { folder } : {}) };
     },
     async displayedMessages(options?: { signal?: AbortSignal }): Promise<MailRef[]> {

@@ -110,6 +110,7 @@ export interface ProjectionService {
 interface ProjectionServiceDeps {
   records: RecordStore;
   resolver: MailIdentityResolver;
+  isAccountActive?: (accountId: string) => Promise<boolean>;
   permissions: PermissionGate;
   clock: Clock;
   logger?: Logger;
@@ -462,7 +463,11 @@ export class ProjectionServiceImpl implements ProjectionService {
     // AC-TAG-5: show the native tag folder. A failure here does not undo the tagging.
     let shown = false;
     try {
-      shown = (await actions.mail.showTagFolder(tagKey, request.signal ? { signal: request.signal } : undefined)).status === "ok";
+      const accounts = new Set([...carried, ...targets].map(ref => ref.accountId));
+      const active = this.#deps.isAccountActive;
+      if (!active || (await Promise.all([...accounts].map(id => active(id)))).every(Boolean)) {
+        shown = (await actions.mail.showTagFolder(tagKey, request.signal ? { signal: request.signal } : undefined)).status === "ok";
+      }
     } catch (error) {
       logger?.warn("showing the tag folder failed", { error });
     }

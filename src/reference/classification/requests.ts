@@ -2,10 +2,10 @@
 // authority per request, a deadline and settlement. A page never writes the approval itself (E3': its records are read-only); it asks here, after
 // the tag permissions were granted in the click (AC-PERM-4). Every change carries the revision the page displayed (a versioned command): another
 // revision is `stale` and changes nothing.
-import { sameModelSignature, type BackgroundAccess, type GrantStatus, type ModuleMail, type ModuleRequestContext, type ProjectionService, type RequestContribution } from "../../application";
+import { sameModelSignature, type BackgroundAccess, type GrantStatus, type JobView, type ModuleMail, type ModuleRequestContext, type ProjectionService, type RequestContribution } from "../../application";
 import type { JsonValue, Logger, MailFolderInfo, MailFolderRef } from "../../domain";
 import { CLASSIFIER_TAG_KEY } from "./prompts";
-import { CLASSIFIER_MAX_FOLDERS, CLASSIFIER_WORKFLOW_ID, parseDestination, parseFolders, readGrant } from "./settings";
+import { CLASSIFIER_MAX_FOLDERS, CLASSIFIER_WORKFLOW_ID, parseDestination, parseAccounts, readGrant, activeGrant, type ClassifierAccount } from "./settings";
 
 /** Why the classifier is off when it was not the user who switched it off. */
 type DisabledReason = "permission_removed" | "model_changed";
@@ -13,7 +13,8 @@ type DisabledReason = "permission_removed" | "model_changed";
 /** What the settings section shows: the grant, the folders it can choose from, and where mail goes when it is on. */
 export interface ClassifierStatus {
   ok: true;
-  settings: { enabled: boolean; revision: number; folders: MailFolderRef[]; tagKey: string; disabledReason?: DisabledReason };
+  scans?: ScanProgress[];
+  settings: { accounts: ClassifierAccount[]; enabled: boolean; revision: number; folders: MailFolderRef[]; tagKey: string; disabledReason?: DisabledReason };
   folders: MailFolderInfo[];
   /** The generative model mail would be sent to: its signature (sent back with Enable) and one display line. `null`: none is configured. */
   destination: { signature: { provider: string; model: string; endpoint: string | null }; text: string } | null;
@@ -22,6 +23,7 @@ export interface ClassifierStatus {
 
 export type ClassifierAnswer =
   | ClassifierStatus
+  | { ok: true; job: ScanProgress }
   | { ok: true; changed: boolean; settings: ClassifierStatus["settings"] }
   | { ok: false; error: "invalid_request" | "too_many_folders" | "stale" | "changed" | "not_configured" | "permission_denied" | "endpoint_permission_denied" | "unknown_folder" | "mcp_unavailable" | "revoked" | "forbidden" | "busy" | "clearing" | "cancelled" | "timeout" | "failed" };
 
@@ -39,7 +41,7 @@ interface Deps {
  */
 const shown = (status: GrantStatus): ClassifierStatus["settings"] => {
   const reason: DisabledReason | undefined = status.active || status.reason === undefined ? undefined : status.reason === "model_changed" ? "model_changed" : "permission_removed";
-  return { enabled: status.active, revision: status.revision, folders: (status.grant?.folders ?? []).map((f) => ({ ...f })), tagKey: CLASSIFIER_TAG_KEY, ...(reason ? { disabledReason: reason } : {}) };
+  return { accounts: parseAccounts(status.grant?.configuration) ?? [], enabled: status.active, revision: status.revision, folders: (status.grant?.folders ?? []).map((f) => ({ ...f })), tagKey: CLASSIFIER_TAG_KEY, ...(reason ? { disabledReason: reason } : {}) };
 };
 const asJson = (answer: ClassifierAnswer): JsonValue => JSON.parse(JSON.stringify(answer)) as JsonValue;
 
@@ -64,8 +66,45 @@ async function followNewMail(deps: Pick<Deps, "background" | "logger">, deadline
   clearTimeout(timer);
 }
 
+export interface ScanProgress {
+  id: string;
+  accountId: string;
+  state: string;
+  processed: number;
+  total: number;
+  skipped: number;
+}
+
+const scanPrefix = CLASSIFIER_WORKFLOW_ID + ":scan:";
+function progress(job: JobView): ScanProgress {
+  const { processed, total, skipped } = job.counts;
+  return { id: job.id, accountId: job.id.slice(job.id.indexOf(":", scanPrefix.length) + 1), state: job.status === "done" ? "completed" : job.status, processed, total, skipped };
+}
+
 export function classificationRequests(deps: Deps): RequestContribution {
   const { mail, projection, background } = deps;
+  const scans = async () => (await background.listJobs?.(CLASSIFIER_WORKFLOW_ID) ?? []).filter(job => job.id.startsWith(scanPrefix));
+  const pending = new Set<string>();
+  const scan = async (request: Record<string, unknown>, context: ModuleRequestContext): Promise<ClassifierAnswer> => {
+    const { accountId, revision } = request;
+    if (typeof accountId !== "string" || !Number.isSafeInteger(revision)) return { ok: false, error: "invalid_request" };
+    if (pending.has(accountId)) return { ok: false, error: "busy" };
+    pending.add(accountId);
+    try {
+      const grant = activeGrant(await readGrant(background));
+      if (!grant || grant.revision !== revision || !grant.folders.some(f => f.accountId === accountId) ||
+          (mail.isAccountActive && !(await mail.isAccountActive(accountId)))) return { ok: false, error: "stale" };
+      const prefix = scanPrefix + grant.approvalId + "/";
+      const existing = (await scans()).find(job => job.id.startsWith(prefix) && progress(job).accountId === accountId && ["queued", "running", "paused"].includes(job.status));
+      if (existing) return { ok: true, job: progress(existing) };
+      context.signal.throwIfAborted();
+      const job = await background.submitJob(CLASSIFIER_WORKFLOW_ID, {
+        id: prefix + crypto.randomUUID() + ":" + accountId,
+        params: { approvalId: grant.approvalId, scanAccount: accountId, refs: [] },
+      });
+      return { ok: true, job: progress(job) };
+    } finally { pending.delete(accountId); }
+  };
   const status = async (context: ModuleRequestContext): Promise<ClassifierStatus> => {
     const [grant, folders, destination, tagPermission] = await Promise.all([
       readGrant(background),
@@ -73,7 +112,7 @@ export function classificationRequests(deps: Deps): RequestContribution {
       background.modelDestination(),
       projection.isEnabled().catch(() => false),
     ]);
-    return { ok: true, settings: shown(grant), folders, destination: destination ?? null, tagPermission };
+    return { ok: true, scans: (await scans()).filter(j => grant.active && j.id.startsWith(scanPrefix + grant.grant?.approvalId + "/") && ["queued", "running", "paused"].includes(j.status)).map(progress), settings: shown(grant), folders, destination: destination ?? null, tagPermission };
   };
   /**
    * Enable: validated here, then GRANTED by the host. The host writes the grant pending and makes it active only if its own final step passes (the
@@ -81,25 +120,37 @@ export function classificationRequests(deps: Deps): RequestContribution {
    * never was active. The checks here only answer early with the precise reason.
    */
   const enable = async (request: Record<string, unknown>, context: ModuleRequestContext): Promise<ClassifierAnswer> => {
-    if (Array.isArray(request.folders) && request.folders.length > CLASSIFIER_MAX_FOLDERS) return { ok: false, error: "too_many_folders" };
-    const folders = parseFolders(request.folders);
+    if (Array.isArray(request.accounts) && request.accounts.some(a => Array.isArray(a?.folders) && a.folders.length > CLASSIFIER_MAX_FOLDERS)) return { ok: false, error: "too_many_folders" };
+    const submitted = parseAccounts(request.accounts);
     const destination = parseDestination(request.destination);
-    if (folders === undefined || folders.length === 0 || destination === undefined || !Number.isSafeInteger(request.revision)) return { ok: false, error: "invalid_request" };
-    if (!(await projection.isEnabled().catch(() => false))) return { ok: false, error: "permission_denied" };
+    if (!submitted?.length || destination === undefined || !Number.isSafeInteger(request.revision)) return { ok: false, error: "invalid_request" };
+    if (submitted.some(a => a.enabled) && !(await projection.isEnabled().catch(() => false))) return { ok: false, error: "permission_denied" };
     const now = await background.modelDestination();
     if (now === undefined) return { ok: false, error: "not_configured" };
     // E2: the grant binds the model the page showed; another one now means the user approves again.
     if (!sameModelSignature(now.signature, destination)) return { ok: false, error: "changed" };
-    if (!now.permitted) return { ok: false, error: "endpoint_permission_denied" };
     const known = await mail.listFolders({ actions: context.actions });
-    if (!folders.every((f) => known.some((k) => k.accountId === f.accountId && k.path === f.path))) return { ok: false, error: "unknown_folder" };
+    const visible = new Set(known.map(f => f.accountId));
+    if (submitted.some(a => !visible.has(a.accountId) || a.folders.some(f => !known.some(k => k.accountId === f.accountId && k.path === f.path)))) return { ok: false, error: "unknown_folder" };
+    const previous: GrantStatus = request.revision === 0 ? { revision: 0, active: false, grant: undefined } : await readGrant(background);
+    if (previous.revision !== request.revision) return { ok: false, error: "stale" };
+    // Never silently re-authorize a hidden account on a changed destination or after revocation.
+    const hidden = (parseAccounts(previous.grant?.configuration) ?? []).filter(a => !submitted.some(other => other.accountId === a.accountId))
+      .map(a => previous.active && previous.grant && sameModelSignature(previous.grant.destination, destination) ? a : { ...a, enabled: false });
+    const accounts = [...submitted, ...hidden];
+    const enabled = accounts.filter(a => a.enabled);
+    const folders = enabled.flatMap(a => a.folders);
+    if (folders.length && !now.permitted) return { ok: false, error: "endpoint_permission_denied" };
+    if (folders.length > CLASSIFIER_MAX_FOLDERS) return { ok: false, error: "too_many_folders" };
+    if (accounts.length > 100) return { ok: false, error: "invalid_request" };
+    const tagBindings = enabled.flatMap(a => a.rules.filter(r => r.enabled).map(r => ({ accountId: a.accountId, tagKey: r.tagKey })));
     context.signal.throwIfAborted();
     if (!context.actions.isLive()) return { ok: false, error: "revoked" };
-    const granted = await context.grants.grant(CLASSIFIER_WORKFLOW_ID, { folders, destination, tagKey: CLASSIFIER_TAG_KEY }, { expectedRevision: request.revision as number });
+    const granted = await context.grants.grant(CLASSIFIER_WORKFLOW_ID, { folders, destination, tagKey: CLASSIFIER_TAG_KEY, tagBindings, configuration: JSON.parse(JSON.stringify(accounts)) as JsonValue }, { expectedRevision: request.revision as number });
     await followNewMail(deps, context.deadline);
     if (!granted.ok) return { ok: false, error: granted.error };
     // The answer is the grant's outcome, as the host's final atomic step activated it: nothing after the commit can turn it into a failure.
-    return { ok: true, changed: true, settings: shown({ grant: granted.grant, revision: granted.grant.revision, active: true }) };
+    return { ok: true, changed: true, settings: shown({ grant: granted.grant, revision: granted.grant.revision, active: granted.grant.state === "active" }) };
   };
   const disable = async (request: Record<string, unknown>, context: ModuleRequestContext): Promise<ClassifierAnswer> => {
     if (!Number.isSafeInteger(request.revision)) return { ok: false, error: "invalid_request" };
@@ -112,6 +163,15 @@ export function classificationRequests(deps: Deps): RequestContribution {
   return {
     async handle(request, context) {
       switch (request.type) {
+        case "rescan":
+          return asJson(await scan(request, context));
+        case "scan-status":
+        case "cancel-scan": {
+          const job = (await scans()).find(j => j.id === request.jobId);
+          if (!job) return asJson({ ok: false, error: "invalid_request" });
+          const result = request.type === "cancel-scan" ? await background.cancelJob?.(CLASSIFIER_WORKFLOW_ID, job.id) : job;
+          return asJson(result ? { ok: true, job: progress(result) } : { ok: false, error: "failed" });
+        }
         case "status":
           return asJson(await status(context));
         case "enable":

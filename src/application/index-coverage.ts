@@ -6,7 +6,7 @@ import { INDEX_JOB_KIND, type JobSpace, asParams } from "./index-contracts";
  * holds vectors but no index job of existing mail was made for it (setup with future indexing only), so no eligible count is known (AC-SRCH-2,
  * spec Amendments 2026-12-15).
  */
-export type IndexState = "empty" | "reindex_required" | "running" | "cancelled" | "partial" | "complete" | "new_mail_only";
+export type IndexState = "empty" | "reindex_required" | "running" | "cancelled" | "partial" | "complete" | "new_mail_only" | "account_scope";
 export interface IndexCoverage {
   state: IndexState;
   /** Messages with a vector: for a job, its own `embedded + reused`; without one, the vectors of the active space. */

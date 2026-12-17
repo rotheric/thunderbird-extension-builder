@@ -31,7 +31,7 @@ interface Options {
   insights: () => readonly InsightContribution[];
   permissions: Pick<PermissionGate, "has">;
   /** The host's own mail (unscoped): an insight reads exactly the displayed message through it (`InsightContribution.cached`'s `read`). */
-  mail?: Pick<MailAccess, "read">;
+  mail?: Pick<MailAccess, "read" | "isAccountActive">;
   latch?: ClearGate;
   logger: Pick<Logger, "info" | "warn">;
   space?: { name: string; title: string } | false;
@@ -80,7 +80,11 @@ export class UiIntegrations {
     try {
       const deadline = AbortSignal.timeout(CLICK_COLLECT_MS);
       const refs: MailRef[] = await untilAborted(host.clickedMessages(click, deadline), deadline);
-      await entry.menu.onClick({ refs, ...(info?.folder === undefined ? {} : { folder: info.folder }) });
+      const active = this.#o.mail?.isAccountActive;
+      const allowed = await Promise.all(refs.map(ref => active?.(ref.accountId) ?? true));
+      const folder = info?.folder;
+      const visibleFolder = active === undefined || (refs.length > 0 && allowed.every(Boolean)) ? folder : undefined;
+      await entry.menu.onClick({ refs: refs.filter((_, index) => allowed[index]), ...(visibleFolder === undefined ? {} : { folder: visibleFolder }) });
       if (entry.menu.opensView !== undefined) await host.openPage(`${SPACE_PAGE}#${encodeURIComponent(entry.menu.opensView)}`);
     } catch (error) {
       logger.warn("a menu click could not be handled", { errorName: errorName(error) });
@@ -99,6 +103,8 @@ export class UiIntegrations {
     const shown = await host.displayedIn(tabId, signal).catch(() => [] as MailRef[]);
     if (shown.length !== 1) return { ok: false, error: "no_message" };
     const ref = shown[0]!;
+    const active = this.#o.mail?.isAccountActive;
+    if (active && !(await active(ref.accountId).catch(() => false))) return { ok: false, error: "no_message" };
     const insights: Insight[] = [];
     // The displayed message, read for one lookup only: refused once that lookup settled (a contribution cannot keep a reader of the host's mail).
     const readerFor = () => {
@@ -122,6 +128,7 @@ export class UiIntegrations {
       }
     }
     if (latch?.held()) return { ok: false, error: "clearing" };
+    if (active && !(await active(ref.accountId).catch(() => false))) return { ok: false, error: "no_message" };
     return { ok: true, insights };
   }
 }

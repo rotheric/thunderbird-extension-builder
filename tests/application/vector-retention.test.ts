@@ -64,7 +64,7 @@ describe("the composition: an index that looks complete in the new model leaves 
   it("emb-A fully indexed, then emb-B fully indexed; the background's scan runs over the whole store: every vector of emb-A is still there", async () => {
     const mailbox = new FakeMailbox().addAccount("acct").addFolder("acct", "/Inbox");
     for (let i = 1; i <= 3; i++) mailbox.add("acct", "/Inbox", { headerMessageId: `m${i}@x.test`, date: Date.UTC(2026, 10, i), author: "A <a@x.test>", subject: `Subject ${i}`, size: 100 + i, text: `Body ${i}` });
-    const settingsStorage = new MemorySettingsStorage();
+    const settingsStorage = new MemorySettingsStorage(["acct"]);
     const model = (name: string): ModelConfig => ({ provider: "openai-compatible", baseUrl: "https://emb.example.test/v1", model: name, apiKey: "sk-test-1", dimensions: 4 });
     const embedReply = (request: { body: any }) => new Response(JSON.stringify({ object: "list", data: (request.body.input as string[]).map((t, i) => ({ object: "embedding", index: i, embedding: fakeVector(t) })) }), { status: 200, headers: { "content-type": "application/json" } });
     const clock = new FakeClock();

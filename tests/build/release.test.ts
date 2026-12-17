@@ -54,7 +54,7 @@ describe("AC-REL-2: the Checklist", () => {
   it("names the steps AC-REL-2 requires: MV-2 restart mid-projection, a non-inbox classifier scope and the re-registered wake; MV-4 indexing across the idle timeout", () => {
     const steps = (id: string) => all.find((c) => c.id === id)!.steps.map((s) => s.text).join("\n");
     expect(steps("MV-2")).toMatch(/projection[^\n]*quit Thunderbird[^\n]*Start Thunderbird again[^\n]*removed/i);
-    expect(steps("MV-2")).toMatch(/non-inbox scope[^\n]*tbas_attention/i);
+    expect(steps("MV-2")).toMatch(/non-inbox scope[^\n]*tbas_class_attention/i);
     expect(steps("MV-2")).toMatch(/narrowed[^\n]*widened[^\n]*monitorAllFolders[^\n]*update\(\)[^\n]*suspended[^\n]*wakes[^\n]*once/i);
     expect(steps("MV-4")).toMatch(/index[^\n]*more than 60 s[^\n]*suspended during the job[^\n]*complete/i);
   });

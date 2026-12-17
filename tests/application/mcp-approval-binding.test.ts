@@ -40,7 +40,7 @@ async function world() {
     return answer.promise;
   });
   const clock = new FakeClock();
-  const c = compose({ alarms: new FakeAlarms(new Map(), clock), clock, indexedDB: new IDBFactory(), mailApi: standardMailbox().mailbox, confirmation, settingsStorage: new MemorySettingsStorage(), origins: allowAllOrigins, logger: { debug() {}, info() {}, warn() {}, error() {} } });
+  const c = compose({ alarms: new FakeAlarms(new Map(), clock), clock, indexedDB: new IDBFactory(), mailApi: standardMailbox().mailbox, confirmation, settingsStorage: new MemorySettingsStorage(["acct"]), origins: allowAllOrigins, logger: { debug() {}, info() {}, warn() {}, error() {} } });
   const old = await mock("old");
   const other = await mock("other");
   await c.mcp.save({ id: "mail1", name: "Mail", url: old.url, auth: { kind: "none" }, enabledTools: [] });
