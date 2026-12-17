@@ -1,0 +1,821 @@
+{
+  "story_id": "S17",
+  "status": "done",
+  "remediation_rounds": 5,
+  "completed_at": "2026-12-17T23:30:00Z",
+  "implementation_summary": "Integration story. Five fast-check properties in tests/properties/, one per AC-INV, each against the REAL background composition (compose(), role background) over the S10 world of platform-edge doubles: the fixture Thunderbird mail API, the fetch double behind the model and embedding endpoints, the mock MCP server, fake-indexeddb, storage, alarms, permissions and the new-mail event. No application service or store is doubled. A suspension is a disposed runner plus a new background over the same world; a crash is the k-th mail API call (or the first one a predicate picks) never settling, before or after its effect, with the old background abandoned (tests/properties/rig.ts crashableMail). The filter and the classifier are reached only through their tbas.module.* page requests and only when installed (tests/installed-modules.ts), so tests/properties holds under check:removal. Each property has a seeded mutation proof (a mutated scratch copy of the tree, the property fails with a shrunk counterexample, the tree is untouched) and the adversarial pass added deterministic constructed regressions beside four of them; no property and no construction found a bug. The five S16 follow-ups routed to S17 are closed (TDD, a failing test first for each), and their entries in 16-release/result.json carry closed_by: S17.",
+  "ac_evidence": {
+    "AC-INV-1": "tests/properties/index-resume.test.ts. Generator: contents with duplicates (pool of 5, 1-8 Inbox messages) plus out-of-scope Archive mail, batch size 1-3, up to 14 actions from step (answer one waiting embedding request), suspend (dispose the runner, new background over the same IndexedDB, resumeAll), wake (the alarm's resumeAll), pause, cancel, restart (the user's start). Asserted: final stored content-hash set equals {sha256Hex(embeddingInput(subject, body))} of the eligible messages (the real producers); no request carries content whose vector was stored when it left; at most one request after a cancel took effect; paused is entered only by the user's pause and left only by the user's start. Coverage asserted (suspensions > 20, cancels with a batch in flight > 3). Constructed: a background that dies right before and right after its first checkpoint write (wrapJobStore at the durable boundary) is finished by the next one with nothing stored re-sent (2 tests, pass). Mutation proofs (all fail with a shrunk counterexample, seed 20849): (a) index-batch.ts content-hash reuse disabled -> [[0,0],[],1,[]] 're-sent content that was already stored'; (b) job-execution.ts cancel neither aborts the batch nor survives the checkpoint (checkpoint writes running over cancelled) -> [[1,0,2],[],1,['cancel','step','step']] 'batches sent after a cancel: expected 2 <= 1'; (c) job-runner.ts resumeAll resumes paused jobs -> [[0],[],1,['pause','wake']] 'a paused job moved without the user'.",
+    "AC-INV-2": "tests/properties/projection-crash.test.ts. Generator: arbitrary pre-existing tag sets over 5 messages from {$label1, $label2, work, tbas_result, tbas_other}, one or two projection runs with arbitrary match sets, each with a crash at any of its mail API calls (before or after its effect) or none: the index is a per-mille fraction of the call count the same step makes uncrashed, measured on a replica world that replayed the same resolved earlier steps (round 1), and the property asserts every resolved crash point is reached and that the last call of a second run is crashed at least once, a restart after each, an optional crashing cleanup, then a final cleanup on a fresh background. With the filter installed a run is the filter's own run request (the model double matches the generated set) followed by its project (Tag matches) request, the confirmation approved by the requesting-page edge; without it the projection service is called directly. Asserted: the result tag remains on no message any ledger state named (every ledger a restarted background read), no message outside those ledgers changed (the other account's message included), no non-result tag changed anywhere; final cleanup reports failed 0, remaining 0 and an empty ledger. Coverage asserted (crashes > 20, crashes that left part of a run tagged > 5). Constructed: Clear all (tbas.setup.clear-all, confirmed) killed at each of its first 40 mail calls, exhaustively: every message the run tagged is untagged or still in the ledger, and the next cleanup finishes (passes). Mutation proofs: (a) projection-service.ts ledger made durable only after tagging -> one run matching items 2 and 3, crash at point 773 before its effect: 'item3 is outside every ledger and its tags changed'; (b) cleanup checkpoints the ledger before untagging a chunk -> one clean run, then a cleanup crashing at its first call: 'item3 is in a ledger and still has the result tag' (re-run after round 1).",
+    "AC-INV-3": "tests/properties/mcp-dedup.test.ts. The workflow path: a granted workflow (WorkflowGrants, its server bound to the reviewed fingerprint), GuardedActions.workflowScope(...).actions.mcp.callToolOnce with one dedup key, the MCP dedup store in IndexedDB, the real MCP client, the mock MCP server. The edge (the client's fetch) decides each attempt: success, tool error, timeout before send (the session's initialize times out; on a fresh background), timeout or network error after the server received tools/call, crash after send (never settles; the background is abandoned). 1-5 attempts, each on the same background or after a restart. Asserted: at most one call received for the key; none after a success; exactly one when the first attempt on the wire was after-send ambiguous; and the first attempt that reaches the wire is sent (non-vacuity, including after earlier before-send refusals). Coverage asserted (ambiguous-first > 5, sent after a before-send refusal > 0, duplicates > 5). Constructed: two background instances racing on one key (success and timeout-after-send): one call received, one duplicate, a later third instance sends nothing (2 tests, pass). Mutation proofs: (a) guarded-mcp.ts an ambiguous error settles not_sent -> [network_after_send, success] 'expected 2 <= 1'; (b) mcp-dedup.ts a pending (interrupted) record counts as free -> [crash_after_send, success] 'expected 2 <= 1'.",
+    "AC-INV-4": "tests/properties/new-mail-burst.test.ts (skipped when the classifier is removed). The host listener and the new-mail dispatcher, the JobRunner queue with backgroundModelConcurrency c, the classifier enabled by its own enable request for /Archive, the shipping model client behind the fetch double. Generator: 1-10 deliveries of 1-3 messages over Archive (in scope), Inbox and another account (out of scope) with duplicates within and across deliveries, up to 3 restarts at any delivery after a generated 0-6 ms wait (calls in flight; the dispatcher drains, the runner is disposed, the old page stops receiving events, a new background resumes), c in 1..3, model latency 0-4 ms. Reading (round 1, spec.md Amendment 2026-12-17, AC text amended): a classification is the classifier completing for a message (verdict stored, tag written once when it needs attention); a model call cut short by a restart is not one and may repeat. Asserted: in-flight model calls never exceed c; no out-of-scope message is ever asked about; each in-scope message is asked at least once and again only once per restart that found its call in flight; tagged exactly once when urgent and never otherwise; a redelivery of every in-scope message to a fresh background asks the model nothing. Coverage asserted (restarts > 10, restarts that cut a call short > 0). Constructed: the page killed at the classifier's tag write (before and after it lands): the next background tags the message without asking the model again (2 tests, pass). Mutation proofs: (a) model-capacity.ts drains while active <= limit -> [[[0,1]],[],1,0] 'model calls in flight: expected 2 <= 1'; (b) the classifier's enable request grants Inbox besides the chosen folders -> [[[8],[0]],[],1,0] 'out-of-scope messages asked'; (c) classifier.ts ignores its verdict cache -> [[[0],[1]],[],1,0] 'a redelivery asked the model again'. Survivor, judged equivalent: the classifier's inScope made always-true together with WorkflowModels' refInFuture check removed still asks nothing out of scope, because the workflow scope's grant-bound mail read refuses an unapproved folder (defence in depth).",
+    "AC-INV-5": "tests/properties/identity.test.ts. Refs issued by the composition's MailAccess (with copy counts); then, on a fresh background, the resolver, MailActions and the opener behind GuardedActions.interactive(). Generator: 2-6 messages with a Message-ID or fingerprint only, content-identical copies made before issue, up to 14 operations from move, delete, copy (after issue) and restart (numeric-id reassignment); the amendment's copy-after-issue-then-delete is excluded in both orders, everything else generated. Each issued ref is resolved and then opened, tagged and untagged under the user's interactive actions, and moved (round 1) under a workflow whose allow-list has mail_move (policy configuration via c.policy.allowWorkflow, no double), to the folder the resolver placed it in so the state stays as it was; the move reaches MailActions (moves > 100 asserted). Asserted: nothing invoked when the resolver answers missing or ambiguous; every invoked message has the ref's identity class, is the ref's own message when the class never had a copy, and otherwise is the amendments' stand-in (in the ref's folder; unchanged copy count unless the class gained a copy after issue; folder only for a ref without a copy count; never for a deleted original whose count was recorded); a resolved action succeeds on exactly one message. Coverage asserted (refusals > 20, stand-ins > 5). Mutation proofs: (a) guarded-actions.ts acts on the caller's ref when the resolver does not resolve -> one copy made after issue in the same folder: 'acted on a ambiguous ref' (four calls with the move); (b) identity-resolver.ts copy-count check in the ref's folder removed -> [{placement [0,2], dup of 0}, move 0 to F2, delete 3]: stand-in acted on with a changed copy count ('expected 1 to be 2'). Round 2: relocation mid-session, where the workflow moves the resolved message and the same ref is acted on again; it follows the moved message or refuses (followed > 20, refused > 0)."
+  },
+  "property_settings": {
+    "seed": 20849,
+    "seed_note": "S17_SEED = 0x5171 in tests/properties/rig.ts, shared by every S17 property; a failure prints seed, path and the shrunk counterexample.",
+    "num_runs": {
+      "AC-INV-1": 60,
+      "AC-INV-2": 100,
+      "AC-INV-3": 40,
+      "AC-INV-4": 50,
+      "AC-INV-5": 150
+    },
+    "duration": "tests/properties on its own: about 40 s (INV-1 about 12 s, INV-2 about 11 s with the replica measurement, INV-4 about 10 s, INV-3 about 5 s, INV-5 about 1 s)",
+    "rationale": "Each count is the smallest at which the property's own coverage assertions (crashes, cut-short calls, stand-ins, ambiguous-first outcomes) hold comfortably at the fixed seed, and every mutation listed in ac_evidence fails within it."
+  },
+  "mutation_proof_method": "/tmp scratch copy of the working tree (rsync without node_modules, .git, build, dist; node_modules symlinked), one source anchor replaced (two files for the equivalence check), npx vitest run on the one property file; the working tree was never edited. All 12 kills and the one equivalent survivor were re-run against the final tree before return. Round 1: all 13 re-run against the round-1 tree; the same 12 kill (INV-2's counterexamples now shrink to one run), the equivalent survivor still survives.",
+  "adversarial_pass": "Constructed candidates beyond the bounded generators: index checkpoint split points (die before/after the first checkpoint write), Clear all killed at every mail call of its cleanup, two background instances racing on one MCP dedup key (success and ambiguous), the page killed at the classifier's tag write (before/after). All encoded as deterministic regressions beside the properties (7 tests); none reproduced a violation, so no finding. For AC-INV-5 the constructed candidates (copy-count edge, fingerprint-only stand-ins, move-then-copy) are inside the generator's space and are reached by it (stand-ins > 5 asserted).",
+  "follow_up_dispositions": [
+    {
+      "source": "16-release deferred_review_findings[9] (codex S16 r1 P2)",
+      "finding": "ledger cursor checkpoint every 25 entries can starve",
+      "disposition": "fixed",
+      "detail": "src/reference/classification/maintenance.ts saves the cursor after every finished entry, only while the signal is live; LEDGER_CHECKPOINT_EVERY removed.",
+      "test": "tests/reference/classification/ledger-pruning.test.ts 'passes that the deadline always cuts short after a few entries still reach every entry, one pass after another' (failed before: expected 7 to be 40); three existing cadence assertions updated."
+    },
+    {
+      "source": "16-release deferred_review_findings[10] (codex S16 r1 P2)",
+      "finding": "revokeServer disables grants activated after it began",
+      "disposition": "fixed",
+      "detail": "src/application/workflow-grants.ts: each grant activated in this session records the per-server revocation count it was bound under; revokeServer switches off only grants bound before its own revocation, inside the atomic update.",
+      "test": "tests/application/mcp-grant-identity.test.ts 'a grant of the replacement server activated while the revoke enumerates stays active; the grant of the old identity is switched off' (failed before)."
+    },
+    {
+      "source": "16-release deferred_review_findings[11] (codex S16 r1 P2)",
+      "finding": "summary-cache prune() writes lastPrunedAt after Clear all",
+      "disposition": "fixed",
+      "detail": "src/application/summary-cache.ts checks the captured signal after the last await, before the final put.",
+      "test": "tests/application/summary-cache.test.ts 'a Clear all during the pass recreates no record of it' (failed before)."
+    },
+    {
+      "source": "16-release deferred_review_findings[12] (codex S16 r1 P3)",
+      "finding": "release.test.ts git check-ignore is vacuous for tracked files",
+      "disposition": "fixed",
+      "detail": "tests/build/release.test.ts uses git check-ignore -q --no-index.",
+      "test": "Vacuity shown in a scratch git repo: for a committed file matching an ignore rule, check-ignore -q exits 1 and --no-index exits 0; the shipped test passes before and after because the XPI is not committed yet."
+    },
+    {
+      "source": "16-release deferred_review_findings[13] (opus S16 r1 sev3)",
+      "finding": "OAuth code and PKCE verifier in flight not redacted",
+      "disposition": "fixed",
+      "detail": "src/adapters/mcp/oauth.ts keeps the in-flight code and verifier and offers them to the error scrub of src/adapters/mcp/mcp-client.ts; src/application/logger.ts redacts fields code / code_verifier / codeVerifier and the code_verifier name and ?code= / &code= parameters in free text.",
+      "test": "tests/adapters/mcp/oauth.test.ts with an echoing token endpoint (tests/mock-mcp-server/oauth.ts echoExchange): neither value in the error, its cause or the log (failed before: both verbatim); tests/application/logger.test.ts field redaction (failed before)."
+    }
+  ],
+  "adjacent_fixes": [
+    {
+      "what": "The classifier tag cleanup no longer deletes damaged ledger entries after the clear's signal fired",
+      "why": "It deleted them during its up-front read without checking the signal",
+      "files": [
+        "src/reference/classification/classifier.ts"
+      ],
+      "test": "tests/reference/classification/clear-ledger-progress.test.ts 'a signal that already fired: no tag write and no deletion at all, every entry kept'"
+    },
+    {
+      "what": "Projection cleanup writes no ledger checkpoint once a later clear has begun (compares ClearLatch.generation at cleanup start)",
+      "why": "A tag write the cut-off cleanup had already issued, returning after a later Clear all deleted the ledger, wrote the ledger back; the leaveTags path makes this reachable",
+      "files": [
+        "src/application/projection-service.ts"
+      ],
+      "test": "tests/application/clear-cut-off.test.ts 'a tag write the earlier cleanup had already issued ... writes no ledger back'"
+    },
+    {
+      "what": "ProjectionServiceDeps.latch doc comment states that a run writes no ledger once a clear began after its start",
+      "why": "It said only that a tagging run finishes and the queued cleanup removes its tags, which is false for a leaveTags clear",
+      "files": [
+        "src/application/projection-service.ts"
+      ]
+    },
+    {
+      "what": "install-key test no longer fails by chance: it checks that the query text is absent from the part of the provider id before the digest, and that no 'key=' appears",
+      "why": "It asserted that the whole id does not contain 'abc', but the 32-hex-digit digest is keyed by a random install key and contains 'abc' in about 1 of 140 runs (it failed one full run this round)",
+      "files": [
+        "tests/application/install-key.test.ts"
+      ],
+      "test": "the test itself, 5 consecutive runs plus 2 full runs"
+    },
+    {
+      "what": "project() reads the clear generation at its request site, before the queue wait",
+      "why": "Same queue-wait gap as cleanup(): a clear that started and ended while the projection was queued went unnoticed except by the held() re-check",
+      "files": [
+        "src/application/projection-service.ts"
+      ],
+      "test": "covered by the clear-* and projection-* suites"
+    },
+    {
+      "what": "module-mail-scope rig forwards all arguments of listAttachments and getAttachment",
+      "why": "The rig dropped the options, so a test could not see whether followMoves was honoured",
+      "files": [
+        "tests/application/module-mail-scope.test.ts"
+      ]
+    }
+  ],
+  "files_created": [
+    "tests/properties/rig.ts",
+    "tests/properties/index-resume.test.ts",
+    "tests/properties/projection-crash.test.ts",
+    "tests/properties/mcp-dedup.test.ts",
+    "tests/properties/new-mail-burst.test.ts",
+    "tests/properties/identity.test.ts",
+    "specs/epic-thunderbird-agent-skeleton/17-cross-cutting-property-invariants/architecture.json",
+    "specs/epic-thunderbird-agent-skeleton/17-cross-cutting-property-invariants/baseline.json",
+    "specs/epic-thunderbird-agent-skeleton/17-cross-cutting-property-invariants/result.json",
+    "tests/reference/classification/clear-ledger-progress.test.ts",
+    "tests/application/projection-cleanup-progress.test.ts",
+    "tests/application/clear-cut-off.test.ts"
+  ],
+  "files_modified": [
+    "src/reference/classification/maintenance.ts",
+    "src/application/workflow-grants.ts",
+    "src/application/summary-cache.ts",
+    "src/adapters/mcp/oauth.ts",
+    "src/adapters/mcp/mcp-client.ts",
+    "src/application/logger.ts",
+    "tests/reference/classification/ledger-pruning.test.ts",
+    "tests/application/mcp-grant-identity.test.ts",
+    "tests/application/summary-cache.test.ts",
+    "tests/build/release.test.ts",
+    "tests/adapters/mcp/oauth.test.ts",
+    "tests/mock-mcp-server/oauth.ts",
+    "tests/application/logger.test.ts",
+    "specs/epic-thunderbird-agent-skeleton/16-release/result.json",
+    "src/reference/classification/classifier.ts",
+    "src/application/clear-local-data.ts",
+    "docs/privacy-and-safety.md",
+    "tests/application/clear-deadline-work.test.ts",
+    "src/ui/settings-mcp.ts",
+    "tests/ui/settings-auth-origin.test.ts",
+    "scripts/check-removal.mjs",
+    "tests/build/check-removal.test.ts",
+    "specs/epic-thunderbird-agent-skeleton/spec.md",
+    "specs/epic-thunderbird-agent-skeleton/acceptance-criteria.md",
+    "src/application/projection-service.ts",
+    "src/ui/settings-view.ts",
+    "tests/application/clear-local-data.test.ts",
+    "tests/ui/settings-view.test.ts",
+    "tests/application/projection-service.test.ts",
+    "src/application/setup-messages.ts",
+    "src/ui/settings-shared.ts",
+    "src/ui/page-actions.ts",
+    "docs/architecture.md",
+    "src/application/mcp-service.ts",
+    "tests/application/mcp-clear-all.test.ts",
+    "src/application/module-mail.ts",
+    "tests/application/module-mail-scope.test.ts",
+    "tests/application/clear-deadline.test.ts",
+    "tests/application/setup-boundary.test.ts",
+    "tests/application/projection-cleanup-progress.test.ts",
+    "specs/epic-thunderbird-agent-skeleton/27-platform-hardening/result.json",
+    "tests/application/clear-cut-off.test.ts",
+    "tests/application/install-key.test.ts",
+    "src/application/clear-latch.ts",
+    "src/domain/mail.ts",
+    "src/adapters/thunderbird/mail-access.ts",
+    "src/composition.ts",
+    "tests/application/interactive-expected-signature.test.ts",
+    "tests/reference/filter/space.test.ts",
+    "tests/application/consent-matrix.test.ts"
+  ],
+  "modules_touched": [
+    "adapters-mcp",
+    "application",
+    "build",
+    "docs-skills",
+    "reference-classification",
+    "specs",
+    "tests-properties",
+    "ui-settings"
+  ],
+  "mocks": [],
+  "tests_added": {
+    "property": 5,
+    "constructed_regression": 7,
+    "follow_up_regression": 6
+  },
+  "test_counts": {
+    "baseline": 4680,
+    "final": 4703,
+    "net_new": 23,
+    "skipped": 16,
+    "final_round_1": {
+      "passed": 4710,
+      "skipped": 16
+    },
+    "final_round_2": {
+      "passed": 4718,
+      "skipped": 16
+    },
+    "final_round_3": {
+      "passed": 4732,
+      "skipped": 16
+    },
+    "final_round_4": {
+      "passed": 4739,
+      "skipped": 16
+    },
+    "final_round_5": {
+      "passed": 4770,
+      "skipped": 16
+    }
+  },
+  "verification": {
+    "tests": "Two full runs on the final tree, each 255 files passed, 2 skipped; 4703 passed, 16 skipped; exit 0; no Errors or Unhandled line (237 s and 249 s)",
+    "typecheck": "clean",
+    "lint": "NO_LINT",
+    "check_deps": "OK (normative guide unchanged at 299 of 300 lines)",
+    "check_exports": "OK",
+    "check_docs": "OK",
+    "build": "OK",
+    "check_bundle": "OK",
+    "package": "OK",
+    "check_xpi": "OK",
+    "verify_reproducible": "OK (both builds 4e0e5c039924c8d1084b4c4e2860b628c0ccc24aa813c54aa3815a0fb1e91a26)",
+    "check_removal": "OK (exit 0, 16m56s; remaining tests chat 4533, filter 4606, classification 4453, semantic-search 4650, briefing 4641; tests/properties passes in each removed tree, INV-4 skipped without the classifier)",
+    "file_budget": "S17-touched sources: mcp-client.ts 485, workflow-grants.ts 442, oauth.ts 228, maintenance.ts 129, logger.ts 110, summary-cache.ts 83; tests/properties files 104-203 lines",
+    "xpi_sha256": "4e0e5c039924c8d1084b4c4e2860b628c0ccc24aa813c54aa3815a0fb1e91a26"
+  },
+  "decisions": [
+    "The properties run over the real background composition rather than hand-wired services: it is the only assembly that contains every participant of each order-sensitive flow (background wake, IndexedDB adapters, module requests), and it keeps the doubles strictly at the platform edge.",
+    "Crash model: a mail API call that never settles (optionally after its effect) and an abandoned background. IndexedDB transactions commit atomically between edge calls, so crash points at edge-call granularity reach every durable state; the INV-1 constructed tests add the job store's checkpoint write as an explicit split point through the composition's wrapJobStore seam.",
+    "Module-dependent flows (filter for INV-2, classifier for INV-4) live in tests/properties and reach the module only through its tbas.module.* page requests, gated on tests/installed-modules.ts; nothing in tests/properties names a reference module path, so check:removal's dangling check and each removed tree hold. Without the filter, INV-2 projects through the platform service directly; without the classifier, INV-4 is skipped.",
+    "AC-INV-3's two named failure conditions are asserted, inside the stronger model the implementation holds (at most one call per key whatever the sequence) plus a non-vacuity condition (the first attempt that reaches the wire is sent).",
+    "AC-INV-4 'classified exactly once' is made observable as: one tag write per urgent message, none otherwise, a model question repeated only when a restart cut that call short, and a later redelivery asking nothing (the verdict cache is durable). A restart drains the dispatcher first (the event page idles out only once the listener handed its events over) and detaches the old page's listener.",
+    "AC-INV-5 acts through the shipped interactive policy (open, add tag, remove tag); move stays covered by the first-assembly property in tests/application/mail-reconcile.test.ts with a policy that allows it.",
+    "Follow-up 5: the logger redacts a field named exactly code and ?code= / &code= parameters but not a bare JSON \"code\" value in free text, so JSON-RPC error codes stay readable; the real code and verifier are scrubbed from errors at their source (dev decision, accepted).",
+    "Mutation proofs run in a scratch copy, never in the working tree, so no shipped toggle exists and nothing had to be reverted.",
+    "Round 1: Clear all's classifier tag cleanup is incremental and durable (50 entries per chunk, untag then delete, the signal checked before each destructive step); a very large ledger clears over several Clear all runs, each keeping its progress.",
+    "Round 1: the bare JSON \"code\" value in free log text stays unredacted (lead and Opus agree): JSON-RPC error codes stay readable, and the real authorization code and verifier are scrubbed at their source.",
+    "Round 2: cleanup chunks start at one message and double up to 50, rather than a time-based budget: progress per attempt is guaranteed without reading a clock or knowing the deadline.",
+    "Round 2: a Clear all whose permission lookups fail reports permissionsUnknown instead of release_permissions; it is still status cleared, because every deletion succeeded.",
+    "Round 3: leaveTags goes past a mutations.settled() that returns with unsettled mutations (counted as left), as a forced clear already did per docs/architecture.md (S25); a settle, drain or write drain that does not return still blocks it. Blocking there would let a stalled module untag from the cut-off attempt block the way out again.",
+    "Round 4: a projection that observes a clear (any clear, Clear index included) between its start and its first ledger write ends without tagging; tagging without a durable ledger is the worse outcome. A failed Clear all at delete_ledger also keeps drafts (no settings section reads the ledger).",
+    "Round 5: a background read of a ref does not follow a move (followMoves: false) after the wrapper resolved and scoped it; interactive reads still follow moves.",
+    "Round 5: grant liveness includes each named MCP server's current fingerprint, so a crash between a server change and its revoke leaves no live obsolete grant."
+  ],
+  "scope_deviations": "Beyond tests/properties/, the five S16 follow-ups routed to S17 edited src/reference/classification/maintenance.ts, src/application/{workflow-grants,summary-cache,logger}.ts, src/adapters/mcp/{oauth,mcp-client}.ts and their tests (the lead's brief requires them). Round 1 also edited src/reference/classification/classifier.ts, src/application/clear-local-data.ts, docs/privacy-and-safety.md, src/ui/settings-mcp.ts, scripts/check-removal.mjs, their tests, and spec.md / acceptance-criteria.md (the review's items 1-3 and 6).",
+  "known_limits": [
+    "The XPI hash is of the working tree at return time; it must be re-verified against the final commit.",
+    "AC-INV-4 is skipped in a tree without the classifier; AC-INV-2 then exercises the projection service without the filter's requests.",
+    "16-release/result.json's round-1 remediation text still describes the every-25 checkpoint; it is S16's history, and the closed entry's disposition records the change.",
+    "The classifier tag-cleanup test depends on real timing (a 400 ms deadline against 2 ms reads); its margins are 4x per chunk, and it passed in both full runs.",
+    "The classifier cleanup still lists every ledger key up front (one getAllKeys call, no values); only an extremely large ledger could make that one call exceed the deadline.",
+    "tests/application/projection-service.test.ts was 735 lines before round 2 and is 741 now, above the 600-line budget (check:deps enforces the budget for src/ only); left unsplit, a follow-up."
+  ],
+  "retrospective": {
+    "skipped": false,
+    "harder_than_needed": "Several first-assembly properties for AC-INV-1..5 already existed in the module tests, so the story's real work was deciding what 'whole flow' adds over them; the AC text does not say, and the answer (the full background composition, edge-only doubles, module requests instead of imports so check:removal holds) had to be reverse-engineered from sentinel-run and the S10 world. Two harness behaviours cost iterations: fast-check's endOnFailure disables shrinking (a mutation proof first showed 'Shrunk 0 times'), and the default 5 s workSettleGraceMs made every runner restart in the new-mail property take seconds until the test seam was set. Round 1's P1 sat outside the story's own scope (Clear all's classifier cleanup), and the dev's first regression test leaned on real timing with a 1.5x margin, which would likely have been flaky under full-suite load; it had to be re-tuned. Round 2's P1 came from the same Clear all path as round 1's: the round-1 fix made the ledger read incremental but kept a fixed chunk of 50, which still bounds progress by the slowest resolve. A first fix that had asked what bounds progress per attempt would have avoided the second round. Round 3's P1 was the third Clear all liveness finding in a row (fixed chunk, then a single stalled lookup): each round fixed the finding as stated, not the property behind it (every attempt either makes durable progress or offers a confirmed way past the stalled part). The S27 guard table lives in another story's result.json, so updating it meant editing a sibling story's record. Round 4 was the round-3 boy-scout fix done half-way: it compared the latch generation but captured it after an await. The generation-capture rule (capture synchronously before the first await) existed for other writers but was not stated where a new writer would find it. Round 5: four devs ran in parallel on disjoint files, but the AC-CONS-18 matrix pins each reader's await count, so a correct change in one file (the extra resolve in module-mail) failed a test that another dev saw and could not place; the pinned counts make parallel remediation of readers interfere.",
+    "surprised_by": "A mutation of the classifier's own scope check survived even with the host's refInFuture check removed as well: the workflow scope's grant-bound mail read is a third, independent guard. And the first INV-4 failure was a test-model error (the in-flight snapshot taken before the dispatcher drain), not a product bug.",
+    "scope": "project_specific",
+    "outcome": "planning_only",
+    "commits_made": [],
+    "absorbed_from": [
+      {
+        "agent": "dev",
+        "spawn_index": 1,
+        "note": "Follow-up dev: retro skipped (routine). Flagged that the release.test.ts fix cannot fail first in this tree (XPI not committed; shown in a scratch repo), that the OAuth log assertion is weak because the connector logs little on that path, that bare JSON \"code\" stays unredacted in free text by design, and that 16-release's remediation prose still says every 25."
+      },
+      {
+        "agent": "dev",
+        "spawn_index": 2,
+        "note": "Clear-all dev: retro skipped (routine). Projection cleanup did not need the change; its progress test depends on real timing (architect widened the margins)."
+      },
+      {
+        "agent": "dev",
+        "spawn_index": 3,
+        "note": "OAuth/removal dev: retro skipped (routine)."
+      },
+      {
+        "agent": "base:code-reviewer",
+        "note": "Round 0 Opus: properties faithful; crash range bounded at 50 (now measured), move missing from INV-5 (now under a workflow allow-list), INV-4 reading to record (amended)."
+      },
+      {
+        "agent": "codex:review",
+        "note": "Round 0 Codex P1 D3 (e): Clear all could never finish with a large classifier ledger (fixed); two P2s fixed."
+      },
+      {
+        "agent": "dev",
+        "spawn_index": 4,
+        "note": "Cleanup-progress dev: retro skipped. Flagged that projection-service.test.ts is over the 600-line budget (pre-existing at 735)."
+      },
+      {
+        "agent": "dev",
+        "spawn_index": 5,
+        "note": "Permission-flag dev: retro skipped (routine)."
+      },
+      {
+        "agent": "dev",
+        "spawn_index": 6,
+        "note": "Clear-anyway dev: the real stale-ledger path was an issued, non-abortable tag write whose late checkpoint resurrected the ledger, not the stalled lookup; only the latch generation separates 'my clear's deadline' from 'a later clear began'."
+      },
+      {
+        "agent": "dev",
+        "spawn_index": 7,
+        "note": "MCP forget dev: retro skipped (routine)."
+      },
+      {
+        "agent": "dev",
+        "spawn_index": 8,
+        "note": "Attachment scope dev: retro skipped (routine)."
+      },
+      {
+        "agent": "dev",
+        "spawn_index": 9,
+        "note": "Generation-capture dev: retro skipped; audit found the projection is the only writer the clear does not wait for."
+      },
+      {
+        "agent": "dev",
+        "spawn_index": 10,
+        "note": "Draft-preservation dev: retro skipped (routine)."
+      },
+      {
+        "agent": "dev",
+        "spawn_index": 11,
+        "note": "Round-5 dev: retro skipped (routine)."
+      },
+      {
+        "agent": "dev",
+        "spawn_index": 12,
+        "note": "Round-5 dev: retro skipped (routine)."
+      },
+      {
+        "agent": "dev",
+        "spawn_index": 13,
+        "note": "Round-5 dev: retro skipped (routine)."
+      },
+      {
+        "agent": "dev",
+        "spawn_index": 14,
+        "note": "Round-5 dev: retro skipped (routine)."
+      }
+    ],
+    "lead_clarifications": []
+  },
+  "remediation": {
+    "round_1": [
+      {
+        "item": 1,
+        "source": "Codex P1 D3 (e)",
+        "disposition": "fixed",
+        "detail": "src/reference/classification/classifier.ts clearClassifierTags lists only the ledger keys up front, then reads, untags and deletes 50 entries at a time, checking the clear's signal right before every tag removal and every ledger delete (damaged entries included); unfinished entries stay and count as remaining. src/application/clear-local-data.ts: the work_running message now says the tags removed so far stay removed, the others are still recorded, nothing was deleted, run Clear all again; docs/privacy-and-safety.md Clear all step 1 says the same and that a very large ledger clears over several runs. Projection cleanup checked: its ledger is one record, it already works in chunks of 50 and checkpoints after each, and a retry continues (tests/application/projection-service.test.ts 'aborting during cleanup stops between chunks'); no change.",
+        "test": "tests/reference/classification/clear-ledger-progress.test.ts: (1) a 300-entry ledger whose full read (2 ms per entry) exceeds a 400 ms deadline: repeated forced Clear all attempts each shrink the ledger and remove only recorded tags, the cut-off message says to run Clear all again, and a later one clears with no tag left; (2) a signal firing during the second removal deletes no further entry; (3) a signal already fired: no tag write and no deletion. All three failed before (dev run, at 200 entries x 6 ms: 'expected 200 to be less than 200'; 50 entries deleted after the signal; a damaged entry deleted after the signal). The architect then reduced the read delay to 2 ms and raised the ledger to 300 entries and the attempts to 20, so each 50-entry chunk (about 100 ms) leaves the deadline a 4x margin under full-suite load while the full read (600 ms) still exceeds it."
+      },
+      {
+        "item": 2,
+        "source": "Codex P2",
+        "disposition": "fixed",
+        "detail": "src/ui/settings-mcp.ts: the OAuth Allow click compares the current form with the configuration the prompt was made for, synchronously inside the click, before any permission request or save; on a mismatch the prompt is dropped and MCP_AUTHORIZATION_CHANGED_TEXT says nothing was allowed or saved and to sign in again.",
+        "test": "tests/ui/settings-auth-origin.test.ts: after the prompt appears, the address, the id or the scope is changed and Allow pressed: no origin requested, stored server unchanged, prompt gone with a notice, the edit kept (3 cases, failed before: the old authorization origin was requested)."
+      },
+      {
+        "item": 3,
+        "source": "Codex P2",
+        "disposition": "fixed",
+        "detail": "scripts/check-removal.mjs copyTree runs git init -q and git add -A in the copy after either copy path (no commit needed: the tests use ls-files and check-ignore) and throws if either fails; copyTree exported for the test.",
+        "test": "tests/build/check-removal.test.ts copyTree over a non-git fixture: the copy is its own work tree, check-ignore ignores node_modules/x but not a test file, ls-files lists the files (failed before: no repository)."
+      },
+      {
+        "item": 4,
+        "source": "Opus sev 3",
+        "disposition": "fixed",
+        "detail": "tests/properties/projection-crash.test.ts draws each step's crash index from the call count of the same step run uncrashed on a replica world (per-mille fraction, 1000 = last call), asserts every resolved crash point is reached on the real run (the replica is faithful), and asserts the last-call crash of a second run is reached.",
+        "test": "the property itself (100 runs); both INV-2 mutation proofs re-run and kill."
+      },
+      {
+        "item": 5,
+        "source": "Opus sev 2",
+        "disposition": "fixed",
+        "detail": "tests/properties/identity.test.ts moves every ref under a workflow whose allow-list has mail_move (c.policy.allowWorkflow, configuration), with the same identity assertions, to the folder the resolver placed the message in (a no-op for it, so the state the assertions read is unchanged).",
+        "test": "the property (150 runs, moves > 100 asserted); INV-5 mutation proofs re-run and kill (the unresolved-acts mutation now touches four calls)."
+      },
+      {
+        "item": 6,
+        "source": "Opus sev 2",
+        "disposition": "fixed",
+        "detail": "spec.md Amendment 2026-12-17 'what classified exactly once means', AC-INV-4 text in acceptance-criteria.md amended to the same reading, tests/properties/new-mail-burst.test.ts header comment updated.",
+        "test": "no behaviour change; the property already asserted this reading."
+      },
+      {
+        "item": "code-redaction",
+        "source": "lead",
+        "disposition": "kept",
+        "detail": "The logger keeps not redacting a bare JSON \"code\" value in free text (Opus agrees); recorded in decisions."
+      }
+    ],
+    "round_2": [
+      {
+        "item": 1,
+        "source": "Codex P1",
+        "disposition": "fixed",
+        "detail": "Both cleanups (src/application/projection-service.ts cleanup and src/reference/classification/classifier.ts clearClassifierTags) work in chunks that start at one message and double up to 50 (cleanupChunks, exported from projection-service.ts). When the deadline fires only the chunk in flight is lost, and it is never larger than everything already finished plus one, so an attempt that resolves at least one message keeps at least half the work it had time for; no clock is needed. A fast mailbox pays a few more policy decisions (300 entries: 11 removal calls instead of 6). The projection's denied-chunk and API-error fallbacks to one message at a time, its per-chunk checkpoint and every deadline-signal check are unchanged.",
+        "test": "tests/application/projection-cleanup-progress.test.ts (new): 60 ledger entries, 400 ms deadline, 15 ms per lookup (one chunk of 50 is about 750 ms); repeated forced Clear all attempts each shrink the ledger only by entries whose tag is gone and converge to cleared with no tag left; no messages.update after a clear returned; plus a fast-check property of cleanupChunks and a pinned 300-entry call count. tests/reference/classification/clear-ledger-progress.test.ts: the same convergence case for the classifier, with no ledger delete after a clear returned. Both convergence tests failed before ('expected 60 to be less than 60'). Two expectations in tests/application/projection-service.test.ts changed deliberately: an abort during the first removal now leaves n-1 entries (the first chunk is one message)."
+      },
+      {
+        "item": 2,
+        "source": "Codex P2",
+        "disposition": "fixed",
+        "detail": "src/application/clear-local-data.ts: when used() or grantedOrigins() fails or runs past the deadline, the result carries permissionsUnknown: true, release_permissions is not reported, a warning is logged, and the origins the other lookup did read are still released. src/ui/settings-view.ts shows a notice (check the permissions in the Add-ons Manager, or run Clear all again) that survives a redraw. docs/privacy-and-safety.md Clear all step 5 says the same.",
+        "test": "tests/application/clear-local-data.test.ts: grantedOrigins rejects, and separately used rejects -> flag set, no release_permissions, the stores, MCP and storage still deleted, the readable origin still released; the success path keeps the step and has no flag. tests/ui/settings-view.test.ts: the notice, its error styling and its survival across a redraw. All failed before."
+      },
+      {
+        "item": 3,
+        "source": "Opus sev 2",
+        "disposition": "fixed",
+        "detail": "tests/properties/identity.test.ts: per ref (generated), after the actions the workflow moves the resolved message to another generated folder and the same issued ref is acted on again. Asserted, per AC-MAIL-3: either nothing is invoked and every action reports failure, or every action runs on one message of the ref's identity, which is the moved message unless the amendments' stand-in rule allows an identical copy in the ref's folder. Coverage asserted: followed > 20 and refused-after-move > 0 (no Message-ID to follow it by).",
+        "test": "the property (150 runs). Mutation: guarded open on the stale issued ref instead of the reconciled one is killed. Mutation: the resolver's moved answer carrying the old folder path survives, equivalent for AC-INV-5 (the effect is addressed by the reconciled numeric id, so the touched message is the right one); the folder path is checked by tests/adapters/thunderbird identity-resolver tests, not by this property."
+      }
+    ],
+    "round_3": [
+      {
+        "item": 1,
+        "source": "Codex P1 D3 (e)",
+        "disposition": "fixed",
+        "detail": "src/application/clear-local-data.ts: a tag cleanup cut off by the deadline (projection cleanup or a module's clearMailEffects) is a distinct outcome, cleanup_cut_off (nothing deleted), no longer work_running. Its way on is a retry, or a freshly ticked 'Clear anyway and leave the remaining tags' clear (leaveTags, implies force; validated in src/application/setup-messages.ts; the confirmation tick is used up per click as before). That clear runs no tag cleanup, so it never waits on the stalled lookup again, leaves projection_cleanup out of steps, and reports tagsLeft: \"unknown\" (TagsLeft = number | \"unknown\"). Every other guard stays: cancel/quiesce, mutations.settled(), the write drain, the final drain and the deadline-signal checks before each deletion. A writer that hangs still gives work_running before anything is deleted, forced or not. The settings page (src/ui/settings-view.ts, settings-shared.ts, page-actions.ts) shows 'Try again' and 'Clear anyway and leave the remaining tags' and keeps the outcome across redraws. docs/architecture.md line 93 (rewritten in place, no lines added) and docs/privacy-and-safety.md Clear all step 1 are updated.",
+        "test": "tests/application/clear-cut-off.test.ts (new): a lookup that never settles -> the first clear returns cleanup_cut_off and offers the way on; a leaveTags clear with a fresh tick completes the deletion and reports tagsLeft unknown; a hanging writer (newMail.drain, mutations.settled, drainWrites) still blocks a leaveTags clear; a tag write the cut-off cleanup had already issued, returning after the leaveTags clear, writes no ledger back. Plus tests/application/setup-boundary.test.ts (leaveTags validation) and tests/ui/settings-view.test.ts (the two buttons). Ten new or updated cases failed before. Changed expectations on purpose: clear-deadline(-work).test.ts expect cleanup_cut_off for a cut-off cleanup; the two convergence tests retry while cleanup_cut_off; setup-boundary's run argument is now an options object."
+      },
+      {
+        "item": 2,
+        "source": "Codex P2",
+        "disposition": "fixed",
+        "detail": "src/application/mcp-service.ts: #forget(id, signal?) and #dropDiscovery(id, signal?) check the signal right before the credential delete, the registry unregistration and each of the two discovery-cache removals; only clearAll passes it (other callers unchanged). The S27 guard table in specs/epic-thunderbird-agent-skeleton/27-platform-hardening/result.json has a new entry for inside forget, a narrowed remaining_window (one already-issued call; no further step of that server's forget starts) and the test. docs/privacy-and-safety.md, the ClearDeadline comment and docs/architecture.md already state 'only one call already issued completes', which is now true for MCP too.",
+        "test": "tests/application/mcp-clear-all.test.ts: credential delete stalled past the abort, then released -> clearAll rejects with the deadline reason; no unregistration, no discovery-cache removal and no server removal afterwards (failed before: unregister and both removals ran)."
+      },
+      {
+        "item": 3,
+        "source": "Codex P2",
+        "disposition": "fixed",
+        "detail": "src/application/module-mail.ts: the attachment methods check the grant and that the requested ref is in scope before any lookup, as the read path does, then require the current location in scope, and re-check it after the read. Behaviour change: a ref naming a folder outside the grant, for a message that has since moved into a granted folder, is refused for attachments (as read already refuses it).",
+        "test": "tests/application/module-mail-scope.test.ts: with no grant and with a ref outside the grant, both attachment methods refuse with zero resolver calls and no mail adapter call (failed before: resolves 1)."
+      }
+    ],
+    "round_4": [
+      {
+        "item": 1,
+        "source": "Opus sev 6 (reproduced) and Codex P1",
+        "disposition": "fixed",
+        "detail": "src/application/projection-service.ts: #observeClears() captures latch.generation() synchronously, as the first statement of #project and at the start of cleanup()'s serialized job, before any await, and returns cleared(). Every later ledger write is skipped once a clear began since that capture: persist('applying'), persist('applied'), the three #settleLedger calls and the cleanup checkpoint (which subsumes the round-3 skip). A projection that sees a clear before its first ledger write returns 'Local data is being cleared, so nothing was tagged' without tagging, so no tag is written without its ledger. Generations are compared, never held(), because a Clear all's own cleanup runs under its own hold. docs/architecture.md E4 line edited in place. The projection is the only writer the clear does not wait for (a leaveTags clear skips the serialized cleanup); the audit of every other writer found each captures before its first await or is gated by a compare-and-set or by the clear waiting for it.",
+        "writer_audit": [
+          {
+            "writer": "Projection #project",
+            "capture_point": "src/application/projection-service.ts:329",
+            "before_first_await": "yes",
+            "fixed_this_round": "yes (was sampled after awaits)"
+          },
+          {
+            "writer": "Projection #cleanup",
+            "capture_point": "src/application/projection-service.ts:189 (inside the serial job, before #cleanup)",
+            "before_first_await": "yes",
+            "fixed_this_round": "yes (was captured after readLedger and isEnabled)"
+          },
+          {
+            "writer": "WorkflowGrants.grant",
+            "capture_point": "src/application/workflow-grants.ts:196 (observeClear; activation is a compare-and-set checking cleared())",
+            "before_first_await": "yes",
+            "fixed_this_round": "no"
+          },
+          {
+            "writer": "NewMailIndexer",
+            "capture_point": "src/application/new-mail-indexer.ts:82 (arrive(), synchronous in the listener; cleared() before submit)",
+            "before_first_await": "yes",
+            "fixed_this_round": "no"
+          },
+          {
+            "writer": "InstallKey",
+            "capture_point": "src/application/install-key.ts:38 (refuseIfCleared right before storage.set; the earlier peek only gates)",
+            "before_first_await": "yes",
+            "fixed_this_round": "no"
+          },
+          {
+            "writer": "BackgroundModuleHost",
+            "capture_point": "src/application/background-module-host.ts:31-32 (allSignal / observeClear at dispatch; scope signal aborted by onHold)",
+            "before_first_await": "yes",
+            "fixed_this_round": "no"
+          },
+          {
+            "writer": "Summary cache put (briefing)",
+            "capture_point": "src/reference/briefing/briefing.ts:157, message-requests.ts:91 (signal checked right before the put)",
+            "before_first_await": "yes",
+            "fixed_this_round": "no"
+          },
+          {
+            "writer": "Summary cache prune",
+            "capture_point": "src/application/module-background.ts:349 (allSignal before the first hook); summary-cache.ts:69",
+            "before_first_await": "yes",
+            "fixed_this_round": "no"
+          },
+          {
+            "writer": "Classifier verdict cache and tag ledger",
+            "capture_point": "src/reference/classification/classifier.ts:156, :182 (job signal right before each put)",
+            "before_first_await": "yes",
+            "fixed_this_round": "no"
+          },
+          {
+            "writer": "Classifier request cache",
+            "capture_point": "src/reference/classification/message-requests.ts:104 (context.signal)",
+            "before_first_await": "yes",
+            "fixed_this_round": "no"
+          },
+          {
+            "writer": "Classifier maintenance",
+            "capture_point": "src/application/module-background.ts:349; maintenance.ts:60, :94",
+            "before_first_await": "yes",
+            "fixed_this_round": "no"
+          },
+          {
+            "writer": "Classifier clearMailEffects",
+            "capture_point": "src/reference/classification/classifier.ts:246 (deletes only)",
+            "before_first_await": "not needed (a delete recreates nothing)",
+            "fixed_this_round": "no"
+          },
+          {
+            "writer": "Briefing watermark and plans epoch",
+            "capture_point": "briefing.ts:238 (signal right before the update; a recreated epoch is a fresh epoch, AC-HARD-5)",
+            "before_first_await": "yes",
+            "fixed_this_round": "no"
+          },
+          {
+            "writer": "Job runner: job store",
+            "capture_point": "job-execution.ts (#mayStart and compare-and-set updates only while the record exists and is running)",
+            "before_first_await": "n/a (compare-and-set on existence)",
+            "fixed_this_round": "no"
+          },
+          {
+            "writer": "Job runner: execution log",
+            "capture_point": "job-execution.ts:291 (Clear all waits for every active run; a cut-off run gives work_running and nothing is deleted)",
+            "before_first_await": "n/a (the clear waits)",
+            "fixed_this_round": "no"
+          }
+        ],
+        "test": "tests/application/clear-cut-off.test.ts: (i) the projection's messages.update stalls -> cleanup_cut_off -> leaveTags clear -> release -> the ledger stays undefined; (ii) the cleanup stalls in isEnabled past the deadline -> leaveTags clear -> release -> no checkpoint (ledger undefined). Both failed before ('expected { runId: ... } to be undefined' after the release); both assert the ledger is undefined before the release too."
+      },
+      {
+        "item": 2,
+        "source": "Codex P2",
+        "disposition": "fixed",
+        "detail": "src/ui/settings-view.ts: a failed clear redraws the sections only when failedStep may have changed data a section shows: cancel_jobs, projection_cleanup and delete_ledger (the tag ledger, which no settings section reads) redraw nothing, so unsaved drafts and typed credentials stay; delete_stores and delete_storage (possibly partial) and anything else redraw every section as before. The failure message and its styling are unchanged; work_running, cleanup_cut_off and cleanup_incomplete still redraw nothing.",
+        "test": "tests/ui/settings-view.test.ts: parameterized over the five failedStep values: an unsaved model name and API key survive cancel_jobs, projection_cleanup and delete_ledger (failed before: drafts emptied) and are redrawn after delete_stores and delete_storage."
+      }
+    ],
+    "round_5": [
+      {
+        "item": 1,
+        "source": "Opus sev 4 (reproduced)",
+        "disposition": "fixed",
+        "detail": "src/application/projection-service.ts: cleanup() reads the clear generation before queueing (line 190: const cleared = this.#observeClears(); return this.#serial(() => this.#cleanup(actions, options.signal, cleared))). project() had the same queue-wait gap and now reads it at its request site too (line 201, passed to #project); the held() re-check after the queue stays. The rule 'read the clear generation at the request site, before any await, including the wait in a queue' is in the observeClear doc comment (src/application/clear-latch.ts) and in docs/architecture.md E4, edited within its line ('Capture observeClear at the request site, before any await or queue wait.').",
+        "audit_row_corrections": [
+          {
+            "writer": "Projection #cleanup",
+            "capture_point": "src/application/projection-service.ts:190 (cleanup(), before #serial)",
+            "before_first_await": "yes, including the queue wait"
+          },
+          {
+            "writer": "Projection #project",
+            "capture_point": "src/application/projection-service.ts:201 (project(), before #serial)",
+            "before_first_await": "yes, including the queue wait"
+          }
+        ],
+        "test": "tests/application/clear-cut-off.test.ts: a projection's tag write stalls and holds the queue; a cleanup is requested and waits in the queue; a leaveTags clear runs; the stalled write is released during the clear, the cleanup's permissions.has is held until after it, its later tag writes fail so it has entries left to save; the ledger stays undefined (failed before: the cleanup wrote back the 'applying' ledger)."
+      },
+      {
+        "item": 2,
+        "source": "Codex P1",
+        "disposition": "fixed",
+        "detail": "src/application/module-mail.ts: a background read checks the requested ref against the grant, resolves it and checks the resolved location, then reads with followMoves: false; a read that finds nothing resolves again (moved out of the grant is a refusal, deleted keeps the adapter's answer); the post-read checks stay. The attachment methods pass followMoves: false the same way. src/domain/mail.ts: optional followMoves on MailAccess.read, listAttachments and getAttachment; src/adapters/thunderbird/mail-access.ts: locate with followMoves false treats a message now in another folder as missing before messages.get or getFull. Interactive reads still follow moves. Cost: a background read resolves the ref twice (three times when it finds nothing).",
+        "test": "tests/application/module-mail-scope.test.ts: for read, read with throwUnresolved, listAttachments and getAttachment: a move to an ungranted folder after issue, and a move between the check and the read, are refused with no getFull, listAttachments or getAttachmentFile call (6 failed before); in-scope reads work; a deleted message still reads as null or MailUnresolvedError; interactive reads still follow. tests/application/consent-matrix.test.ts: the mail_scope reader has one more await (the resolve before the read), so its count went from 9 to 10 and the cell total formula from ...+10... to ...+11... on purpose; the new await point is covered by its own cells, all refuse."
+      },
+      {
+        "item": 3,
+        "source": "Codex P2",
+        "disposition": "fixed",
+        "detail": "src/application/workflow-grants.ts #live (checked on every use) also compares each MCP server the grant names with its current fingerprint (deps.mcpFingerprint: configuration, instance and credential identity; local, no network); a mismatch, a missing server or a failed lookup is mcp_server_changed (fail closed), and started() already persists a #live reason, so the grant becomes inactive for good after a restart. Unchanged servers keep their grant; revokeServer is unchanged.",
+        "test": "tests/application/mcp-grant-identity.test.ts: an McpService without the revoke hook commits a server change (address moved, credentials given again, disconnected, removed, removed and created again), then a restart: status inactive, mailScope empty, mcpApproval undefined, record inactive with mcp_server_changed; the same session refuses at once; a rename keeps the grant (6 failed before)."
+      },
+      {
+        "item": 4,
+        "source": "Codex P2",
+        "disposition": "fixed",
+        "detail": "src/composition.ts boundTo: with an expected signature, a configuration gone at build time throws the typed destination_changed ('nothing was sent'), like a mismatch; without one, ModelNotConfiguredError as before.",
+        "test": "tests/application/interactive-expected-signature.test.ts: configuration removed before runOne with the shown signature -> destination_changed, 0 attempts, no fetch (failed before: not_configured). tests/reference/filter/space.test.ts: configuration removed after the run's start check -> { ok: false, error: 'changed' }, nothing sent, the handoff still offered (failed before: completed and the handoff used up)."
+      }
+    ]
+  },
+  "xpi_sha256": "2d231d874075c5a0c284bbef19d87e04f43c12d27815d01d3726bcd82a5e8e72",
+  "verification_round_1": {
+    "full_suite_runs": [
+      {
+        "run": 1,
+        "exit": 0,
+        "files": "256 passed, 2 skipped",
+        "tests": "4710 passed, 16 skipped",
+        "errors_line": false,
+        "duration_s": 237
+      },
+      {
+        "run": 2,
+        "exit": 0,
+        "files": "256 passed, 2 skipped",
+        "tests": "4710 passed, 16 skipped",
+        "errors_line": false,
+        "duration_s": 238
+      }
+    ],
+    "checks": {
+      "typecheck": 0,
+      "check:deps": 0,
+      "check:exports": 0,
+      "check:docs": 0,
+      "build": 0,
+      "check:bundle": 0,
+      "package": 0,
+      "check:xpi": 0,
+      "check:notices": 0,
+      "verify:reproducible": 0,
+      "check:removal": 0
+    },
+    "check_removal": "OK in 17m26s; remaining tests: chat 4540, filter 4613, classification 4457, semantic-search 4657, briefing 4648",
+    "xpi_sha256": "2f330c42378dc66f2f304b377ba3b41228c5ccf5e34c582ccb0666950afd972a (both reproducible builds equal)",
+    "mutation_proofs": "13 re-run: 12 kill, 1 equivalent survivor (as in round 0)"
+  },
+  "verification_round_2": {
+    "full_suite_runs": [
+      {
+        "run": 1,
+        "exit": 0,
+        "files": "257 passed, 2 skipped",
+        "tests": "4718 passed, 16 skipped",
+        "errors_line": false,
+        "duration_s": 259
+      },
+      {
+        "run": 2,
+        "exit": 0,
+        "files": "257 passed, 2 skipped",
+        "tests": "4718 passed, 16 skipped",
+        "errors_line": false,
+        "duration_s": 248
+      }
+    ],
+    "checks": {
+      "typecheck": 0,
+      "check:deps": 0,
+      "check:exports": 0,
+      "check:docs": 0,
+      "build": 0,
+      "check:bundle": 0,
+      "package": 0,
+      "check:xpi": 0,
+      "check:notices": 0,
+      "verify:reproducible": 0,
+      "check:removal": 0
+    },
+    "check_removal": "OK in 17m35s; remaining tests: chat 4548, filter 4621, classification 4464, semantic-search 4665, briefing 4656",
+    "xpi_sha256": "44a11cb290e72b62c35c9d46c70449f2f2e02c20ea69cd1f7479158324e866d3 (both reproducible builds equal)",
+    "mutation_proofs": "13 re-run: 12 kill, 1 equivalent survivor (unchanged); plus round 2's two INV-5 relocation mutations (1 killed, 1 equivalent for AC-INV-5)"
+  },
+  "verification_round_3": {
+    "full_suite_runs": [
+      {
+        "run": 1,
+        "exit": 0,
+        "files": "258 passed, 2 skipped",
+        "tests": "4732 passed, 16 skipped",
+        "errors_line": false,
+        "duration_s": 249
+      },
+      {
+        "run": 2,
+        "exit": 0,
+        "files": "258 passed, 2 skipped",
+        "tests": "4732 passed, 16 skipped",
+        "errors_line": false,
+        "duration_s": 250
+      }
+    ],
+    "checks": {
+      "typecheck": 0,
+      "check:deps": 0,
+      "check:exports": 0,
+      "check:docs": 0,
+      "build": 0,
+      "check:bundle": 0,
+      "package": 0,
+      "check:xpi": 0,
+      "check:notices": 0,
+      "verify:reproducible": 0,
+      "check:removal": 0
+    },
+    "check_removal": "OK in 17m40s; remaining tests: chat 4562, filter 4635, classification 4478, semantic-search 4679, briefing 4670",
+    "xpi_sha256": "5d8a7b4395447d2840dadba39ff58b7b35f2e01dfd1e83604f8ff356e2e1ed39 (both reproducible builds equal)"
+  },
+  "verification_round_4": {
+    "full_suite_runs": [
+      {
+        "run": "1 (before the flake fix)",
+        "exit": 0,
+        "tests": "4739 passed, 16 skipped",
+        "errors_line": false
+      },
+      {
+        "run": "2 (before the flake fix)",
+        "exit": 1,
+        "tests": "1 failed (tests/application/install-key.test.ts, a chance 'abc' inside the random hex digest), 4738 passed, 16 skipped"
+      },
+      {
+        "run": "3 (after the flake fix)",
+        "exit": 0,
+        "files": "258 passed, 2 skipped",
+        "tests": "4739 passed, 16 skipped",
+        "errors_line": false,
+        "duration_s": 246
+      },
+      {
+        "run": "4 (after the flake fix)",
+        "exit": 0,
+        "files": "258 passed, 2 skipped",
+        "tests": "4739 passed, 16 skipped",
+        "errors_line": false,
+        "duration_s": 250
+      }
+    ],
+    "checks": {
+      "typecheck": 0,
+      "check:deps": 0,
+      "check:exports": 0,
+      "check:docs": 0,
+      "build": 0,
+      "check:bundle": 0,
+      "package": 0,
+      "check:xpi": 0,
+      "check:notices": 0,
+      "verify:reproducible": 0,
+      "check:removal": 0
+    },
+    "check_removal": "OK in 17m20s; remaining tests: chat 4569, filter 4642, classification 4485, semantic-search 4686, briefing 4677",
+    "xpi_sha256": "a5b4b761a4ef17c1d8cd00b1810a616774876a8baee949c6489bb14c269ce1f8 (both reproducible builds equal)"
+  },
+  "verification_round_5": {
+    "full_suite_runs": [
+      {
+        "run": 1,
+        "exit": 0,
+        "files": "258 passed, 2 skipped",
+        "tests": "4770 passed, 16 skipped",
+        "errors_line": false,
+        "duration_s": 251
+      },
+      {
+        "run": 2,
+        "exit": 0,
+        "files": "258 passed, 2 skipped",
+        "tests": "4770 passed, 16 skipped",
+        "errors_line": false,
+        "duration_s": 249
+      }
+    ],
+    "checks": {
+      "typecheck": 0,
+      "check:deps": 0,
+      "check:exports": 0,
+      "check:docs": 0,
+      "build": 0,
+      "check:bundle": 0,
+      "package": 0,
+      "check:xpi": 0,
+      "check:notices": 0,
+      "verify:reproducible": 0,
+      "check:removal": 0
+    },
+    "check_removal": "OK in 17m34s; remaining tests: chat 4600, filter 4672, classification 4516, semantic-search 4717, briefing 4708",
+    "xpi_sha256": "2d231d874075c5a0c284bbef19d87e04f43c12d27815d01d3726bcd82a5e8e72 (both reproducible builds equal)"
+  },
+  "final_outcome": "accepted",
+  "review_note": "Accepted under D4 at the 5-round cap; the cap ruling did not use the extra round. Opus was clean in rounds 2 and 5. The Codex D3 items were fixed: Clear all impossible with a large ledger (r1), with a slow resolve (r2), with a stalled lookup (r3), and the ledger written back after a clear (r3-r5). Three round-5 Codex items are routed post-epic to BACKLOG. XPI SHA-256 2d231d874075c5a0c284bbef19d87e04f43c12d27815d01d3726bcd82a5e8e72 must be re-verified against the final commit.",
+  "deferred_review_findings": [
+    {
+      "source": "codex S17 r5 P1",
+      "file": "src/application/module-mail.ts:99-106",
+      "finding": "The scoped background read resolves (located, now) without the caller AbortSignal, so a cancelled batch waits for an in-flight lookup and Clear all can hit work_running. Pass options?.signal to both resolves; test that a batch cancelled during a held resolve rejects without waiting.",
+      "target_story": "post-epic",
+      "required": true,
+      "ruling": "required follow-up, not D3 (fable cap ruling, 2026-12-17)",
+      "closed_by": "epic-gate"
+    },
+    {
+      "source": "codex S17 r5 P2",
+      "file": "src/application/module-mail.ts:119-124, src/domain/mail.ts:89-90",
+      "finding": "A caller-pinned followMoves:false background read still follows a move between granted folders. When the caller pins, read only at the original ref and return missing if the message moved.",
+      "target_story": "post-epic",
+      "required": true,
+      "ruling": "required follow-up, not D3 (fable cap ruling, 2026-12-17)",
+      "closed_by": "epic-gate"
+    },
+    {
+      "source": "codex S17 r5 P2",
+      "file": "src/ui/settings-mcp.ts:26-44",
+      "finding": "The pending MCP authorization prompt cache survives Clear all and server removal. Drop it on a cleared outcome and when the server is no longer drawn.",
+      "target_story": "post-epic",
+      "required": true,
+      "ruling": "required follow-up, not D3 (fable cap ruling, 2026-12-17)"
+    }
+  ]
+}

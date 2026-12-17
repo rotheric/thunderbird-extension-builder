@@ -408,3 +408,19 @@ S25 was accepted after 6 rounds: 5 rounds plus one exception granted by a ruling
 - **D4 is adopted, with D3 as the stopping rule.** From S13 on, a story is accepted when the Opus reviewer is clean and a ruling finds no remaining Codex finding in D3 (a)–(e). Every other Codex finding becomes a required follow-up in `deferred_review_findings`. It does not trigger another round.
 - **Cap authority stays as before.** At the 5-round cap, a top-tier ruling agent may allow one narrow extra round per story.
 - **S26 is inserted before S13.** It is a test-only story: an enumeration test of approval transitions against approval readers (AC-CONS-18).
+
+## Amendment — 2026-12-17: hardening story S27 before S16
+
+After S15, S16 (the release story) carried 23 required follow-ups. 19 of them were code
+fixes from S12 to S15. The user chose to insert S27 (platform hardening follow-ups,
+AC-HARD-1 to AC-HARD-7) before S16, so that the release covers code that already has
+those fixes. The four removal-test robustness follow-ups from S15 stay in S16, which
+builds the AC-REL-1 removal matrix. The review bar is still D4 with the D3 stop rule.
+
+### Amendment — 2026-12-17: what "classified exactly once" means (AC-INV-4, S17 review)
+
+Recorded by S17, round 1, on the review's request. AC-INV-4 counts classifications, not model calls. A message is
+classified when the classifier completes for it: its verdict is stored and, when it needs attention, its tag is written.
+That happens exactly once per in-scope message across runner restarts. A model call that a restart cuts short has
+produced no classification, so the message may be asked again. It may be asked again once for each restart that found
+its call in flight, and never otherwise. A later redelivery of a classified message asks nothing.

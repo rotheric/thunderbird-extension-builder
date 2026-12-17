@@ -1,10 +1,11 @@
 // AC-BRF-5: live, NON-GATING. With a live model the briefing synthesizes across threads: in every run at least one item cites messages of two
 // or more threads, and an LLM judge (the model named in tests/live/README.md) rates at least 3 of 5 runs as synthesis. Skipped without
-// LIVE_OPENAI_KEY.  LIVE_OPENAI_KEY=sk-... [LIVE_OPENAI_MODEL=gpt-4.1-mini] [LIVE_JUDGE_MODEL=gpt-4.1-mini] npx vitest run tests/live
+// LIVE_OPENAI_KEY.  LIVE_OPENAI_KEY=sk-... [LIVE_OPENAI_MODEL=gpt-4.1-mini] [LIVE_JUDGE_MODEL=gpt-4.1-mini] npx vitest run tests/reference/briefing/briefing.live.test.ts
+// It lives with the module's tests (tests/live/README.md indexes it) so that removing the briefing module removes it too (AC-REL-1).
 import { describe, expect, it } from "vitest";
-import { PiModelClient } from "../../src/adapters/pi";
-import type { ModelConfig } from "../../src/domain";
-import { NOW, brief, briefingWorld } from "../reference/briefing/rig";
+import { PiModelClient } from "../../../src/adapters/pi";
+import type { ModelConfig } from "../../../src/domain";
+import { NOW, brief, briefingWorld } from "./rig";
 
 const env = process.env;
 const RUNS = 5;

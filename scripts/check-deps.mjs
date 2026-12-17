@@ -24,6 +24,9 @@
 //              (PROMPT_NAMED_EXPORT): prompt templates, output schemas and default model roles live in
 //              src/reference/<id>/prompts.ts, so a lower layer cannot grow its own. Types and interfaces are not values and
 //              are exempt (`export type`, `export interface`, `export { type X }`); a re-export is judged by its exported name.
+//   AC-PROMPT-6 a registered reference module (one with a composition block) that issues model prompts, i.e. whose code names
+//              `promptExecutor` or the context's `agent` (`.agent`, `{ agent }`), has src/reference/<id>/prompts.ts
+//              (PROMPT_MODULE_WITHOUT_PROMPTS): its templates, schemas and roles have that one documented home.
 //   AC-CONS-8  the normative part of docs/architecture.md ("## Normative guide" up to "## Defect checklist") has at most 300 lines
 //              (DOC_NORMATIVE_SIZE); a tree without that document is not checked.
 //   AC-SEC-3   no `eval`, `Function(...)`, `new Function`, `importScripts`, remote or non-literal `import()`,
@@ -167,6 +170,9 @@ export function strip(text) {
 }
 
 const lineOf = (text, index) => text.slice(0, index).split("\n").length;
+
+/** A model prompt issued by a module (AC-PROMPT-6): the context's typed executor, or an agent run (`ctx.agent`, a destructured `{ agent }`). Matched on blanked code. */
+const PROMPT_USE = /(?<![\w$])promptExecutor(?![\w$])|\.\s*agent(?![\w$])|[{,]\s*agent\s*[,}:]/;
 
 /** Names the AC-PROMPT-5 rule forbids for an exported value: ends in `Prompt` or `PROMPT`. */
 const PROMPT_NAME = /(?:Prompt|PROMPT)$/;
@@ -332,6 +338,7 @@ export function checkDeps(root = REPO_ROOT) {
     return violations;
   }
   const files = walk(srcDir);
+  const prompting = new Map(); // module id -> first file:line that issues a prompt (AC-PROMPT-6)
 
   for (const file of files) {
     const rel = relative(srcDir, file).split("\\").join("/");
@@ -414,6 +421,8 @@ export function checkDeps(root = REPO_ROOT) {
       for (const t of targets) if (PRIVILEGED_APPLICATION_FILE.test(t.rel)) add("REFERENCE_FORBIDDEN_IMPORT", shown, t.line, `${area} imports ${t.rel}; the guarded-actions and module-registration internals are privileged (import types from the application index)`);
       for (const m of blank.matchAll(PRIVILEGED_FACTORY)) add("REFERENCE_FORBIDDEN_IMPORT", shown, lineOf(blank, m.index), `reference modules never name the privileged ${m[0]}: they receive GuardedActions, they cannot create or host them`);
       for (const t of targets) if (t.layer === "reference" && t.area !== area) add("REFERENCE_CROSS_IMPORT", shown, t.line, `${area} imports ${t.area}; reference modules never import each other (go through application services or tools)`);
+      const prompt = PROMPT_USE.exec(blank);
+      if (prompt && !prompting.has(area)) prompting.set(area, { file: shown, line: lineOf(blank, prompt.index) });
       for (const m of blank.matchAll(/\b(?:MailActions|McpClient)\b/g)) add("REFERENCE_RAW_PORT", shown, lineOf(blank, m.index), `reference modules receive GuardedActions, never ${m[0]} (AC-POL-5)`);
     }
 
@@ -457,6 +466,10 @@ export function checkDeps(root = REPO_ROOT) {
       });
     }
     for (const id of refIds) if (!blocks.some((b) => b.id === id)) add("MODULE_BLOCK_MISSING", "src/composition.ts", 0, `src/reference/${id}/ has no // <module:${id}> block in the composition root`);
+    for (const [area, at] of prompting) {
+      const id = area.slice("reference/".length);
+      if (blocks.some((b) => b.id === id) && !existsSync(join(refDir, id, "prompts.ts"))) add("PROMPT_MODULE_WITHOUT_PROMPTS", at.file, at.line, `module ${id} issues model prompts but has no src/reference/${id}/prompts.ts, where its templates, schemas and roles belong (AC-PROMPT-6)`);
+    }
   }
   checkNormativeGuide(root, add);
   return violations;

@@ -28,7 +28,7 @@ export function briefingModule(context: ModuleContext): ModuleRegistration {
     // The analysis popup: the displayed message's summary from the same cache, or one message summarized for a click (`message-*`).
     messageViews: [{ id: "briefing-message", title: MESSAGE_VIEW_TITLE, mount: (target, displayed) => renderBriefingMessageView(target, { background }, displayed) }],
     // The inline panel: the cached summary for the model configured now, never computed for it.
-    insights: briefingInsights({ mail, summaries, background }),
+    insights: briefingInsights({ summaries, background }),
     // Summaries older than 30 days are dropped (at most once a day), so the cache does not grow until Clear all.
     lifecycle: { started: (options) => summaries.prune(options).then(() => undefined) },
   };

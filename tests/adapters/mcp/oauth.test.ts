@@ -227,6 +227,27 @@ describe("OAuth authorization code + PKCE against a mock authorization server (A
   });
 });
 
+describe("an exchange error that echoes the authorization code and the PKCE verifier in flight", () => {
+  it("carries neither in the error the sign-in fails with, its cause or the log", async () => {
+    const cap = capturingLogger();
+    const { as, h } = await world({}, { echoExchange: true }, cap.logger);
+    const error = (await h.connector.authorize("docs").catch((e: unknown) => e)) as McpError;
+    expect(error).toBeInstanceOf(McpError);
+    const token = as.requests.find((r) => r.path === "/token")!;
+    const inFlight = [token.params.code!, token.params.code_verifier!];
+    expect(inFlight.every((s) => s.length >= 8)).toBe(true);
+    const text = JSON.stringify({ m: error.message, h: error.hint, c: String(error.cause), cm: (error.cause as Error | undefined)?.message });
+    // The echo did reach the client (otherwise this would prove nothing): the rest of its text survives.
+    expect(text).toContain("rejected code=");
+    const logged = cap.lines.join("\n");
+    for (const s of inFlight) {
+      expect(text).not.toContain(s);
+      expect(logged).not.toContain(s);
+    }
+    await h.connector.close("docs");
+  });
+});
+
 describe("what a failure means for delivery (AC-MCP-7)", () => {
   it("a call whose own tools/call POST is answered 401, again after the refresh, was rejected before processing: unauthorized, delivery no", async () => {
     const { mcp, h } = await world();

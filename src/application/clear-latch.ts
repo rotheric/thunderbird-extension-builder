@@ -1,3 +1,5 @@
+import type { RecordStore } from "../domain";
+
 /** What a clear is clearing: the index only (settings' "Clear index"), or all local data. */
 export type ClearReason = "index" | "all";
 
@@ -125,6 +127,8 @@ export interface ClearGate {
  * points: the latch is free again, yet the data the operation read before, during or after is from before the wipe. Use generations, not booleans:
  * `const cleared = observeClear(gate)` before the first await, then `cleared()` wherever the operation would have asked `held()`; it is true when
  * a clear holds the latch now OR any clear started since `observeClear` was called. A gate without `generation` can only answer `held()`.
+ * Read the clear generation at the request site, before any await, including the wait in a queue: an observation taken when a queued job
+ * starts misses a clear that ran while the job waited, and the job then writes back what that clear deleted.
  */
 export function observeClear(gate: ClearGate | undefined): () => boolean {
   if (gate === undefined) return () => false;
@@ -148,4 +152,23 @@ export function refuseIfCleared(cleared: () => boolean, gate: ClearGate | undefi
 /** Throws `ClearInProgressError` when `gate` is set. */
 export function refuseWhileClearing(gate: ClearGate | undefined, what: string): void {
   if (gate?.held()) throw new ClearInProgressError(what, gate.reason?.() ?? "all");
+}
+
+/**
+ * The records view the host hands to modules (AC-HARD-5): every write that can create a record (`put`, `putIfAbsent`, `update`) goes through
+ * `ClearLatch.write`, so it is refused once a Clear all began and one already handed to the store is drained before the clear deletes the records.
+ * Reads and deletes pass through: a delete recreates nothing, and Clear all's own module cleanup deletes ledger entries while the clear runs.
+ */
+export function latchedRecords(base: RecordStore, latch: Pick<ClearLatch, "write">): RecordStore {
+  return {
+    get: (c, k) => base.get(c, k),
+    put: (c, k, v) => latch.write(() => base.put(c, k, v)),
+    putIfAbsent: (c, k, v) => latch.write(() => base.putIfAbsent(c, k, v)),
+    update: (c, k, fn) => latch.write(() => base.update(c, k, fn)),
+    delete: (c, k) => base.delete(c, k),
+    list: (c, o) => base.list(c, o),
+    listKeys: (c, o) => base.listKeys(c, o),
+    deleteIf: (c, k, keep) => base.deleteIf(c, k, keep),
+    clear: (c) => base.clear(c),
+  };
 }

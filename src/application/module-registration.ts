@@ -2,12 +2,14 @@ import type { ClearLatch } from "./clear-latch";
 import type { Clock, ExecutionLog, Logger, MailAccess, MailIdentityResolver, MailSelection, PromptExecutor, PromptRunRequest, BatchRun, ItemResult, RecordStore, Scheduler, ToolCallContext, ToolRegistry, ToolResult, ToolSpec } from "../domain";
 import { cloneJson } from "../domain";
 import type { AgentAccess } from "./agent-access";
+import type { ModelSignature } from "./endpoint-setup";
 import type { JobHandler } from "./job-runner";
 import { NO_REQUEST_GRANTS, bindBackground, checkBackground, requestGrants, type RequestGrants, moduleJobHandler, snapshotBackground, type BackgroundAccess, type BackgroundContributions, type BackgroundServices, type InsightContribution, type JobContribution, type LifecycleContribution, type NewMailContribution, type RequestContribution } from "./module-background";
 import { bindMenuClick, bindMount, bound, dispatchSettling, isThenable, type MenuContribution, type MenuSpec, type MessageViewContribution, type MessageViewSpec } from "./module-ui";
 import type { ActionsScope, GuardedActions, GuardedActionsHost } from "./guarded-actions";
 import type { ProjectionService } from "./projection-service";
 import type { SearchAccess } from "./search-access";
+import { unscopedModuleMail, type ModuleMail } from "./module-mail";
 
 // Authority is bound at dispatch, never fetched, and it ends with the dispatch. A module is never handed something that
 // can choose who the actions act as: its user-initiated entry points (a view or step it mounts, a menu click) receive
@@ -112,7 +114,10 @@ export interface ModuleRegistration {
   jobs?: JobContribution[];
   /** The background side of this module's page requests (`tbas.module.<id>.*`, `BackgroundAccess.request`). */
   requests?: RequestContribution;
-  /** Background lifecycle hooks: a generative model change, and "Clear all local data" for what the module put on messages. */
+  /**
+   * Background lifecycle hooks for the module's own state (maintenance at start, a model change, a removed permission) and "Clear all local data"
+   * for what it put on messages. Consent never lives here: the host switches off the grants a change affects (`WorkflowGrants`).
+   */
   lifecycle?: LifecycleContribution;
   /** Views of one displayed message, mounted by the message toolbar popup (S14). */
   messageViews?: MessageViewContribution[];
@@ -149,10 +154,11 @@ export interface WorkflowRunner {
   cancel(workflowId: string): Promise<void>;
 }
 
-/** Prompts consume the current dispatch authority. They never issue it. */
+/** Prompts consume the current dispatch authority. They never issue it. `expectedSignature`: the destination the page displayed, compared before every send (AC-HARD-1). */
+type Dispatch = { actions: GuardedActions; expectedSignature?: ModelSignature };
 interface InteractivePrompts {
-  run<I, O>(request: PromptRunRequest<I, O> & { actions: GuardedActions }): BatchRun<O>;
-  runOne<O>(request: Omit<PromptRunRequest<string, O>, "items" | "render"> & { input: string; actions: GuardedActions }): Promise<ItemResult<O>>;
+  run<I, O>(request: PromptRunRequest<I, O> & Dispatch): BatchRun<O>;
+  runOne<O>(request: Omit<PromptRunRequest<string, O>, "items" | "render"> & { input: string } & Dispatch): Promise<ItemResult<O>>;
 }
 
 /**
@@ -164,7 +170,11 @@ interface InteractivePrompts {
  * executor, indexing, ...) here. A module must not import another module.
  */
 export interface ModuleContext {
-  mail: MailAccess;
+  /**
+   * Read-only mail. In the background a read is limited to the folders of the module's own workflows' active grants (AC-HARD-2), unless it names
+   * live interactive authority of the caller's own dispatch (`{ actions }`: a page request's, a view's, a tool call's); see `ModuleMail`.
+   */
+  mail: ModuleMail;
   resolver: MailIdentityResolver;
   workflows: WorkflowRunner;
   records: RecordStore;
@@ -203,7 +213,10 @@ export interface ModuleContext {
 }
 
 /** What the composition root supplies; `ModuleHost.instantiate` adds the per-module `workflows` runner and binds `background` to the module. */
-export type ModuleServices = Omit<ModuleContext, "workflows" | "promptExecutor" | "background"> & { promptExecutor: PromptExecutor; background: BackgroundServices };
+export type ModuleServices = Omit<ModuleContext, "workflows" | "promptExecutor" | "background" | "mail"> & { mail: MailAccess; promptExecutor: PromptExecutor; background: BackgroundServices };
+
+/** Builds a module's `ModuleContext.mail` over the host's `base` mail; `ownWorkflows` lists the module's workflow ids (none before it registered). */
+type ScopeModuleMail = (base: MailAccess, ownWorkflows: () => readonly string[]) => ModuleMail;
 
 export type ModuleFactory = (context: ModuleContext) => ModuleRegistration;
 
@@ -293,7 +306,7 @@ export class ModuleHost {
   readonly #guarded: GuardedActionsHost;
   readonly #scheduler: Scheduler;
   readonly #logger: Logger | undefined;
-  readonly #promptFor: ((actions: GuardedActions) => PromptExecutor) | undefined;
+  readonly #promptFor: ((actions: GuardedActions, expectedSignature?: ModelSignature) => PromptExecutor) | undefined;
   readonly #latch: ClearLatch | undefined;
   readonly #executionLog: ExecutionLog | undefined;
   readonly #modules = new Map<string, RegisteredModule>();
@@ -304,11 +317,13 @@ export class ModuleHost {
   readonly #lifecycle: LifecycleContribution[] = [];
   readonly #insights: InsightContribution[] = [];
   readonly #grantors = new Map<string, (actions: GuardedActions, signal: AbortSignal) => RequestGrants>();
+  readonly #scopeMail: ScopeModuleMail | undefined;
   /** Job kinds the host's own services use (`index`): no module may register a kind of that name. */
   readonly #reservedJobKinds: readonly string[];
 
   /** `guarded` is the privileged host: it stays in here and is never handed to a module. */
-  constructor(options: { registry: ToolRegistry; workflows: WorkflowDeclarations; guarded: GuardedActionsHost; scheduler: Scheduler; logger?: Logger; executionLog?: ExecutionLog; latch?: ClearLatch; promptFor?: (actions: GuardedActions) => PromptExecutor; reservedJobKinds?: readonly string[] }) {
+  constructor(options: { registry: ToolRegistry; workflows: WorkflowDeclarations; guarded: GuardedActionsHost; scheduler: Scheduler; logger?: Logger; executionLog?: ExecutionLog; latch?: ClearLatch; promptFor?: (actions: GuardedActions, expectedSignature?: ModelSignature) => PromptExecutor; reservedJobKinds?: readonly string[]; scopeMail?: ScopeModuleMail }) {
+    this.#scopeMail = options.scopeMail;
     this.#reservedJobKinds = Object.freeze([...(options.reservedJobKinds ?? [])]);
     this.#promptFor = options.promptFor;
     this.#executionLog = options.executionLog;
@@ -390,10 +405,10 @@ export class ModuleHost {
     });
     // Field by field, not a spread: a services object that carries more than `ModuleServices` names (a raw scheduler, say)
     // must not leak that extra authority into the context a module receives.
-    const executor = (actions: GuardedActions) => this.#promptFor ? this.#promptFor(actions) : services.promptExecutor;
+    const executor = (request: Dispatch) => this.#promptFor ? this.#promptFor(request.actions, request.expectedSignature) : services.promptExecutor;
     const promptExecutor: ModuleContext["promptExecutor"] = {
-      run: (request) => executor(request.actions).run(request),
-      runOne: async (request) => executor(request.actions).runOne(request),
+      run: (request) => executor(request).run(request),
+      runOne: async (request) => executor(request).runOne(request),
     };
     // Bound to this module: its id is known once it registered, and only the workflows it registered may own jobs or model approvals.
     let moduleId: string | undefined;
@@ -403,7 +418,9 @@ export class ModuleHost {
       if (moduleId === undefined) throw new Error("background requests can be made only once the module is registered");
       return moduleId;
     }, (workflowId) => runs?.has(workflowId) === true);
-    const context: ModuleContext = Object.freeze({ mail: services.mail, resolver: services.resolver, records: services.records, clock: services.clock, logger: services.logger, promptExecutor, selection: services.selection, agent: services.agent, projection: services.projection, requestReadAccess: services.requestReadAccess, search: services.search, background, workflows: runner });
+    // AC-HARD-2: one mail view per module, scoped (background composition) to its own workflows' grants; known once it registered, none before.
+    const mail = this.#scopeMail ? this.#scopeMail(services.mail, () => (runs === undefined ? [] : [...runs.keys()])) : unscopedModuleMail(services.mail);
+    const context: ModuleContext = Object.freeze({ mail, resolver: services.resolver, records: services.records, clock: services.clock, logger: services.logger, promptExecutor, selection: services.selection, agent: services.agent, projection: services.projection, requestReadAccess: services.requestReadAccess, search: services.search, background, workflows: runner });
     const registration = factory(context);
     const registered = this.#register(registration);
     runs = registered.runs;

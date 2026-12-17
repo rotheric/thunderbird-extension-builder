@@ -7,7 +7,8 @@ export interface LogEntry {
 }
 
 export const REDACTED = "[redacted]";
-const SENSITIVE_KEY = /api[-_]?key|token|secret|password|passwd|authorization|credential|bearer|cookie|x-api-key/i;
+// `code` only as the whole key (the OAuth authorization code): `errorCode` or `statusCode` name no secret.
+const SENSITIVE_KEY = /api[-_]?key|token|secret|password|passwd|authorization|credential|bearer|cookie|x-api-key|code[-_]?verifier|^code$/i;
 // Credential shapes inside free text (spec Decision 9). ONE list of credential names feeds every name form: header
 // `Name: value`, assignment `name=value`, quoted JSON `"name": "value"` (also JS-ish single quotes, and JSON escaped
 // inside another string: `\"name\":\"value\"`), YAML-ish `name: value`, and URL query parameters. The name may be quoted
@@ -26,13 +27,20 @@ const CREDENTIAL_NAMES: { name: string; wholeLine?: boolean }[] = [
   { name: "passwd" },
   { name: "credentials?" },
   { name: "bearer" },
+  // The PKCE verifier of an OAuth exchange.
+  { name: String.raw`code[-_]?verifier` },
 ];
-// Ambiguous as a bare word, credentials as a URL query parameter.
-const QUERY_ONLY_NAMES = ["key", "apikey", "auth", "sig", "signature"];
+// Ambiguous as a bare word, credentials as a URL query parameter (`code`: the OAuth authorization code of a callback or a form-encoded exchange;
+// as free text it would also take JSON-RPC error codes and every `statusCode`).
+const QUERY_ONLY_NAMES = ["key", "apikey", "auth", "sig", "signature", "code"];
 const namesOf = (wholeLine: boolean) => CREDENTIAL_NAMES.filter((n) => Boolean(n.wholeLine) === wholeLine).map((n) => n.name).join("|");
 const SEP = String.raw`(\\*["']?\s*[:=]\s*)`;
-// A quoted value: escaped quotes (JSON inside a string), then "..." and '...' that may hold escaped quotes.
-const QUOTED = String.raw`\\+["'](?:(?!\\+["']).)*\\+["']|"(?:[^"\\\r\n]|\\.)*"|'(?:[^'\\\r\n]|\\.)*'`;
+// A quoted value: escaped quotes (JSON serialized once more inside a string, at any depth), then "..." and '...' that may hold
+// escaped quotes. An escaped value opens with N backslashes and a quote and closes at the same N backslashes and quote with no
+// further backslash before them: a quote of the value itself is escaped once more (2N+1 backslashes), so it never closes it,
+// whatever the depth (up to 15 backslashes, five serializations; the bound keeps the scan linear). A value that ends in a backslash
+// may run on past its closer: over-redacting is the safe error.
+const QUOTED = String.raw`(?<bs>\\{1,15})(?<q>["'])(?:(?!(?<!\\)\k<bs>\k<q>).)*(?<!\\)\k<bs>\k<q>|"(?:[^"\\\r\n]|\\.)*"|'(?:[^'\\\r\n]|\\.)*'`;
 // A bare value, or a quoted one that was cut off before its closing quote.
 const BARE = String.raw`(?:\\*["'])?[^\s"',;&]+`;
 const SENSITIVE_TEXT: [RegExp, string][] = [
@@ -44,11 +52,11 @@ const SENSITIVE_TEXT: [RegExp, string][] = [
   [/tbas-bearer-[A-Za-z0-9_-]+/g, REDACTED],
 ];
 
-// Credentials in a URL's userinfo (`scheme://user:secret@host`). Scheme, user and secret hold no whitespace, so each
+// Credentials in a URL's userinfo (`scheme://user:secret@host`, the user name possibly empty: `scheme://:secret@host`). Scheme, user and secret hold no whitespace, so each
 // whitespace-delimited token is handled alone, and only up to its last `@` (a secret needs one after it). The scheme is
 // anchored at the start of its run of scheme characters, so no start position rescans text an earlier one covered: the
 // scan is linear in the text (a free-form `[a-z][a-z0-9+.-]*` prefix tried at every letter is quadratic on a long run of letters).
-const URL_USERINFO = /(?<![a-z0-9+.-])([a-z0-9+.-]+:\/\/[^\s/:@]+:)[^\s@]+@/gi;
+const URL_USERINFO = /(?<![a-z0-9+.-])([a-z0-9+.-]+:\/\/[^\s/:@]*:)[^\s@]+@/gi;
 
 function redactUrlUserinfo(text: string): string {
   if (!text.includes("://")) return text;

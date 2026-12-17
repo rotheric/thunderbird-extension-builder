@@ -1,4 +1,4 @@
-import type { ClearOutcome, JobControlOutcome, McpForm, McpSaveOutcome, McpTestOutcome, McpToolDelta, McpToolsOutcome, McpToolsView, ModelForm, ModelSignature, RemoveOutcome, SaveOutcome, TestOutcome } from "../application";
+import type { ClearOutcome, JobControlOutcome, McpAuthorizeOptions, McpForm, McpSaveOutcome, McpTestOutcome, McpToolDelta, McpToolsOutcome, McpToolsView, ModelForm, ModelSignature, RemoveOutcome, SaveOutcome, TestOutcome } from "../application";
 import type { ModelRole } from "../domain";
 import { h, type status } from "./dom";
 
@@ -25,7 +25,8 @@ export interface SettingsActions {
   saveMcp(form: McpForm): Promise<McpSaveOutcome>;
   testMcp(form: McpForm): Promise<McpTestOutcome>;
   discoverMcp(form: McpForm): Promise<McpTestOutcome>;
-  authorizeMcp(form: McpForm): Promise<McpTestOutcome>;
+  /** `authorizationServer`: the follow-up click that allows the server's authorization server's origin (AC-HARD-3) requests that origin and signs in. */
+  authorizeMcp(form: McpForm, options?: McpAuthorizeOptions): Promise<McpTestOutcome>;
   /** A per-tool delta on the stored set, made on the displayed `revision` (MCP selection authority); `saved` carries the persisted set and the new revision. */
   setMcpTools(id: string, change: McpToolDelta, revision: string): Promise<McpToolsOutcome>;
   /**
@@ -55,8 +56,8 @@ export interface SettingsActions {
    * old index against (`IndexingSectionModel.oldIndexActive`); another one now is `stale` and nothing is removed.
    */
   removeOldIndex(expect: string): Promise<number | "stale">;
-  /** Asks the user (a confirmation) and clears everything in the ordered sequence of AC-SEC-5. */
-  clearAll(options: { force: boolean }): Promise<ClearOutcome>;
+  /** Asks the user (a confirmation) and clears everything in the ordered sequence of AC-SEC-5. `leaveTags`: run no tag cleanup (the way on after `cleanup_cut_off`). */
+  clearAll(options: { force: boolean; confirmed: true; leaveTags?: true }): Promise<ClearOutcome>;
   /** Opens the onboarding wizard again. */
   rerunOnboarding(): Promise<void>;
   /** Requests the mail read permissions (the click is the gesture). */

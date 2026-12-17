@@ -1,0 +1,47 @@
+{
+  "module_name": "cross-cutting-property-invariants",
+  "purpose": "Integration story (is_integration_story: true). Verifies the whole-flow invariants AC-INV-1..5 of the order-sensitive compositions (architecture.md, Order-Sensitive Composition) with fast-check, against the real background composition (src/composition.ts compose(), role background) and therefore every real producer: JobRunner + IndexingService over the IndexedDB job/vector/record stores (fake-indexeddb), ProjectionService and its ledger, GuardedActions with the MCP dedup store and workflow grants over the real MCP client, the new-mail dispatcher and the classification module, the identity resolver and MailActions. Doubles only at the platform edge: the fixture Thunderbird mail API (tests/doubles/mailbox.ts), the fetch double behind the embedding and generative endpoints, the mock MCP server, the alarm/new-mail/permission doubles of the S10 world. Also closes the five S16 follow-ups routed to S17.",
+  "public_api": [],
+  "private_files": [
+    "tests/properties/rig.ts",
+    "tests/properties/index-resume.test.ts",
+    "tests/properties/projection-crash.test.ts",
+    "tests/properties/mcp-dedup.test.ts",
+    "tests/properties/new-mail-burst.test.ts",
+    "tests/properties/identity.test.ts"
+  ],
+  "owned_data": [],
+  "dependencies_allowed": [
+    "src/composition.ts (compose: the real background composition)",
+    "src/application (public index: helpers such as sha256Hex, embeddingInput, modelSignature, permission constants)",
+    "src/domain (types, mcpAction)",
+    "src/adapters/indexeddb via the composition only (fake-indexeddb IDBFactory)",
+    "src/adapters/thunderbird and src/adapters/mcp via the composition only",
+    "tests/application/onboarding-rig.ts (the S10 world of platform-edge doubles)",
+    "tests/doubles/*, tests/mock-mcp-server, tests/adapters/mcp/harness.ts, tests/adapters/pi/recorded.ts",
+    "tests/installed-modules.ts (filter and classification are driven only through their tbas.module.* page requests and only when installed)"
+  ],
+  "dependencies_forbidden": [
+    "any import of a reference module path from tests/properties (AC-REL-1: tests/properties must survive check:removal)",
+    "re-implementing module logic in a test (expected values come from the generator's own model or from real exported producers such as sha256Hex(embeddingInput(...)))",
+    "doubles of application services or stores (only platform-edge doubles)"
+  ],
+  "external_ports": [
+    "ThunderbirdMailApi (FakeMailbox, wrapped by a counting/freezing proxy for crash injection)",
+    "fetch (embedding and generative endpoints, countingFetch with gated responders)",
+    "MCP Streamable HTTP (tests/mock-mcp-server)",
+    "alarms, new-mail, permissions (S10 world doubles)"
+  ],
+  "events_emitted": [],
+  "events_consumed": ["messages.onNewMailReceived (FakeNewMail.emit)", "alarms (FakeAlarms)"],
+  "test_targets": [
+    "tests/properties/index-resume.test.ts (AC-INV-1)",
+    "tests/properties/projection-crash.test.ts (AC-INV-2)",
+    "tests/properties/mcp-dedup.test.ts (AC-INV-3)",
+    "tests/properties/new-mail-burst.test.ts (AC-INV-4)",
+    "tests/properties/identity.test.ts (AC-INV-5)"
+  ],
+  "seam": { "cross_story": false, "consumed_by": [] },
+  "spans_modules": ["application", "adapters/indexeddb", "adapters/thunderbird", "adapters/mcp", "background (composition role background)", "reference/filter", "reference/classification"],
+  "notes": "No public API and no owned data: the story verifies the assembly. A crash is modelled at the platform edge: the k-th Thunderbird mail API call never settles (before or after its effect) and the composition is abandoned; a suspension is a disposed JobRunner and a new background composition over the same IndexedDB, storage and alarms. Every IndexedDB write sits between two edge calls and commits atomically, so crash points at edge-call granularity cover every durable state."
+}

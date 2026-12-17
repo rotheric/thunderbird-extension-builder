@@ -2,9 +2,9 @@
 // prompt; none changes anything. What they return is mail content and goes to the model: the tool results are framed as
 // untrusted data. `mail_selected` returns subjects of the user's selection, so it refuses to run for anything but a
 // user-started dispatch (a chat turn): a workflow, which the policy would also deny unless it listed the tool, gets nothing.
-import type { ToolContribution } from "../../application";
+import type { ModuleMail, ToolContribution } from "../../application";
 import { MAIL_READ, MAIL_SEARCH, MAIL_SELECTED } from "../../application";
-import type { MailAccess, MailRef, MailScope, MailSelection, MailSummary, SelectionSource, ToolResult } from "../../domain";
+import type { MailRef, MailScope, MailSelection, MailSummary, SelectionSource, ToolResult } from "../../domain";
 
 /** The most results a tool lists, and the most message text it returns, so one call cannot fill the context. */
 export const MAX_LISTED = 25;
@@ -52,8 +52,11 @@ async function unlessStopped<T>(signal: AbortSignal, read: () => Promise<T>): Pr
   }
 }
 
-/** `mail_search`, `mail_read` and `mail_selected`, over the module's read-only mail access. */
-export function chatTools(deps: { mail: MailAccess; selection: MailSelection }): ToolContribution[] {
+/**
+ * `mail_search`, `mail_read` and `mail_selected`, over the module's read-only mail access. Each reads under the call's own `actions` (a delegated
+ * child of the dispatch's): a user-started chat turn reads every folder; a workflow-driven call only its grant's folders (AC-HARD-2).
+ */
+export function chatTools(deps: { mail: ModuleMail; selection: MailSelection }): ToolContribution[] {
   const { mail, selection } = deps;
   return [
     {
@@ -69,14 +72,14 @@ export function chatTools(deps: { mail: MailAccess; selection: MailSelection }):
         },
         additionalProperties: false,
       },
-      async handler(args, { signal }) {
+      async handler(args, { signal, actions }) {
         if (signal.aborted) return stopped();
         const scope: MailScope = {
           ...(args.unreadOnly === true ? { unreadOnly: true } : {}),
           ...(typeof args.lastDays === "number" ? { lastDays: args.lastDays } : {}),
         };
         const limit = typeof args.limit === "number" ? Math.min(args.limit, MAX_LISTED) : DEFAULT_LISTED;
-        const searched = await unlessStopped(signal, () => mail.search(scope, typeof args.query === "string" ? args.query : undefined, limit, { signal }));
+        const searched = await unlessStopped(signal, () => mail.search(scope, typeof args.query === "string" ? args.query : undefined, limit, { signal, actions }));
         if (searched === undefined || signal.aborted) return stopped();
         const found = searched.value;
         return { text: `${DATA_NOTE}\n${found.length === 0 ? "No message matches." : listing(found)}` };
@@ -86,9 +89,9 @@ export function chatTools(deps: { mail: MailAccess; selection: MailSelection }):
       name: MAIL_READ,
       description: "Read one message: its subject, sender, date and text. Pass the `ref` returned by mail_search or mail_selected.",
       inputSchema: { type: "object", properties: { ref: REF_SCHEMA }, required: ["ref"], additionalProperties: false },
-      async handler(args, { signal }) {
+      async handler(args, { signal, actions }) {
         if (signal.aborted) return stopped();
-        const readOut = await unlessStopped(signal, () => mail.read(args.ref as unknown as MailRef, { countCopies: false, signal }));
+        const readOut = await unlessStopped(signal, () => mail.read(args.ref as unknown as MailRef, { countCopies: false, signal, actions }));
         if (readOut === undefined || signal.aborted) return stopped();
         const message = readOut.value;
         if (message === null) return { text: "That message could not be found any more, or it exists in more than one place and cannot be told apart. Search again for a current reference.", isError: true };
@@ -114,7 +117,7 @@ export function chatTools(deps: { mail: MailAccess; selection: MailSelection }):
         if (refs.length === 0) return { text: `No messages are selected in the current mail tab (or no mail tab is active).${where}` };
         const shown = refs.slice(0, MAX_LISTED);
         // `search({refs})` reconciles each ref and returns the current one with its subject; a message that vanished is left out.
-        const searched = await unlessStopped(signal, () => mail.search({ refs: shown }, undefined, MAX_LISTED, { signal }));
+        const searched = await unlessStopped(signal, () => mail.search({ refs: shown }, undefined, MAX_LISTED, { signal, actions }));
         if (searched === undefined || signal.aborted) return stopped();
         const found = searched.value;
         const more = refs.length > shown.length ? `\n${refs.length - shown.length} more message(s) are selected; only the first ${shown.length} are listed.` : "";

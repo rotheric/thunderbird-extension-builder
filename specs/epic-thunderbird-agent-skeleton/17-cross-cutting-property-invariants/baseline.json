@@ -1,0 +1,13 @@
+{
+  "story_id": "S17",
+  "captured_at": "2026-12-16T18:05:00Z",
+  "head": "8057fc0e8efe95d7d6c30dc8c39cd819934cc4c6",
+  "working_tree": "the uncommitted, accepted S15, S27 and S16 work plus one staged git mv (tests/live/briefing.live.test.ts -> tests/reference/briefing/), and the untracked user files .clauded.yaml, references.md and specs/spec.md",
+  "tests": { "status": "PASS", "passed": 4680, "skipped": 16, "files": "250 passed, 2 skipped", "exit_code": 0, "errors_line": false, "duration_s": 202 },
+  "lint": "NO_LINT",
+  "typecheck": "clean (S16 final state; a capture taken a few minutes later saw a follow-up dev's in-flight TDD edit only)",
+  "check_deps": "clean (normative guide 299 of 300 lines)",
+  "check_exports": "clean",
+  "check_docs": "clean",
+  "xpi_sha256_before": "cd3ad5e999ffcd608766cf7c2093871eecbfdb9664bd24a13f3abd58a2c9eff3"
+}

@@ -1,5 +1,5 @@
 // Mapping provider failures onto `ModelError` (AC-MODEL-3), and the Ollama Origin hint.
-import { ModelError, type ModelErrorKind, type ProviderKind } from "../../domain";
+import { ModelError, cutSecrets, type ModelErrorKind, type ProviderKind } from "../../domain";
 import type { RequestTrace } from "./retrying-fetch";
 
 /** Ollama refuses requests whose Origin is not allowed (403), and a refused or unreachable server shows up as a failed fetch. */
@@ -13,11 +13,9 @@ function kindForStatus(status: number): ModelErrorKind {
   return "invalid_request";
 }
 
-/** A secret never reaches an error message: the configured key is cut out of whatever the provider or the runtime wrote. */
+/** A secret never reaches an error message: every configured, non-empty key is cut out of whatever the provider or the runtime wrote (`cutSecrets`). */
 export function scrub(text: string, secrets: readonly (string | undefined)[]): string {
-  let out = text;
-  for (const secret of secrets) if (secret && secret.length >= 4) out = out.split(secret).join("[redacted]");
-  return out;
+  return cutSecrets(text, secrets);
 }
 
 export interface FailureContext {

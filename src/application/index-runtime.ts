@@ -38,13 +38,14 @@ export class IndexRuntime {
    * Step 1 of "Clear all local data" (AC-SEC-5, "cancel jobs"): invalidates all in-flight work (invariant (c)) and deletes nothing.
    * The generation moves first, so a batch, a direct `indexMessages` call or a scan that is still running fails its next check and
    * writes nothing from now on; registered jobs are cancelled and awaited, direct calls and scans are aborted and awaited. The
-   * vectors, the jobs and the persisted selections stay until `deleteStores`, the store-deletion step.
+   * vectors, the jobs and the persisted selections stay until `deleteStores`, the store-deletion step. `signal`: the caller stopped waiting (the
+   * clear's deadline) and has given the latch back, so the jobs that exist from then on are not this cancellation's and are left alone.
    */
-  async cancelAll(): Promise<void> {
-    await this.#cancelWork(false);
+  async cancelAll(signal?: AbortSignal): Promise<void> {
+    await this.#cancelWork(false, signal);
   }
 
-  async #cancelWork(indexOnly: boolean): Promise<void> {
+  async #cancelWork(indexOnly: boolean, signal?: AbortSignal): Promise<void> {
     this.#generation++;
     const inflight = [...this.#direct];
     for (const run of inflight) run.controller.abort(new Error("cleared"));
@@ -54,18 +55,25 @@ export class IndexRuntime {
     // In-flight work settles before anything is deleted: a start that passed its generation check just before the bump
     // has its submit land before the job store is emptied, which then removes it, instead of after.
     await Promise.all(inflight.map((run) => run.settled));
-    if (!indexOnly) await this.#o.jobs.cancelAll();
+    if (!indexOnly) await this.#o.jobs.cancelAll(signal);
   }
 
-  /** Deletes every vector, every job, every persisted selection and the scan cursor (AC-EMB-6; the index part of AC-SEC-5's store deletion). Idempotent. */
-  async deleteStores(): Promise<void> {
-    await this.#o.jobs.clearAll();
-    await this.#deleteIndex();
+  /**
+   * Deletes every vector, every job, every persisted selection and the scan cursor (AC-EMB-6; the index part of AC-SEC-5's store deletion). Idempotent.
+   * `signal` (Clear all's deadline): checked right before each deletion, so once it fired no further one starts (it rejects with the signal's reason).
+   */
+  async deleteStores(signal?: AbortSignal): Promise<void> {
+    signal?.throwIfAborted();
+    await this.#o.jobs.clearAll(signal);
+    await this.#deleteIndex(signal);
   }
 
-  async #deleteIndex(): Promise<void> {
+  async #deleteIndex(signal?: AbortSignal): Promise<void> {
+    signal?.throwIfAborted();
     await this.#o.vectors.clear();
+    signal?.throwIfAborted();
     await this.#o.records.clear(INDEX_SELECTION_COLLECTION);
+    signal?.throwIfAborted();
     await this.#o.records.clear(INDEX_SCAN_COLLECTION);
   }
 

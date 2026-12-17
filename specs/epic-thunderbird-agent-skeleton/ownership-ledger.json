@@ -1199,6 +1199,132 @@
       "owning_module": "ui",
       "type": "invariant",
       "added_by_story": "S14"
+    },
+    {
+      "id": "agent-docs",
+      "name": "AGENTS.md, docs, skills, examples and fixtures, checked by check:docs (presence and facts, not prose correctness); data-scope statements are bound to code constants in module-local tests; removal tolerance is limited to REFERENCE_MODULES (scripts/lib/reference-modules.mjs)",
+      "owning_module": "docs",
+      "type": "invariant",
+      "added_by_story": "S15"
+    },
+    {
+      "id": "background-module-scope-gap",
+      "name": "CLOSED by S27 (host-scoped module mail, background search denied, workflow MCP approval). Remaining: MCP fingerprint identity (S16 gate) and grant identity across a pending read (S16)",
+      "owning_module": "application",
+      "type": "gap",
+      "added_by_story": "S15"
+    },
+    {
+      "id": "interactive-destination-binding",
+      "name": "expectedSignature on the interactive executor and agent, checked when the client is built and before every fetch, including retries and the model override; destination_changed; chat Send is disabled until a destination is drawn",
+      "owning_module": "application",
+      "type": "invariant",
+      "added_by_story": "S27"
+    },
+    {
+      "id": "background-mail-scope",
+      "name": "host-scoped ModuleContext.mail limited to the folders of the module's active grants; unrestricted only under live host-minted interactive actions; background search is denied; MailScopeError",
+      "owning_module": "application",
+      "type": "invariant",
+      "added_by_story": "S27"
+    },
+    {
+      "id": "workflow-mcp-approval",
+      "name": "a grant names MCP servers with the reviewed fingerprint; host-answered confirm; liveness rechecked. Open: fingerprint identity (S16 gate)",
+      "owning_module": "application",
+      "type": "invariant",
+      "added_by_story": "S27"
+    },
+    {
+      "id": "clear-deadline",
+      "name": "one 30 s deadline from the latch bounds every Clear-all await; no destructive call starts after it; outcomes work_running, cleared_unconfirmed, permissionsKept",
+      "owning_module": "application",
+      "type": "invariant",
+      "added_by_story": "S27"
+    },
+    {
+      "id": "send-reached-reporting",
+      "name": "reportingSends in pi/model-client counts per-item possible sends and errs towards sent; the UI says up to N may have been sent",
+      "owning_module": "adapters/pi",
+      "type": "invariant",
+      "added_by_story": "S27"
+    },
+    {
+      "id": "module-removal-matrix",
+      "name": "check:removal deletes each reference module in a temporary copy and runs typecheck, test, build and package; module list in scripts/lib/reference-modules.mjs, installed modules in tests/installed-modules.ts",
+      "owning_module": "scripts",
+      "type": "invariant",
+      "added_by_story": "S16"
+    },
+    {
+      "id": "api-call-coverage",
+      "name": "check-xpi chain scan plus a STRUCTURAL_APIS interface mapping against the compatibility permission table; API_INTERFACE_UNMAPPED. Residual: named non-Api member types and type aliases are not scanned",
+      "owning_module": "scripts",
+      "type": "invariant",
+      "added_by_story": "S16"
+    },
+    {
+      "id": "clear-all-confirmation",
+      "name": "every clear needs a fresh tick, which it uses up; the background requires confirmed:true; a carried outcome carries text, never a live destructive control",
+      "owning_module": "ui",
+      "type": "invariant",
+      "added_by_story": "S16"
+    },
+    {
+      "id": "secret-redaction",
+      "name": "cutSecrets in src/domain/secrets.ts, used by the model and MCP adapters; the stored OAuth credential fields are exact. Open: the in-flight code and verifier (S17)",
+      "owning_module": "domain",
+      "type": "invariant",
+      "added_by_story": "S16"
+    },
+    {
+      "id": "sentinel-run",
+      "name": "AC-SEC-2 contract run over the logger, IndexedDB, the execution log, storage.local, the wire, and page replies and errors",
+      "owning_module": "tests",
+      "type": "invariant",
+      "added_by_story": "S16"
+    },
+    {
+      "id": "cross-cutting-invariants",
+      "name": "fast-check properties AC-INV-1..5 in tests/properties over the real background composition; seed S17_SEED; doubles only at the platform edge",
+      "owning_module": "tests",
+      "type": "invariant",
+      "added_by_story": "S17"
+    },
+    {
+      "id": "post-clear-write-suppression",
+      "name": "every writer reads the clear generation (observeClear) where the operation is requested, before any await or queue wait, and skips writes once a clear has started",
+      "owning_module": "application",
+      "type": "invariant",
+      "added_by_story": "S17"
+    },
+    {
+      "id": "clear-mail-effects-progress",
+      "name": "cleanupChunks (1, 2, 4 ... 50) shared by the projection and classifier cleanups; cleanup_cut_off plus a confirmed leaveTags path; writers still block",
+      "owning_module": "application",
+      "type": "invariant",
+      "added_by_story": "S17"
+    },
+    {
+      "id": "background-mail-scope-pinning",
+      "name": "a background read checks, resolves, checks, reads with followMoves:false, then checks after the read; grant liveness compares the current MCP fingerprints",
+      "owning_module": "application",
+      "type": "invariant",
+      "added_by_story": "S17"
+    },
+    {
+      "id": "module-records-boundary",
+      "name": "hostOwnedRecords (src/application/host-records.ts) refuses every host and adapter collection to modules: workflow-grants, projection, mcp-dedup, execution-log, index-selection, index-scan, embedding-dimensions. Enforced by a hand-kept deny-list; modules can still reach the collections of other modules",
+      "owning_module": "application",
+      "type": "invariant",
+      "added_by_story": "epic-gate"
+    },
+    {
+      "id": "smoke-csp-control-attribution",
+      "name": "only the control eval violation inside the BEGIN to result window, at the trigger new Function line, is exempt; every other CSP line fails the smoke",
+      "owning_module": "scripts",
+      "type": "invariant",
+      "added_by_story": "epic-gate"
     }
   ],
   "stories": [
@@ -1794,10 +1920,66 @@
         "src/reference/briefing/",
         "manifest"
       ]
+    },
+    {
+      "story_id": "S15",
+      "surfaces_touched": [
+        "AGENTS.md",
+        "README.md",
+        "docs/",
+        "skills/",
+        "examples/",
+        "fixtures/",
+        "scripts/check-docs.mjs",
+        "scripts/lib/reference-modules.mjs",
+        "package.json",
+        "tests/build/check-docs.test.ts",
+        "tests/build/docs-example.test.ts",
+        "tests/reference/chat/privacy-doc.test.ts",
+        "tests/reference/filter/privacy-doc.test.ts"
+      ]
+    },
+    {
+      "story_id": "S27",
+      "surfaces_touched": [
+        "src/application/",
+        "src/adapters/mcp/",
+        "src/adapters/pi/model-client.ts",
+        "src/reference/",
+        "src/ui/settings-*.ts",
+        "src/composition.ts",
+        "docs/",
+        "skills/"
+      ]
+    },
+    {
+      "story_id": "S16",
+      "surfaces_touched": [
+        "scripts/",
+        "docs/",
+        "tests/",
+        "src/ui/settings-view.ts",
+        "src/application/",
+        "src/adapters/mcp/",
+        "src/reference/classification/",
+        "dist/"
+      ]
+    },
+    {
+      "story_id": "S17",
+      "surfaces_touched": [
+        "tests/properties/",
+        "src/application/",
+        "src/reference/classification/",
+        "src/adapters/thunderbird/mail-access.ts",
+        "src/ui/settings-*.ts",
+        "src/composition.ts",
+        "docs/"
+      ]
     }
   ],
   "reviewer_state": {
-    "last_story_reviewed": "S14",
-    "round": 1
+    "last_story_reviewed": "epic-gate",
+    "round": "pre-commit-r3"
   }
 }

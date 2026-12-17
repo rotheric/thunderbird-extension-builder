@@ -7,6 +7,8 @@
 //    lock, for a future change that gets it wrong);
 //  - a redirect is never followed (`redirect: "manual"`): the answer is refused as `redirect_blocked`, so a 307 to another
 //    origin never makes the browser re-send the body or the headers there. A tool result's URL is data, never fetched.
+// Egress (E1, AC-HARD-3): a request to the server's origin needs the server's host permission; a request to any OTHER origin (the authorization server the server
+// names in its metadata: discovery, registration, code exchange, refresh) needs that origin's OWN permission, which the user grants in the settings. Neither covers the other.
 import { McpError, hostPermitted, originPattern, type Logger, type OriginPermissions } from "../../domain";
 
 export type FetchFn = typeof globalThis.fetch;
@@ -52,10 +54,10 @@ export interface BoundFetchOptions {
   credentials: (request: { method: string }) => Promise<{ headers: Record<string, string>; bearer?: string; secrets: readonly string[] }>;
   trace: FetchTrace;
   /**
-   * Invariant E1, REQUIRED: no request of this connection is sent unless the host permission of the SERVER's origin is granted
-   * (asked per request, before any credential is read). The requests of an OAuth sign-in or refresh to the authorization server
-   * are covered by the same permission: they belong to this server's operation. There is no unguarded connection: a test with no
-   * browser passes an always-granted double (`tests/doubles/origins.ts`).
+   * Invariant E1, REQUIRED: no request of this connection is sent unless the host permission of the origin it goes to is granted (asked per request, before any
+   * credential is read): the server's own for its requests, the authorization server's own for an OAuth request that goes there (AC-HARD-3). A refusal is
+   * `connect_failed` / `permission_denied` with `refusedOrigin` naming the origin and its role. There is no unguarded connection: a test with no browser passes an
+   * always-granted double (`tests/doubles/origins.ts`).
    */
   origins: Pick<OriginPermissions, "has">;
   logger?: Logger;
@@ -146,20 +148,24 @@ export function createBoundFetch(options: BoundFetchOptions): FetchFn {
     return response;
   }) as FetchFn;
   const serverPattern = originPattern(options.serverUrl);
+  // Every request is checked against the pattern of its OWN origin (the default of `hostPermitted`): the server's for the server's requests, the authorization
+  // server's for the OAuth requests that go there. Patterns carry no port, so another port of the server's host is the server's origin.
   return hostPermitted(single as FetchFn, {
     origins: options.origins,
-    patternOf: () => serverPattern,
-    denied: (pattern) => {
+    denied: (pattern, url) => {
+      const address = new URL(url).origin;
+      const server = pattern !== undefined && pattern === serverPattern;
       const denied = new McpError({
         kind: "connect_failed",
         server: options.server,
         code: "permission_denied",
         delivery: "no",
-        message: `access to ${pattern ?? "the server's address"} is not allowed; nothing was sent`,
-        hint: "allow access to the server in the settings",
+        message: server ? `access to ${pattern} is not allowed; nothing was sent` : `access to the authorization server ${address} is not allowed; nothing was sent to it`,
+        hint: server ? "allow access to the server in the settings" : `allow access to ${address} in the settings to sign in to this server`,
+        refusedOrigin: { pattern, address, role: server ? "server" : "authorization_server" },
       });
       trace.blocked.push(denied);
-      options.logger?.warn("mcp request refused: host permission missing", { server: options.server });
+      options.logger?.warn("mcp request refused: host permission missing", { server: options.server, authorizationServer: !server });
       return denied;
     },
   });

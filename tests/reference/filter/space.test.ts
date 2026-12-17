@@ -4,7 +4,7 @@
 // bound to the destination the view showed (`changed` sends nothing), Cancel stopping the background, the message-list menu handing the
 // selection to the view (AC-UI-2) with the page-ref location check, the tag confirmation asked on the page, and where a selection came from.
 import { describe, expect, it } from "vitest";
-import { READ_PERMISSIONS, TAG_PERMISSIONS, modelSignature } from "../../../src/application";
+import { MODEL_SETTINGS_KEYS, READ_PERMISSIONS, TAG_PERMISSIONS, modelSignature } from "../../../src/application";
 import type { ThunderbirdMailApi } from "../../../src/adapters/thunderbird/api";
 import type { Composition, PageComposition } from "../../../src/composition";
 import type { RecordedRequest } from "../../adapters/pi/recorded";
@@ -26,13 +26,16 @@ function itemOf(request: RecordedRequest): string {
 }
 const subjectOf = (item: string) => /^Subject: (.*)$/m.exec(item)?.[1] ?? "";
 
-/** A model that matches the emails mentioning "invoice"; `hold` keeps each answer back until the request is aborted. */
-function filterWorld(options: { hold?: boolean } = {}) {
+/** A model that matches the emails mentioning "invoice"; `hold` keeps each answer back until the request is aborted. `onAsk`: called with the world as each request arrives; `more`: that many further non-matching unread messages; `answer`: another answer to a request about that subject, when it gives one. */
+function filterWorld(options: { hold?: boolean; onAsk?: (w: World, asked: readonly string[]) => void; more?: number; answer?: (subject: string) => Response | undefined } = {}) {
   const asked: string[] = [];
   const aborted: string[] = [];
   const responder = (request: RecordedRequest, signal: AbortSignal | undefined): Response | Promise<Response> => {
     const item = itemOf(request);
     asked.push(subjectOf(item));
+    options.onAsk?.(w, asked);
+    const other = options.answer?.(subjectOf(item));
+    if (other !== undefined) return other;
     if (options.hold) return new Promise<Response>((_, reject) => signal?.addEventListener("abort", () => (aborted.push(subjectOf(item)), reject(new DOMException("aborted", "AbortError"))), { once: true }));
     const hit = item.includes("invoice");
     return textReply(JSON.stringify({ matches: hit, reason: hit ? "mentions an invoice" : "no invoice" }));
@@ -46,6 +49,7 @@ function filterWorld(options: { hold?: boolean } = {}) {
   w.clock.time = now;
   const add = (subject: string, text: string, i: number) => w.mailbox.add("acct", "/Inbox", { headerMessageId: `f${i}@x.test`, date: now - i * 60_000, author: "Ann <ann@x.test>", subject, size: 100 + i, text, read: false });
   const uids = [add("Invoice 1", "please pay the invoice", 1), add("Lunch", "lunch on friday", 2), add("Invoice 2", "the invoice is overdue", 3)];
+  for (let i = 0; i < (options.more ?? 0); i++) uids.push(add(`Note ${i}`, "a note", 4 + i));
   return { w, uids, asked, aborted };
 }
 
@@ -109,6 +113,84 @@ describe("the filter in a page composition: every model call, read and tag happe
     w.storage.data.clear();
     expect(await ask({ condition: "invoice", scope: { kind: "unread" }, destination: modelSignature(w.defaultGenerative) as unknown as Record<string, unknown> })).toEqual({ ok: false, error: "not_configured" });
     expect(w.fetchDouble.count(GEN_ORIGIN)).toBe(0);
+  });
+
+  // AC-HARD-1: compared again at the send. The change lands after the run's start check, while it reads the messages.
+  it("a model saved after the run started and before its sends is refused as `changed`, and nothing is sent", async () => {
+    const { w } = filterWorld();
+    const c = w.startBackground();
+    const getFull = w.mailbox.messages.getFull;
+    w.mailbox.messages.getFull = async (id) => {
+      w.configure({ ...w.defaultGenerative, model: "gen-2" });
+      return getFull(id);
+    };
+    const answer = await c.handleModuleMessage({ condition: "invoice", scope: { kind: "unread" }, destination: modelSignature(w.defaultGenerative), type: "tbas.module.filter.run", id: "f-late" }, true);
+    expect(answer).toEqual({ ok: false, error: "changed" });
+    expect(w.fetchDouble.count(GEN_ORIGIN)).toBe(0);
+  });
+
+  // The configuration removed after the run's start check: the destination shown is gone, so the run is `changed` and the handoff is kept.
+  it("a model removed after the run started and before its sends is refused as `changed`, nothing is sent, and the handoff is kept", async () => {
+    const { w, uids } = filterWorld();
+    const c = w.startBackground();
+    await menuOf(c).onClick({ refs: await refsOf(w, [uids[0]!, uids[1]!]), folder: "Inbox" });
+    const { handoff } = (await c.handleModuleMessage({ type: "tbas.module.filter.status", id: "s-0" }, true)) as { handoff: { id: string } };
+    const getFull = w.mailbox.messages.getFull;
+    w.mailbox.messages.getFull = async (id) => {
+      w.storage.data.delete(MODEL_SETTINGS_KEYS.generative);
+      return getFull(id);
+    };
+    const answer = await c.handleModuleMessage({ condition: "invoice", scope: { kind: "handoff", id: handoff.id }, destination: modelSignature(w.defaultGenerative), type: "tbas.module.filter.run", id: "f-removed" }, true);
+    expect(answer).toEqual({ ok: false, error: "changed" });
+    expect(w.fetchDouble.count(GEN_ORIGIN)).toBe(0);
+    expect(await c.handleModuleMessage({ type: "tbas.module.filter.status", id: "s-1" }, true)).toMatchObject({ ok: true, handoff: { id: handoff.id } });
+  });
+
+  // A change between two sends of one run: six messages, three asked at once; the change lands once all three are sent, before the next send.
+  const changedMidRun = () => filterWorld({ more: 3, onAsk: (w, asked) => void (asked.length === 3 && w.configure({ ...w.defaultGenerative, model: "gen-2" })) });
+
+  it("a model saved between two sends of a run is `changed` with the count already sent, and nothing more is sent", async () => {
+    const { w } = changedMidRun();
+    const c = w.startBackground();
+    const answer = await c.handleModuleMessage({ condition: "invoice", scope: { kind: "unread" }, destination: modelSignature(w.defaultGenerative), type: "tbas.module.filter.run", id: "f-mid" }, true);
+    expect(w.fetchDouble.count(GEN_ORIGIN)).toBe(3);
+    expect(answer).toEqual({ ok: false, error: "changed", sent: 3 });
+  });
+
+  // A message whose first request was answered (a 429) and whose retry was refused reached the model: it is counted.
+  it("a message sent once and refused at its retry is counted among those sent", async () => {
+    let limited = false;
+    const { w } = filterWorld({ answer: (subject) => (subject === "Lunch" && !limited ? ((limited = true), new Response("{}", { status: 429, headers: { "retry-after": "1" } })) : undefined) });
+    const c = w.startBackground({ sleep: async () => w.configure({ ...w.defaultGenerative, model: "gen-2" }) });
+    const answer = await c.handleModuleMessage({ condition: "invoice", scope: { kind: "unread" }, destination: modelSignature(w.defaultGenerative), type: "tbas.module.filter.run", id: "f-retry" }, true);
+    expect(w.fetchDouble.count(GEN_ORIGIN)).toBe(3);
+    expect(answer).toEqual({ ok: false, error: "changed", sent: 3 });
+  });
+
+  // The model field: another model id of the configured provider. The run is bound to the destination shown with that model id.
+  it("a run with a model typed in the view asks that model at the destination shown, and is refused when the configuration shown changed", async () => {
+    const { w } = filterWorld();
+    w.startBackground();
+    const { target } = await mountIn(w.startPage());
+    $<HTMLInputElement>(target, "#filter-model").value = " gen-typed ";
+    runWith(target, "invoice", "unread");
+    await until(finished(target));
+    expect(text(target, "#filter-status")).toMatch(/^2 match\(es\)/);
+    expect(w.fetchDouble.requests.map((r) => r.body?.model)).toEqual(["gen-typed", "gen-typed", "gen-typed"]);
+    w.configure({ ...w.defaultGenerative, model: "gen-typed" });
+    runWith(target, "invoice", "unread");
+    await until(() => /model settings changed/.test(text(target, "#filter-status")));
+    expect(w.fetchDouble.requests).toHaveLength(3);
+  });
+
+  it("the view says how many messages may have been sent before the change (a conservative count), and that nothing more was sent", async () => {
+    const { w } = changedMidRun();
+    w.startBackground();
+    const { target } = await mountIn(w.startPage());
+    runWith(target, "invoice", "unread");
+    await until(finished(target));
+    expect(text(target, "#filter-status")).toMatch(/model settings changed during the run\. Up to 3 messages may have been sent; nothing more was sent\./);
+    expect(w.fetchDouble.count(GEN_ORIGIN)).toBe(3);
   });
 
   it("Cancel aborts the background request: the model call in flight is aborted and no further message is asked about", async () => {
@@ -194,7 +276,7 @@ describe("AC-UI-2: the message-list menu hands the selected messages to the filt
     const c = w.startBackground();
     await menuOf(c).onClick({ refs: await refsOf(w, uids), folder: "Inbox" });
     const before = (await c.handleModuleMessage({ type: "tbas.module.filter.status", id: "s-0" }, true)) as { handoff: { id: string } };
-    expect(await w.startPage().link.clearAll({ force: true })).toMatchObject({ status: "cleared" });
+    expect(await w.startPage().link.clearAll({ confirmed: true, force: true })).toMatchObject({ status: "cleared" });
     w.configure(w.defaultGenerative);
     w.origins.granted.add(`${GEN_ORIGIN}/*`);
     const status = (await c.handleModuleMessage({ type: "tbas.module.filter.status", id: "s-1" }, true)) as Record<string, unknown>;

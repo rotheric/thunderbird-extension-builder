@@ -287,7 +287,7 @@ describe("Confirmation and rollback", () => {
       const completing = flow.confirm(page.guarded.interactive(), snapshot);
       await writing; // the completion is mid-write: past its latch check, inside the store's single write
 
-      const clearing = background.handleSetupMessage({ type: "tbas.setup.clear-all" }, true);
+      const clearing = background.handleSetupMessage({ type: "tbas.setup.clear-all", confirmed: true }, true);
       await flushTimers(); // the clear runs its steps while the write is still held
       release();
       const [outcome, cleared] = await Promise.all([completing, clearing]);

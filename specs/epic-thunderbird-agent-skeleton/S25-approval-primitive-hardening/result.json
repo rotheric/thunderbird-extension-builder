@@ -575,7 +575,9 @@
       "finding": "classification-tagged (the tag ledger) grows without bound until Clear all. Drop ledger entries whose tag is gone. The cache half of the finding is closed in S25 (age-based pruning at background start).",
       "target_story": "S16",
       "reason": "Dropping a ledger entry deletes the only record Clear all removes the classifier's tags from (AC-SEC-5). It needs direct evidence per message (a read of its current tags), and that read must not race a write-ahead entry whose tag write has not reached the mail API yet. The host tracker sees only writes that have started. S16 owns the removal matrix, which verifies what a removal or clear leaves on messages, so it is the story that can specify and check this safely. The ledger holds refs only, never mail text, so the growth is a storage concern and not a privacy one.",
-      "required": false
+      "required": false,
+      "closed_by": "S27",
+      "disposition": "Fixed (AC-HARD-5): ledger entries carry `at`; the daily maintenance drops an entry older than a day only when a fresh look shows exactly one message without the tag; any doubt keeps it; tests/reference/classification/ledger-pruning.test.ts."
     },
     {
       "source": "codex S25 final P1",
@@ -583,21 +585,27 @@
       "finding": "A capped, unsettled batch that races an already-aborted controller (cancel, pause, Clear all) skips orphan registration, so the runner treats it as settled. At most one record write (verdict or ledger ref) can land after the clear; no egress (aborted signal). Fix together with dispose() not waiting for orphans, as one orphan-lifecycle item.",
       "target_story": "S16",
       "required": true,
-      "ruling": "REAL-DEFER (fable ruling, 2026-12-16)"
+      "ruling": "REAL-DEFER (fable ruling, 2026-12-16)",
+      "closed_by": "S27",
+      "disposition": "Fixed (AC-HARD-4): an unsettled capped batch is registered as an orphan before the abort check; tests/application/job-orphans.test.ts."
     },
     {
       "source": "opus S25 r5 sev2",
       "file": "src/application/job-execution.ts:112",
       "finding": "dispose() waits for #active but not #orphans.",
       "target_story": "S16",
-      "required": false
+      "required": false,
+      "closed_by": "S27",
+      "disposition": "Fixed (AC-HARD-4) with entry 1: dispose() waits for orphans."
     },
     {
       "source": "opus S25 r5 sev3",
       "file": "src/application/clear-local-data.ts:150",
       "finding": "The cancel_jobs wait in Clear all has no deadline. It fails safe but gives no result. Add one deadline for every job wait, returning cleanup_incomplete. force must not reach delete_stores while a run may still write.",
       "target_story": "S16",
-      "required": false
+      "required": false,
+      "closed_by": "S27",
+      "disposition": "Fixed (AC-HARD-4): Clear all bounds its job wait (CLEAR_JOB_WAIT_MS 30 s) and then reports cleanup_incomplete, deleting nothing even when forced; tests/application/clear-job-wait.test.ts."
     },
     {
       "source": "codex S25 final P2",
@@ -605,7 +613,9 @@
       "finding": "Completed classification delivery jobs (holding message refs) are never pruned.",
       "target_story": "S16",
       "required": true,
-      "ruling": "REAL-DEFER"
+      "ruling": "REAL-DEFER",
+      "closed_by": "S27",
+      "disposition": "Fixed (AC-HARD-5): module job history pruned per kind at submit and completion (module-job-history.ts); tests/application/module-job-history.test.ts."
     },
     {
       "source": "codex S25 final P2",
@@ -613,21 +623,27 @@
       "finding": "Startup pruning writes lastPrunedAt outside the clear latch and can recreate a timestamp record after Clear all. Write it under the latch, or delete it in the clear hook.",
       "target_story": "S16",
       "required": true,
-      "ruling": "REAL-DEFER"
+      "ruling": "REAL-DEFER",
+      "closed_by": "S27",
+      "disposition": "Fixed (AC-HARD-5): module record writes go through ClearLatch.write (latchedRecords) and lifecycle hook signals fire on Clear all; tests/application/latched-records.test.ts."
     },
     {
       "source": "opus S25 r6 sev3",
       "file": "tests/application/workflow-models-epoch.test.ts:106",
       "finding": "No test covers Clear all against an in-flight pre-send check. It is fail-closed via the allSignal abort chain (clear-latch.ts:85 -> prompt-executor.ts:148/336 -> composition.ts:453), but nothing pins that. Add a cleared case at each await through a fetch-level double, and verify that PiModelClient passes the signal to fetch.",
       "target_story": "S16",
-      "required": true
+      "required": true,
+      "closed_by": "S27",
+      "disposition": "Closed (AC-HARD-4, test-only): tests/application/workflow-models-clear.test.ts lands a clear at each of 12 awaits over a real PiModelClient; no hole found (a copy with a never-firing signal fails all 13)."
     },
     {
       "source": "opus S25 r6 sev2",
       "file": "src/application/workflow-grants.ts:107",
       "finding": "A false refusal after a failed write (id marked dead, record still active) reports inactive with no reason. Log it or add a reason.",
       "target_story": "S16",
-      "required": false
+      "required": false,
+      "closed_by": "S16",
+      "disposition": "Fixed: a switch-off write that fails after the grant was marked dead logs a warning with the workflow id (the refusal-reason type describes host switch-offs, so no reason was added); tests/application/mcp-grant-identity.test.ts."
     }
   ],
   "adjacent_fixes": [],

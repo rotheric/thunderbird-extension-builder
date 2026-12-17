@@ -3,7 +3,7 @@
 // trusted messages; the coverage text is decided from what is stored (viii).
 import { IDBFactory, IDBKeyRange } from "fake-indexeddb";
 import { describe, expect, it, vi } from "vitest";
-import { ClearLatch, DefaultExecutionPolicy, MODEL_SETTINGS_KEYS, pageModuleServices, SearchHost, SearchRequests, SearchService, createGuardedActions, createRemoteSearch, indexCoverage, searchSpaceKey, type ActionsScope, type JobSpace } from "../../src/application";
+import { ClearLatch, DefaultExecutionPolicy, MODEL_SETTINGS_KEYS, pageModuleServices, SearchHost, SearchRequests, SearchService, createGuardedActions, createRemoteSearch, indexCoverage, searchSpaceKey, type ActionsScope, type JobSpace, type SearchViewOutcome } from "../../src/application";
 import { compose } from "../../src/composition";
 import { ModelError, type EmbeddingProvider, type EmbeddingSpace, type JobRecord, type JobStatus, type MailAccess, type ModelConfig, type PermissionGate } from "../../src/domain";
 import { countingFetch } from "../adapters/models/fetch-double";
@@ -305,13 +305,15 @@ describe("the composition wires S1 and S2 (background host, page remote, E1)", (
     const background = compose({ alarms: new FakeAlarms(new Map(), clock), clock, indexedDB, keyRange: IDBKeyRange, mailApi: mailbox, settingsStorage, fetch: fetchDouble.fetch, origins: allowAllOrigins, permissions: grantAll, confirmation: new ScriptedConfirmation(true), sleep: async () => {} });
     return { mailbox, settingsStorage, fetchDouble, indexedDB, background, clock, origin };
   }
+  // A page's search, as the background host answers it: a search from background code (`context.search`) is refused.
+  const pageSearch = async (c: ReturnType<typeof world>["background"], request: { space: string; query: string }) =>
+    ((await c.handleSearchMessage({ type: "tbas.search.query", queryId: "q", ...request }, true)) as { outcome: SearchViewOutcome }).outcome;
 
   it("with nothing indexed a search sends no request at all, not even the dimension probe, and offers setup", async () => {
     const w = world({ provider: "openai-compatible", baseUrl: "https://emb.example.test/v1", model: "emb-1", apiKey: "sk-test-SENTINEL-1" }); // dimensions not configured
-    const searchView = w.background.context.search;
-    const shown = await searchView.coverage();
+    const shown = await w.background.context.search.coverage();
     if (shown.status !== "ok") throw new Error("expected coverage");
-    expect(await searchView.search({ space: shown.space, query: "anything" })).toMatchObject({ status: "no_index", coverage: { state: "empty" } });
+    expect(await pageSearch(w.background, { space: shown.space, query: "anything" })).toMatchObject({ status: "no_index", coverage: { state: "empty" } });
     expect(w.fetchDouble.requests).toEqual([]);
   });
 
@@ -324,7 +326,7 @@ describe("the composition wires S1 and S2 (background host, page remote, E1)", (
     const before = w.fetchDouble.requests.length;
     const shown = await c.context.search.coverage();
     if (shown.status !== "ok") throw new Error("expected coverage");
-    const out = await c.context.search.search({ space: shown.space, query: "Subject 2" });
+    const out = await pageSearch(c, { space: shown.space, query: "Subject 2" });
     expect(out).toMatchObject({ status: "ok", coverage: { state: "complete", indexed: 3, eligible: 3 } });
     if (out.status === "ok") expect(out.destination).toContain("https://emb.example.test");
     const sent = w.fetchDouble.requests.slice(before);

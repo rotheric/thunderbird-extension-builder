@@ -14,8 +14,13 @@ import { TAG_PERMISSIONS } from "./projection-service";
 export const GRANTS_COLLECTION = "workflow-grants";
 /** How long the final step of a grant may take; at the deadline the grant stays inactive. */
 const ACTIVATION_TIMEOUT_MS = 20_000;
+/** The most MCP servers one grant may name (AC-HARD-2), and the longest server id. */
+export const GRANT_MAX_MCP_SERVERS = 4;
+const MAX_SERVER_ID = 200;
 
 type GrantState = "pending" | "active" | "inactive";
+/** Why the host switched a grant off: a consent change, or `mcp_server_changed` (a server it names was removed, disconnected, re-authorized or given other credentials). */
+type GrantOffReason = ConsentChange | "mcp_server_changed";
 
 export interface WorkflowGrant {
   workflowId: string;
@@ -32,20 +37,47 @@ export interface WorkflowGrant {
   /** The consent epoch it was activated under. */
   activation?: { session: string; generation: number };
   /** Why the host switched it off (absent when the user did, or the grant never became active). */
-  reason?: ConsentChange;
+  reason?: GrantOffReason;
   /** The session whose final step is still to come, while `pending`. */
   pendingIn?: string;
+  /**
+   * The MCP servers its workflow may call unattended (AC-HARD-2), each bound at activation to the fingerprint it had then (its configuration, its
+   * per-creation instance and the credentials the user gave it): a server edited, created again, signed in again or given other credentials since has
+   * another fingerprint and is not approved (`mcpApproval`); `revokeServer` switches such a grant off.
+   */
+  mcp?: Array<{ server: string; fingerprint: string }>;
 }
 
 export interface GrantSpec {
   folders: MailFolderRef[];
   destination: ModelSignature;
   tagKey: string;
+  /**
+   * The MCP servers the workflow may call unattended (unique ids, at most `GRANT_MAX_MCP_SERVERS`; none when absent), each with the fingerprint of its
+   * configuration the user reviewed (`McpServerBinding.fingerprint`). Activation refuses a server whose fingerprint is another one now (`changed`).
+   */
+  mcpServers?: Array<{ server: string; fingerprint: string }>;
 }
 
-type GrantError = "stale" | "invalid_request" | "not_configured" | "changed" | "permission_denied" | "endpoint_permission_denied" | "unknown_folder" | "clearing" | "timeout" | "cancelled" | "failed";
+/** `mcp_unavailable`: a named MCP server does not exist, cannot be used or has no binding fingerprint now; `changed` also: not the one reviewed. */
+type GrantError = "stale" | "invalid_request" | "not_configured" | "changed" | "permission_denied" | "endpoint_permission_denied" | "unknown_folder" | "mcp_unavailable" | "clearing" | "timeout" | "cancelled" | "failed";
 export type RevokeOutcome = { ok: true; changed: boolean; grant?: WorkflowGrant | undefined } | { ok: false; error: "stale" | "clearing" | "failed" };
 export type GrantOutcome = { ok: true; grant: WorkflowGrant } | { ok: false; error: GrantError };
+
+/** What a module's background mail read may cover now (`mailScope`): the folders of its active grants, and whether they still hold (synchronous). */
+interface GrantedMailScope {
+  folders: MailFolderRef[];
+  /** The identities the folders came from. */
+  approvals: string[];
+  /** False once one of those grants was revoked, replaced or superseded, or a Clear all began. Read it after the caller's last await. */
+  live(): boolean;
+}
+
+/** A host approval of one workflow MCP call (`mcpApproval`): the grant it came from and its synchronous liveness. */
+interface McpApproval {
+  approvalId: string;
+  live(): boolean;
+}
 
 /** A workflow's grant as it holds now: `active` only when it is active, not superseded, and its model and permissions hold live. */
 export interface GrantStatus {
@@ -53,7 +85,7 @@ export interface GrantStatus {
   /** The revision a page displays and sends back (0 before any grant). */
   revision: number;
   active: boolean;
-  reason?: ConsentChange;
+  reason?: GrantOffReason;
 }
 
 interface Deps {
@@ -66,6 +98,8 @@ interface Deps {
   permissions: PermissionGate;
   origins: Pick<OriginPermissions, "has">;
   listFolders: () => Promise<MailFolderInfo[]>;
+  /** The binding fingerprint of an MCP server's configuration now (`McpClient.bind`); `undefined` or a rejection: missing or unusable. */
+  mcpFingerprint?: (server: string) => Promise<string | undefined>;
   logger?: Logger;
   timeoutMs?: number;
   /** The host switched a grant off (a subscriber's new-mail requirement may follow it). Never throws. */
@@ -81,16 +115,30 @@ function parseGrant(value: unknown): WorkflowGrant | undefined {
   if (value.state !== "pending" && value.state !== "active" && value.state !== "inactive") return undefined;
   if (!Array.isArray(value.folders) || !value.folders.every((f) => isRecord(f) && typeof f.accountId === "string" && typeof f.path === "string")) return undefined;
   if (!isRecord(value.destination) || typeof value.tagKey !== "string" || !isExtensionTagKey(value.tagKey)) return undefined;
+  if (!validServers(value.mcp)) return undefined;
   return value as unknown as WorkflowGrant;
 }
 
+/** MCP server bindings, as requested (`GrantSpec.mcpServers`) and as stored (`WorkflowGrant.mcp`): unique ids, each with a fingerprint. */
+const validServers = (servers: unknown): boolean =>
+  servers === undefined ||
+  (Array.isArray(servers) && servers.length <= GRANT_MAX_MCP_SERVERS && servers.every((b, i) => isRecord(b) && typeof b.server === "string" && b.server !== "" && b.server.length <= MAX_SERVER_ID &&
+    typeof b.fingerprint === "string" && b.fingerprint !== "" && b.fingerprint.length <= MAX_SERVER_ID && servers.findIndex((o) => isRecord(o) && o.server === b.server) === i));
+
 const validSpec = (spec: GrantSpec, tagKeys: readonly string[]): boolean =>
   Array.isArray(spec.folders) && spec.folders.length > 0 && spec.folders.every((f, i) => typeof f.accountId === "string" && f.accountId !== "" && typeof f.path === "string" && f.path.startsWith("/") && spec.folders.findIndex((o) => sameFolder(o, f)) === i) &&
-  isRecord(spec.destination) && typeof spec.destination.model === "string" && typeof spec.tagKey === "string" && isExtensionTagKey(spec.tagKey) && tagKeys.includes(spec.tagKey);
+  isRecord(spec.destination) && typeof spec.destination.model === "string" && typeof spec.tagKey === "string" && isExtensionTagKey(spec.tagKey) && tagKeys.includes(spec.tagKey) && validServers(spec.mcpServers);
 
 export class WorkflowGrants {
   /** Identities of active grants that a committed write made inactive or replaced (a user revoke changes the record, never the epoch). */
   readonly #dead = new Set<string>();
+  /** Raised synchronously by every `revokeServer`, by server: an activation that spans one for a server it names is refused (`changed`). */
+  readonly #serverEnds = new Map<string, number>();
+  /**
+   * For each identity activated in this session: the `#serverEnds` count of every server it names when its grant began, i.e. which identity of the
+   * server it bound. A revoke switches off only the grants bound before it began; one absent here (an earlier session) is older than any revoke now.
+   */
+  readonly #boundAfter = new Map<string, ReadonlyMap<string, number>>();
 
   constructor(private readonly deps: Deps) {}
 
@@ -114,6 +162,31 @@ export class WorkflowGrants {
   }
 
   /**
+   * The folders a module's background mail read may cover (AC-HARD-2): those of the active grants of `workflowIds`. A consent reader: it goes through
+   * `status()` after its last await, and `live()` reads the dead identities, the epoch and the Clear all signal (taken before the first await) again.
+   */
+  async mailScope(workflowIds: readonly string[]): Promise<GrantedMailScope> {
+    const all = this.deps.latch.allSignal();
+    const statuses = await Promise.all(workflowIds.map((id) => this.status(id)));
+    const grants = statuses.flatMap((s) => (s.active && s.grant !== undefined ? [s.grant] : []));
+    const live = () => !all.aborted && grants.every((g) => !this.isRevoked(g) && this.superseded(g) === undefined);
+    return { folders: grants.flatMap((g) => g.folders.map((f) => ({ accountId: f.accountId, path: f.path }))), approvals: grants.map((g) => g.approvalId), live };
+  }
+
+  /**
+   * The host's approval of one MCP call of `workflowId` (AC-HARD-2): only an active grant that names `server` with exactly `fingerprint` (the binding
+   * the call was prepared against) approves. Goes through `status()` after its last await; the returned `live()` reads the grant's dead identity, its
+   * supersession and the Clear all signal taken before the first await, synchronously (the guard asks it right before the raw call). `undefined`: none.
+   */
+  async mcpApproval(workflowId: string, server: string, fingerprint: string | undefined): Promise<McpApproval | undefined> {
+    const all = this.deps.latch.allSignal();
+    if (typeof fingerprint !== "string" || fingerprint === "") return undefined;
+    const { active, grant } = await this.status(workflowId);
+    if (!active || grant === undefined || all.aborted || grant.mcp?.some((b) => b.server === server && b.fingerprint === fingerprint) !== true) return undefined;
+    return { approvalId: grant.approvalId, live: () => !all.aborted && !this.isRevoked(grant) && this.superseded(grant) === undefined };
+  }
+
+  /**
    * Grants `workflowId` (the caller checked it is the module's own and that `tagKeys` are the module's declared keys). `expectedRevision` is the
    * revision the user saw: another one is `stale` and nothing changes. Resolves the active grant, or why nothing was granted.
    */
@@ -122,8 +195,10 @@ export class WorkflowGrants {
     if (!validSpec(spec, options.tagKeys) || !Number.isSafeInteger(options.expectedRevision)) return { ok: false, error: "invalid_request" };
     const cleared = observeClear(d.latch);
     if (cleared()) return { ok: false, error: "clearing" };
-    // Everything the epoch logs from here on is judged at the commit.
+    // Everything the epoch logs from here on is judged at the commit, and so is every revoke of a server the grant names.
     const since = d.epoch.generation();
+    const ends = (spec.mcpServers ?? []).map((b) => [b.server, this.#serverEnds.get(b.server) ?? 0] as const);
+    const serverEnded = (): GrantError | undefined => (ends.some(([server, n]) => (this.#serverEnds.get(server) ?? 0) !== n) ? "changed" : undefined);
     const pending: Omit<WorkflowGrant, "revision"> = { workflowId, approvalId: crypto.randomUUID(), state: "pending", pendingIn: d.epoch.session, folders: spec.folders.map((f) => ({ accountId: f.accountId, path: f.path })), destination: { ...spec.destination }, tagKey: spec.tagKey };
     let stale = false;
     try {
@@ -139,9 +214,10 @@ export class WorkflowGrants {
     const stop = options.signal ? AbortSignal.any([options.signal, deadline]) : deadline;
     const stopped = (): GrantError | undefined => (deadline.aborted ? "timeout" : stop.aborted ? "cancelled" : cleared() ? "clearing" : undefined);
     let origin: string | undefined;
+    let mcp: WorkflowGrant["mcp"];
     let error: GrantError | undefined;
     try {
-      error = await untilAborted(this.#preconditions(pending, (o) => (origin = o)), stop);
+      error = await untilAborted(this.#preconditions({ ...pending, servers: (spec.mcpServers ?? []).map((b) => ({ server: b.server, fingerprint: b.fingerprint })) }, (o) => (origin = o), (bound) => (mcp = bound)), stop);
     } catch {
       error = stopped() ?? "failed";
     }
@@ -152,10 +228,11 @@ export class WorkflowGrants {
         // The final, atomic step: nothing may have stopped it, and nothing the epoch logged since it began may take a dependency away.
         const change = d.epoch.changedSince(d.epoch.session, since, { ...(origin === undefined ? {} : { origin }), destination: pending.destination });
         // `live()`: the authority the grant was asked under still holds (its request has not settled); checked inside the atomic step itself.
-        error ??= stopped() ?? (options.live !== undefined && !options.live() ? "cancelled" : undefined) ?? (change === undefined ? undefined : CHANGE_ERROR[change]);
+        error ??= stopped() ?? (options.live !== undefined && !options.live() ? "cancelled" : undefined) ?? (change === undefined ? undefined : CHANGE_ERROR[change]) ?? serverEnded();
         if (error !== undefined) return { ...current, state: "inactive" };
         const { pendingIn: _done, ...granted } = current;
-        activated = { ...granted, state: "active", ...(origin === undefined ? {} : { origin }), activation: { session: d.epoch.session, generation: d.epoch.generation() } };
+        activated = { ...granted, state: "active", ...(origin === undefined ? {} : { origin }), ...(mcp === undefined ? {} : { mcp }), activation: { session: d.epoch.session, generation: d.epoch.generation() } };
+        this.#boundAfter.set(activated.approvalId, new Map(ends));
         return activated;
       });
     } catch {
@@ -204,6 +281,31 @@ export class WorkflowGrants {
   }
 
   /**
+   * The identity of MCP server `server` ended (it was removed, disconnected, signed in again or given other credentials): every grant naming it is switched
+   * off for good, with the reason `mcp_server_changed`. Raised synchronously, before any await, so an activation under way that names the server is refused
+   * at its final step. A grant begun afterwards binds the new identity and is kept, even when it is activated while this revoke still enumerates. Never
+   * rejects.
+   */
+  async revokeServer(server: string): Promise<void> {
+    const ended = (this.#serverEnds.get(server) ?? 0) + 1;
+    this.#serverEnds.set(server, ended);
+    // Bound to the identity that ended: a grant whose activation began after this revoke (it saw `ended` already) names the replacement.
+    const boundBefore = (grant: WorkflowGrant) => (this.#boundAfter.get(grant.approvalId)?.get(server) ?? 0) < ended;
+    try {
+      let off = false;
+      for (const key of await this.deps.records.listKeys(GRANTS_COLLECTION)) {
+        off = (await this.#offIf(key, undefined, (grant) => (grant.mcp?.some((b) => b.server === server) === true && boundBefore(grant) ? "mcp_server_changed" : undefined), true).catch((error: unknown) => {
+          this.deps.logger?.warn("a workflow grant naming a changed MCP server could not be switched off", { errorName: error instanceof Error ? error.name : "error" });
+          return false;
+        })) || off;
+      }
+      if (off) this.deps.switchedOff?.();
+    } catch (error) {
+      this.deps.logger?.warn("workflow grants could not be switched off after an MCP server changed", { errorName: error instanceof Error ? error.name : "error" });
+    }
+  }
+
+  /**
    * The background started: a change while it was not running reached no event. A grant whose model or permissions do not hold now is switched off
    * with the reason, and one left pending by an earlier session (it never completed its final step) is inactive.
    */
@@ -229,7 +331,7 @@ export class WorkflowGrants {
   }
 
   /** One compare-and-set: the grant (that `approvalId`, when given) still pending or active goes inactive with `reason(grant)`; `onlyWithReason` keeps it when there is none. */
-  async #offIf(key: string, approvalId: string | undefined, reason: (grant: WorkflowGrant) => ConsentChange | undefined, onlyWithReason = false): Promise<boolean> {
+  async #offIf(key: string, approvalId: string | undefined, reason: (grant: WorkflowGrant) => GrantOffReason | undefined, onlyWithReason = false): Promise<boolean> {
     let off = false;
     // A revocation: durable even while a clear holds the latch (an unforced clear that ends cleanup_incomplete deletes nothing, so the grant stays).
     await this.#write(key, (current) => {
@@ -249,20 +351,28 @@ export class WorkflowGrants {
    */
   async #write(key: string, change: (current: WorkflowGrant | undefined) => WorkflowGrant | undefined, revocation = false): Promise<void> {
     let placeholder = false;
+    let ended = false;
     const write = revocation ? this.deps.revoke : this.deps.latch.write.bind(this.deps.latch);
-    await write(() => this.deps.records.update(GRANTS_COLLECTION, key, (raw) => {
-      const current = parseGrant(raw);
-      const next = change(current);
-      // Inside the atomic step, before the write resolves: an active identity made inactive or replaced is dead from here on, even if the write
-      // then fails (failing closed).
-      if (current?.state === "active" && next !== undefined && (next.approvalId !== current.approvalId || next.state !== "active")) this.#dead.add(current.approvalId);
-      if (next !== undefined) return JSON.parse(JSON.stringify(next));
-      if (raw === undefined || raw === null) {
-        placeholder = true;
-        return null;
-      }
-      return raw;
-    }));
+    try {
+      await write(() => this.deps.records.update(GRANTS_COLLECTION, key, (raw) => {
+        const current = parseGrant(raw);
+        const next = change(current);
+        // Inside the atomic step, before the write resolves: an active identity made inactive or replaced is dead from here on, even if the write
+        // then fails (failing closed).
+        ended = current?.state === "active" && next !== undefined && (next.approvalId !== current.approvalId || next.state !== "active");
+        if (ended) this.#dead.add(current!.approvalId);
+        if (next !== undefined) return JSON.parse(JSON.stringify(next));
+        if (raw === undefined || raw === null) {
+          placeholder = true;
+          return null;
+        }
+        return raw;
+      }));
+    } catch (error) {
+      // The record still says active: refused in this session (dead), and `status` answers inactive without a reason. Said here, where it is known.
+      if (ended) this.deps.logger?.warn("a workflow grant's switch-off was not written: refused in this session, its record still says active", { workflowId: key, errorName: error instanceof Error ? error.name : "error" });
+      throw error;
+    }
     if (placeholder) await this.deps.records.deleteIf(GRANTS_COLLECTION, key, (value) => value !== null);
   }
 
@@ -277,17 +387,25 @@ export class WorkflowGrants {
     return this.deps.epoch.changedSince(grant.activation.session, grant.activation.generation, { ...(grant.origin === undefined ? {} : { origin: grant.origin }), destination: grant.destination });
   }
 
-  /** What does not hold now of an active grant: the configured model, the tag permissions, the endpoint's host permission. */
-  async #live(grant: WorkflowGrant): Promise<ConsentChange | undefined> {
+  /**
+   * What does not hold now of an active grant: the configured model, the tag permissions, the endpoint's host permission, and each MCP server it
+   * names still having the fingerprint it bound. The last is what `revokeServer` acts on, read from the stored servers: a change committed when
+   * the event page stopped before its revoke ran never reached it, and the grant is still not live (`started()` then switches it off for good).
+   */
+  async #live(grant: WorkflowGrant): Promise<GrantOffReason | undefined> {
     const config = await this.deps.config().catch(() => undefined);
     if (config === undefined || !sameModelSignature(modelSignature(config), grant.destination)) return "model_changed";
     const origin = modelOrigin(config);
-    const [tags, host] = await Promise.all([this.deps.permissions.has([...TAG_PERMISSIONS]).catch(() => false), origin === undefined ? false : this.deps.origins.has(origin).catch(() => false)]);
-    return !tags ? "permission_removed" : !host ? "endpoint_permission_removed" : undefined;
+    const [tags, host, servers] = await Promise.all([
+      this.deps.permissions.has([...TAG_PERMISSIONS]).catch(() => false),
+      origin === undefined ? false : this.deps.origins.has(origin).catch(() => false),
+      Promise.all((grant.mcp ?? []).map(async (b) => (await this.deps.mcpFingerprint?.(b.server).catch(() => undefined)) === b.fingerprint)),
+    ]);
+    return !tags ? "permission_removed" : !host ? "endpoint_permission_removed" : servers.every(Boolean) ? undefined : "mcp_server_changed";
   }
 
-  /** The final step's checks; resolves the first that fails, or `undefined`. Reports the endpoint's origin pattern it checked. */
-  async #preconditions(spec: Pick<WorkflowGrant, "destination" | "folders">, checkedOrigin: (origin: string) => void): Promise<GrantError | undefined> {
+  /** The final step's checks; resolves the first that fails, or `undefined`. Reports the endpoint's origin pattern it checked and each MCP server's fingerprint. */
+  async #preconditions(spec: Pick<WorkflowGrant, "destination" | "folders"> & { servers: NonNullable<GrantSpec["mcpServers"]> }, checkedOrigin: (origin: string) => void, boundServers: (mcp: NonNullable<WorkflowGrant["mcp"]>) => void): Promise<GrantError | undefined> {
     const d = this.deps;
     const config = await d.config();
     if (config === undefined) return "not_configured";
@@ -298,24 +416,17 @@ export class WorkflowGrants {
     if (!(await d.permissions.has([...TAG_PERMISSIONS]))) return "permission_denied";
     if (!(await d.origins.has(origin))) return "endpoint_permission_denied";
     const known = await d.listFolders();
-    return spec.folders.every((f) => known.some((k) => sameFolder(k, f))) ? undefined : "unknown_folder";
+    if (!spec.folders.every((f) => known.some((k) => sameFolder(k, f)))) return "unknown_folder";
+    if (spec.servers.length === 0) return undefined;
+    const bound: NonNullable<WorkflowGrant["mcp"]> = [];
+    for (const { server, fingerprint: reviewed } of spec.servers) {
+      const fingerprint = await d.mcpFingerprint?.(server).catch(() => undefined);
+      if (typeof fingerprint !== "string" || fingerprint === "") return "mcp_unavailable";
+      // Replaced, edited or re-authorized since the user reviewed it (another tab, say): the server now is not the one consented to.
+      if (fingerprint !== reviewed) return "changed";
+      bound.push({ server, fingerprint });
+    }
+    boundServers(bound);
+    return undefined;
   }
-}
-
-/** A records view for modules: the host's consent records are not theirs to read or write (a module would otherwise forge or revive a grant). */
-export function hostOwnedRecords(base: RecordStore): RecordStore {
-  const own = (collection: string | undefined): void => {
-    if (collection === undefined || collection === GRANTS_COLLECTION) throw new Error(`records: ${collection ?? "every collection"} belongs to the host`);
-  };
-  return {
-    get: async (c, k) => (own(c), base.get(c, k)),
-    put: async (c, k, v) => (own(c), base.put(c, k, v)),
-    putIfAbsent: async (c, k, v) => (own(c), base.putIfAbsent(c, k, v)),
-    update: async (c, k, fn) => (own(c), base.update(c, k, fn)),
-    delete: async (c, k) => (own(c), base.delete(c, k)),
-    list: async (c, o) => (own(c), base.list(c, o)),
-    listKeys: async (c, o) => (own(c), base.listKeys(c, o)),
-    deleteIf: async (c, k, keep) => (own(c), base.deleteIf(c, k, keep)),
-    clear: async (c) => (own(c), base.clear(c)),
-  };
 }

@@ -22,6 +22,7 @@ export class McpPartialSaveError extends Error {
   }
 }
 
+const MCP_INSTANCE = /^[A-Za-z0-9-]{1,64}$/;
 const HEADER_NAME = /^[A-Za-z0-9!#$%&'*+.^_`|~-]{1,128}$/;
 /** Headers the transport owns: a configured credential must not override them. */
 const RESERVED_HEADERS = new Set(["content-type", "accept", "mcp-session-id", "mcp-protocol-version", "host", "content-length", "origin", "cookie", "last-event-id"]);
@@ -60,7 +61,9 @@ export function validateMcpServerConfig(input: unknown): McpServerConfig {
   if (problem !== undefined) throw new McpConfigError(problem.replace(/^baseUrl/, "the server URL"));
   const enabled = c.enabledTools ?? [];
   if (!Array.isArray(enabled) || !enabled.every((n) => typeof n === "string" && n !== "")) throw new McpConfigError("enabledTools must be a list of tool names");
-  return { id: c.id, name: c.name.trim(), url: c.url, auth: validateAuth(c.auth), enabledTools: [...new Set(enabled as string[])] };
+  // The instance is the host's (`McpService.save`); a malformed one is dropped, never trusted.
+  const instance = typeof c.instance === "string" && MCP_INSTANCE.test(c.instance) ? { instance: c.instance } : {};
+  return { id: c.id, name: c.name.trim(), url: c.url, auth: validateAuth(c.auth), enabledTools: [...new Set(enabled as string[])], ...instance };
 }
 
 /** MCP server configurations in `storage.local` (no secrets). */

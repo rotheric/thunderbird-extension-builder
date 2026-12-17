@@ -1,0 +1,8 @@
+{
+  "description": "AC-PROMPT-6: a module that issues no prompt (it names promptExecutor and agent only in prose and strings) needs no prompts.ts",
+  "expect": null,
+  "files": {
+    "src/composition.ts": "// <module:finder>\nimport { finder } from \"./reference/finder/index\";\n// </module:finder>\n",
+    "src/reference/finder/index.ts": "// No promptExecutor here, and no ctx.agent either.\nconst label = \"agent.start is not used; promptExecutor neither\";\nexport const finder = (ctx: { search: { run(q: string): unknown } }) => ctx.search.run(label);\n"
+  }
+}

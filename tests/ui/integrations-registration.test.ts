@@ -5,6 +5,7 @@
 // declares a `message_display_action`, and the Space page hosts the views of the registered modules (src/ui/space-shell.ts).
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { DISPLAY_SCRIPT, SPACE_PAGE } from "../../src/application";
+import { installed } from "../installed-modules";
 import { renderSpace } from "../../src/ui/space-shell";
 import { readRepo } from "../build/helpers";
 import { world } from "../application/onboarding-rig";
@@ -85,10 +86,10 @@ describe("AC-UI-1: the production background registers the UI integrations again
     expect(SPACE_PAGE).toBe("ui/pages/space.html");
   });
 
-  it("creates a menus entry on the message_list context for every module menu (there is at least one)", async () => {
+  it("creates a menus entry on the message_list context for every module menu (the filter's, when it is installed)", async () => {
     const { of } = await startProductionBackground();
     const created = of("menus.create").map(([p]) => p as { id: string; contexts: string[] });
-    expect(created.length).toBeGreaterThan(0);
+    expect(created.length > 0).toBe(installed("filter"));
     for (const entry of created) expect(entry.contexts).toEqual(["message_list"]);
     expect(of("menus.removeAll")).toHaveLength(1);
   });

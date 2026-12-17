@@ -3,7 +3,7 @@
   "status": "in_progress",
   "phase": "IN_PROGRESS",
   "created_at": "2026-12-14T08:43:56Z",
-  "updated_at": "2026-12-16T23:30:00Z",
+  "updated_at": "2026-12-17T12:00:00Z",
   "pre_existing_dirty_files": [
     ".clauded.yaml",
     "references.md",
@@ -34,7 +34,11 @@
     "S25",
     "S26",
     "S13",
-    "S14"
+    "S14",
+    "S15",
+    "S27",
+    "S16",
+    "S17"
   ],
   "escalated_stories": [],
   "phase_history": [
@@ -62,6 +66,16 @@
       "phase": "IN_PROGRESS",
       "timestamp": "2026-12-16T23:30:00Z",
       "trigger": "user requested a pause and a commit after S14; S15, S16 and S17 remain"
+    },
+    {
+      "phase": "IN_PROGRESS",
+      "timestamp": "2026-12-17T03:10:00Z",
+      "trigger": "user chose to insert S27 (hardening) before S16"
+    },
+    {
+      "phase": "IN_PROGRESS",
+      "timestamp": "2026-12-17T23:45:00Z",
+      "trigger": "user deferred the manual validations MV-1 to MV-6 until the epic is fully implemented and asked to keep the epic open; the MV entries stay pending and the epic stays in_progress"
     }
   ],
   "plugin_sha": "unknown",
@@ -74,8 +88,961 @@
     {
       "gate_id": "spec_adversary_review",
       "outcome": "fired_remediated"
+    },
+    {
+      "gate_id": "e2e",
+      "outcome": "fired_remediated",
+      "detail": "npm run smoke on ESR 153.9.0 failed (noCspViolation and cspViolationDetectorControl false) because the S16 runner matched an invented control-source format; fixed in scripts/smoke/smoke-inputs.mjs with real-host-line tests; scripting and default variants now ran_pass with all flags true; production XPI 2d231d87…8e72 unchanged"
+    },
+    {
+      "gate_id": "pre_commit_review",
+      "outcome": "fired_remediated",
+      "detail": "Opus stage 1 converged clean after 3 remediation passes (Clear-all doc drift, host-records deny-list, post-read scope recheck, resolver signal, projection queue release, deterministic burst case, attachment pin). Codex stage 2: 2 non-D3 P2 findings (settings redraw race for clear outcomes; background ref search limit applied before scope filter) recorded as follow-ups in the commit Review notes."
     }
   ],
   "ownership_ledger_path": "ownership-ledger.json",
-  "reviewer_agent_id": "ae947c5baccf9c40c"
+  "reviewer_agent_id": "ae947c5baccf9c40c",
+  "manual_validation": [
+    {
+      "ac_id": "MV-1",
+      "status": "pending",
+      "owner": "user",
+      "blocked_on": "Thunderbird on a test machine"
+    },
+    {
+      "ac_id": "MV-2",
+      "status": "pending",
+      "owner": "user",
+      "blocked_on": "MV-1"
+    },
+    {
+      "ac_id": "MV-3",
+      "status": "pending",
+      "owner": "user",
+      "blocked_on": "MV-1"
+    },
+    {
+      "ac_id": "MV-4",
+      "status": "pending",
+      "owner": "user",
+      "blocked_on": "MV-1, local Ollama, a cloud API key"
+    },
+    {
+      "ac_id": "MV-5",
+      "status": "pending",
+      "owner": "user",
+      "blocked_on": "MV-1, an MCP server"
+    },
+    {
+      "ac_id": "MV-6",
+      "status": "pending",
+      "owner": "user",
+      "blocked_on": "S15, S16"
+    }
+  ],
+  "ac_closure": [
+    {
+      "ac_id": "AC-BUILD-1",
+      "status": "met",
+      "evidence": "tests/build/manifest.test.ts:47; tests/build/real-artifact.test.ts:2 — behavioural test(s) naming this AC; full suite run 2026-12-16: 4770 passed, 0 failed, 16 skipped (live-only).",
+      "closure_basis": "evidence"
+    },
+    {
+      "ac_id": "AC-BUILD-2",
+      "status": "met",
+      "evidence": "tests/build/check-xpi.test.ts:14; tests/build/real-artifact.test.ts:2 — behavioural test(s) naming this AC; full suite run 2026-12-16: 4770 passed, 0 failed, 16 skipped (live-only).",
+      "closure_basis": "evidence"
+    },
+    {
+      "ac_id": "AC-BUILD-3",
+      "status": "met",
+      "evidence": "tests/build/verify-reproducible.test.ts:13 (two fresh builds identical) and :19 (seeded timestamp negative rejected); passing.",
+      "closure_basis": "evidence"
+    },
+    {
+      "ac_id": "AC-BUILD-4",
+      "status": "met",
+      "evidence": "tests/build/notices.test.ts:80; tests/build/notices.test.ts:141; tests/build/real-artifact.test.ts:2 — behavioural test(s) naming this AC; full suite run 2026-12-16: 4770 passed, 0 failed, 16 skipped (live-only).",
+      "closure_basis": "evidence"
+    },
+    {
+      "ac_id": "AC-BUILD-5",
+      "status": "met",
+      "evidence": "tests/build/manifest.test.ts:14; tests/build/check-xpi.test.ts:14 — behavioural test(s) naming this AC; full suite run 2026-12-16: 4770 passed, 0 failed, 16 skipped (live-only).",
+      "closure_basis": "evidence"
+    },
+    {
+      "ac_id": "AC-SEC-1",
+      "status": "met",
+      "evidence": "tests/build/check-xpi.test.ts:14; tests/build/xpi.test.ts:47; tests/contracts/sentinel-run.test.ts:204 — behavioural test(s) naming this AC; full suite run 2026-12-16: 4770 passed, 0 failed, 16 skipped (live-only).",
+      "closure_basis": "evidence"
+    },
+    {
+      "ac_id": "AC-FEAS-1",
+      "status": "met",
+      "evidence": "Documentary AC: docs/compatibility.md:428 (package table: version, bundles w/o Node built-ins, CSP via smoke, go/replace; MCP client pinned 2.5.0), :367 (upgrade-insecure-requests), :385 (OLLAMA_ORIGINS), :443 (anthropic-dangerous-direct-browser-access), :395 (messagesModify not needed), eval allowlist section; docs/adr/ADR-001-pi-and-mcp-client-feasibility.md; package.json pins @modelcontextprotocol/client 2.5.0. Parse kept honest by tests/build/check-xpi.test.ts:224.",
+      "closure_basis": "evidence"
+    },
+    {
+      "ac_id": "AC-FEAS-2",
+      "status": "met",
+      "evidence": "tests/build/check-bundle.test.ts:73; tests/build/check-bundle-real.test.ts:42; tests/build/check-bundle.test.ts:1 — behavioural test(s) naming this AC; full suite run 2026-12-16: 4770 passed, 0 failed, 16 skipped (live-only).",
+      "closure_basis": "evidence"
+    },
+    {
+      "ac_id": "AC-FEAS-3",
+      "status": "met",
+      "evidence": "tests/adapters/pi/agent-runtime.test.ts:46 — behavioural test(s) naming this AC; full suite run 2026-12-16: 4770 passed, 0 failed, 16 skipped (live-only).",
+      "closure_basis": "evidence"
+    },
+    {
+      "ac_id": "AC-FEAS-4",
+      "status": "met",
+      "evidence": "tests/build/check-xpi.test.ts:39; tests/build/check-xpi.test.ts:44 — behavioural test(s) naming this AC; full suite run 2026-12-16: 4770 passed, 0 failed, 16 skipped (live-only).",
+      "closure_basis": "evidence"
+    },
+    {
+      "ac_id": "AC-FEAS-5",
+      "status": "met",
+      "evidence": "WEAK: scripts/smoke/run-smoke.mjs exists (one-off, not in vitest); output recorded as 'automated smoke: pass' at docs/compatibility.md:28-29 (153.9.0esr, 162.0); S24 verification reports ESR smoke 11/11. Requirement is a one-off script plus a recorded result, so no vitest test is expected.",
+      "closure_basis": "evidence"
+    },
+    {
+      "ac_id": "AC-SEC-3",
+      "status": "met",
+      "evidence": "tests/build/check-deps.test.ts:43; tests/build/check-deps.test.ts:1 — behavioural test(s) naming this AC; full suite run 2026-12-16: 4770 passed, 0 failed, 16 skipped (live-only).",
+      "closure_basis": "evidence"
+    },
+    {
+      "ac_id": "AC-ARCH-1",
+      "status": "met",
+      "evidence": "tests/build/check-deps.test.ts:43; tests/build/check-deps.test.ts:1 — behavioural test(s) naming this AC; full suite run 2026-12-16: 4770 passed, 0 failed, 16 skipped (live-only).",
+      "closure_basis": "evidence"
+    },
+    {
+      "ac_id": "AC-ARCH-2",
+      "status": "met",
+      "evidence": "tests/build/check-deps.test.ts:1 — behavioural test(s) naming this AC; full suite run 2026-12-16: 4770 passed, 0 failed, 16 skipped (live-only).",
+      "closure_basis": "evidence"
+    },
+    {
+      "ac_id": "AC-ARCH-3",
+      "status": "met",
+      "evidence": "tests/application/record-store.test.ts:8 and :13 run tests/contracts/record-store.contract.ts:12 unmodified against the in-memory double and IndexedDB (fake-indexeddb); passing.",
+      "closure_basis": "evidence"
+    },
+    {
+      "ac_id": "AC-ARCH-5",
+      "status": "met",
+      "evidence": "tests/application/tool-registry.test.ts:50; tests/application/tool-registry.test.ts:204 — behavioural test(s) naming this AC; full suite run 2026-12-16: 4770 passed, 0 failed, 16 skipped (live-only).",
+      "closure_basis": "evidence"
+    },
+    {
+      "ac_id": "AC-ARCH-6",
+      "status": "met",
+      "evidence": "tests/application/tool-registry.test.ts:33; tests/application/tool-registry.test.ts:269 — behavioural test(s) naming this AC; full suite run 2026-12-16: 4770 passed, 0 failed, 16 skipped (live-only).",
+      "closure_basis": "evidence"
+    },
+    {
+      "ac_id": "AC-POL-1",
+      "status": "met",
+      "evidence": "tests/application/policy.test.ts:11 — behavioural test(s) naming this AC; full suite run 2026-12-16: 4770 passed, 0 failed, 16 skipped (live-only).",
+      "closure_basis": "evidence"
+    },
+    {
+      "ac_id": "AC-POL-2",
+      "status": "met",
+      "evidence": "tests/application/policy.test.ts:92; tests/application/projection-service.test.ts:319; tests/application/projection-service.test.ts:28 — behavioural test(s) naming this AC; full suite run 2026-12-16: 4770 passed, 0 failed, 16 skipped (live-only).",
+      "closure_basis": "evidence"
+    },
+    {
+      "ac_id": "AC-POL-5",
+      "status": "met",
+      "evidence": "tests/application/policy.test.ts:92; tests/application/composition.test.ts:39; tests/application/module-host.test.ts:281 — behavioural test(s) naming this AC; full suite run 2026-12-16: 4770 passed, 0 failed, 16 skipped (live-only).",
+      "closure_basis": "evidence"
+    },
+    {
+      "ac_id": "AC-MODEL-1",
+      "status": "met",
+      "evidence": "tests/adapters/models/model-client.test.ts:47; tests/adapters/models/model-client.test.ts:144; tests/adapters/models/model-client.test.ts:170 — behavioural test(s) naming this AC; full suite run 2026-12-16: 4770 passed, 0 failed, 16 skipped (live-only).",
+      "closure_basis": "evidence"
+    },
+    {
+      "ac_id": "AC-MODEL-2",
+      "status": "met",
+      "evidence": "tests/adapters/models/capabilities.test.ts:24; tests/adapters/models/model-client.test.ts:488; tests/application/model-settings.test.ts:20 — behavioural test(s) naming this AC; full suite run 2026-12-16: 4770 passed, 0 failed, 16 skipped (live-only).",
+      "closure_basis": "evidence"
+    },
+    {
+      "ac_id": "AC-MODEL-3",
+      "status": "met",
+      "evidence": "tests/adapters/models/model-client.test.ts:283; tests/application/model-settings.test.ts:105; tests/adapters/models/model-client.test.ts:2 — behavioural test(s) naming this AC; full suite run 2026-12-16: 4770 passed, 0 failed, 16 skipped (live-only).",
+      "closure_basis": "evidence"
+    },
+    {
+      "ac_id": "AC-MODEL-4",
+      "status": "met",
+      "evidence": "tests/adapters/models/model-client.test.ts:247 — behavioural test(s) naming this AC; full suite run 2026-12-16: 4770 passed, 0 failed, 16 skipped (live-only).",
+      "closure_basis": "evidence"
+    },
+    {
+      "ac_id": "AC-MODEL-6",
+      "status": "met",
+      "evidence": "tests/adapters/models/model-client.test.ts:347; tests/adapters/models/model-client.test.ts:439; tests/adapters/models/budget.test.ts:1 — behavioural test(s) naming this AC; full suite run 2026-12-16: 4770 passed, 0 failed, 16 skipped (live-only).",
+      "closure_basis": "evidence"
+    },
+    {
+      "ac_id": "AC-MODEL-5",
+      "status": "unmet",
+      "evidence": "Live, non-gating check never executed: tests/live/providers.live.test.ts all 14 cases skipped (no LIVE_OLLAMA_URL/LIVE_OPENAI_KEY/LIVE_ANTHROPIC_KEY); 04 result.json live_checks records 'not run against real providers'. Test exists but has no passing run. Non-gating by AC definition; lead may waive."
+    },
+    {
+      "ac_id": "AC-PROMPT-1",
+      "status": "met",
+      "evidence": "tests/application/prompt-executor.test.ts:51; tests/application/prompt-executor.test.ts:1 — behavioural test(s) naming this AC; full suite run 2026-12-16: 4770 passed, 0 failed, 16 skipped (live-only).",
+      "closure_basis": "evidence"
+    },
+    {
+      "ac_id": "AC-PROMPT-2",
+      "status": "met",
+      "evidence": "tests/application/prompt-executor.test.ts:166 — behavioural test(s) naming this AC; full suite run 2026-12-16: 4770 passed, 0 failed, 16 skipped (live-only).",
+      "closure_basis": "evidence"
+    },
+    {
+      "ac_id": "AC-PROMPT-3",
+      "status": "met",
+      "evidence": "tests/application/prompt-executor.test.ts:213 — behavioural test(s) naming this AC; full suite run 2026-12-16: 4770 passed, 0 failed, 16 skipped (live-only).",
+      "closure_basis": "evidence"
+    },
+    {
+      "ac_id": "AC-PROMPT-4",
+      "status": "met",
+      "evidence": "tests/application/prompt-executor.test.ts:282 — behavioural test(s) naming this AC; full suite run 2026-12-16: 4770 passed, 0 failed, 16 skipped (live-only).",
+      "closure_basis": "evidence"
+    },
+    {
+      "ac_id": "AC-PROMPT-5",
+      "status": "met",
+      "evidence": "tests/build/check-deps.test.ts:169 — behavioural test(s) naming this AC; full suite run 2026-12-16: 4770 passed, 0 failed, 16 skipped (live-only).",
+      "closure_basis": "evidence"
+    },
+    {
+      "ac_id": "AC-MAIL-1",
+      "status": "met",
+      "evidence": "tests/adapters/thunderbird/mail-access.test.ts:214; tests/application/mail-registry.test.ts:39; tests/application/mail-registry.test.ts:1 — behavioural test(s) naming this AC; full suite run 2026-12-16: 4770 passed, 0 failed, 16 skipped (live-only).",
+      "closure_basis": "evidence"
+    },
+    {
+      "ac_id": "AC-MAIL-2",
+      "status": "met",
+      "evidence": "tests/adapters/thunderbird/identity-resolver.test.ts:12; tests/adapters/thunderbird/identity-resolver.test.ts:170; tests/adapters/thunderbird/identity-message-id.test.ts:10 — behavioural test(s) naming this AC; full suite run 2026-12-16: 4770 passed, 0 failed, 16 skipped (live-only).",
+      "closure_basis": "evidence"
+    },
+    {
+      "ac_id": "AC-MAIL-3",
+      "status": "met",
+      "evidence": "tests/application/mail-reconcile.test.ts:27; tests/properties/identity.test.ts:10; tests/application/mail-reconcile.test.ts:1 — behavioural test(s) naming this AC; full suite run 2026-12-16: 4770 passed, 0 failed, 16 skipped (live-only).",
+      "closure_basis": "evidence"
+    },
+    {
+      "ac_id": "AC-MAIL-4",
+      "status": "met",
+      "evidence": "tests/adapters/thunderbird/mail-access.test.ts:11; tests/adapters/thunderbird/new-mail.test.ts:2 — behavioural test(s) naming this AC; full suite run 2026-12-16: 4770 passed, 0 failed, 16 skipped (live-only).",
+      "closure_basis": "evidence"
+    },
+    {
+      "ac_id": "AC-MAIL-5",
+      "status": "met",
+      "evidence": "tests/adapters/thunderbird/mail-access.test.ts:100 — behavioural test(s) naming this AC; full suite run 2026-12-16: 4770 passed, 0 failed, 16 skipped (live-only).",
+      "closure_basis": "evidence"
+    },
+    {
+      "ac_id": "AC-POL-3",
+      "status": "met",
+      "evidence": "tests/application/mail-registry.test.ts:79; tests/application/mail-registry.test.ts:1 — behavioural test(s) naming this AC; full suite run 2026-12-16: 4770 passed, 0 failed, 16 skipped (live-only).",
+      "closure_basis": "evidence"
+    },
+    {
+      "ac_id": "AC-MAIL-6",
+      "status": "met",
+      "evidence": "tests/adapters/thunderbird/mail-actions.test.ts:5; tests/application/mail-registry.test.ts:118; tests/application/mail-registry.test.ts:2 — behavioural test(s) naming this AC; full suite run 2026-12-16: 4770 passed, 0 failed, 16 skipped (live-only).",
+      "closure_basis": "evidence"
+    },
+    {
+      "ac_id": "AC-WF-1",
+      "status": "met",
+      "evidence": "tests/application/scheduler.test.ts:13; tests/application/composition.test.ts:79 — behavioural test(s) naming this AC; full suite run 2026-12-16: 4770 passed, 0 failed, 16 skipped (live-only).",
+      "closure_basis": "evidence"
+    },
+    {
+      "ac_id": "AC-WF-2",
+      "status": "met",
+      "evidence": "tests/reference/classification/delivery.test.ts:52; tests/reference/classification/delivery.test.ts:154 — behavioural test(s) naming this AC; full suite run 2026-12-16: 4770 passed, 0 failed, 16 skipped (live-only).",
+      "closure_basis": "evidence"
+    },
+    {
+      "ac_id": "AC-FILT-1",
+      "status": "met",
+      "evidence": "tests/reference/filter/filter.test.ts:51; tests/reference/filter/filter.test.ts:1 — behavioural test(s) naming this AC; full suite run 2026-12-16: 4770 passed, 0 failed, 16 skipped (live-only).",
+      "closure_basis": "evidence"
+    },
+    {
+      "ac_id": "AC-FILT-2",
+      "status": "met",
+      "evidence": "tests/reference/filter/view.test.ts:155; tests/reference/filter/filter.test.ts:1; tests/reference/filter/view.test.ts:2 — behavioural test(s) naming this AC; full suite run 2026-12-16: 4770 passed, 0 failed, 16 skipped (live-only).",
+      "closure_basis": "evidence"
+    },
+    {
+      "ac_id": "AC-FILT-3",
+      "status": "met",
+      "evidence": "tests/reference/filter/view.test.ts:78; tests/reference/filter/view.test.ts:2 — behavioural test(s) naming this AC; full suite run 2026-12-16: 4770 passed, 0 failed, 16 skipped (live-only).",
+      "closure_basis": "evidence"
+    },
+    {
+      "ac_id": "AC-PERM-3",
+      "status": "met",
+      "evidence": "tests/application/projection-service.test.ts:162; tests/reference/filter/view.test.ts:231; tests/reference/filter/view.test.ts:273 — behavioural test(s) naming this AC; full suite run 2026-12-16: 4770 passed, 0 failed, 16 skipped (live-only).",
+      "closure_basis": "evidence"
+    },
+    {
+      "ac_id": "AC-TAG-1",
+      "status": "met",
+      "evidence": "tests/adapters/thunderbird/mail-actions.test.ts:56; tests/adapters/thunderbird/mail-actions.test.ts:73; tests/adapters/thunderbird/mail-actions.test.ts:83 — behavioural test(s) naming this AC; full suite run 2026-12-16: 4770 passed, 0 failed, 16 skipped (live-only).",
+      "closure_basis": "evidence"
+    },
+    {
+      "ac_id": "AC-TAG-2",
+      "status": "met",
+      "evidence": "tests/application/projection-service.test.ts:50; tests/reference/filter/view.test.ts:324; tests/reference/classification/tag-sync-disclosure.test.ts:3 — behavioural test(s) naming this AC; full suite run 2026-12-16: 4770 passed, 0 failed, 16 skipped (live-only).",
+      "closure_basis": "evidence"
+    },
+    {
+      "ac_id": "AC-TAG-3",
+      "status": "met",
+      "evidence": "tests/application/projection-service.test.ts:71 — behavioural test(s) naming this AC; full suite run 2026-12-16: 4770 passed, 0 failed, 16 skipped (live-only).",
+      "closure_basis": "evidence"
+    },
+    {
+      "ac_id": "AC-TAG-4",
+      "status": "met",
+      "evidence": "tests/application/projection-service.test.ts:108; tests/application/projection-cleanup-progress.test.ts:1 — behavioural test(s) naming this AC; full suite run 2026-12-16: 4770 passed, 0 failed, 16 skipped (live-only).",
+      "closure_basis": "evidence"
+    },
+    {
+      "ac_id": "AC-TAG-5",
+      "status": "met",
+      "evidence": "tests/adapters/thunderbird/mail-actions.test.ts:186; tests/application/projection-service.test.ts:139; tests/reference/filter/view.test.ts:324 — behavioural test(s) naming this AC; full suite run 2026-12-16: 4770 passed, 0 failed, 16 skipped (live-only).",
+      "closure_basis": "evidence"
+    },
+    {
+      "ac_id": "AC-CHAT-1",
+      "status": "met",
+      "evidence": "tests/reference/chat/chat-view.test.ts:64; tests/reference/chat/chat-session.test.ts:15; tests/reference/chat/chat-view.test.ts:3 — behavioural test(s) naming this AC; full suite run 2026-12-16: 4770 passed, 0 failed, 16 skipped (live-only).",
+      "closure_basis": "evidence"
+    },
+    {
+      "ac_id": "AC-CHAT-2",
+      "status": "met",
+      "evidence": "tests/reference/chat/chat-view.test.ts:81; tests/reference/chat/chat-session.test.ts:112; tests/reference/chat/chat-session.test.ts:2 — behavioural test(s) naming this AC; full suite run 2026-12-16: 4770 passed, 0 failed, 16 skipped (live-only).",
+      "closure_basis": "evidence"
+    },
+    {
+      "ac_id": "AC-CHAT-4",
+      "status": "met",
+      "evidence": "tests/reference/chat/errors.test.ts:27; tests/reference/chat/errors.test.ts:78; tests/reference/chat/chat-view.test.ts:192 — behavioural test(s) naming this AC; full suite run 2026-12-16: 4770 passed, 0 failed, 16 skipped (live-only).",
+      "closure_basis": "evidence"
+    },
+    {
+      "ac_id": "AC-CHAT-5",
+      "status": "met",
+      "evidence": "tests/adapters/pi/agent-history.test.ts:21; tests/reference/chat/space-chat.test.ts:333; tests/reference/chat/chat-session.test.ts:249 — behavioural test(s) naming this AC; full suite run 2026-12-16: 4770 passed, 0 failed, 16 skipped (live-only).",
+      "closure_basis": "evidence"
+    },
+    {
+      "ac_id": "AC-MCP-1",
+      "status": "met",
+      "evidence": "tests/adapters/mcp/client.test.ts:20; tests/adapters/mcp/discovery-and-waiters.test.ts:1; tests/adapters/mcp/client.test.ts:1 — behavioural test(s) naming this AC; full suite run 2026-12-16: 4770 passed, 0 failed, 16 skipped (live-only).",
+      "closure_basis": "evidence"
+    },
+    {
+      "ac_id": "AC-MCP-2",
+      "status": "met",
+      "evidence": "tests/application/mcp-service.test.ts:34; tests/application/mcp-service.test.ts:1 — behavioural test(s) naming this AC; full suite run 2026-12-16: 4770 passed, 0 failed, 16 skipped (live-only).",
+      "closure_basis": "evidence"
+    },
+    {
+      "ac_id": "AC-MCP-3",
+      "status": "met",
+      "evidence": "tests/application/mcp-workflow.test.ts:69; tests/application/mcp-workflow.test.ts:1; tests/application/mcp-approval-binding.test.ts:1 — behavioural test(s) naming this AC; full suite run 2026-12-16: 4770 passed, 0 failed, 16 skipped (live-only).",
+      "closure_basis": "evidence"
+    },
+    {
+      "ac_id": "AC-MCP-4",
+      "status": "met",
+      "evidence": "tests/adapters/mcp/credentials.test.ts:22; tests/adapters/mcp/expected-binding.test.ts:1; tests/adapters/mcp/generations.test.ts:1 — behavioural test(s) naming this AC; full suite run 2026-12-16: 4770 passed, 0 failed, 16 skipped (live-only).",
+      "closure_basis": "evidence"
+    },
+    {
+      "ac_id": "AC-MCP-5",
+      "status": "met",
+      "evidence": "tests/adapters/mcp/oauth.test.ts:27; tests/adapters/mcp/closing-connection.test.ts:1; tests/adapters/mcp/oauth.test.ts:1 — behavioural test(s) naming this AC; full suite run 2026-12-16: 4770 passed, 0 failed, 16 skipped (live-only).",
+      "closure_basis": "evidence"
+    },
+    {
+      "ac_id": "AC-MCP-6",
+      "status": "met",
+      "evidence": "tests/adapters/mcp/credentials.test.ts:193; tests/adapters/mcp/closing-connection.test.ts:1; tests/adapters/mcp/credential-writes.test.ts:1 — behavioural test(s) naming this AC; full suite run 2026-12-16: 4770 passed, 0 failed, 16 skipped (live-only).",
+      "closure_basis": "evidence"
+    },
+    {
+      "ac_id": "AC-MCP-7",
+      "status": "met",
+      "evidence": "tests/ui/settings-view.test.ts:115; tests/adapters/mcp/oauth.test.ts:251; tests/adapters/mcp/credentials.test.ts:90 — behavioural test(s) naming this AC; full suite run 2026-12-16: 4770 passed, 0 failed, 16 skipped (live-only).",
+      "closure_basis": "evidence"
+    },
+    {
+      "ac_id": "AC-MCP-8",
+      "status": "met",
+      "evidence": "tests/application/mcp-workflow.test.ts:306; tests/application/mcp-dedup-stop.test.ts:1; tests/application/mcp-workflow.test.ts:1 — behavioural test(s) naming this AC; full suite run 2026-12-16: 4770 passed, 0 failed, 16 skipped (live-only).",
+      "closure_basis": "evidence"
+    },
+    {
+      "ac_id": "AC-CHAT-3",
+      "status": "met",
+      "evidence": "tests/application/mcp-service.test.ts:155; tests/application/mcp-approval-binding.test.ts:62; tests/application/mcp-service.test.ts:2 — behavioural test(s) naming this AC; full suite run 2026-12-16: 4770 passed, 0 failed, 16 skipped (live-only).",
+      "closure_basis": "evidence"
+    },
+    {
+      "ac_id": "AC-EMB-1",
+      "status": "met",
+      "evidence": "tests/application/indexing.test.ts:13 — behavioural test(s) naming this AC; full suite run 2026-12-16: 4770 passed, 0 failed, 16 skipped (live-only).",
+      "closure_basis": "evidence"
+    },
+    {
+      "ac_id": "AC-EMB-2",
+      "status": "met",
+      "evidence": "tests/application/search-service.test.ts:14 — behavioural test(s) naming this AC; full suite run 2026-12-16: 4770 passed, 0 failed, 16 skipped (live-only).",
+      "closure_basis": "evidence"
+    },
+    {
+      "ac_id": "AC-EMB-3",
+      "status": "met",
+      "evidence": "tests/application/search-service.test.ts:14 — behavioural test(s) naming this AC; full suite run 2026-12-16: 4770 passed, 0 failed, 16 skipped (live-only).",
+      "closure_basis": "evidence"
+    },
+    {
+      "ac_id": "AC-EMB-4",
+      "status": "met",
+      "evidence": "tests/application/indexing.test.ts:55 — behavioural test(s) naming this AC; full suite run 2026-12-16: 4770 passed, 0 failed, 16 skipped (live-only).",
+      "closure_basis": "evidence"
+    },
+    {
+      "ac_id": "AC-EMB-5",
+      "status": "met",
+      "evidence": "tests/application/index-scan.test.ts:46; tests/application/indexing.test.ts:118; tests/application/index-scan.test.ts:1 — behavioural test(s) naming this AC; full suite run 2026-12-16: 4770 passed, 0 failed, 16 skipped (live-only).",
+      "closure_basis": "evidence"
+    },
+    {
+      "ac_id": "AC-EMB-6",
+      "status": "met",
+      "evidence": "tests/application/indexing.test.ts:181 — behavioural test(s) naming this AC; full suite run 2026-12-16: 4770 passed, 0 failed, 16 skipped (live-only).",
+      "closure_basis": "evidence"
+    },
+    {
+      "ac_id": "AC-SEC-4",
+      "status": "met",
+      "evidence": "tests/application/index-composition.test.ts:54; tests/application/index-composition.test.ts:1 — behavioural test(s) naming this AC; full suite run 2026-12-16: 4770 passed, 0 failed, 16 skipped (live-only).",
+      "closure_basis": "evidence"
+    },
+    {
+      "ac_id": "AC-ARCH-3b",
+      "status": "met",
+      "evidence": "tests/application/vector-job-stores.test.ts:12,16 (vectorStoreContract) and :20,24 (jobStoreContract) against in-memory and fake-indexeddb; passing.",
+      "closure_basis": "evidence"
+    },
+    {
+      "ac_id": "AC-JOB-1",
+      "status": "met",
+      "evidence": "tests/application/job-runner.test.ts:165; tests/application/indexing.test.ts:209 — behavioural test(s) naming this AC; full suite run 2026-12-16: 4770 passed, 0 failed, 16 skipped (live-only).",
+      "closure_basis": "evidence"
+    },
+    {
+      "ac_id": "AC-JOB-2",
+      "status": "met",
+      "evidence": "tests/application/indexing-selection.test.ts:162; tests/application/indexing.test.ts:330 — behavioural test(s) naming this AC; full suite run 2026-12-16: 4770 passed, 0 failed, 16 skipped (live-only).",
+      "closure_basis": "evidence"
+    },
+    {
+      "ac_id": "AC-JOB-3",
+      "status": "met",
+      "evidence": "tests/application/job-runner.test.ts:85; tests/application/job-runner.test.ts:381 — behavioural test(s) naming this AC; full suite run 2026-12-16: 4770 passed, 0 failed, 16 skipped (live-only).",
+      "closure_basis": "evidence"
+    },
+    {
+      "ac_id": "AC-JOB-5",
+      "status": "met",
+      "evidence": "tests/application/index-composition.test.ts:111; tests/application/job-runner.test.ts:211; tests/application/index-composition.test.ts:2 — behavioural test(s) naming this AC; full suite run 2026-12-16: 4770 passed, 0 failed, 16 skipped (live-only).",
+      "closure_basis": "evidence"
+    },
+    {
+      "ac_id": "AC-JOB-4",
+      "status": "met",
+      "evidence": "tests/application/job-runner.test.ts:289; tests/application/job-runner.test.ts:349 — behavioural test(s) naming this AC; full suite run 2026-12-16: 4770 passed, 0 failed, 16 skipped (live-only).",
+      "closure_basis": "evidence"
+    },
+    {
+      "ac_id": "AC-DOC-7",
+      "status": "met",
+      "closure_basis": "evidence",
+      "evidence": "docs/architecture.md:277 records the 10,000-vector, dimension-768 exact-search kernel measurement from npm run bench:vectors (2026-12-17, Node 22.24, Linux arm64, 1 core, 5.5 ms median) next to the stated limits (lines 274-276); check:docs passes. Restored per user decision."
+    },
+    {
+      "ac_id": "AC-ONB-1",
+      "status": "met",
+      "evidence": "tests/application/onboarding-flow.test.ts:19; tests/application/onboarding-flow.test.ts:1 — behavioural test(s) naming this AC; full suite run 2026-12-16: 4770 passed, 0 failed, 16 skipped (live-only).",
+      "closure_basis": "evidence"
+    },
+    {
+      "ac_id": "AC-ONB-2",
+      "status": "met",
+      "evidence": "tests/application/endpoint-setup.test.ts:97; tests/ui/onboarding-view.test.ts:2; tests/application/endpoint-setup.test.ts:1 — behavioural test(s) naming this AC; full suite run 2026-12-16: 4770 passed, 0 failed, 16 skipped (live-only).",
+      "closure_basis": "evidence"
+    },
+    {
+      "ac_id": "AC-ONB-7",
+      "status": "met",
+      "evidence": "tests/adapters/thunderbird/mail-access.test.ts:73; tests/application/onboarding-flow.test.ts:75; tests/ui/onboarding-view.test.ts:2 — behavioural test(s) naming this AC; full suite run 2026-12-16: 4770 passed, 0 failed, 16 skipped (live-only).",
+      "closure_basis": "evidence"
+    },
+    {
+      "ac_id": "AC-ONB-3",
+      "status": "met",
+      "evidence": "tests/application/onboarding-flow.test.ts:128; tests/ui/onboarding-view.test.ts:2; tests/application/onboarding-flow.test.ts:1 — behavioural test(s) naming this AC; full suite run 2026-12-16: 4770 passed, 0 failed, 16 skipped (live-only).",
+      "closure_basis": "evidence"
+    },
+    {
+      "ac_id": "AC-ONB-4",
+      "status": "met",
+      "evidence": "tests/application/onboarding-flow.test.ts:191 — behavioural test(s) naming this AC; full suite run 2026-12-16: 4770 passed, 0 failed, 16 skipped (live-only).",
+      "closure_basis": "evidence"
+    },
+    {
+      "ac_id": "AC-ONB-5",
+      "status": "met",
+      "evidence": "tests/application/onboarding-flow.test.ts:253; tests/ui/onboarding-view.test.ts:2 — behavioural test(s) naming this AC; full suite run 2026-12-16: 4770 passed, 0 failed, 16 skipped (live-only).",
+      "closure_basis": "evidence"
+    },
+    {
+      "ac_id": "AC-ONB-6",
+      "status": "met",
+      "evidence": "tests/application/onboarding-flow.test.ts:52 — behavioural test(s) naming this AC; full suite run 2026-12-16: 4770 passed, 0 failed, 16 skipped (live-only).",
+      "closure_basis": "evidence"
+    },
+    {
+      "ac_id": "AC-PERM-1",
+      "status": "met",
+      "evidence": "tests/ui/settings-view.test.ts:504; tests/application/endpoint-setup.test.ts:12; tests/build/manifest.test.ts:29 — behavioural test(s) naming this AC; full suite run 2026-12-16: 4770 passed, 0 failed, 16 skipped (live-only).",
+      "closure_basis": "evidence"
+    },
+    {
+      "ac_id": "AC-PERM-2",
+      "status": "met",
+      "evidence": "tests/application/onboarding-flow.test.ts:318; tests/application/egress-invariants.test.ts:213; tests/ui/settings-view.test.ts:2 — behavioural test(s) naming this AC; full suite run 2026-12-16: 4770 passed, 0 failed, 16 skipped (live-only).",
+      "closure_basis": "evidence"
+    },
+    {
+      "ac_id": "AC-SET-1",
+      "status": "met",
+      "evidence": "tests/ui/settings-view.test.ts:57; tests/ui/settings-view.test.ts:2 — behavioural test(s) naming this AC; full suite run 2026-12-16: 4770 passed, 0 failed, 16 skipped (live-only).",
+      "closure_basis": "evidence"
+    },
+    {
+      "ac_id": "AC-SEC-5",
+      "status": "met",
+      "evidence": "tests/ui/settings-view.test.ts (clear-all button), tests/application/clear-local-data.test.ts and tests/application/clear-all-latch.test.ts:2 (order, stores end empty), tests/application/projection-cleanup-progress.test.ts:14; docs/privacy-and-safety.md:66 states the uninstall-leaves-tags caveat.",
+      "closure_basis": "evidence"
+    },
+    {
+      "ac_id": "AC-SRCH-1",
+      "status": "met",
+      "evidence": "tests/application/search-access.test.ts:235; tests/reference/semantic-search/view.test.ts:101; tests/reference/semantic-search/view.test.ts:2 — behavioural test(s) naming this AC; full suite run 2026-12-16: 4770 passed, 0 failed, 16 skipped (live-only).",
+      "closure_basis": "evidence"
+    },
+    {
+      "ac_id": "AC-SRCH-2",
+      "status": "met",
+      "evidence": "tests/reference/semantic-search/view.test.ts:133; tests/reference/semantic-search/view.test.ts:443; tests/reference/semantic-search/view.test.ts:2 — behavioural test(s) naming this AC; full suite run 2026-12-16: 4770 passed, 0 failed, 16 skipped (live-only).",
+      "closure_basis": "evidence"
+    },
+    {
+      "ac_id": "AC-SRCH-3",
+      "status": "met",
+      "evidence": "tests/application/search-access.test.ts:235; tests/reference/semantic-search/view.test.ts:201; tests/reference/semantic-search/view.test.ts:3 — behavioural test(s) naming this AC; full suite run 2026-12-16: 4770 passed, 0 failed, 16 skipped (live-only).",
+      "closure_basis": "evidence"
+    },
+    {
+      "ac_id": "AC-ARCH-4",
+      "status": "met",
+      "evidence": "tests/application/search-service-stores.test.ts:1 — behavioural test(s) naming this AC; full suite run 2026-12-16: 4770 passed, 0 failed, 16 skipped (live-only).",
+      "closure_basis": "evidence"
+    },
+    {
+      "ac_id": "AC-CONS-3",
+      "status": "met",
+      "evidence": "tests/application/job-runner.test.ts:468 (authority by kind across restart, shared concurrency, paused stays paused) and :512 (other kinds kept out of index controls, survive index clear); passing.",
+      "closure_basis": "evidence"
+    },
+    {
+      "ac_id": "AC-CONS-1",
+      "status": "met",
+      "evidence": "tests/application/operation-lifecycle.test.ts:9,24,40 (nested clears, abort+drain, stalled log commit drains before deletion); tests/application/agent-access.test.ts:196-214 (global clear cancels agent runs, index clear permits); tests/application/mcp-dedup-stop.test.ts:54-130 (global clear interrupts MCP, late results discarded, index-only clear does not cancel); tests/application/search-clear-egress.test.ts:104; tests/application/background-module-host.test.ts:56 (timeout when an external read ignores abort). All passing.",
+      "closure_basis": "evidence"
+    },
+    {
+      "ac_id": "AC-CONS-2",
+      "status": "met",
+      "evidence": "tests/application/workflow-models.test.ts:59,72,94,125,152 (dispatch binding, refused interactive path from background, approval change during origin read, origin withdrawal, folder binding); tests/application/workflow-tag.test.ts:15,34,42 (approved messages and tag only, moved-out refused, recheck before effect); tests/application/agent-access.test.ts:33 (non-interactive agent dispatch refused). WEAK on the 'including retries' sub-clause: S21 verification claims retry tests broke under revert, but no test title names retries.",
+      "closure_basis": "evidence"
+    },
+    {
+      "ac_id": "AC-CONS-4",
+      "status": "met",
+      "evidence": "tests/application/new-mail-dispatcher.test.ts:30 — behavioural test(s) naming this AC; full suite run 2026-12-16: 4770 passed, 0 failed, 16 skipped (live-only).",
+      "closure_basis": "evidence"
+    },
+    {
+      "ac_id": "AC-CONS-5",
+      "status": "met",
+      "evidence": "tests/application/background-module-host.test.ts:37,56,67,81 (route isolation and untrusted starts refused, timeout despite ignored abort, registration retention, non-index consumer survives index clear); tests/application/search-service.test.ts:30 (Unicode surrogate boundary truncation); search suites passing.",
+      "closure_basis": "evidence"
+    },
+    {
+      "ac_id": "AC-CONS-6",
+      "status": "met",
+      "evidence": "tests/application/index-recovery.test.ts:5 (skip counted once across resume, keepalive, duplicate refs deduplicated, copy evidence), tests/contracts/vector-store.contract.ts (consistent snapshots); the 'ESR smoke' clause rests on the S24 verification record (11/11).",
+      "closure_basis": "evidence"
+    },
+    {
+      "ac_id": "AC-CONS-7",
+      "status": "met",
+      "evidence": "WEAK/structural by nature: no file under tests/ matches round[0-9] or -r[0-9]+.test (find, 2026-12-16). The 'case count must not decrease' clause rests on S19 result.json test_merges/tests_removed and cannot be re-verified from the tree.",
+      "closure_basis": "evidence"
+    },
+    {
+      "ac_id": "AC-CONS-8",
+      "status": "met",
+      "evidence": "tests/build/check-deps.test.ts:210 — behavioural test(s) naming this AC; full suite run 2026-12-16: 4770 passed, 0 failed, 16 skipped (live-only).",
+      "closure_basis": "evidence"
+    },
+    {
+      "ac_id": "AC-CONS-9",
+      "status": "met",
+      "evidence": "Structural by nature: no comment in src/ has a parenthesised Roman numeral (i)-(xxiv) (the only matches are code params like `(v)`), and no 'round N' appears in src/ (grep, 2026-12-16). No automated check enforces it, but the AC asks for none.",
+      "closure_basis": "evidence"
+    },
+    {
+      "ac_id": "AC-CONS-10",
+      "status": "met",
+      "evidence": "scripts/check-deps.mjs:349 SOURCE_SIZE (600 lines, composition.ts exempt), enforced by tests/build/check-deps.test.ts:198 with a seeded negative. Largest src files: 590 and 589 lines; composition.ts is 990 lines and documented as the exception.",
+      "closure_basis": "evidence"
+    },
+    {
+      "ac_id": "AC-CONS-11",
+      "status": "met",
+      "evidence": "tsconfig.json:9-10 noUnusedLocals/noUnusedParameters (typecheck); check:exports with tests/build/check-exports.test.ts:9,28; check:deps passes on the real tree (tests/build/check-deps.test.ts:43).",
+      "closure_basis": "evidence"
+    },
+    {
+      "ac_id": "AC-CONS-12",
+      "status": "met",
+      "evidence": "WEAK/process AC: S19 result.json records the re-triage (backlog field). Since then, later stories added required items that have no closed_by: S12 (5 REAL-DEFER, re-plan; closed in S25 s12_deferred_dispositions but not marked in S12's own file), S17 (3 'post-epic'), S26 (2 targeted at S13), S06/S07 (2 'moved' to S14), S15 (1 to MV-5). None names an AC.",
+      "closure_basis": "evidence"
+    },
+    {
+      "ac_id": "AC-CONS-13",
+      "status": "met",
+      "evidence": "tests/application/workflow-models.test.ts:162; tests/reference/classification/approval-hardening.test.ts:44; tests/application/clear-generation-sweep.test.ts:103 — behavioural test(s) naming this AC; full suite run 2026-12-16: 4770 passed, 0 failed, 16 skipped (live-only).",
+      "closure_basis": "evidence"
+    },
+    {
+      "ac_id": "AC-CONS-14",
+      "status": "met",
+      "evidence": "tests/application/workflow-models.test.ts:188; tests/reference/classification/approval-hardening.test.ts:107; tests/application/workflow-models.test.ts:11 — behavioural test(s) naming this AC; full suite run 2026-12-16: 4770 passed, 0 failed, 16 skipped (live-only).",
+      "closure_basis": "evidence"
+    },
+    {
+      "ac_id": "AC-CONS-15",
+      "status": "met",
+      "evidence": "tests/application/inflight-mutations.test.ts:102; tests/application/inflight-mutations.test.ts:1 — behavioural test(s) naming this AC; full suite run 2026-12-16: 4770 passed, 0 failed, 16 skipped (live-only).",
+      "closure_basis": "evidence"
+    },
+    {
+      "ac_id": "AC-CONS-16",
+      "status": "met",
+      "evidence": "tests/adapters/thunderbird/new-mail.test.ts:95; tests/application/new-mail-dispatcher.test.ts:214; tests/adapters/thunderbird/new-mail.test.ts:94 — behavioural test(s) naming this AC; full suite run 2026-12-16: 4770 passed, 0 failed, 16 skipped (live-only).",
+      "closure_basis": "evidence"
+    },
+    {
+      "ac_id": "AC-CONS-17",
+      "status": "met",
+      "evidence": "tests/reference/classification/follow-ups.test.ts (linear tag cleanup, Enable folder re-check, cache pruning), tests/reference/classification/settings-view.test.ts:75 (50-folder limit), tests/reference/chat/injection.test.ts (storage option); ledger pruning moved and closed by tests/reference/classification/ledger-pruning.test.ts (AC-HARD-5). Dispositions are in S25-approval-primitive-hardening/result.json#s12_deferred_dispositions. BOOKKEEPING GAP: 12-automatic-classification/result.json#deferred_review_findings still shows those 5 items as required with ruling REAL-DEFER and no closed_by.",
+      "closure_basis": "evidence"
+    },
+    {
+      "ac_id": "AC-CONS-18",
+      "status": "met",
+      "evidence": "tests/application/consent-matrix.test.ts:28; tests/application/consent-matrix-clear.test.ts:83; tests/application/module-mail-scope.test.ts:417 — behavioural test(s) naming this AC; full suite run 2026-12-16: 4770 passed, 0 failed, 16 skipped (live-only).",
+      "closure_basis": "evidence"
+    },
+    {
+      "ac_id": "AC-CLS-1",
+      "status": "met",
+      "evidence": "tests/reference/classification/classification.test.ts:32; tests/reference/classification/consent-and-concurrency.test.ts:378 — behavioural test(s) naming this AC; full suite run 2026-12-16: 4770 passed, 0 failed, 16 skipped (live-only).",
+      "closure_basis": "evidence"
+    },
+    {
+      "ac_id": "AC-PERM-4",
+      "status": "met",
+      "evidence": "tests/reference/classification/settings-view.test.ts:34; tests/reference/classification/settings-view.test.ts:2 — behavioural test(s) naming this AC; full suite run 2026-12-16: 4770 passed, 0 failed, 16 skipped (live-only).",
+      "closure_basis": "evidence"
+    },
+    {
+      "ac_id": "AC-CLS-2",
+      "status": "met",
+      "evidence": "tests/reference/classification/classification.test.ts:9; tests/application/composition.test.ts:30 — behavioural test(s) naming this AC; full suite run 2026-12-16: 4770 passed, 0 failed, 16 skipped (live-only).",
+      "closure_basis": "evidence"
+    },
+    {
+      "ac_id": "AC-CLS-5",
+      "status": "met",
+      "evidence": "tests/application/new-mail-dispatcher.test.ts:43; tests/reference/classification/delivery.test.ts:10; tests/reference/classification/consent-and-concurrency.test.ts:459 — behavioural test(s) naming this AC; full suite run 2026-12-16: 4770 passed, 0 failed, 16 skipped (live-only).",
+      "closure_basis": "evidence"
+    },
+    {
+      "ac_id": "AC-CLS-3",
+      "status": "met",
+      "evidence": "tests/reference/classification/consent-and-concurrency.test.ts:135; tests/reference/classification/consent-and-concurrency.test.ts:306; tests/reference/classification/classification.test.ts:68 — behavioural test(s) naming this AC; full suite run 2026-12-16: 4770 passed, 0 failed, 16 skipped (live-only).",
+      "closure_basis": "evidence"
+    },
+    {
+      "ac_id": "AC-CLS-4",
+      "status": "met",
+      "evidence": "tests/reference/classification/classification.test.ts:141 — behavioural test(s) naming this AC; full suite run 2026-12-16: 4770 passed, 0 failed, 16 skipped (live-only).",
+      "closure_basis": "evidence"
+    },
+    {
+      "ac_id": "AC-POL-4",
+      "status": "met",
+      "evidence": "tests/reference/classification/injection.test.ts:55; tests/reference/chat/injection.test.ts:24; tests/reference/classification/injection.test.ts:1 — behavioural test(s) naming this AC; full suite run 2026-12-16: 4770 passed, 0 failed, 16 skipped (live-only).",
+      "closure_basis": "evidence"
+    },
+    {
+      "ac_id": "AC-BRF-1",
+      "status": "met",
+      "evidence": "tests/reference/briefing/briefing.test.ts:14; tests/reference/briefing/plan-integrity.test.ts:1; tests/reference/briefing/briefing.test.ts:1 — behavioural test(s) naming this AC; full suite run 2026-12-16: 4770 passed, 0 failed, 16 skipped (live-only).",
+      "closure_basis": "evidence"
+    },
+    {
+      "ac_id": "AC-BRF-2",
+      "status": "met",
+      "evidence": "tests/reference/briefing/briefing.test.ts:72; tests/reference/briefing/view.test.ts:261; tests/reference/briefing/plan-integrity.test.ts:1 — behavioural test(s) naming this AC; full suite run 2026-12-16: 4770 passed, 0 failed, 16 skipped (live-only).",
+      "closure_basis": "evidence"
+    },
+    {
+      "ac_id": "AC-BRF-3",
+      "status": "met",
+      "evidence": "tests/reference/briefing/briefing.test.ts:110 — behavioural test(s) naming this AC; full suite run 2026-12-16: 4770 passed, 0 failed, 16 skipped (live-only).",
+      "closure_basis": "evidence"
+    },
+    {
+      "ac_id": "AC-BRF-4",
+      "status": "met",
+      "evidence": "tests/reference/briefing/briefing.test.ts:242; tests/reference/briefing/briefing.test.ts:277 — behavioural test(s) naming this AC; full suite run 2026-12-16: 4770 passed, 0 failed, 16 skipped (live-only).",
+      "closure_basis": "evidence"
+    },
+    {
+      "ac_id": "AC-BRF-6",
+      "status": "met",
+      "evidence": "tests/reference/briefing/view.test.ts:34; tests/reference/briefing/view.test.ts:2 — behavioural test(s) naming this AC; full suite run 2026-12-16: 4770 passed, 0 failed, 16 skipped (live-only).",
+      "closure_basis": "evidence"
+    },
+    {
+      "ac_id": "AC-BRF-5",
+      "status": "unmet",
+      "evidence": "Live, non-gating check never executed: tests/reference/briefing/briefing.live.test.ts:28 skipped (describe.skipIf(!config)); 13 result.json ac_evidence says 'Not run here (no live key)' (and cites the wrong path tests/live/briefing.live.test.ts). Non-gating by AC definition; lead may waive."
+    },
+    {
+      "ac_id": "AC-UI-1",
+      "status": "met",
+      "evidence": "tests/ui/integrations-registration.test.ts:76 (spaces.create, message_list menu, scripting.messageDisplay against browser doubles, over the production background) and :131 (the Space hosts the module views). The message_display_action manifest item is structural by nature.",
+      "closure_basis": "evidence"
+    },
+    {
+      "ac_id": "AC-UI-2",
+      "status": "met",
+      "evidence": "tests/reference/filter/space.test.ts:241 (the message-list menu hands every selected message to the filter), tests/adapters/thunderbird/ui-host.test.ts (collects every messageList page), tests/reference/classification/message-view.test.ts:52,180 (toolbar popup shows the cached verdict or offers to compute it).",
+      "closure_basis": "evidence"
+    },
+    {
+      "ac_id": "AC-UI-3",
+      "status": "met",
+      "evidence": "tests/ui/inline-panel.test.ts:33; tests/ui/inline-panel.test.ts:2; tests/build/inline-panel-classic.test.ts:1 — behavioural test(s) naming this AC; full suite run 2026-12-16: 4770 passed, 0 failed, 16 skipped (live-only).",
+      "closure_basis": "evidence"
+    },
+    {
+      "ac_id": "AC-UI-4",
+      "status": "met",
+      "evidence": "tests/ui/accessibility.test.ts:38; tests/ui/accessibility.test.ts:131; tests/ui/accessibility.test.ts:2 — behavioural test(s) naming this AC; full suite run 2026-12-16: 4770 passed, 0 failed, 16 skipped (live-only).",
+      "closure_basis": "evidence"
+    },
+    {
+      "ac_id": "AC-DOC-1",
+      "status": "met",
+      "evidence": "tests/build/check-docs.test.ts:118; tests/build/check-docs.test.ts:1 — behavioural test(s) naming this AC; full suite run 2026-12-16: 4770 passed, 0 failed, 16 skipped (live-only).",
+      "closure_basis": "evidence"
+    },
+    {
+      "ac_id": "AC-DOC-2",
+      "status": "met",
+      "evidence": "Structural by nature (doc markers): check:docs MARKERS agents-*/privacy-* with required terms; tests/build/check-docs.test.ts:56 (real tree passes) and :60 (each marker heading matches exactly one heading, per-marker negatives).",
+      "closure_basis": "evidence"
+    },
+    {
+      "ac_id": "AC-DOC-3",
+      "status": "met",
+      "evidence": "tests/build/check-docs.test.ts:191 — behavioural test(s) naming this AC; full suite run 2026-12-16: 4770 passed, 0 failed, 16 skipped (live-only).",
+      "closure_basis": "evidence"
+    },
+    {
+      "ac_id": "AC-DOC-4",
+      "status": "met",
+      "evidence": "tests/build/check-docs.test.ts:224 — behavioural test(s) naming this AC; full suite run 2026-12-16: 4770 passed, 0 failed, 16 skipped (live-only).",
+      "closure_basis": "evidence"
+    },
+    {
+      "ac_id": "AC-DOC-5",
+      "status": "met",
+      "evidence": "Structural by nature: experiments-* markers; tests/build/check-docs.test.ts:56,60,92 (real tree passes, per-marker negatives, 39/40-word boundary).",
+      "closure_basis": "evidence"
+    },
+    {
+      "ac_id": "AC-DOC-6",
+      "status": "met",
+      "evidence": "Structural by nature: build-temporary/install-file/atn/gecko-id/versioning markers; tests/build/check-docs.test.ts:56,60.",
+      "closure_basis": "evidence"
+    },
+    {
+      "ac_id": "AC-DOC-8",
+      "status": "met",
+      "evidence": "Structural by nature: tests/build/check-docs.test.ts:56,60 (architecture/customization/provider-and-mcp-auth markers), :295 (docs/customization.md).",
+      "closure_basis": "evidence"
+    },
+    {
+      "ac_id": "AC-HARD-1",
+      "status": "met",
+      "evidence": "tests/application/interactive-expected-signature.test.ts:1; tests/reference/classification/message-view.test.ts:191; tests/reference/chat/space-chat.test.ts:217 — behavioural test(s) naming this AC; full suite run 2026-12-16: 4770 passed, 0 failed, 16 skipped (live-only).",
+      "closure_basis": "evidence"
+    },
+    {
+      "ac_id": "AC-HARD-2",
+      "status": "met",
+      "evidence": "tests/application/workflow-grants.test.ts:437; tests/application/consent-matrix.test.ts:16; tests/application/policy.test.ts:61 — behavioural test(s) naming this AC; full suite run 2026-12-16: 4770 passed, 0 failed, 16 skipped (live-only).",
+      "closure_basis": "evidence"
+    },
+    {
+      "ac_id": "AC-HARD-3",
+      "status": "met",
+      "evidence": "tests/ui/settings-auth-origin.test.ts:29; tests/adapters/mcp/auth-server-origin.test.ts:33; tests/application/mcp-auth-origin.test.ts:35 — behavioural test(s) naming this AC; full suite run 2026-12-16: 4770 passed, 0 failed, 16 skipped (live-only).",
+      "closure_basis": "evidence"
+    },
+    {
+      "ac_id": "AC-HARD-4",
+      "status": "met",
+      "evidence": "tests/application/workflow-models-clear.test.ts:86; tests/application/job-orphans.test.ts:50; tests/application/job-orphans.test.ts:99 — behavioural test(s) naming this AC; full suite run 2026-12-16: 4770 passed, 0 failed, 16 skipped (live-only).",
+      "closure_basis": "evidence"
+    },
+    {
+      "ac_id": "AC-HARD-5",
+      "status": "met",
+      "evidence": "tests/application/module-job-history.test.ts:34; tests/application/latched-records.test.ts:13; tests/application/latched-records.test.ts:85 — behavioural test(s) naming this AC; full suite run 2026-12-16: 4770 passed, 0 failed, 16 skipped (live-only).",
+      "closure_basis": "evidence"
+    },
+    {
+      "ac_id": "AC-HARD-6",
+      "status": "met",
+      "evidence": "tests/application/mcp-selection-delta.test.ts:81-131 (Remove server and Disconnect revision-bound, Remove model signature-bound, per-tool delta revision-checked :37-72); tests/ui/settings-stale-controls.test.ts:44-87; filter projection bound to its run's resultId: tests/reference/filter/space.test.ts:233 (an unknown or expired resultId tags nothing). WEAK: S27 says 'no pre-fix failure possible' (fixed earlier), and there is no two-run test proving projection uses run A's result when run B finished later.",
+      "closure_basis": "evidence"
+    },
+    {
+      "ac_id": "AC-HARD-7",
+      "status": "met",
+      "evidence": "tests/reference/classification/tag-sync-disclosure.test.ts:7; tests/reference/classification/request-deadline.test.ts:37; tests/reference/classification/tag-sync-disclosure.test.ts:2 — behavioural test(s) naming this AC; full suite run 2026-12-16: 4770 passed, 0 failed, 16 skipped (live-only).",
+      "closure_basis": "evidence"
+    },
+    {
+      "ac_id": "AC-REL-1",
+      "status": "met",
+      "evidence": "tests/build/check-removal.test.ts (seeded negatives: dangling reference, failing step, zero tests, token left in build or never built); the full matrix ran per S16 ac_evidence (npm run check:removal exit 0); cross-cutting tests iterate over tests/installed-modules.ts. WEAK: in vitest only the seeded negatives and the static check run; the full 5-module matrix is a separate 14-minute run.",
+      "closure_basis": "evidence"
+    },
+    {
+      "ac_id": "AC-FEAS-6",
+      "status": "met",
+      "evidence": "tests/build/api-call-coverage.test.ts:27; tests/build/api-call-coverage.test.ts:113; tests/build/api-call-coverage.test.ts:13 — behavioural test(s) naming this AC; full suite run 2026-12-16: 4770 passed, 0 failed, 16 skipped (live-only).",
+      "closure_basis": "evidence"
+    },
+    {
+      "ac_id": "AC-PROMPT-6",
+      "status": "met",
+      "evidence": "tests/build/check-deps.test.ts:219 — behavioural test(s) naming this AC; full suite run 2026-12-16: 4770 passed, 0 failed, 16 skipped (live-only).",
+      "closure_basis": "evidence"
+    },
+    {
+      "ac_id": "AC-SEC-2",
+      "status": "met",
+      "evidence": "tests/contracts/sentinel-run.test.ts:145; tests/application/prompt-executor-fallback.test.ts:160; tests/application/index-composition.test.ts:186 — behavioural test(s) naming this AC; full suite run 2026-12-16: 4770 passed, 0 failed, 16 skipped (live-only).",
+      "closure_basis": "evidence"
+    },
+    {
+      "ac_id": "AC-REL-2",
+      "status": "met",
+      "evidence": "tests/build/release.test.ts:32; tests/build/release.test.ts:54; tests/build/release.test.ts:1 — behavioural test(s) naming this AC; full suite run 2026-12-16: 4770 passed, 0 failed, 16 skipped (live-only).",
+      "closure_basis": "evidence"
+    },
+    {
+      "ac_id": "AC-REL-3",
+      "status": "unmet",
+      "evidence": "dist/thunderbird-agent-skeleton-0.1.0.xpi is NOT committed (git ls-files dist is empty). The working-tree XPI SHA-256 2d231d87... differs from the hash S16 recorded (cd3ad5e9...), and the S16 ac_evidence says 'NOT committed (the lead commits)... must be re-verified against the final commit'. tests/build/release.test.ts:81 covers only the static part (the path is not gitignored, README links). This AC needs the release commit and a hash re-check."
+    },
+    {
+      "ac_id": "AC-INV-1",
+      "status": "met",
+      "evidence": "tests/properties/index-resume.test.ts:74; tests/properties/index-resume.test.ts:177; tests/application/indexing.test.ts:267 — behavioural test(s) naming this AC; full suite run 2026-12-16: 4770 passed, 0 failed, 16 skipped (live-only).",
+      "closure_basis": "evidence"
+    },
+    {
+      "ac_id": "AC-INV-2",
+      "status": "met",
+      "evidence": "tests/properties/projection-crash.test.ts:151; tests/properties/projection-crash.test.ts:201; tests/application/projection-service.test.ts:627 — behavioural test(s) naming this AC; full suite run 2026-12-16: 4770 passed, 0 failed, 16 skipped (live-only).",
+      "closure_basis": "evidence"
+    },
+    {
+      "ac_id": "AC-INV-3",
+      "status": "met",
+      "evidence": "tests/properties/mcp-dedup.test.ts:92; tests/properties/mcp-dedup.test.ts:146; tests/application/mcp-workflow.test.ts:461 — behavioural test(s) naming this AC; full suite run 2026-12-16: 4770 passed, 0 failed, 16 skipped (live-only).",
+      "closure_basis": "evidence"
+    },
+    {
+      "ac_id": "AC-INV-4",
+      "status": "met",
+      "evidence": "tests/reference/classification/delivery.test.ts:93; tests/reference/classification/delivery.test.ts:139; tests/properties/new-mail-burst.test.ts:1 — behavioural test(s) naming this AC; full suite run 2026-12-16: 4770 passed, 0 failed, 16 skipped (live-only).",
+      "closure_basis": "evidence"
+    },
+    {
+      "ac_id": "AC-INV-5",
+      "status": "met",
+      "evidence": "tests/properties/identity.test.ts:54; tests/application/scan-copies-zero.test.ts:34; tests/application/mail-reconcile.test.ts:169 — behavioural test(s) naming this AC; full suite run 2026-12-16: 4770 passed, 0 failed, 16 skipped (live-only).",
+      "closure_basis": "evidence"
+    }
+  ]
 }

@@ -1,0 +1,7 @@
+{
+  "description": "a test-sentinel credential in an archive entry name (the content is clean)",
+  "expect": "SENTINEL_CREDENTIAL",
+  "set": {
+    "assets/tbas-bearer-SENTINEL.txt": "clean\n"
+  }
+}

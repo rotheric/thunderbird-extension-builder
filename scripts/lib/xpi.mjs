@@ -90,12 +90,12 @@ export function packageBuildDir(opts) {
 
 export const SENTINELS = ["sk-test-SENTINEL", "tbas-bearer-SENTINEL"];
 
-/** Relative paths of files under dir (recursively) containing a test-sentinel credential. */
+/** Relative paths of files under dir (recursively) whose content or relative path contains a test-sentinel credential. */
 export function findSentinelFiles(dir) {
   const hits = [];
   for (const [path, data] of Object.entries(readDirFiles(dir))) {
     const text = Buffer.from(data).toString("latin1");
-    if (SENTINELS.some((s) => text.includes(s))) hits.push(path);
+    if (SENTINELS.some((s) => path.includes(s) || text.includes(s))) hits.push(path);
   }
   return hits;
 }

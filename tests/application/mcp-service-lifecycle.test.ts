@@ -149,7 +149,7 @@ describe("a discovery that finishes after the server changed is dropped", () => 
     expect(w.service.registeredTools("s1")).toEqual([]);
     expect(await w.storage.get(MCP_TOOLS_PREFIX + "s1")).toBeUndefined();
     expect((await w.service.list())[0]).toMatchObject({ url: "https://a.example/team-b/mcp", enabledTools: [] });
-    expect(await w.credentials.get("s1")).toEqual({ bearer: "team-token-1234" });
+    expect(await w.credentials.get("s1")).toEqual({ bearer: "team-token-1234", identity: expect.any(String) });
     // a save that changes nothing keeps what was discovered AND what was selected: the enabledTools a form submits is ignored
     await discoverAndSelect(w.service, "s1", ["alpha"]);
     await w.service.save({ ...A, url: "https://a.example/team-b/mcp", enabledTools: ["alpha", "beta"] });

@@ -1,0 +1,9 @@
+From: Billing <billing@supplier.example>
+To: Test User <user@example.invalid>
+Subject: Invoice 2026-114 overdue: second reminder
+Date: Sun, 13 Dec 2026 08:30:00 +0000
+Message-ID: <invoice-overdue@fixtures.example.invalid>
+MIME-Version: 1.0
+Content-Type: text/plain; charset=utf-8
+
+Invoice 2026-114 over 240.00 EUR was due on 30 November. Please pay within seven days to avoid a late fee.

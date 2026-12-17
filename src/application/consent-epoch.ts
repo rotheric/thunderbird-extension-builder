@@ -15,7 +15,13 @@ interface ConsentDependencies {
   destination: ModelSignature;
 }
 
-/** Whether a removed pattern covers `pattern`: the same pattern, every site, or every host of the same scheme. */
+/**
+ * Whether a removed pattern covers `pattern`: the same pattern, every site (`<all_urls>`, or host and scheme `*`), or every host of the same
+ * scheme (host `*`, path `/*`, scheme `https` or `http`). Complete only under an assumption: `pattern` is a literal-host origin as
+ * `originPattern` builds it, and every pattern the extension can hold, and so lose, is one of these shapes: such an origin, or one of the
+ * manifest's broad `optional_host_permissions`. A wildcard-subdomain or path-limited pattern would be neither; `consent-epoch.test.ts` checks
+ * the manifest for one.
+ */
 export function patternCovers(removed: string, pattern: string): boolean {
   if (removed === pattern || removed === "<all_urls>" || removed === "*://*/*") return true;
   const scheme = /^(https?):\/\/\*\/\*$/.exec(removed)?.[1];

@@ -140,6 +140,15 @@ it("observes origin withdrawal during the final mail checks", async () => {
   expect(w.fetchDouble.requests).toHaveLength(0);
 });
 
+it("still sends after an origin unrelated to the endpoint is removed during the run", async () => {
+  const { w, c, input } = await fixture();
+  await c.workflowModels.run(input, async ({ promptExecutor }) => {
+    w.events.removed({ origins: ["https://unrelated.example.test/*"] });
+    expect((await promptExecutor.runOne(request)).status).toBe("invalid_output");
+  });
+  expect(w.fetchDouble.requests).toHaveLength(1);
+});
+
 it("keeps the original message folder binding even between two approved folders", async () => {
   const { w, c, input, edit } = await fixture();
   await edit((g) => void g.folders.push(folder("acct", "/Archive")));

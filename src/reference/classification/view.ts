@@ -13,6 +13,10 @@ interface ClassifierViewDeps {
   requestReadAccess: () => Promise<{ granted: boolean; message: string }>;
 }
 
+/** Shown before Enable: tags are stored with the message, so on an IMAP account the server and every other mail program see the classifier's tag. */
+const TAG_SYNC_TEXT =
+  "Tags are stored with the message. On an IMAP account Thunderbird syncs them to the server as keywords, so the tag “tbas_attention” becomes visible to every other mail program on that account and stays there until it is removed.";
+
 export const PERMISSION_DENIED_TEXT = "The tag permissions were not granted, so automatic classification stays off.";
 
 const ERROR_TEXT: Record<string, string> = {
@@ -45,6 +49,8 @@ export function renderClassifierSettings(target: Element, deps: ClassifierViewDe
   const root = el("div");
   root.className = "classifier-settings";
   const intro = el("p", "When this is on, each new message in the chosen folders is sent to the configured model, which decides whether it requires your attention. Those messages get the tag “tbas_attention”. Nothing else is changed. Off by default. Turning it off keeps the tags it applied; “Clear all local data” removes them.");
+  // AC-HARD-7, as the prompt filter's notice before its first tag (AC-TAG-2): the tag leaves this computer on an IMAP account.
+  const tagSync = el("p", TAG_SYNC_TEXT);
   const state = el("p");
   state.setAttribute("role", "status");
   const destination = el("p");
@@ -61,7 +67,7 @@ export function renderClassifierSettings(target: Element, deps: ClassifierViewDe
   disableButton.type = "button";
   const notice = el("p");
   notice.setAttribute("role", "alert");
-  root.append(intro, state, destination, fieldset, enableButton, disableButton, notice);
+  root.append(intro, tagSync, state, destination, fieldset, enableButton, disableButton, notice);
   target.append(root);
 
   let shown: ClassifierStatus | undefined;

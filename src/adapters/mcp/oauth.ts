@@ -53,6 +53,8 @@ export class TbasOAuthProvider implements OAuthClientProvider {
   #state: string | undefined;
   /** The callback of the consent leg, for `finishAuth`. */
   #callback: URLSearchParams | undefined;
+  /** The authorization code of the last consent leg: kept after `takeCallback` so an exchange error that echoes it can be scrubbed. */
+  #code: string | undefined;
   /**
    * Errors raised inside the SDK's flow (it may wrap them), in order. An operation reads those appended since it started: the
    * first of them is what it reports.
@@ -89,6 +91,14 @@ export class TbasOAuthProvider implements OAuthClientProvider {
     return c;
   }
 
+  /**
+   * The secrets of the authorization in flight, which live only here (never in the credential store): the PKCE verifier and the authorization code.
+   * Every error text of this provider's connection is scrubbed of them (a token endpoint's error body may echo what it received).
+   */
+  inFlightSecrets(): string[] {
+    return [this.#verifier, this.#code].filter((s): s is string => s !== undefined && s.length >= 4);
+  }
+
   state(): string {
     this.#state = randomHex(16);
     return this.#state;
@@ -115,13 +125,13 @@ export class TbasOAuthProvider implements OAuthClientProvider {
    * and right before the write: a provider whose connection was closed or whose configuration changed while the read was
    * pending drops its write, so a stale one cannot bring back what a newer generation deleted or replaced.
    */
-  #save(update: (s: OAuthState) => OAuthState): Promise<void> {
+  #save(update: (s: OAuthState) => OAuthState, mint = false): Promise<void> {
     this.#assertNotAbandoned();
     return this.#o.credentials.update(this.#o.config.id, async (all) => {
       await this.#o.assertCurrent?.();
       this.#assertNotAbandoned();
       const next = update((all?.oauth ?? {}) as unknown as OAuthState);
-      return { ...(all ?? {}), oauth: next as unknown as Record<string, JsonValue> };
+      return { ...(all ?? {}), oauth: next as unknown as Record<string, JsonValue>, ...(mint ? { identity: crypto.randomUUID() } : {}) };
     });
   }
 
@@ -148,7 +158,8 @@ export class TbasOAuthProvider implements OAuthClientProvider {
   async saveTokens(tokens: StoredOAuthTokens, ctx?: { issuer: string }): Promise<void> {
     // Every stored token carries the issuer of the server that minted it (AC-MCP-5).
     const stamped = { ...tokens, ...(tokens.issuer === undefined && ctx ? { issuer: ctx.issuer } : {}) };
-    await this.#save((s) => ({ ...s, tokens: stamped }));
+    // Tokens of a consent leg (possibly another account) get a new credential identity in the same write; a background refresh keeps the identity.
+    await this.#save((s) => ({ ...s, tokens: stamped }), this.#o.interactive);
   }
 
   async saveCodeVerifier(codeVerifier: string): Promise<void> {
@@ -212,5 +223,6 @@ export class TbasOAuthProvider implements OAuthClientProvider {
     if (oauthError) fail(new McpError({ kind: "unauthorized", server, code: "authorization_denied", delivery: "no", message: `the authorization server refused the sign-in (${oauthError.slice(0, 64)})` }));
     if (!params.get("code")) fail(new McpError({ kind: "unauthorized", server, code: "no_code", delivery: "no", message: "the sign-in answered without an authorization code" }));
     this.#callback = params;
+    this.#code = params.get("code") ?? undefined;
   }
 }

@@ -36,7 +36,7 @@ if (xpiNotices) writeFileSync(join(shipped, "THIRD-PARTY-NOTICES.txt"), xpiNotic
 const packagesFile = join(metaDir, "bundled-packages.json");
 const checks = [
   ["check-deps.mjs", ["--root", root]],
-  ["check-xpi.mjs", [staged.stagedPath, "--compat", join(root, "docs/compatibility.md"), "--chunk-map", join(metaDir, "chunk-modules.json")]],
+  ["check-xpi.mjs", [staged.stagedPath, "--compat", join(root, "docs/compatibility.md"), "--chunk-map", join(metaDir, "chunk-modules.json"), "--root", root]],
   ["check-notices.mjs", ["--packages", packagesFile, "--notices", join(buildDir, "THIRD-PARTY-NOTICES.txt")]],
   ["check-notices.mjs", ["--packages", packagesFile, "--notices", join(shipped, "THIRD-PARTY-NOTICES.txt")]],
   ["check-bundle.mjs", [buildDir, "--modules", join(metaDir, "bundle-modules.json")]],

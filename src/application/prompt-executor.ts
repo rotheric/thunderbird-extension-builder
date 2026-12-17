@@ -221,7 +221,7 @@ class Batch<TItem, TOut> {
       if (this.#finished) return;
       // Nothing can run: every item fails with the same reason (done + failed = total still holds).
       const failure: ItemFailure = error instanceof ModelNotConfiguredError ? { kind: "not_configured", message: error.message } : describe(error);
-      for (let i = 0; i < this.#total; i++) this.#results[i] ??= { status: "error", index: i, mode: this.#mode, error: failure, attempts: 0 };
+      for (let i = 0; i < this.#total; i++) this.#results[i] ??= { status: "error", index: i, mode: this.#mode, error: failure, attempts: 0, sent: false };
       return this.#finish();
     }
     if (this.#finished) return;
@@ -243,7 +243,8 @@ class Batch<TItem, TOut> {
       try {
         ({ result: outcome, abandoned } = await this.#item(client, index));
       } catch (error) {
-        outcome = { status: "error", index, mode: this.#modeOf(index), error: describe(error), attempts: this.#attemptCounts[index]!.attempts };
+        const state = this.#attemptCounts[index]!;
+        outcome = { status: "error", index, mode: this.#modeOf(index), error: describe(error), attempts: state.attempts, sent: sentWith(state, error) };
       }
       // A timed-out call may still be running: its slot stays taken (below) so that new dispatches stay bounded.
       const hold = abandoned !== undefined && this.#cursor < this.#total && this.#abandonGraceMs > 0 && !this.#finished;
@@ -333,7 +334,7 @@ class Batch<TItem, TOut> {
       state.attempts++;
       let reply;
       try {
-        reply = await client.complete({ systemPrompt: system, messages: [...messages], signal, ...(mode === "native" ? { responseSchema: { name: "result", schema: schema.jsonSchema } } : {}) });
+        reply = await client.complete({ systemPrompt: system, messages: [...messages], signal, onSent: () => (state.sent = true), ...(mode === "native" ? { responseSchema: { name: "result", schema: schema.jsonSchema } } : {}) });
       } catch (error) {
         if (signal.aborted) return { status: "cancelled", index, mode, attempts: state.attempts };
         if (mode === "native" && error instanceof ModelError && error.kind === "unsupported_capability") {
@@ -357,8 +358,9 @@ class Batch<TItem, TOut> {
           this.#logger?.warn("native structured output refused with HTTP 400; redoing as prompt+validate", { index, provider: error.provider, status: error.status, errorKind: error.kind, scope: batchWide ? "batch" : "item" });
           continue;
         }
-        return { status: "error", index, mode, error: describe(error), attempts: state.attempts };
+        return { status: "error", index, mode, error: describe(error), attempts: state.attempts, sent: sentWith(state, error) };
       }
+      state.sent = true; // a reply came back, also from a client that does not report its sends
       if (signal.aborted) return { status: "cancelled", index, mode, attempts: state.attempts };
       truncated ||= reply.truncated;
       raw = reply.text;
@@ -377,7 +379,14 @@ interface ItemState {
   attempts: number;
   /** The mode of the item's last dispatch (undefined before the first). */
   mode?: StructuredMode;
+  /** A request of the item may have reached the model (the client reported a send, or a reply came back). */
+  sent?: boolean;
 }
+
+/** Failures raised before anything is sent: the host's transport refused the send, or the client could not form the request. */
+const REFUSED_BEFORE_SENDING: ReadonlySet<string> = new Set(["destination_changed", "permission_denied", "unsupported_capability", "context_exceeded"]);
+/** Whether an item that failed with `error` may have reached the model: a send it made, or a failure that is not a refusal before sending. */
+const sentWith = (state: ItemState, error: unknown): boolean => state.sent === true || !(error instanceof ModelError && REFUSED_BEFORE_SENDING.has(error.kind));
 
 /** A provider message that names the structured-output parameter: the refusal is about the schema or the feature, not about one item. */
 const STRUCTURED_PARAMETER = /output_config|response_format|json_schema|schema/i;

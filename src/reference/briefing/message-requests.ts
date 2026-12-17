@@ -2,13 +2,14 @@
 // - `message-cached` {ref}: the cached summary of that message (the briefing's own summary cache, keyed by the message text, the summary prompt
 //   version and the model configured now, so a summary of another model is never shown as current), and where mail would go;
 // - `message-summarize` {ref, destination}: one message summarized on the INTERACTIVE path (the module's prompt executor under this request's
-//   actions), bound to the destination the view showed (`changed`, nothing sent) and to where the page displayed the message: the ref is
-//   page-supplied, so it is resolved again and a message no longer in the ref's account and folder is refused (`moved`, nothing sent; the
-//   location check of the briefing's `readOrNull`, without its inbox restriction: the popup summarizes the message the user displays, wherever it is).
+//   actions), bound to the destination the view showed (`changed`, nothing sent: when the request starts and again at the send, AC-HARD-1) and
+//   to where the page displayed the message: the ref is page-supplied, so it is resolved again and a message no longer in the ref's account and
+//   folder is refused (`moved`, nothing sent; the location check of the briefing's `readOrNull`, without its inbox restriction: the popup
+//   summarizes the message the user displays, wherever it is).
 // The summary is stored in the summary cache as the briefing's map step stores it (same key, with its `truncated` flag, only while the model is
 // still the one the request was bound to), so a briefing reuses it and the popup shows one a briefing made.
-import { sameModelSignature, type BackgroundAccess, type InsightContribution, type ModelSignature, type ModuleContext, type ModuleRequestContext, type SummaryCache } from "../../application";
-import type { JsonValue, Logger, MailAccess, MailMessage, MailRef } from "../../domain";
+import { sameModelSignature, type BackgroundAccess, type GuardedActions, type InsightContribution, type ModelSignature, type ModuleContext, type ModuleMail, type ModuleRequestContext, type SummaryCache } from "../../application";
+import type { JsonValue, Logger, MailMessage, MailRef } from "../../domain";
 import { BRIEFING_ROLE, bodyCut, renderMessage, summaryInstructions, summarySchema } from "./prompts";
 import { parseDestination, parseRef } from "./requests";
 
@@ -19,17 +20,20 @@ const PARTIAL_SUMMARY_TITLE = "Summary (made from part of the message)";
 const SUMMARY_TIMEOUT_MS = 25_000;
 
 interface Deps {
-  mail: MailAccess;
+  mail: ModuleMail;
   logger: Logger;
   summaries: SummaryCache;
   background: Pick<BackgroundAccess, "modelDestination">;
   prompts: ModuleContext["promptExecutor"];
 }
 
-/** The message the ref names where the ref says it is; `moved` when it is now in another account or folder, `missing` when it is gone or ambiguous. */
-async function readAt(deps: Pick<Deps, "mail" | "logger">, ref: MailRef, signal: AbortSignal): Promise<MailMessage | "moved" | "missing"> {
+/**
+ * The message the ref names where the ref says it is; `moved` when it is now in another account or folder, `missing` when it is gone or ambiguous.
+ * Read under the request's interactive `actions` (a user-started read, not limited to a grant's folders: AC-HARD-2).
+ */
+async function readAt(deps: Pick<Deps, "mail" | "logger">, ref: MailRef, signal: AbortSignal, actions: GuardedActions): Promise<MailMessage | "moved" | "missing"> {
   try {
-    const message = await deps.mail.read(ref, { countCopies: false, signal });
+    const message = await deps.mail.read(ref, { countCopies: false, signal, actions });
     if (message === null) return "missing";
     return message.ref.accountId === ref.accountId && message.ref.folderPath === ref.folderPath ? message : "moved";
   } catch (error) {
@@ -56,7 +60,7 @@ export function messageRequests(deps: Deps) {
     const now = await deps.background.modelDestination();
     const destination = now === undefined ? null : { signature: now.signature, text: now.text, permitted: now.permitted };
     if (now === undefined) return { ok: true, summary: null, destination };
-    const message = await readAt(deps, ref, context.signal);
+    const message = await readAt(deps, ref, context.signal, context.actions);
     if (typeof message === "string") return { ok: false, error: message, destination };
     return { ok: true, summary: (await cachedSummary(deps.summaries, message, now.signature)) ?? null, destination };
   };
@@ -64,19 +68,21 @@ export function messageRequests(deps: Deps) {
     const ref = parseRef(request.ref);
     const shown = parseDestination(request.destination);
     if (ref === undefined || shown === undefined) return { ok: false, error: "invalid_request" };
-    // E2: bound to the model the view showed, when the request starts (the briefing's `bound`).
+    // E2: bound to the model the view showed, when the request starts (the briefing's `bound`) and at the send (`expectedSignature`).
     const now = await deps.background.modelDestination();
     if (now === undefined) return { ok: false, error: "not_configured" };
     if (!sameModelSignature(now.signature, shown)) return { ok: false, error: "changed" };
     if (!now.permitted) return { ok: false, error: "endpoint_permission_denied" };
-    const message = await readAt(deps, ref, context.signal);
+    const message = await readAt(deps, ref, context.signal, context.actions);
     if (typeof message === "string") return { ok: false, error: message };
     const input = renderMessage(message);
     const key = await deps.summaries.key(input, shown);
     const known = await cachedSummary(deps.summaries, message, shown);
     if (known !== undefined) return { ok: true, summary: known };
     context.signal.throwIfAborted();
-    const answer = await deps.prompts.runOne({ instructions: summaryInstructions(), schema: summarySchema, input, role: BRIEFING_ROLE, options: { signal: context.signal, maxRetries: 1, itemTimeoutMs: SUMMARY_TIMEOUT_MS }, actions: context.actions });
+    const answer = await deps.prompts.runOne({ instructions: summaryInstructions(), schema: summarySchema, input, role: BRIEFING_ROLE, options: { signal: context.signal, maxRetries: 1, itemTimeoutMs: SUMMARY_TIMEOUT_MS }, actions: context.actions, expectedSignature: shown });
+    // A change after the message was sent once (a re-ask or a retry refused) is told apart: something was sent, nothing more was.
+    if (answer.status === "error" && answer.error.kind === "destination_changed") return { ok: false, error: answer.sent ? "changed_after_send" : "changed" };
     if (answer.status === "invalid_output") return { ok: false, error: "invalid_output" };
     if (answer.status === "timeout") return { ok: false, error: "timeout" };
     if (answer.status !== "ok") return { ok: false, error: "failed" };
@@ -103,15 +109,15 @@ export function messageRequests(deps: Deps) {
 
 /**
  * The inline panel's answer: the cached summary of the displayed message for the model configured now, or nothing. Cache only: never a model
- * call, and nothing is written. The message is read because the cache key is its text's hash. The ref comes from the host (the tab's displayed
- * message), so no location check applies.
+ * call, and nothing is written. The message is read because the cache key is its text's hash, through the host's read of exactly the displayed
+ * message (`read`): the ref comes from the host (the tab's displayed message), so no location check applies.
  */
-export function briefingInsights(deps: Pick<Deps, "mail" | "summaries" | "background">): InsightContribution {
+export function briefingInsights(deps: Pick<Deps, "summaries" | "background">): InsightContribution {
   return {
-    async cached(ref, { signal }) {
+    async cached(_ref, { read }) {
       const now = await deps.background.modelDestination();
       if (now === undefined) return undefined;
-      const message = await deps.mail.read(ref, { countCopies: false, signal });
+      const message = await read({ countCopies: false });
       if (message === null) return undefined;
       const found = await cachedSummary(deps.summaries, message, now.signature);
       return found === undefined ? undefined : { title: found.truncated ? PARTIAL_SUMMARY_TITLE : MESSAGE_VIEW_TITLE, text: found.summary };

@@ -3,15 +3,15 @@
 // onboarding rig carries the page's requests and the background's progress). AC-CHAT-1/2/4 as the user sees them, and the rule that model output
 // and mail text are only ever text.
 import { afterEach, describe, expect, it, vi } from "vitest";
-import type { GuardedActions } from "../../../src/application";
+import type { BackgroundAccess, GuardedActions } from "../../../src/application";
 import { OLLAMA_ORIGINS_HINT } from "../../../src/adapters/models";
 import { requestReadAccess } from "../../../src/application";
-import type { ModelConfig } from "../../../src/domain";
+import type { JsonValue, ModelConfig } from "../../../src/domain";
 import { renderChatView } from "../../../src/reference/chat";
 import { sse, streamResponse } from "../../adapters/pi/recorded";
 import type { Responder } from "../../adapters/models/fetch-double";
 import { FakePermissions } from "../../doubles/projection";
-import { OLLAMA_CONFIG, chatPageWorld, scriptedBackground, settle, textTurn, toolTurn, until } from "./harness";
+import { OLLAMA_CONFIG, SCRIPTED_DESTINATION, chatPageWorld, scriptedBackground, sendReady, settle, textTurn, toolTurn, until } from "./harness";
 
 const $ = <T extends Element>(root: ParentNode, selector: string): T => {
   const found = root.querySelector<T>(selector);
@@ -37,10 +37,12 @@ async function mountChat(options: Parameters<typeof chatPageWorld>[0] = { respon
   const target = document.createElement("div");
   document.body.append(target);
   const unmount = pw.mount(target);
+  await until(() => !$(target, "#chat-destination").textContent!.startsWith("Checking"));
   const w = { c: pw.background, page: pw.page, mailbox: pw.w.mailbox, net: { get requests() { return pw.modelRequests(); } } };
   return { w, target, unmount };
 }
 const send = async (target: ParentNode, text: string) => {
+  await sendReady(target);
   type(target, text);
   click(target, "chat-send");
   await until(() => status(target).getAttribute("data-status") !== "working");
@@ -255,13 +257,15 @@ describe("AC-CHAT-4: errors are shown with the provider or tool name, the cause 
     expect(w.net.requests).toEqual([]);
   });
 
-  it("no model configured: the settings are named", async () => {
-    const { target } = await mountChat({ config: null, responses: [] });
-    await send(target, "hello");
-    const e = errorOf(target);
-    expectComplete(e);
-    expect(e.who).toBe("Problem: Model settings");
-    expect(e.hint).toMatch(/model settings/);
+  it("no model configured: the line names the model settings, and Send stays off (no turn is started)", async () => {
+    const { target, w } = await mountChat({ config: null, responses: [] });
+    expect($(target, "#chat-destination").textContent).toMatch(/No model is configured.*model settings/);
+    expect($(target, "#chat-send").hasAttribute("disabled")).toBe(true);
+    type(target, "hello");
+    click(target, "chat-send");
+    await settle();
+    expect(entries(target, "user")).toEqual([]);
+    expect(w.net.requests).toEqual([]);
   });
 
   it("a failing tool: the tool's name, its own words as the cause, and a remedy; the run continues", async () => {
@@ -293,5 +297,79 @@ describe("AC-CHAT-4: errors are shown with the provider or tool name, the cause 
     expect(e.who).toBe("Tool: mail_search");
     expect(e.hint).toMatch(/Allow reading mail/);
     spy.mockRestore();
+  });
+});
+
+describe("Send waits for the destination the user sees", () => {
+  /** A view whose `status` reads answer only when the test says so (`answer`), with a destination or a failure; each `turn` is recorded. */
+  function heldView() {
+    const reads: Array<(destination: unknown) => void> = [];
+    const turns: Array<Record<string, unknown>> = [];
+    const background: Pick<BackgroundAccess, "request"> = {
+      request: (kind, payload = {}) => {
+        if (kind === "turn") return (turns.push(payload), Promise.resolve({ ok: true, status: "completed", text: "done" } as JsonValue));
+        return new Promise<JsonValue>((resolve, reject) => reads.push((d) => (d instanceof Error ? reject(d) : resolve({ ok: true, destination: d } as JsonValue))));
+      },
+    };
+    const target = document.createElement("div");
+    document.body.append(target);
+    renderChatView(target, { background, requestReadAccess: async () => ({ granted: true, message: "" }) }, {} as GuardedActions);
+    const sendOff = () => $(target, "#chat-send").hasAttribute("disabled");
+    const trySend = async (text: string) => {
+      type(target, text);
+      click(target, "chat-send");
+      type(target, text);
+      $(target, "#chat-input").dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", ctrlKey: true, bubbles: true }));
+      await settle();
+    };
+    return { target, reads, turns, sendOff, trySend };
+  }
+
+  it("before the first destination is drawn, Send and Ctrl+Enter start no turn; once it is drawn, Send carries it", async () => {
+    const v = heldView();
+    expect(v.sendOff()).toBe(true);
+    await v.trySend("too early");
+    expect(v.turns).toEqual([]);
+    expect(entries(v.target, "user")).toEqual([]);
+    v.reads[0]!(SCRIPTED_DESTINATION);
+    await until(() => !v.sendOff());
+    type(v.target, "now");
+    click(v.target, "chat-send");
+    await until(() => v.turns.length === 1);
+    expect(v.turns[0]!.destination).toEqual(SCRIPTED_DESTINATION.signature);
+  });
+
+  it.each([
+    ["could not be read", new Error("no background")],
+    ["no model is configured", null],
+  ] as const)("when the first read finds that %s, Send stays off; focusing the message reads again, and a destination drawn then turns Send on", async (_case, first) => {
+    const v = heldView();
+    v.reads[0]!(first);
+    await until(() => !$(v.target, "#chat-destination").textContent!.startsWith("Checking"));
+    expect(v.sendOff()).toBe(true);
+    await v.trySend("no destination");
+    expect(v.turns).toEqual([]);
+    $(v.target, "#chat-input").dispatchEvent(new FocusEvent("focus"));
+    await until(() => v.reads.length === 2);
+    v.reads[1]!(SCRIPTED_DESTINATION);
+    await until(() => !v.sendOff());
+    await send(v.target, "now");
+    expect(v.turns.map((t) => t.destination)).toEqual([SCRIPTED_DESTINATION.signature]);
+  });
+
+  it("while a turn runs Send stays off, also once a destination read answers", async () => {
+    const { background, turns } = scriptedBackground();
+    const target = document.createElement("div");
+    document.body.append(target);
+    renderChatView(target, { background, requestReadAccess: async () => ({ granted: true, message: "" }) }, {} as GuardedActions);
+    await until(() => !$(target, "#chat-send").hasAttribute("disabled"));
+    type(target, "q");
+    click(target, "chat-send");
+    await until(() => turns.length === 1);
+    $(target, "#chat-input").dispatchEvent(new FocusEvent("focus"));
+    await settle();
+    expect($(target, "#chat-send").hasAttribute("disabled")).toBe(true);
+    turns[0]!.answer({ ok: true, status: "completed", text: "a" });
+    await until(() => !$(target, "#chat-send").hasAttribute("disabled"));
   });
 });

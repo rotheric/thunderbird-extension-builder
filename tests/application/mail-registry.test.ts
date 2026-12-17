@@ -9,6 +9,7 @@ import { compose, type Composition } from "../../src/composition";
 import type { MailActions } from "../../src/domain";
 import { standardMailbox } from "../doubles/mailbox";
 import { FakeAlarms } from "../doubles/ports";
+import { INSTALLED_MODULES } from "../installed-modules";
 
 const quietLogger = { debug() {}, info() {}, warn() {}, error() {} };
 const build = (): Composition => compose({ alarms: new FakeAlarms(), indexedDB: new IDBFactory(), mailApi: standardMailbox().mailbox, logger: quietLogger });
@@ -44,7 +45,7 @@ describe("read-only modules receive only MailAccess (AC-MAIL-1)", () => {
     c.modules.instantiate(probe("probe-a"), c.context);
     c.modules.instantiate(probe("probe-b"), c.context);
     const contexts = [...c.modules.contexts()];
-    expect(contexts.map(([id]) => id)).toEqual(["chat", "filter", "classification", "semantic-search", "briefing", "probe-a", "probe-b"]); // not vacuous: the iteration saw the modules
+    expect(contexts.map(([id]) => id)).toEqual([...INSTALLED_MODULES, "probe-a", "probe-b"]); // not vacuous: the iteration saw the modules
     for (const [id, ctx] of contexts) {
       expect(methodNames(ctx.mail), id).toEqual(MAIL_ACCESS_METHODS);
       expect(methodNames(ctx.resolver), id).toEqual(["resolve"]);
@@ -53,16 +54,19 @@ describe("read-only modules receive only MailAccess (AC-MAIL-1)", () => {
         if (typeof value !== "object" || value === null) continue;
         expect(methodNames(value).filter((m) => /^(move|createFolder|addTag|removeTag|open)$/.test(m)), `${id}.${name}`).toEqual([]);
       }
-      expect(ctx.mail).toBe(c.context.mail);
+      // AC-HARD-2: each module's mail is the host's own read-only view over the composition's MailAccess (scoped to its grants in the
+      // background), never the port itself.
+      expect(ctx.mail).not.toBe(c.context.mail);
     }
   });
 
-  it("the check is sensitive: a context whose mail port can move, tag or open would be caught", () => {
+  it("the check is sensitive: a mail port that can move, tag or open would be caught, and the host's view hands a module none of it", () => {
     const c = build();
     const leaky = { ...c.context, mail: { ...c.context.mail, move: async () => {} } };
+    expect(methodNames(leaky.mail)).not.toEqual(MAIL_ACCESS_METHODS);
     c.modules.instantiate(probe("leaky"), leaky);
     const ctx = c.modules.contexts().get("leaky")!;
-    expect(methodNames(ctx.mail)).not.toEqual(MAIL_ACCESS_METHODS);
+    expect(methodNames(ctx.mail)).toEqual(MAIL_ACCESS_METHODS);
   });
 
   it("the composition's MailAccess is the adapter's read-only one", () => {

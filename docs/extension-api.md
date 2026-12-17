@@ -7,6 +7,7 @@ covers static modules and the destructured dynamic imports used in this project.
 
 | Declaration | Intended consumer |
 | --- | --- |
+| `src/application/agent-access.ts#AgentStart` | Module authors starting an agent run |
 | `src/application/guarded-actions.ts#DenialStage` | Tool implementations passing cancellation and handling denials |
 | `src/application/guarded-actions.ts#GuardedCallOptions` | Tool implementations passing cancellation and handling denials |
 | `src/application/guarded-actions.ts#GuardedMail` | Tool implementations passing cancellation and handling denials |
@@ -25,6 +26,7 @@ covers static modules and the destructured dynamic imports used in this project.
 | `src/application/module-registration.ts#RegisteredModule` | Module authors declaring contributions and scheduled workflows |
 | `src/application/module-registration.ts#SettingsSectionContribution` | Module authors declaring contributions and scheduled workflows |
 | `src/application/module-registration.ts#SettingsSectionSpec` | Module authors declaring contributions and scheduled workflows |
+| `src/application/module-registration.ts#ToolContribution` | Module authors declaring contributions and scheduled workflows |
 | `src/application/module-registration.ts#ViewContribution` | Module authors declaring contributions and scheduled workflows |
 | `src/application/module-registration.ts#ViewSpec` | Module authors declaring contributions and scheduled workflows |
 | `src/application/module-registration.ts#WizardStepContribution` | Module authors declaring contributions and scheduled workflows |
@@ -35,7 +37,9 @@ covers static modules and the destructured dynamic imports used in this project.
 | `src/application/module-registration.ts#WorkflowSpec` | Module authors declaring contributions and scheduled workflows |
 | `src/application/new-mail-indexer.ts#NewMailArrival` | New-mail subscribers capturing approval and processing delivery outcomes |
 | `src/application/new-mail-indexer.ts#NewMailOutcome` | New-mail subscribers capturing approval and processing delivery outcomes |
+| `src/application/search-access.ts#CoverageOutcome` | Search integrations reading coverage and result items |
 | `src/application/search-access.ts#SearchRequest` | Page clients constructing typed background requests |
+| `src/application/search-access.ts#SearchResultItem` | Search integrations reading coverage and result items |
 | `src/application/setup-messages.ts#EndpointRequest` | Page clients constructing typed background requests |
 | `src/application/setup-messages.ts#SetupRequest` | Page clients constructing typed background requests |
 | `src/application/workflow-models.ts#WorkflowRequest` | Background workflows requesting approved model access |

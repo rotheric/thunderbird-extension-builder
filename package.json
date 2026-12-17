@@ -20,6 +20,8 @@
     "check:exports": "node scripts/check-exports.mjs",
     "check:xpi": "node scripts/check-xpi.mjs",
     "check:bundle": "node scripts/check-bundle.mjs",
+    "check:docs": "node scripts/check-docs.mjs",
+    "check:removal": "node scripts/check-removal.mjs",
     "smoke": "node scripts/smoke/run-smoke.mjs",
     "bench:vectors": "vitest run --config scripts/bench/vitest.config.ts"
   },

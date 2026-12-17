@@ -336,13 +336,17 @@
       "finding": "logger: escaped-quote credentials in doubly-serialized JSON (Codex P1, repeated in round 7) - already deferred (logger.ts:35)",
       "target_story": "S16",
       "reason": "Verify exported release diagnostics redact doubly serialized credential values.",
-      "status": "release"
+      "status": "release",
+      "closed_by": "S16",
+      "disposition": "Fixed (S3.0): the logger's escaped-value branch closes only at the same backslash depth, so credentials in JSON serialized up to five times are redacted whole; fast-check property over depth 1-4 and quote/backslash alphabets in tests/application/logger.test.ts."
     },
     {
       "finding": "logger: URL userinfo with empty username (https://:pw@host) not redacted (logger.ts:43)",
       "target_story": "S16",
       "reason": "Verify release logs redact URL passwords with an empty user name.",
-      "status": "release"
+      "status": "release",
+      "closed_by": "S16",
+      "disposition": "Fixed (S3.1): URL userinfo with an empty user name (https://:pw@host) is redacted, host kept; SHAPES property row and unit test in tests/application/logger.test.ts."
     },
     {
       "source": "codex",

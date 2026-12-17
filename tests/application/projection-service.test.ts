@@ -433,20 +433,22 @@ describe("cancellation: a cancelled projection makes zero mailbox mutations and 
     expect(h.confirmation.requests).toHaveLength(1); // the first projection's only
   });
 
-  it("cleanup with a signal that has fired removes nothing and keeps the whole ledger", async () => {
+  it("cleanup with a signal that has fired reads nothing, removes nothing and keeps the whole ledger (it rejects with the signal's reason)", async () => {
     const { mailbox, uids } = messageBox(3);
     const h = projectionHarness({ mailbox });
     await h.projection.project(h.actions, { refs: await refsFor(h, uids) });
     const controller = new AbortController();
-    controller.abort();
-    const report = await h.projection.cleanup(h.actions, { signal: controller.signal });
-    expect(report).toMatchObject({ cancelled: true, removed: 0, remaining: 3 });
+    const reason = new Error("cancelled");
+    controller.abort(reason);
+    await expect(h.projection.cleanup(h.actions, { signal: controller.signal })).rejects.toBe(reason);
     expect(await h.projection.ledger()).toHaveLength(3);
     expect(mailbox.tagFolderMembers(TAG)).toHaveLength(3);
   });
 
   it("aborting during cleanup stops between chunks: the entries not yet processed stay in the ledger, and a later cleanup finishes them", async () => {
     const n = CLEANUP_CHUNK + 5;
+    // Cleanup's first chunk is one message (chunks then double, see `cleanupChunks`): the abort below lands in it.
+    const FIRST = 1;
     const { mailbox, uids } = messageBox(n);
     const h = projectionHarness({ mailbox });
     const refs = await refsFor(h, uids);
@@ -459,17 +461,19 @@ describe("cancellation: a cancelled projection makes zero mailbox mutations and 
     const meter = recordingActions(h.actions);
     const report = await h.projection.cleanup(meter.actions, { signal: controller.signal });
     mailbox.beforeUpdate = undefined;
-    expect(report).toMatchObject({ cancelled: true, removed: CLEANUP_CHUNK, remaining: 5 });
+    expect(report).toMatchObject({ cancelled: true, removed: FIRST, remaining: n - FIRST });
     expect(meter.calls.filter((c) => c === "mail.removeTag")).toHaveLength(1); // the second chunk never reached the guard
-    expect((await h.projection.ledger()).map((r) => r.messageId)).toEqual(refs.slice(CLEANUP_CHUNK).map((r) => r.messageId));
-    expect(mailbox.tagFolderMembers(TAG).sort()).toEqual(uids.slice(CLEANUP_CHUNK).sort());
+    expect((await h.projection.ledger()).map((r) => r.messageId)).toEqual(refs.slice(FIRST).map((r) => r.messageId));
+    expect(mailbox.tagFolderMembers(TAG).sort()).toEqual(uids.slice(FIRST).sort());
 
-    expect(await h.projection.cleanup(h.actions)).toMatchObject({ removed: 5, remaining: 0 });
+    expect(await h.projection.cleanup(h.actions)).toMatchObject({ removed: n - FIRST, remaining: 0 });
     expect(mailbox.tagFolderMembers(TAG)).toEqual([]);
   });
 
   it("aborting while a projection cleans the previous run tags nothing and keeps what cleanup had not reached in the ledger", async () => {
     const { mailbox, uids } = messageBox(CLEANUP_CHUNK + 4 + 2);
+    const FIRST = 1; // cleanup's first chunk (see `cleanupChunks`): the abort lands in it
+    const left = CLEANUP_CHUNK + 4 - FIRST;
     const h = projectionHarness({ mailbox });
     const first = await refsFor(h, uids.slice(0, CLEANUP_CHUNK + 4));
     await h.projection.project(h.actions, { refs: first });
@@ -480,11 +484,11 @@ describe("cancellation: a cancelled projection makes zero mailbox mutations and 
     const outcome = await h.projection.project(h.actions, { refs: await refsFor(h, uids.slice(CLEANUP_CHUNK + 4)), signal: controller.signal });
     mailbox.beforeUpdate = undefined;
     // Cancelled after cleanup removed the first chunk: the outcome must not claim that nothing changed.
-    expect(outcome).toMatchObject({ status: "denied", reason: "cancelled", message: `Cancelled; ${CLEANUP_CHUNK} earlier tags were removed, 4 remain.` });
+    expect(outcome).toMatchObject({ status: "denied", reason: "cancelled", message: `Cancelled; 1 earlier tag was removed, ${left} remain.` });
     expect((outcome as { message: string }).message).not.toMatch(/no message was changed/i);
     // Nothing of the new run was tagged; the previous run's last entries are still named by the ledger.
-    expect(mailbox.tagFolderMembers(TAG).sort()).toEqual(uids.slice(CLEANUP_CHUNK, CLEANUP_CHUNK + 4).sort());
-    expect((await h.projection.ledger()).map((r) => r.messageId)).toEqual(first.slice(CLEANUP_CHUNK).map((r) => r.messageId));
+    expect(mailbox.tagFolderMembers(TAG).sort()).toEqual(uids.slice(FIRST, CLEANUP_CHUNK + 4).sort());
+    expect((await h.projection.ledger()).map((r) => r.messageId)).toEqual(first.slice(FIRST).map((r) => r.messageId));
   });
 });
 

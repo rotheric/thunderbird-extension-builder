@@ -86,8 +86,35 @@ describe("AC-UI-2: the briefing's view of the displayed message", () => {
     w.configure({ ...w.defaultGenerative, model: "gen-2" });
     summarizeButton(target)!.click();
     await until(() => statusOf(target).includes("model settings changed"));
+    expect(statusOf(target)).toMatch(/so nothing was sent/);
     expect(fetches()).toBe(0);
     // The view now shows the new destination.
+    expect(target.textContent).toContain('"gen-2"');
+  });
+
+  // AC-HARD-1: compared again at the send. The change lands after the request's start check, while it reads the message.
+  it("a model saved after message-summarize started and before its send is refused as changed, and nothing is sent", async () => {
+    const { w, c, ref, fetches } = await popup();
+    const getFull = w.mailbox.messages.getFull;
+    w.mailbox.messages.getFull = async (id) => {
+      w.configure({ ...w.defaultGenerative, model: "gen-2" });
+      return getFull(id);
+    };
+    expect(await ask(c, "message-summarize", { ref, destination: destination(w) })).toEqual({ ok: false, error: "changed" });
+    expect(fetches()).toBe(0);
+  });
+
+  // The first answer does not validate; another model is saved while it is answered, so the re-ask is refused at its send.
+  it("a change after the message was sent once, before the re-ask, says that nothing more was sent", async () => {
+    const holder: { configure?: () => void } = {};
+    const { w, mount, fetches } = await popup({ text: "GARBAGE", hold: async () => holder.configure?.() });
+    holder.configure = () => w.configure({ ...w.defaultGenerative, model: "gen-2" });
+    const { target } = mount();
+    await until(() => summarizeButton(target) !== undefined);
+    summarizeButton(target)!.click();
+    await until(() => statusOf(target).includes("model settings changed"));
+    expect(statusOf(target)).toMatch(/after the message may already have been sent; nothing more was sent/);
+    expect(fetches()).toBe(1);
     expect(target.textContent).toContain('"gen-2"');
   });
 

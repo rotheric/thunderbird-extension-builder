@@ -48,9 +48,11 @@ import { buildMetaDir } from "../lib/build-meta.mjs";
 import { sha256 } from "../lib/chunk-map.mjs";
 import { createXpiBytes, readXpiEntries } from "../lib/xpi.mjs";
 import { startMockMcp } from "./mock-mcp.mjs";
+import { CSP_CONTROL_RESULT, controlSourceLine, defaultXpiPath as defaultXpiPathIn, partitionCspLines, resolveXpiPath as resolveXpiPathIn } from "./smoke-inputs.mjs";
 import { startMockModel } from "./mock-model.mjs";
 
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
+export { partitionCspLines };
 
 /** Prefs for a quiet, unsigned-install-friendly disposable profile. */
 export const PROFILE_PREFS = {
@@ -196,21 +198,6 @@ globalThis.dispatchEvent(new CustomEvent("tbas-feasibility", { detail: config })
 `;
 }
 
-const CSP_LINE = /Content[- ]Security[- ]Policy|TBAS_SMOKE_CSP_VIOLATION/i;
-
-/**
- * Splits the console lines at the control marker. Violations before the marker (the whole log when
- * the control never started) are ordinary and fail the run; only the lines from the marker on belong
- * to the control, which provokes one on purpose.
- * @param {{line: string}[]} logLines
- */
-export function partitionCspLines(logLines) {
-  const begin = logLines.findIndex((l) => /TBAS_SMOKE_CSP_CONTROL_BEGIN/.test(l.line));
-  const before = begin >= 0 ? logLines.slice(0, begin) : logLines;
-  const after = begin >= 0 ? logLines.slice(begin) : [];
-  return { ordinary: before.filter((l) => CSP_LINE.test(l.line)).map((l) => l.line), control: after.filter((l) => CSP_LINE.test(l.line)).map((l) => l.line), controlStarted: begin >= 0 };
-}
-
 /** Console lines the production background (src/background/index.ts) writes; the smoke never adds or fakes them. */
 export const PRODUCTION_BACKGROUND_STARTED = /thunderbird-agent-skeleton: background started/;
 /** The composition root's fallback when a browser API the extension needs is missing: the page ran, but degraded. */
@@ -245,17 +232,9 @@ export function parseResultLine(line, marker = "TBAS_SMOKE_RESULT") {
   }
 }
 
-/** The newest-by-name `.xpi` in dist/, or a path that does not exist (reported by the caller). Reads dist/ only when called. */
-export function defaultXpiPath(repoRoot = REPO_ROOT) {
-  const dist = join(repoRoot, "dist");
-  const name = existsSync(dist) ? readdirSync(dist).find((f) => f.endsWith(".xpi")) : undefined;
-  return join(dist, name ?? "missing.xpi");
-}
-
-/** `--xpi` wins; dist/ is consulted (lazily) only when it is not given, so `--xpi` works without a dist/. */
-export function resolveXpiPath(xpiArg, repoRoot = REPO_ROOT) {
-  return resolve(xpiArg ?? defaultXpiPath(repoRoot));
-}
+/** The production XPI when --xpi is not given (smoke-inputs.mjs); this repository by default. */
+export const defaultXpiPath = (repoRoot = REPO_ROOT) => defaultXpiPathIn(repoRoot);
+export const resolveXpiPath = (xpiArg, repoRoot = REPO_ROOT) => resolveXpiPathIn(xpiArg, repoRoot);
 
 /**
  * Stops every process started with `-profile <profile>` (`--` ends pkill's options, so a pattern
@@ -372,7 +351,13 @@ async function main() {
     console.error(`smoke: cannot run: ${problems.join("; ")}`);
     return 2;
   }
-  const xpiPath = resolve(arg("--xpi", null) ?? defaultXpiPath());
+  let xpiPath;
+  try {
+    xpiPath = resolveXpiPath(arg("--xpi", null));
+  } catch (e) {
+    console.error(`smoke: usage: ${e.message}`);
+    return 2;
+  }
   if (!existsSync(xpiPath)) {
     console.error(`smoke: no XPI at ${xpiPath} (run npm run build && npm run package)`);
     return 2;
@@ -472,9 +457,9 @@ async function main() {
   if (resultLine && !report) console.error(`smoke: could not parse the TBAS_SMOKE_RESULT line; see ${join(out, "thunderbird.log")}`);
   const reportChannel = report ? "console" : reports[0] ? "http post to the mock endpoint" : "none";
   report ??= reports[0] ?? null;
-  // The detector control provokes a violation on purpose; only what came before it counts.
-  const { ordinary: consoleCsp, control: controlConsoleLines } = partitionCspLines(logLines);
-  const controlLine = logLines.find((l) => /TBAS_SMOKE_CSP_CONTROL \{/.test(l.line));
+  // The detector control provokes a violation on purpose; only its own violation inside its window is set aside.
+  const { ordinary: consoleCsp, control: controlConsoleLines } = partitionCspLines(logLines, { controlLine: controlSourceLine(files["smoke/trigger.js"]) });
+  const controlLine = logLines.find((l) => CSP_CONTROL_RESULT.test(l.line));
   const controlResult = controlLine ? parseResultLine(controlLine.line, "TBAS_SMOKE_CSP_CONTROL") : null;
   const suspend = found(/TBAS_SMOKE onSuspend/);
   const start = found(/TBAS_SMOKE event-page-start/);

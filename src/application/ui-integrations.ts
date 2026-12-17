@@ -1,4 +1,4 @@
-import type { Logger, MailRef, PermissionGate, UiHost } from "../domain";
+import type { Logger, MailAccess, MailMessage, MailRef, PermissionGate, UiHost } from "../domain";
 import { untilAborted } from "../domain";
 import type { ClearGate } from "./clear-latch";
 import type { Insight, InsightContribution } from "./module-background";
@@ -30,6 +30,8 @@ interface Options {
   menus: () => ReadonlyArray<{ moduleId: string; menu: MenuSpec }>;
   insights: () => readonly InsightContribution[];
   permissions: Pick<PermissionGate, "has">;
+  /** The host's own mail (unscoped): an insight reads exactly the displayed message through it (`InsightContribution.cached`'s `read`). */
+  mail?: Pick<MailAccess, "read">;
   latch?: ClearGate;
   logger: Pick<Logger, "info" | "warn">;
   space?: { name: string; title: string };
@@ -98,12 +100,25 @@ export class UiIntegrations {
     if (shown.length !== 1) return { ok: false, error: "no_message" };
     const ref = shown[0]!;
     const insights: Insight[] = [];
+    // The displayed message, read for one lookup only: refused once that lookup settled (a contribution cannot keep a reader of the host's mail).
+    const readerFor = () => {
+      let open = true;
+      const read = async (options: { countCopies?: boolean } = {}): Promise<MailMessage | null> => {
+        if (!open || this.#o.mail === undefined) throw new Error("the displayed message can be read only while its lookup runs");
+        return this.#o.mail.read(structuredClone(ref), { countCopies: options.countCopies === true, signal });
+      };
+      return { read, close: () => void (open = false) };
+    };
     for (const contribution of this.#o.insights()) {
+      const reader = readerFor();
       try {
-        const found = await untilAborted(contribution.cached(structuredClone(ref), { signal }), signal);
+        const found = await untilAborted(contribution.cached(structuredClone(ref), { signal, read: reader.read }), signal);
         if (found !== undefined && typeof found.title === "string" && typeof found.text === "string") insights.push({ title: found.title, text: found.text });
       } catch (error) {
         logger.info("a cached result for the inline panel could not be read", { errorName: errorName(error) });
+      } finally {
+        // Also when `cached` threw before returning its promise.
+        reader.close();
       }
     }
     if (latch?.held()) return { ok: false, error: "clearing" };

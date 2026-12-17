@@ -1,4 +1,4 @@
-import { MCP_SERVER_ID, McpError, digestOf, type Clock, type Logger, type McpAuthConfig, type McpConnector, type McpCredentialStore, type McpCredentials, type McpServerConfig, type McpServerInfo, type McpToolInfo, type SettingsStorage, type ToolRegistry } from "../domain";
+import { MCP_SERVER_ID, McpError, digestOf, originPattern, type Clock, type Logger, type McpAuthConfig, type McpConnector, type McpCredentialStore, type McpCredentials, type McpServerConfig, type McpServerInfo, type McpToolInfo, type SettingsStorage, type ToolRegistry } from "../domain";
 import type { ClearGate } from "./clear-latch";
 import { MCP_CREDENTIALS_PREFIX, MCP_DISCOVERED_PREFIX, MCP_TOOLS_PREFIX, McpConfigError, McpPartialSaveError, validateMcpServerConfig, type McpServerStore } from "./mcp-servers";
 import { mcpToolSpec } from "./mcp-tools";
@@ -98,6 +98,28 @@ export interface McpDiscovery {
   skipped: Array<{ name: string; reason: string }>;
 }
 
+const record = (value: unknown): Record<string, unknown> => (typeof value === "object" && value !== null && !Array.isArray(value) ? (value as Record<string, unknown>) : {});
+const patternOfUrl = (value: unknown): string | undefined => (typeof value === "string" ? originPattern(value) : undefined);
+
+/**
+ * The origins OTHER than the server's own that a server's stored OAuth state sends requests to (AC-HARD-3): the authorization server's address (metadata discovery),
+ * its token and registration endpoints and the protected-resource metadata, as the SDK's saved discovery state names them. Not the authorization endpoint: the
+ * consent page opens in a browser window (`identity.launchWebAuthFlow`), never as an extension request. The state is the server's untrusted metadata: naming an
+ * origin here only keeps a grant the user gave from being released; it grants nothing.
+ */
+function authorizationOriginsOf(config: Pick<McpServerConfig, "url" | "auth">, oauth: McpCredentials["oauth"]): string[] {
+  if (config.auth.kind !== "oauth") return [];
+  const own = originPattern(config.url);
+  const discovery = record(record(oauth).discovery);
+  const metadata = record(discovery.authorizationServerMetadata);
+  const found = new Set<string>();
+  for (const url of [discovery.authorizationServerUrl, discovery.resourceMetadataUrl, metadata.token_endpoint, metadata.registration_endpoint]) {
+    const pattern = patternOfUrl(url);
+    if (pattern !== undefined && pattern !== own) found.add(pattern);
+  }
+  return [...found];
+}
+
 /**
  * The MCP side the settings shell and the composition root use: server configuration, credentials, discovery and the
  * tool-registry entries of each server. It holds the `McpConnector` (administration) and no `GuardedActions`: a registered
@@ -129,8 +151,11 @@ export class McpService {
   readonly #latch: ClearGate | undefined;
 
   readonly #clock: Clock | undefined;
+  /** The server's identity ended (removed, disconnected, signed in again, other credentials, another address or authentication): grants naming it go. Never rejects. */
+  readonly #bindingEnded: ((server: string) => Promise<void>) | undefined;
 
-  constructor(options: { servers: McpServerStore; credentials: McpCredentialStore; connector: McpConnector; registry: ToolRegistry; storage: SettingsStorage; logger?: Logger; latch?: ClearGate; clock?: Clock }) {
+  constructor(options: { servers: McpServerStore; credentials: McpCredentialStore; connector: McpConnector; registry: ToolRegistry; storage: SettingsStorage; logger?: Logger; latch?: ClearGate; clock?: Clock; bindingEnded?: (server: string) => Promise<void> }) {
+    this.#bindingEnded = options.bindingEnded;
     this.#clock = options.clock;
     this.#latch = options.latch;
     this.#servers = options.servers;
@@ -143,6 +168,11 @@ export class McpService {
 
   list(): Promise<McpServerConfig[]> {
     return this.#servers.list();
+  }
+
+  /** The origins other than its own that `server`'s stored OAuth state sends requests to (`authorizationOriginsOf`): in use while it holds that state (AC-HARD-3). */
+  async authorizationOrigins(server: Pick<McpServerConfig, "id" | "url" | "auth">): Promise<string[]> {
+    return server.auth.kind === "oauth" ? authorizationOriginsOf(server, (await this.#credentials.get(server.id))?.oauth) : [];
   }
 
   /** Runs `fn` after every earlier operation on `id` has settled, and before any later one starts. */
@@ -185,12 +215,16 @@ export class McpService {
         await this.#connector.close(valid.id);
         if (endpointChanged) await this.#dropDiscovery(valid.id);
       }
-      // The selection is not the form's to write: what is stored stays, and a server at another endpoint (or a new one) starts with none.
-      const kept = { ...valid, enabledTools: before && !endpointChanged ? [...before.enabledTools] : [] };
+      // The selection is not the form's to write: what is stored stays, and a server at another endpoint (or a new one) starts with none. Neither is the
+      // instance: a new server gets a fresh one, an existing one keeps its own (or none, stored before instances existed).
+      const { instance: _submitted, ...form } = valid;
+      const instance = before === undefined ? crypto.randomUUID() : before.instance;
+      const kept = { ...form, enabledTools: before && !endpointChanged ? [...before.enabledTools] : [], ...(instance === undefined ? {} : { instance }) };
       const stored = await this.#servers.save(kept);
       if (secrets) {
         try {
-          await this.#credentials.set(stored.id, secrets);
+          // A new credential identity with every set of secrets the user gives (in the same write); not one the caller sent.
+          await this.#credentials.set(stored.id, { ...secrets, identity: crypto.randomUUID() });
         } catch (error) {
           // The configuration is stored and the credentials are not: a save is one operation to the user, so the configuration goes back to what it was (a
           // server that did not exist is removed). The old address's credentials were dropped above when the origin moved, so what is restored is a server that is
@@ -202,6 +236,7 @@ export class McpService {
         await this.#credentialed(stored.id);
       }
       if (before) await this.#applyEnabled(stored);
+      if (before && (secrets || canonical([before.url, before.auth]) !== canonical([stored.url, stored.auth]))) await this.#ended(stored.id);
       return stored;
     });
   }
@@ -215,6 +250,8 @@ export class McpService {
 
   /** The interactive OAuth sign-in, run by the background (E3'; the page's click requested the host permission and sent the message). */
   async authorize(id: string, options?: { signal?: AbortSignal }): Promise<void> {
+    // Before (no grant spans the sign-in) and after (one made meanwhile bound the credentials it replaced).
+    await this.#ended(id);
     try {
       await this.#connector.authorize(id, options);
       // The user gave this server credentials: a Disconnect or Remove from a tab that displayed it before is stale now. Not when the sign-in was abandoned.
@@ -223,7 +260,13 @@ export class McpService {
       // E3': the sign-in only stores the tokens. The session it opened to prove them is closed, so no live connection is left that could
       // refresh and write credentials after a disconnect.
       await this.#connector.close(id).catch(() => undefined);
+      await this.#ended(id);
     }
+  }
+
+  /** Switches off the grants that name `id` (see `bindingEnded`), after the change committed: its fingerprint is another one by then. */
+  async #ended(id: string): Promise<void> {
+    await this.#bindingEnded?.(id).catch((error: unknown) => this.#logger?.warn("mcp grants not switched off", { server: id, error }));
   }
 
   /**
@@ -391,6 +434,7 @@ export class McpService {
       await this.#forget(id);
       const config = await this.#servers.get(id);
       if (config) await this.#servers.save({ ...config, enabledTools: [] });
+      await this.#ended(id);
     });
   }
 
@@ -401,6 +445,7 @@ export class McpService {
       this.#changed(id);
       await this.#forget(id);
       await this.#servers.remove(id);
+      await this.#ended(id);
     });
   }
 
@@ -410,15 +455,22 @@ export class McpService {
    * still stored under the two namespaces is deleted too: `tbas.credentials.mcp.*` (the credentials of a server that is no longer
    * configured, a damaged record) and `tbas.mcp.*` (the server list and the discovery caches). Afterwards both namespaces are empty.
    */
-  async clearAll(): Promise<void> {
+  async clearAll(signal?: AbortSignal): Promise<void> {
+    // `signal` (Clear all's deadline) is checked right before each removal: once it fired no further one starts (the clear has given its latch back).
+    signal?.throwIfAborted();
     for (const { id } of await this.#servers.list()) {
+      signal?.throwIfAborted();
       await this.#serial(id, async () => {
+        signal?.throwIfAborted();
         this.#changed(id);
-        await this.#forget(id);
+        await this.#forget(id, signal);
+        signal?.throwIfAborted();
         await this.#servers.remove(id);
       });
     }
+    signal?.throwIfAborted();
     for (const key of await this.#storage.keys()) {
+      signal?.throwIfAborted();
       if (key.startsWith(MCP_CREDENTIALS_PREFIX)) {
         const id = key.slice(MCP_CREDENTIALS_PREFIX.length);
         // Through the credential store (and its per-server lock) when the key is a server id; a malformed key is just removed.
@@ -475,20 +527,25 @@ export class McpService {
    * (`close` does that synchronously, so a credential write or request it still has pending is refused, and its best-effort
    * session DELETE starts), then the credentials are deleted (through the store's per-server lock, behind any write already
    * under way), the discovery cache and the tools go, and only then is the bounded network close awaited.
+   * `signal` (only `clearAll` passes one, its deadline) is checked right before each destructive call, as in `clearAll`.
    */
-  async #forget(id: string): Promise<void> {
+  async #forget(id: string, signal?: AbortSignal): Promise<void> {
     const closing = this.#connector.close(id).catch(() => undefined);
+    signal?.throwIfAborted();
     await this.#credentials.delete(id);
-    await this.#dropDiscovery(id);
+    await this.#dropDiscovery(id, signal);
     await closing;
   }
 
-  /** Forgets what was discovered for `id`: the cached tools and the registry entries. */
-  async #dropDiscovery(id: string): Promise<void> {
+  /** Forgets what was discovered for `id`: the cached tools and the registry entries. `signal`: as for `#forget`. */
+  async #dropDiscovery(id: string, signal?: AbortSignal): Promise<void> {
     // The tools leave the registry FIRST, synchronously: if the cache write that follows fails, no tool of a server that was disconnected or changed stays callable.
+    signal?.throwIfAborted();
     this.#registry.replace(this.#registered.get(id) ?? [], []);
     this.#registered.delete(id);
+    signal?.throwIfAborted();
     await this.#storage.remove(MCP_TOOLS_PREFIX + id);
+    signal?.throwIfAborted();
     await this.#storage.remove(MCP_DISCOVERED_PREFIX + id);
   }
 

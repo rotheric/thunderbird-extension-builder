@@ -2,7 +2,8 @@
 // it pending and makes it active only through a final step that checks its preconditions. Every permission removal is logged in the consent epoch
 // synchronously, so a grant activated before it is refused from that moment, even when the permission is granted again before the removal is handled.
 import { describe, expect, it } from "vitest";
-import { GRANTS_COLLECTION, TAG_PERMISSIONS, modelSignature, type GrantOutcome, type GrantSpec, type ModuleContext } from "../../src/application";
+import { EMBEDDING_DIMENSIONS_COLLECTION } from "../../src/adapters/embeddings";
+import { GRANTS_COLLECTION, GRANT_MAX_MCP_SERVERS, HOST_COLLECTIONS, TAG_PERMISSIONS, modelSignature, type GrantOutcome, type GrantSpec, type ModuleContext } from "../../src/application";
 import { folder, refsOf, world } from "./onboarding-rig";
 
 const TAG = "tbas_tagger";
@@ -73,11 +74,11 @@ describe("a grant becomes active only through its final step", () => {
   });
 
   it("whose folder listing outlasts the deadline: it stays inactive, also when the listing completes later", async () => {
-    const { ctx, spec, grant, send, w } = await arrange({ grantTimeoutMs: 20 });
-    const list = ctx().mail.listFolders;
+    const { c, ctx, spec, grant, send, w } = await arrange({ grantTimeoutMs: 20 });
+    const list = c.context.mail.listFolders;
     let release!: () => void;
     const held = new Promise<void>((r) => (release = r));
-    ctx().mail.listFolders = async () => (await held, list());
+    c.context.mail.listFolders = async () => (await held, list());
     expect(await grant(spec, 0)).toEqual({ ok: false, error: "timeout" });
     release();
     await new Promise((r) => setTimeout(r, 10));
@@ -88,9 +89,9 @@ describe("a grant becomes active only through its final step", () => {
   });
 
   it("during which a tag permission is removed and granted again: it never becomes active", async () => {
-    const { w, ctx, spec, grant } = await arrange();
-    const list = ctx().mail.listFolders;
-    ctx().mail.listFolders = async () => {
+    const { c, w, ctx, spec, grant } = await arrange();
+    const list = c.context.mail.listFolders;
+    c.context.mail.listFolders = async () => {
       w.events.removed({ permissions: ["messagesTags"] });
       return list();
     };
@@ -182,10 +183,36 @@ describe("the host's consent records", () => {
     await expect(ctx().records.clear()).rejects.toThrow();
   });
 
+  it("no host collection is a module's: every read, write, delete and list of one is refused, and the module's own collections still work", async () => {
+    const { ctx, c } = await arrange();
+    const records = ctx().records;
+    const host = [...HOST_COLLECTIONS, EMBEDDING_DIMENSIONS_COLLECTION];
+    expect(host).toEqual(expect.arrayContaining(["workflow-grants", "projection", "mcp-dedup", "execution-log", "index-selection", "index-scan", "embedding-dimensions"]));
+    for (const collection of host) {
+      await c.records.put(collection, "k", { host: true });
+      await expect(records.get(collection, "k")).rejects.toThrow("belongs to the host");
+      await expect(records.put(collection, "k", { forged: true })).rejects.toThrow("belongs to the host");
+      await expect(records.putIfAbsent(collection, "new", 1)).rejects.toThrow("belongs to the host");
+      await expect(records.update(collection, "k", () => ({ forged: true }))).rejects.toThrow("belongs to the host");
+      await expect(records.delete(collection, "k")).rejects.toThrow("belongs to the host");
+      await expect(records.deleteIf(collection, "k", () => false)).rejects.toThrow("belongs to the host");
+      await expect(records.list(collection)).rejects.toThrow("belongs to the host");
+      await expect(records.listKeys(collection)).rejects.toThrow("belongs to the host");
+      await expect(records.clear(collection)).rejects.toThrow("belongs to the host");
+      expect(await c.records.get(collection, "k")).toEqual({ host: true });
+      expect(await c.records.get(collection, "new")).toBeUndefined();
+    }
+    await records.put("tagger-state", "k", 1);
+    expect(await records.update("tagger-state", "k", (n) => Number(n) + 1)).toBe(2);
+    expect(await records.listKeys("tagger-state")).toEqual(["k"]);
+    await records.delete("tagger-state", "k");
+    expect(await records.list("tagger-state")).toEqual([]);
+  });
+
   it("are deleted by Clear all", async () => {
     const { w, c, spec, grant } = await arrange();
     expect((await grant(spec, 0)).ok).toBe(true);
-    expect(await w.startPage().link.clearAll({ force: true })).toMatchObject({ status: "cleared" });
+    expect(await w.startPage().link.clearAll({ confirmed: true, force: true })).toMatchObject({ status: "cleared" });
     expect(await c.records.listKeys(GRANTS_COLLECTION)).toEqual([]);
   });
 
@@ -272,13 +299,13 @@ describe("only a trusted page request can grant (no background code grants itsel
 
 describe("a model save is in the consent epoch before anything awaits after its commit", () => {
   it("a grant whose final write lands right after the save committed does not become active", async () => {
-    const { c, ctx, spec, grant, w } = await arrange();
-    const list = ctx().mail.listFolders;
+    const { c, spec, grant, w } = await arrange();
+    const list = c.context.mail.listFolders;
     let release!: () => void;
     const held = new Promise<void>((r) => (release = r));
     let reached!: () => void;
     const atListing = new Promise<void>((r) => (reached = r));
-    ctx().mail.listFolders = async () => (reached(), await held, list());
+    c.context.mail.listFolders = async () => (reached(), await held, list());
     const granting = grant(spec, 0);
     await atListing;
     // The moment the save has committed, the held final step goes on: its write lands in whatever gap follows the commit.
@@ -392,7 +419,7 @@ describe("round 3: the epoch is re-checked after the last await, and a switch-of
     const granted = (await c.handleModuleMessage({ type: "tbas.module.tagger.grant", id: "g", spec: JSON.parse(JSON.stringify(spec)) }, true)) as GrantOutcome;
     if (!granted.ok) throw new Error(granted.error);
     removeDuringClear = true;
-    expect(await w.startPage().link.clearAll()).toMatchObject({ status: "cleanup_incomplete" });
+    expect(await w.startPage().link.clearAll({ confirmed: true })).toMatchObject({ status: "cleanup_incomplete" });
     removeDuringClear = false;
     w.mailPermissions.granted.add("messagesTags");
     // A restart: a new background over the same storage (the epoch of the old one is gone).
@@ -404,11 +431,11 @@ describe("round 3: the epoch is re-checked after the last await, and a switch-of
 
 describe("round 3: a grant activates only while its request is live", () => {
   it("the final atomic step checks the caller's live(): a grant whose request settled meanwhile stays inactive", async () => {
-    const { c, ctx, spec } = await arrange();
-    const list = ctx().mail.listFolders;
+    const { c, spec } = await arrange();
+    const list = c.context.mail.listFolders;
     let release!: () => void;
     const held = new Promise<void>((r) => (release = r));
-    ctx().mail.listFolders = async () => (await held, list());
+    c.context.mail.listFolders = async () => (await held, list());
     let live = true;
     const granting = c.workflowGrants.grant("tagger", spec, { expectedRevision: 0, tagKeys: [TAG], live: () => live });
     for (let i = 0; i < 10; i++) await new Promise((r) => setTimeout(r, 0));
@@ -419,11 +446,11 @@ describe("round 3: a grant activates only while its request is live", () => {
   });
 
   it("the request capability passes its liveness: a grant left un-awaited past its revoked request does not activate", async () => {
-    const { c, ctx, spec } = await arrange();
-    const list = ctx().mail.listFolders;
+    const { c, spec } = await arrange();
+    const list = c.context.mail.listFolders;
     let release!: () => void;
     const held = new Promise<void>((r) => (release = r));
-    ctx().mail.listFolders = async () => (await held, list());
+    c.context.mail.listFolders = async () => (await held, list());
     const scope = c.guarded.interactiveScope();
     const granting = c.modules.requestGrants("tagger", scope.actions, new AbortController().signal).grant("tagger", spec, { expectedRevision: 0 });
     for (let i = 0; i < 10; i++) await new Promise((r) => setTimeout(r, 0));
@@ -431,5 +458,43 @@ describe("round 3: a grant activates only while its request is live", () => {
     release();
     expect(await granting).toMatchObject({ ok: false });
     expect(await c.workflowGrants.read("tagger")).toMatchObject({ state: "inactive" });
+  });
+});
+
+describe("MCP servers a grant names (AC-HARD-2)", () => {
+  const entry = (server: unknown, fingerprint: unknown = "fp") => ({ server, fingerprint });
+  it.each([
+    ["an empty id", [entry("")]],
+    ["a duplicate", [entry("files"), entry("files", "fp2")]],
+    ["too many", Array.from({ length: GRANT_MAX_MCP_SERVERS + 1 }, (_, i) => entry(`s${i}`))],
+    ["an id that is not a string", [entry(7)]],
+    ["a list that is not one", entry("files")],
+    // The fingerprint the user reviewed is the consent: a server named without it is no request at all.
+    ["a bare id, without the reviewed fingerprint", ["files"]],
+    ["an empty reviewed fingerprint", [entry("files", "")]],
+    ["a reviewed fingerprint that is not a string", [entry("files", 7)]],
+  ])("%s: invalid_request, nothing is written", async (_name, mcpServers) => {
+    const { c, spec, grant } = await arrange();
+    expect(await grant({ ...spec, mcpServers } as unknown as GrantSpec, 0)).toEqual({ ok: false, error: "invalid_request" });
+    expect(await c.records.get(GRANTS_COLLECTION, "tagger")).toBeUndefined();
+  });
+
+  it("a server that is not configured keeps the grant inactive (mcp_unavailable); with none named the grant binds no server", async () => {
+    const { c, spec, grant } = await arrange();
+    expect(await grant({ ...spec, mcpServers: [{ server: "files", fingerprint: "fp" }] }, 0)).toEqual({ ok: false, error: "mcp_unavailable" });
+    expect(await c.records.get(GRANTS_COLLECTION, "tagger")).toMatchObject({ state: "inactive" });
+    const granted = await grant(spec, 1);
+    expect(granted).toMatchObject({ ok: true });
+    expect(granted.ok && granted.grant.mcp).toBeUndefined();
+    expect(await c.workflowGrants.mcpApproval("tagger", "files", "any")).toBeUndefined();
+  });
+
+  it("a stored grant with a malformed MCP binding is no grant at all", async () => {
+    const { c, spec, grant } = await arrange();
+    expect(await grant(spec, 0)).toMatchObject({ ok: true });
+    const stored = (await c.records.get(GRANTS_COLLECTION, "tagger")) as Record<string, unknown>;
+    await c.records.put(GRANTS_COLLECTION, "tagger", { ...stored, mcp: [{ server: "files", fingerprint: "" }] } as never);
+    expect(await c.workflowGrants.read("tagger")).toBeUndefined();
+    expect((await c.workflowGrants.status("tagger")).active).toBe(false);
   });
 });

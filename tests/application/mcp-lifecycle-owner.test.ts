@@ -122,7 +122,7 @@ describe("E3': the message that carries the lifecycle", () => {
     expect(await endpoint(c, { op: "mcp-save", config: bearerConfig, secrets: { headers: { x: 5 } } })).toMatchObject({ ok: false, error: "invalid_request" });
     // OAuth state is the background's own: a message cannot plant tokens
     expect(await endpoint(c, { op: "mcp-save", config: bearerConfig, secrets: { bearer: "tbas-bearer-SENTINEL", oauth: { tokens: { access_token: "planted" } } } })).toMatchObject({ ok: true, result: { status: "saved" } });
-    expect(credentialKeys(w).map((k) => JSON.stringify(w.storage.data.get(k)))).toEqual([JSON.stringify({ bearer: "tbas-bearer-SENTINEL" })]);
+    expect(credentialKeys(w).map((k) => w.storage.data.get(k))).toEqual([{ bearer: "tbas-bearer-SENTINEL", identity: expect.any(String) }]); // plus the host-minted credential identity, nothing else
     expect(await endpoint(c, { op: "mcp-disconnect", id: "a" })).toEqual({ ok: false, error: "invalid_request" }); // bound to a displayed revision: none, no disconnect
     expect(await endpoint(c, { op: "mcp-disconnect", id: "a", revision: (await c.mcp.revision("a"))! })).toMatchObject({ ok: true, result: { status: "removed" } });
     // a configuration the boundary refuses is invalid_request with the reason (the page checks the form first and shows the outcome itself; see setup-boundary.test.ts)

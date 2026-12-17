@@ -58,7 +58,8 @@ describe("default ExecutionPolicy (AC-POL-1)", () => {
     const p = new DefaultExecutionPolicy();
     p.allowWorkflow("wf", [mcpAction("a/b", "c")]);
     const ctx = { kind: "background", workflowId: "wf" } as const;
-    expect(p.decide({ action: mcpAction("a/b", "c"), context: ctx })).toBe("allow");
+    // The listed pair needs the host's approval from the workflow's grant (AC-HARD-2); the other split is not listed at all.
+    expect(p.decide({ action: mcpAction("a/b", "c"), context: ctx })).toBe("confirm");
     expect(p.decide({ action: mcpAction("a", "b/c"), context: ctx })).toBe("deny");
   });
 

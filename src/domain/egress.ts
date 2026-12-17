@@ -11,8 +11,8 @@ interface HostPermittedOptions {
   origins: Pick<OriginPermissions, "has">;
   /**
    * The match pattern a request must be covered by (`undefined`: none, which is a refusal). Default: the pattern of the request's own
-   * URL. The MCP transport binds every request of a connection to the pattern of its configured server instead, so the OAuth
-   * requests of a connection are covered by the same permission as the server's own.
+   * URL. Both transports use the default: a model request needs its provider's origin, and an MCP request needs the origin it goes to,
+   * so an OAuth request to an MCP server's authorization server needs that origin's own permission, never the server's (AC-HARD-3).
    */
   patternOf?: (url: string) => string | undefined;
   /** The typed refusal of the transport (`ModelError` or `McpError`, both `permission_denied`). Thrown instead of calling `base`. */

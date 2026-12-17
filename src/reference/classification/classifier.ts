@@ -6,7 +6,7 @@
 // the mail and host permissions and the model are checked again before each send, and the actions it lends may add only the approved tag to
 // the approved message (AC-CLS-4: the workflow's allow-list is `mail_tag` alone). Every message it tags is first written to the classifier's own
 // tag ledger, which "Clear all local data" works off to remove the tag again (`clearClassifierTags`, AC-SEC-5).
-import { sha256Hex, type BackgroundAccess, type GuardedActions, type JobBatchContext, type JobBatchResult, type JobContribution, type ProjectionService } from "../../application";
+import { cleanupChunks, sha256Hex, type BackgroundAccess, type GuardedActions, type JobBatchContext, type JobBatchResult, type JobContribution, type ProjectionService } from "../../application";
 import { TagAuthorizationError, emptyCounts, untilAborted, type Clock, type JsonValue, type Logger, type MailAccess, type MailRef, type RecordStore } from "../../domain";
 import { CLASSIFIER_PROMPT_VERSION, CLASSIFIER_ROLE, classifierInstructions, classifierSchema, renderClassifierInput } from "./prompts";
 import { CLASSIFIER_WORKFLOW_ID, activeGrant, inScope, readGrant } from "./settings";
@@ -58,7 +58,7 @@ export function readVerdict(value: JsonValue | undefined, now: number): boolean 
 
 /** The tag ledger (owned data): one entry per message the classifier may have tagged, written before the tag. Refs and the tag key only, never mail text. */
 export const TAGGED_COLLECTION = "classification-tagged";
-/** Messages per `removeTag` call when the ledger is cleared. */
+/** The most ledger entries per chunk when the ledger is cleared (chunks start at one entry and double, `cleanupChunks`). */
 const CLEAR_CHUNK = 50;
 
 const refKey = (r: MailRef): string => JSON.stringify([r.accountId, r.folderPath, r.messageId ?? null, r.fingerprint]);
@@ -181,7 +181,8 @@ async function classifyOrThrow(deps: Deps, approvalId: string, ref: MailRef, sig
       const [counted] = await mail.search({ refs: [ref] }, undefined, undefined, { signal }).catch(() => []);
       signal.throwIfAborted();
       // Write-ahead: the ledger names the message before it can carry the tag, so "Clear all local data" finds every tag it may have to remove.
-      await records.put(TAGGED_COLLECTION, entry, JSON.parse(JSON.stringify({ ref: counted?.ref ?? ref, tagKey: approved.tagKey })) as JsonValue);
+      // `at`: the daily maintenance drops an entry only long after it was written (`pruneTagLedger`), never while its tag write may be on its way.
+      await records.put(TAGGED_COLLECTION, entry, JSON.parse(JSON.stringify({ ref: counted?.ref ?? ref, tagKey: approved.tagKey, at: clock.now() })) as JsonValue);
       // A transient failure is tried again here, with the verdict already cached (no model call). Known limitation: a tag that fails on every
       // attempt is lost (the message is skipped and the job goes on to `done`); nothing retries it later.
       for (let attempt = 1; ; attempt++) {
@@ -206,7 +207,8 @@ async function classifyOrThrow(deps: Deps, approvalId: string, ref: MailRef, sig
 
 const ledgerKey = (ref: MailRef): Promise<string> => sha256Hex(refKey(ref));
 
-const parseLedgerEntry = (value: JsonValue | undefined): { ref: MailRef; tagKey: string } | undefined => {
+/** A ledger entry's ref and tag key, or undefined for a damaged one. Its `at` (when it was written) is the maintenance's to read (`pruneTagLedger`). */
+export const parseLedgerEntry = (value: JsonValue | undefined): { ref: MailRef; tagKey: string } | undefined => {
   if (typeof value !== "object" || value === null || Array.isArray(value)) return undefined;
   const { ref, tagKey } = value as Record<string, unknown>;
   if (typeof tagKey !== "string" || typeof ref !== "object" || ref === null || Array.isArray(ref)) return undefined;
@@ -215,48 +217,72 @@ const parseLedgerEntry = (value: JsonValue | undefined): { ref: MailRef; tagKey:
 
 /**
  * "Clear all local data" (AC-SEC-5), under the click's actions: removes the classifier's tag from every message in its tag ledger and drops the
- * entries it is done with (removed, or the message is gone). An entry whose removal failed stays, and is counted in `remaining`. A cancel stops
- * between calls. A tag write still on its way is the host's concern: Clear all waits for it before calling this, and stops (or, forced, counts it as
- * left) when it did not settle.
+ * entries it is done with (removed, or the message is gone). An entry whose removal failed stays, and is counted in `remaining`. A tag write still
+ * on its way is the host's concern: Clear all waits for it before calling this, and stops (or, forced, counts it as left) when it did not settle.
+ *
+ * Incremental and durable: only the keys are listed up front (one call); the ledger is then read and worked off in chunks that start at one entry
+ * and double up to `CLEAR_CHUNK` (`cleanupChunks`: a removal looks every message up before it touches any, so on a slow mailbox a large first chunk
+ * could outlast the deadline every time), each chunk's tags removed and its entries deleted before the next chunk is read. A ledger too large for
+ * one clear's deadline therefore clears over successive Clear alls: what a cut-off one finished is gone from the ledger, and the next one goes on
+ * with the rest. Once `signal` has fired no removal and no ledger deletion starts (checked right before each, after every await before it): the
+ * call already issued completes, and the entries it concerned stay for the next clear (removing a tag that is gone is a no-op), as does every entry not yet reached.
  */
 export async function clearClassifierTags(deps: Pick<Deps, "records" | "projection" | "logger">, actions: GuardedActions, options: { signal?: AbortSignal } = {}): Promise<{ removed: number; remaining: number }> {
   const { records } = deps;
-  const entries: Array<{ key: string; ref: MailRef; tagKey: string }> = [];
-  for (const key of await records.listKeys(TAGGED_COLLECTION)) {
-    const entry = parseLedgerEntry(await records.get(TAGGED_COLLECTION, key));
-    if (entry === undefined) await records.delete(TAGGED_COLLECTION, key);
-    else entries.push({ key, ...entry });
-  }
-  if (entries.length === 0) return { removed: 0, remaining: 0 };
+  const { signal } = options;
+  const keys = await records.listKeys(TAGGED_COLLECTION);
+  if (keys.length === 0) return { removed: 0, remaining: 0 };
   // Like the projection cleanup: without the tag permissions nothing can be removed, so nothing is tried and every entry is kept.
   if (!(await deps.projection.isEnabled().catch(() => false))) {
-    deps.logger.warn("the classifier's tags were not removed: the tag permissions are not granted", { ledgerSize: entries.length });
-    return { removed: 0, remaining: entries.length };
+    deps.logger.warn("the classifier's tags were not removed: the tag permissions are not granted", { ledgerSize: keys.length });
+    return { removed: 0, remaining: keys.length };
   }
-  const call = options.signal ? { signal: options.signal } : undefined;
+  const call = signal ? { signal } : undefined;
   let removed = 0;
   let remaining = 0;
-  const done = async (entry: { key: string }) => records.delete(TAGGED_COLLECTION, entry.key);
-  const one = async (entry: (typeof entries)[number]) => {
+  /** Drops a finished entry, unless the signal fired: then it stays (and counts as left) for the next clear. */
+  const done = async (key: string): Promise<void> => {
+    if (signal?.aborted) remaining++;
+    else await records.delete(TAGGED_COLLECTION, key);
+  };
+  const one = async (entry: { key: string; ref: MailRef; tagKey: string }): Promise<void> => {
+    if (signal?.aborted) return void remaining++;
     const r = await actions.mail.removeTag([entry.ref], entry.tagKey, call).catch(() => undefined);
     if (r?.status === "ok") removed++;
-    if (r?.status === "ok" || (r?.status === "denied" && r.reason === "missing")) await done(entry);
+    if (r?.status === "ok" || (r?.status === "denied" && r.reason === "missing")) await done(entry.key);
     else remaining++;
   };
-  for (const [tagKey, list] of groupByTag(entries)) {
-    for (let i = 0; i < list.length; i += CLEAR_CHUNK) {
-      const chunk = list.slice(i, i + CLEAR_CHUNK);
-      if (options.signal?.aborted) {
-        remaining += chunk.length;
+  /** Where the current chunk starts in `keys`. */
+  let start = 0;
+  for (const slice of cleanupChunks(keys, CLEAR_CHUNK)) {
+    const entries: Array<{ key: string; ref: MailRef; tagKey: string }> = [];
+    let seen = 0;
+    for (const key of slice) {
+      if (signal?.aborted) break;
+      seen++;
+      const entry = parseLedgerEntry(await records.get(TAGGED_COLLECTION, key));
+      // A damaged entry names nothing to remove: dropped.
+      if (entry === undefined) await done(key);
+      else entries.push({ key, ...entry });
+    }
+    if (signal?.aborted) {
+      // Read but not worked off, or not reached: every such entry stays in the ledger.
+      remaining += entries.length + keys.length - start - seen;
+      break;
+    }
+    start += slice.length;
+    for (const [tagKey, list] of groupByTag(entries)) {
+      if (signal?.aborted) {
+        remaining += list.length;
         continue;
       }
-      const r = await actions.mail.removeTag(chunk.map((e) => e.ref), tagKey, call).catch(() => undefined);
+      const r = await actions.mail.removeTag(list.map((e) => e.ref), tagKey, call).catch(() => undefined);
       if (r?.status === "ok") {
-        removed += chunk.length;
-        for (const e of chunk) await done(e);
+        removed += list.length;
+        for (const e of list) await done(e.key);
       } else {
         // All-or-nothing on identity (a message is gone or ambiguous) or failed part-way: one message at a time.
-        for (const e of chunk) await one(e);
+        for (const e of list) await one(e);
       }
     }
   }

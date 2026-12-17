@@ -18,7 +18,7 @@
     "tests/reference/briefing/rig.ts",
     "tests/reference/briefing/briefing.test.ts",
     "tests/reference/briefing/view.test.ts",
-    "tests/live/briefing.live.test.ts",
+    "tests/reference/briefing/briefing.live.test.ts",
     "tests/live/README.md",
     "specs/epic-thunderbird-agent-skeleton/13-inbox-briefing/architecture.json",
     "specs/epic-thunderbird-agent-skeleton/13-inbox-briefing/baseline.json",
@@ -59,7 +59,7 @@
     "AC-BRF-3": "briefing.test.ts 'every source reference names a processed message ...' (sources 99/0/-1/duplicates and a failed message's place dropped; each kept source ref resolves through the resolver), 'with more than B_full (10) messages in scope the synthesis reads cached summaries, not bodies' (synthesis request contains 'Summary: ...' and no body sentinel), the B_full counter-case (bodies, zero summary calls), and the cache test (second briefing: zero summary calls; keys are hashes; values carry no mail text).",
     "AC-BRF-4": "briefing.test.ts 'plan, summarize and synthesize never touch the request's actions ...' (a Proxy records every property access on the request's GuardedActions: none; the actions are only handed to the prompt executor as authority). 'a whole briefing makes no mailbox write, no open, no tag, no confirmation, and leaves every unread message unread' over the default composition (mailbox update/move/create/open/tagCreate all empty, read flags unchanged).",
     "AC-BRF-6": "tests/reference/briefing/view.test.ts 'renders the recorded synthesis by development ...': page composition mounts the briefing view, the background answers, the recorded synthesis groups 6 messages of 3 threads into 3 developments, an item cites 2 messages, and clicking a source opens that very message (GuardedMail.open -> resolver -> messageDisplay.open with its numeric id). Also a moved source is followed and a deleted one opens nothing.",
-    "AC-BRF-5": "tests/live/briefing.live.test.ts (non-gating, skipped without LIVE_OPENAI_KEY): 5 runs over a 3-thread related fixture; each run must have an item citing 2+ threads; judge gpt-4.1-mini (named in tests/live/README.md) must rate >= 3 of 5 runs as synthesis. Not run here (no live key)."
+    "AC-BRF-5": "tests/reference/briefing/briefing.live.test.ts (non-gating, skipped without LIVE_OPENAI_KEY): 5 runs over a 3-thread related fixture; each run must have an item citing 2+ threads; judge gpt-4.1-mini (named in tests/live/README.md) must rate >= 3 of 5 runs as synthesis. Not run here (no live key)."
   },
   "carry_over_dispositions": [
     {
@@ -156,7 +156,9 @@
       "file": "src/reference/briefing/requests.ts:1-8, src/composition.ts promptFor",
       "finding": "The interactive path refuses a briefing request when another model is configured when the request starts. The send is not compared again: the interactive PromptExecutor's model resolver takes no expected signature, so a generative configuration saved while the request runs is used for its send. Fix: an expected-signature option on the interactive executor's model resolver, checked at provider build before each send (as search passes its expected destination). S14 shares this gap: the filter's `run` (src/reference/filter/requests.ts) and the popup's `message-classify` / `message-summarize` (src/reference/classification/message-requests.ts, src/reference/briefing/message-requests.ts), and the chat `turn` (src/reference/chat/requests.ts), bind the displayed destination only when the request starts; the same expected-signature fix covers them.",
       "target_story": "S16",
-      "required": true
+      "required": true,
+      "closed_by": "S27",
+      "disposition": "Fixed (AC-HARD-1): ModuleContext.promptExecutor and AgentStart take expectedSignature; the composition compares it at client build and before every fetch (destination_changed -> changed); tests/application/interactive-expected-signature.test.ts and one test per call site."
     },
     {
       "source": "architect (S13 self-review)",
@@ -170,7 +172,9 @@
       "file": "src/reference/briefing/briefing.ts synthesizeBriefing",
       "finding": "A single synthesis call over 25 summaries, or over 10 full messages, can exceed the 30 s request deadline on a slow local model (answered timeout). The map step is split. The reduce step is one call by design.",
       "target_story": "S16",
-      "required": false
+      "required": false,
+      "closed_by": "S16",
+      "disposition": "Carried forward to post-epic (16-release/result.json deferred_review_findings[0]): A single reduce call over 25 summaries or 10 full messages may exceed the 30 s request deadline on a slow local model; the reduce step is one call by design and changing it (streaming, a longer deadline or a split reduce) is a product decision, not a release defect."
     },
     {
       "source": "codex S13 r4 P2",
@@ -178,7 +182,9 @@
       "finding": "The 1 s followNewMail bound ignores the time left on the 30 s request deadline. Enable or Disable can still time out after the grant commits. Bound the post-commit wait by the time remaining, or do not await it.",
       "target_story": "S16",
       "required": true,
-      "ruling": "required follow-up, not D3 (fable D4 ruling, 2026-12-16)"
+      "ruling": "required follow-up, not D3 (fable D4 ruling, 2026-12-16)",
+      "closed_by": "S27",
+      "disposition": "Fixed (AC-HARD-7): ModuleRequestContext.deadline; followNewMail waits min(1 s, time left - 250 ms); tests/reference/classification/request-deadline.test.ts."
     },
     {
       "source": "codex S13 r4 P2",
@@ -186,7 +192,9 @@
       "finding": "An epoch mismatch calls plans.clear(), which also drops valid plans made after the clear. Delete only the plans whose epoch does not match.",
       "target_story": "S16",
       "required": true,
-      "ruling": "required follow-up, not D3 (fable D4 ruling, 2026-12-16)"
+      "ruling": "required follow-up, not D3 (fable D4 ruling, 2026-12-16)",
+      "closed_by": "S27",
+      "disposition": "Fixed (AC-HARD-5): planOf deletes only plans of an obsolete epoch; tests/reference/briefing/plan-integrity.test.ts."
     },
     {
       "source": "codex S13 r4 P2",
@@ -194,7 +202,9 @@
       "finding": "After the cap fires, batch stays in Promise.race through the grace period. A handler that resolves late commits its own checkpoint, and a generic abort rejection is recorded as an ordinary failure. Once the cap wins, always end with BatchCappedError. Fix together with the orphan registration and the Clear all deadline.",
       "target_story": "S16",
       "required": true,
-      "ruling": "required follow-up, not D3 (fable D4 ruling, 2026-12-16)"
+      "ruling": "required follow-up, not D3 (fable D4 ruling, 2026-12-16)",
+      "closed_by": "S27",
+      "disposition": "Fixed (AC-HARD-4): once the cap fires, keptAliveJobHandler maps every batch outcome to BatchCappedError; tests/application/job-orphans.test.ts."
     },
     {
       "source": "opus S13 r4 sev2",
@@ -202,7 +212,9 @@
       "finding": "The prune doc says it deletes damaged entries, but keep checks only the age. Align keep with get(), or reword the doc.",
       "target_story": "S16",
       "required": false,
-      "ruling": "nit"
+      "ruling": "nit",
+      "closed_by": "S16",
+      "disposition": "Fixed: prune() now deletes exactly what get() would not serve (one #servable predicate: summary, truncated flag, time, age); tests/application/summary-cache.test.ts 'drops a damaged entry that is recent'."
     }
   ],
   "retrospective": {

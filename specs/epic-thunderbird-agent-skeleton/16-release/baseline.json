@@ -1,0 +1,12 @@
+{
+  "story_id": "S16",
+  "captured_at": "2026-12-16T16:03:00Z",
+  "head": "8057fc0e8efe95d7d6c30dc8c39cd819934cc4c6",
+  "working_tree": "the uncommitted, accepted S15 and S27 work, plus the untracked user files .clauded.yaml, references.md and specs/spec.md",
+  "tests": { "status": "PASS", "passed": 4544, "skipped": 16, "files": "241 passed, 2 skipped", "exit_code": 0, "errors_line": false, "duration_s": 191 },
+  "lint": "NO_LINT",
+  "typecheck": "clean",
+  "check_deps": "clean (normative guide 299 of 300 lines)",
+  "check_exports": "clean",
+  "check_docs": "clean"
+}

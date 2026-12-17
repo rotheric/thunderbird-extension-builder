@@ -68,7 +68,7 @@ export interface Briefing {
   mode: BriefingPlan["mode"];
 }
 
-type SynthesisOutcome = { ok: true; briefing: Briefing } | { ok: false; error: "invalid_output" | "model_failed" | "cancelled" };
+type SynthesisOutcome = { ok: true; briefing: Briefing } | { ok: false; error: "invalid_output" | "model_failed" | "cancelled" | "changed" };
 
 export interface BriefingDeps {
   mail: MailAccess;
@@ -122,35 +122,42 @@ type Summarized = "cached" | "summarized" | "failed";
 
 /**
  * The map step for a chunk of planned messages: each is read and its summary taken from the cache, or asked of the model (the misses run together,
- * bounded by the executor). A message that cannot be read, or whose summary did not validate, is `failed`. A summary is stored only while the
- * configured model is still `destination`, so the cache never files one model's answer under another's key.
+ * bounded by the executor). Identical messages (one cache key) share one model call, and each gets its outcome. A message that cannot be read, or
+ * whose summary did not validate, is `failed`. The send is bound to `destination` (the executor compares it before every send): another model
+ * saved meanwhile makes the chunk `changed`. A summary is stored only while the configured model is still `destination`, so the cache never files
+ * one model's answer under another's key.
  */
-export async function summarizeMessages(deps: BriefingDeps & { destination: () => Promise<ModelSignature | undefined> }, refs: readonly MailRef[], destination: ModelSignature, actions: GuardedActions, signal: AbortSignal): Promise<Summarized[]> {
+export async function summarizeMessages(deps: BriefingDeps & { destination: () => Promise<ModelSignature | undefined> }, refs: readonly MailRef[], destination: ModelSignature, actions: GuardedActions, signal: AbortSignal): Promise<Summarized[] | "changed"> {
   const outcomes: Summarized[] = refs.map(() => "failed");
-  const misses: Array<{ index: number; input: string; key: string; cut: boolean }> = [];
+  /** One per distinct key, with the positions of every message of the chunk that has it. */
+  const misses = new Map<string, { indexes: number[]; input: string; cut: boolean }>();
   for (const [index, ref] of refs.entries()) {
     const message = await readOrNull(deps, ref, false, signal);
     if (message === null) continue;
     const input = renderMessage(message);
     const key = await deps.summaries.key(input, destination);
-    if ((await deps.summaries.get(key)) !== undefined) outcomes[index] = "cached";
-    else misses.push({ index, input, key, cut: bodyCut(message) });
+    const shared = misses.get(key);
+    if (shared !== undefined) shared.indexes.push(index);
+    else if ((await deps.summaries.get(key)) !== undefined) outcomes[index] = "cached";
+    else misses.set(key, { indexes: [index], input, cut: bodyCut(message) });
   }
-  if (misses.length === 0) return outcomes;
+  if (misses.size === 0) return outcomes;
   signal.throwIfAborted();
-  const run = deps.prompts.run({ instructions: summaryInstructions(), schema: summarySchema, items: misses, render: (m) => m.input, role: BRIEFING_ROLE, options: { signal, maxRetries: 1, itemTimeoutMs: SUMMARY_TIMEOUT_MS, concurrency: SUMMARIZE_CHUNK }, actions });
+  const items = [...misses].map(([key, miss]) => ({ key, ...miss }));
+  const run = deps.prompts.run({ instructions: summaryInstructions(), schema: summarySchema, items, render: (m) => m.input, role: BRIEFING_ROLE, options: { signal, maxRetries: 1, itemTimeoutMs: SUMMARY_TIMEOUT_MS, concurrency: SUMMARIZE_CHUNK }, actions, expectedSignature: destination });
   const result = await run.result;
   const now = await deps.destination();
   signal.throwIfAborted();
+  if (result.results.some((item) => item.status === "error" && item.error.kind === "destination_changed")) return "changed";
   const sameModel = now !== undefined && now.provider === destination.provider && now.model === destination.model && now.endpoint === destination.endpoint;
   for (const item of result.results) {
-    const miss = misses[item.index];
+    const miss = items[item.index];
     if (miss === undefined || item.status !== "ok") continue;
     // Each write after its own check: once Clear all (or the deadline) aborted the request, nothing more is stored.
     signal.throwIfAborted();
     // Kept with its flag: a summary of a message cut to fit the model (by the client, or by `renderMessage`) makes every briefing that uses it `truncated`.
     if (sameModel) await deps.summaries.put(miss.key, item.value.summary, { truncated: item.truncated || miss.cut });
-    outcomes[miss.index] = "summarized";
+    for (const index of miss.indexes) outcomes[index] = "summarized";
   }
   return outcomes;
 }
@@ -206,7 +213,8 @@ export async function synthesizeBriefing(deps: BriefingDeps, plan: { total: numb
   if (processed.length > 0) {
     signal.throwIfAborted();
     const input = renderSynthesisInput(processed.map((p, i) => ({ n: i + 1, thread: p.thread, content: p.content })));
-    const answer = await deps.prompts.runOne({ instructions: synthesisInstructions(), schema: synthesisSchema, input, role: BRIEFING_ROLE, options: { signal, maxRetries: 1 }, actions });
+    const answer = await deps.prompts.runOne({ instructions: synthesisInstructions(), schema: synthesisSchema, input, role: BRIEFING_ROLE, options: { signal, maxRetries: 1 }, actions, expectedSignature: destination });
+    if (answer.status === "error" && answer.error.kind === "destination_changed") return { ok: false, error: "changed" };
     if (answer.status !== "ok") return { ok: false, error: answer.status === "cancelled" ? "cancelled" : answer.status === "invalid_output" ? "invalid_output" : "model_failed" };
     developments = keepProcessedSources(answer.value.developments, processed.length);
     truncated ||= answer.truncated;

@@ -1,0 +1,73 @@
+{
+  "module_name": "docs-skills",
+  "purpose": "S15 agent-facing documentation: AGENTS.md, the docs/ guides (customization, provider-and-mcp-auth, ui-catalog, experiments, and the completed privacy-and-safety and build-and-distribution), the seven skills/ of spec section 12, a small typed example module (examples/), synthetic mail fixtures (fixtures/), and scripts/check-docs.mjs (npm run check:docs), which checks the AC-DOC markers and every command and path the documents cite against the repository.",
+  "public_api": [
+    {
+      "name": "checkDocs",
+      "signature": "checkDocs(root: string, options?: { files?: Record<string, string | null> }): Array<{ code: string; file: string; line: number; message: string }>",
+      "description": "scripts/check-docs.mjs. Returns every violation of the AC-DOC-1..6 and AC-DOC-8 rules over the tree at root. `files` overrides file contents by repo-relative path (null deletes a file), so the seeded negatives are text mutations of the real documents."
+    },
+    {
+      "name": "sections",
+      "signature": "sections(markdown: string): Array<{ level: number; heading: string; line: number; body: string; words: number }>",
+      "description": "Markdown headings outside fenced code, each with the text up to the next heading of any level and its word count. A marker counts only with at least MARKER_MIN_WORDS (40) words."
+    },
+    {
+      "name": "MARKERS",
+      "signature": "ReadonlyArray<{ id: string; ac: string; file: string; heading: RegExp; terms?: RegExp[] }>",
+      "description": "The marker table: one entry per required marker. The seeded-negative test empties and removes each one in turn."
+    },
+    {
+      "name": "npm run check:docs",
+      "signature": "node scripts/check-docs.mjs [--root <dir>]",
+      "description": "CLI: prints `check-docs: <CODE>: <file>:<line>: <message>` per violation and exits 1, else `check-docs: OK` and exit 0."
+    }
+  ],
+  "private_files": [],
+  "owned_data": [
+    "none (documents only)"
+  ],
+  "dependencies_allowed": [
+    "node:fs",
+    "node:path",
+    "node:url",
+    "package.json (read: script names)",
+    "the repository tree (read: cited paths)"
+  ],
+  "dependencies_forbidden": [
+    "any src/ import from scripts/check-docs.mjs",
+    "code changes under src/ (story scope excludes them)",
+    "growing the normative part of docs/architecture.md (AC-CONS-8, at 299 of 300 lines)"
+  ],
+  "external_ports": [],
+  "events_emitted": [],
+  "events_consumed": [],
+  "test_targets": [
+    "tests/build/check-docs.test.ts (real tree passes; a seeded negative per marker with an empty section and with the heading removed; command, path, skill, phrase, image and caption negatives; CLI exit codes)",
+    "tests/build/docs-example.test.ts (examples/word-count registers through ModuleHost, refuses oversized text distinguishably, and a copy in src/reference/ with its composition block passes check:exports and check:deps)"
+  ],
+  "seams": {
+    "build-surface": {
+      "cross_story": true,
+      "consumed_by": [
+        "S16"
+      ],
+      "note": "consumes S1's npm script names (check:docs asserts AGENTS.md lists exactly the package.json scripts); adds check:docs for S16's release checklist"
+    },
+    "module-registration": {
+      "cross_story": false,
+      "consumed_by": [],
+      "note": "documented, not changed"
+    }
+  },
+  "decisions": [
+    "A marker is a heading (outside fenced code) whose own section, up to the next heading of any level, has at least 40 words; some markers also require terms in that section. Every marker is data in MARKERS so its seeded negative is generated, not hand-written.",
+    "docs/architecture.md gets its AC-DOC-8 markers (Ports, Composition, Module registration) in a non-normative orientation section after the defect checklist, so the normative part stays at 299 lines.",
+    "Commands: the command table under AGENTS.md's 'Build and test commands' must list exactly the package.json scripts (prose does not count), and every `npm run X` in any checked document must be a real script.",
+    "Paths: every backticked repo path and every relative link in the checked documents must exist (placeholders with <, * or { are skipped).",
+    "UI catalogue: a Screenshot must be a raster image; host-chrome entries and the optional privileged entry may be conceptual only while MV-3 is pending; the extension-owned entries carry real screenshots of the built pages (rendered in Chromium with stubbed browser APIs, labelled so).",
+    "The real authorization-server check (S8 / S8.4) cannot be run here: it is recorded as pending manual item MV-5 in docs/provider-and-mcp-auth.md and docs/compatibility.md, never as done.",
+    "Skill frontmatter is parsed as strict single-line YAML (key: scalar); a plain scalar with ': ' or ' #', an unclosed quote or a stray line is SKILL_FRONTMATTER. Catalogue images must be local files in docs/assets/ (IMAGE_EXTERNAL otherwise).",
+    "check:docs verifies presence and facts, not the correctness of safety prose; AGENTS.md and the script header say a reviewer must read the safety sections."
+  ]
+}

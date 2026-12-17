@@ -32,6 +32,7 @@ export function deniedToolResult(denial: Extract<Guarded<unknown>, { status: "de
     ambiguous: denial.message ?? "the message exists in more than one place",
     dedup_required: `${denial.action} from a workflow needs a deduplication key`,
     server_changed: `${denial.action} was refused because the server was changed after the call was approved`,
+    unapproved: `${denial.action} from a workflow needs the user's approval of that server in the workflow's grant`,
   };
   return { text: `denied (${denial.reason}): ${why[denial.reason]}. Nothing was changed.`, isError: true };
 }

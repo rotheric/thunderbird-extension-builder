@@ -64,7 +64,9 @@ describe("consent-key equality within an install", () => {
     const [a, b] = [await embeddingProviderId(config, mine), await embeddingProviderId({ ...config }, await createInstallKey(storage).key())];
     expect(a).toBe(b);
     expect(a).toMatch(/#query-sha256=[0-9a-f]{32}$/);
-    expect(a).not.toContain("abc");
+    // The query never shows. Checked on the part before the digest: the digest is random hex and may contain "abc" by chance.
+    expect(a.slice(0, a.indexOf("#query-sha256="))).not.toContain("abc");
+    expect(a).not.toContain("key=");
     const elsewhere = await createInstallKey(new MemorySettingsStorage()).key();
     expect(await embeddingProviderId(config, elsewhere)).not.toBe(a);
     // The digest is not the unkeyed SHA-256 of the canonical query: a guessed `key=abc` cannot be confirmed from it.

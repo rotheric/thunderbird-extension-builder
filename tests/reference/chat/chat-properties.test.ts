@@ -6,6 +6,7 @@ import { describe, expect, it } from "vitest";
 import type { ModelConfig } from "../../../src/domain";
 import type { ChatUpdate } from "../../../src/reference/chat";
 import { TASK_HEAD_FLOOR_CHARS } from "../../../src/adapters/pi/context-fit";
+import { fitHistory } from "../../../src/reference/chat/remote";
 import { sse, streamResponse } from "../../adapters/pi/recorded";
 import type { Responder } from "../../adapters/models/fetch-double";
 import { OLLAMA_CONFIG, chatWorld, deltasOf, settle, textTurn } from "./harness";
@@ -128,6 +129,32 @@ describe("the newest question", () => {
         }
       }),
       { numRuns: 25 },
+    );
+  });
+});
+
+// AC-HARD-7: what a long conversation forwards. Small limits stand for the request's bounds (`MAX_HISTORY_MESSAGES`, `MAX_HISTORY_CHARS`).
+describe("the history a turn forwards", () => {
+  const message = fc.record({ role: fc.constantFrom("user" as const, "assistant" as const), text: fc.string({ maxLength: 20 }) });
+  const limits = fc.record({ messages: fc.integer({ min: 0, max: 8 }), chars: fc.integer({ min: 0, max: 60 }) });
+  const size = (messages: ReadonlyArray<{ text: string }>) => messages.reduce((n, m) => n + m.text.length, 0);
+
+  it("is the longest run of the newest whole turns that fits: oldest dropped first, no message cut, starting at a question", () => {
+    fc.assert(
+      fc.property(fc.array(message, { maxLength: 16 }), limits, (history, bound) => {
+        const kept = fitHistory(history, bound);
+        const from = history.length - kept.length;
+        expect(kept).toEqual(history.slice(from));
+        expect(kept.length).toBeLessThanOrEqual(bound.messages);
+        expect(size(kept)).toBeLessThanOrEqual(bound.chars);
+        if (kept.length > 0) expect(kept[0]!.role).toBe("user");
+        // Maximal: the next earlier question, with everything after it, would not fit.
+        const earlier = history.slice(0, from).map((m) => m.role).lastIndexOf("user");
+        if (earlier >= 0) {
+          const longer = history.slice(earlier);
+          expect(longer.length > bound.messages || size(longer) > bound.chars).toBe(true);
+        }
+      }),
     );
   });
 });

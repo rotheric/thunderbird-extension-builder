@@ -261,7 +261,9 @@
       "text": "partitionCspLines treats all post-control CSP violations as intentional; exempt only the control's source/directive",
       "target_story": "S16",
       "status": "release",
-      "reason": "Ensure the smoke control cannot hide an unrelated CSP failure."
+      "reason": "Ensure the smoke control cannot hide an unrelated CSP failure.",
+      "closed_by": "S16",
+      "disposition": "Fixed (S2.1): partitionCspLines exempts only the control's own violation (script-src, blocked=eval, from smoke/trigger.js); every other CSP line after the marker is a failure; tests/smoke/smoke.test.ts."
     },
     {
       "source": "codex",
@@ -270,7 +272,9 @@
       "text": "default XPI selection picks first of several; require exactly one or --xpi",
       "target_story": "S16",
       "status": "release",
-      "reason": "Remove ambiguity over which release artifact a smoke run tested."
+      "reason": "Remove ambiguity over which release artifact a smoke run tested.",
+      "closed_by": "S16",
+      "disposition": "Fixed (S2.2): resolveXpiPath takes the single dist/*.xpi, else dist/<name>-<version>.xpi, else exits 2 naming the candidates and --xpi; run-smoke main uses it; tests/smoke/smoke.test.ts."
     }
   ],
   "review": {

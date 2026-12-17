@@ -1,0 +1,12 @@
+{
+  "story_id": "S15",
+  "captured_at": "2026-12-17T11:50:00Z",
+  "head": "8057fc0e8efe95d7d6c30dc8c39cd819934cc4c6",
+  "working_tree": "clean except the untracked user files .clauded.yaml, references.md, specs/spec.md and the lead's status edit in stories.json",
+  "tests": { "status": "PASS", "passed": 4101, "skipped": 16, "files": "221 passed, 2 skipped", "exit_code": 0, "errors_line": false },
+  "lint": "NO_LINT",
+  "typecheck": "clean",
+  "check_deps": "clean (normative guide 299 of 300 lines)",
+  "check_exports": "clean",
+  "check_docs": "absent (added by this story)"
+}

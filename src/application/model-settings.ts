@@ -91,8 +91,7 @@ export function createModelResolver(options: { settings: ModelSettingsStore; cre
   return async (role, request) => {
     const stored = await options.settings.get(role);
     if (!stored) throw new ModelNotConfiguredError(role);
-    // The stored capability overrides and context budget describe the stored model only: another model id gets the provider's defaults.
-    const config: ModelConfig = request?.model && request.model !== stored.model ? withoutModelSpecifics({ ...stored, model: request.model }) : stored;
+    const config = configForModel(stored, request?.model);
     const key = JSON.stringify(config);
     const slot = `${role}:${request?.model ?? ""}`;
     const hit = cache.get(slot);
@@ -101,6 +100,12 @@ export function createModelResolver(options: { settings: ModelSettingsStore; cre
     cache.set(slot, { key, client });
     return client;
   };
+}
+
+/** The configuration a request for `model` (another model id of the stored provider, or none) runs on. */
+export function configForModel(stored: ModelConfig, model: string | undefined): ModelConfig {
+  // The stored capability overrides and context budget describe the stored model only: another model id gets the provider's defaults.
+  return model && model !== stored.model ? withoutModelSpecifics({ ...stored, model }) : stored;
 }
 
 function withoutModelSpecifics(config: ModelConfig): ModelConfig {

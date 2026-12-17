@@ -2,10 +2,12 @@
 // so the run happens in the background under that request's own interactive actions; this side only replays what it streams. The events the
 // background sends as progress are replayed in order as the run's events; the request's answer is the run's outcome and is authoritative: its
 // terminal event ends the run, and a progress event that arrives after it (or never) changes nothing, so the final text renders once, whole.
-// Cancelling the run aborts the request, which asks the background to cancel the turn.
+// Cancelling the run aborts the request, which asks the background to cancel the turn. The history sent is the newest that fits the request's
+// bounds (`fitHistory`), so a long conversation keeps working instead of every turn being refused.
 import type { AgentAccess, AgentStart, BackgroundAccess, ModelSignature } from "../../application";
-import type { AgentEvent, AgentFailure, AgentRun, AgentRunResult, JsonValue } from "../../domain";
+import type { AgentEvent, AgentFailure, AgentHistoryMessage, AgentRun, AgentRunResult, JsonValue } from "../../domain";
 import { ChatTurnError, describeError, describeRefusal, type ErrorView } from "./errors";
+import { MAX_HISTORY_CHARS, MAX_HISTORY_MESSAGES } from "./requests";
 
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 const str = (v: unknown): v is string => typeof v === "string";
@@ -52,6 +54,19 @@ function outcomeOf(answer: JsonValue, provider: ModelSignature["provider"] | und
   throw new ChatTurnError(describeRefusal("malformed answer", provider));
 }
 
+/**
+ * The newest completed turns that fit what one turn request may carry (AC-HARD-7): at most `limits.messages` messages of at most `limits.chars`
+ * characters together, the oldest dropped first. A message is never cut, and what is kept starts at a question, so no turn is split. The
+ * current question travels apart from the history and is never dropped.
+ */
+export function fitHistory(history: readonly AgentHistoryMessage[], limits = { messages: MAX_HISTORY_MESSAGES, chars: MAX_HISTORY_CHARS }): AgentHistoryMessage[] {
+  let start = history.length;
+  let chars = 0;
+  while (start > 0 && history.length - start < limits.messages && chars + history[start - 1]!.text.length <= limits.chars) chars += history[--start]!.text.length;
+  while (start < history.length && history[start]!.role !== "user") start++;
+  return history.slice(start);
+}
+
 /** The terminal event of an outcome. */
 const terminalOf = (result: AgentRunResult): AgentEvent =>
   result.status === "completed"
@@ -95,7 +110,8 @@ function eventStream(): { events: AsyncIterable<AgentEvent>; push(event: AgentEv
 }
 
 /**
- * The chat's agent in a page: `start` sends the turn (the question, the history and the destination the page showed; the background's own
+ * The chat's agent in a page: `start` sends the turn (the question, the history that fits and the destination the page showed: `destination`
+ * must answer what the page has drawn, never a status read after the click (AC-HARD-1); the background's own
  * instructions are used, not `systemPrompt`). It resolves with the run once the background reports its first event or answers; a turn the
  * background refused or could not start rejects with what to show (`ChatTurnError`). `request.actions` are the page's and are not sent: the
  * background runs every tool call under the request's own interactive actions.
@@ -113,7 +129,7 @@ export function remoteAgent(background: Pick<BackgroundAccess, "request">, desti
       let ended = false;
       let started!: () => void;
       const running = new Promise<void>((resolve) => (started = resolve));
-      const answer = background.request("turn", { text: request.prompt, history: (request.history ?? []).map((m) => ({ role: m.role, text: m.text })), destination: shown === null ? null : { provider: shown.provider, model: shown.model, endpoint: shown.endpoint } }, {
+      const answer = background.request("turn", { text: request.prompt, history: fitHistory(request.history ?? []).map((m) => ({ role: m.role, text: m.text })), destination: shown === null ? null : { provider: shown.provider, model: shown.model, endpoint: shown.endpoint } }, {
         signal: controller.signal,
         onProgress: (data) => {
           const event = ended ? undefined : parseEvent(data);

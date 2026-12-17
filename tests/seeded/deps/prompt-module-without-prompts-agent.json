@@ -1,0 +1,8 @@
+{
+  "description": "AC-PROMPT-6: a registered module that starts agent runs (destructured agent) has no prompts.ts",
+  "expect": "PROMPT_MODULE_WITHOUT_PROMPTS",
+  "files": {
+    "src/composition.ts": "// <module:talker>\nimport { talker } from \"./reference/talker/index\";\n// </module:talker>\n",
+    "src/reference/talker/index.ts": "export function talker({ agent }: { agent: { start(x: unknown): void } }) {\n  agent.start({ system: \"Be brief.\" });\n}\n"
+  }
+}

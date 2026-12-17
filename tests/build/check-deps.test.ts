@@ -1,13 +1,15 @@
 // AC-ARCH-1, AC-ARCH-2, AC-POL-5, AC-SEC-3, Decision 10: check:deps passes the real tree and rejects every
 // seeded negative (tests/seeded/deps/*.json: a file tree plus the violation codes it must produce).
 import { spawnSync } from "node:child_process";
-import { mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { describe, expect, it } from "vitest";
 import fc from "fast-check";
 import { checkDeps, exportedValueNames, findImports, strip } from "../../scripts/check-deps.mjs";
+import { REFERENCE_MODULES } from "../../scripts/lib/reference-modules.mjs";
 import { REPO } from "./helpers";
+import { installed } from "../installed-modules";
 
 interface Seed {
   description: string;
@@ -54,11 +56,12 @@ describe("check:deps on the real tree", () => {
     expect(readFileSync(join(REPO, "scripts/package.mjs"), "utf8")).toMatch(/"check-deps\.mjs"/);
   });
 
-  it("the composition root has one delimited block per reference module id (Decision 10)", () => {
+  it("the composition root has one delimited block per installed reference module id and none for a removed one (Decision 10)", () => {
     const text = readFileSync(join(REPO, "src/composition.ts"), "utf8");
-    for (const id of ["chat", "filter", "classification", "semantic-search", "briefing"]) {
-      expect(text.match(new RegExp(`^// <module:${id}>$`, "gm")), id).toHaveLength(1);
-      expect(text.match(new RegExp(`^// </module:${id}>$`, "gm")), id).toHaveLength(1);
+    for (const id of REFERENCE_MODULES) {
+      const count = installed(id) ? 1 : 0;
+      expect(text.match(new RegExp(`^// <module:${id}>$`, "gm")) ?? [], id).toHaveLength(count);
+      expect(text.match(new RegExp(`^// </module:${id}>$`, "gm")) ?? [], id).toHaveLength(count);
     }
   });
 });
@@ -211,4 +214,20 @@ it("enforces the 300-line budget of the normative part of docs/architecture.md (
   // The real document: counted the same way (heading line included, the checklist heading not).
   const real = readFileSync(join(REPO, "docs/architecture.md"), "utf8").split("\n");
   expect(real.indexOf("## Defect checklist") - real.indexOf("## Normative guide")).toBeLessThanOrEqual(300);
+});
+
+it("AC-PROMPT-6: on a copy of the real tree, each prompting module without its prompts.ts fails, and semantic search (no prompts) needs none", () => {
+  const root = mkdtempSync(join(tmpdir(), "tbas-deps-prompts-"));
+  cpSync(join(REPO, "src"), join(root, "src"), { recursive: true });
+  expect(checkDeps(root)).toEqual([]);
+  // Only the modules this tree has: the removal matrix (AC-REL-1) runs this suite with each one removed.
+  const present = (id: string) => existsSync(join(root, "src/reference", id));
+  for (const id of ["semantic-search"].filter(present)) expect(existsSync(join(root, "src/reference", id, "prompts.ts")), id).toBe(false);
+  for (const id of ["chat", "filter", "classification", "briefing"].filter(present)) {
+    const prompts = join(root, "src/reference", id, "prompts.ts");
+    const text = readFileSync(prompts, "utf8");
+    rmSync(prompts);
+    expect(checkDeps(root).filter((v) => v.code === "PROMPT_MODULE_WITHOUT_PROMPTS").map((v) => v.message), id).toEqual([expect.stringContaining(`module ${id} issues model prompts`)]);
+    writeFileSync(prompts, text);
+  }
 });

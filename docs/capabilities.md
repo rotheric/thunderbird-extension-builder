@@ -112,6 +112,7 @@ Every failure is a `ModelError` (`src/domain/model.ts`) naming the provider and,
 | the caller's `AbortSignal` | `aborted` | also mid-stream |
 | a request the model cannot serve | `unsupported_capability` | nothing was sent |
 | instructions larger than the whole budget | `context_exceeded` | nothing was sent |
+| another model saved after an interactive request started (AC-HARD-1) | `destination_changed` | refused by the host's transport before the send, a retry's included; nothing more was sent (an earlier attempt of the same item may have been) |
 
 **Ollama in a browser extension.** Ollama refuses requests whose `Origin` it does not allow. A refused request shows up as a
 `403` or as a failed connection; both carry the hint
@@ -224,7 +225,7 @@ Rules that hold for every server:
   `<server>__<tool>` with a reversible escaping, so two servers' `send` are two entries; the provider wire name follows the
   "Tool name constraints" table.
 - Every MCP action is confirm-class interactively (one prompt naming server, tool and the arguments as they were when asked)
-  and denied in the background unless a workflow allow-lists it, and then only through `callToolOnce` with a key.
+  and denied in the background unless a workflow allow-lists it, and then only through `callToolOnce` with a key and a host approval from the workflow's grant naming the server with the fingerprint the user reviewed, still its configuration's at activation.
 - Error kinds: `connect_failed` (nothing listens, a timeout, a refused redirect, an HTTP error, an ended session),
   `unauthorized` (401/403, no or refused credentials, a failed sign-in) and `tool_error` (the tool reported an error, or the
   server answered a call with a JSON-RPC or HTTP error). `McpError.delivery` is `"no"` when the request provably never left.

@@ -166,7 +166,9 @@
       "text": "default-src 'unsafe-eval' not checked when elem/attr/worker directives all present (eval policy chain)",
       "target_story": "S16",
       "status": "release",
-      "reason": "Audit effective default-src eval policy in the shipping XPI."
+      "reason": "Audit effective default-src eval policy in the shipping XPI.",
+      "closed_by": "S16",
+      "disposition": "Fixed (S1.0): check-xpi always validates the eval chain (script-src, then default-src) for 'unsafe-eval' / 'wasm-unsafe-eval', also when script-src-elem, script-src-attr and worker-src are all present; seed tests/seeded/xpi/csp-eval-default-src-all-contexts-overridden.json and the shipping-manifest CSP test in tests/build/check-xpi.test.ts."
     },
     {
       "source": "codex",
@@ -175,7 +177,9 @@
       "text": "remote dynamic import with intervening comment, e.g. import(/* @vite-ignore */ \"https://...\") not detected",
       "target_story": "S16",
       "status": "release",
-      "reason": "Detect commented dynamic remote imports in packaged code."
+      "reason": "Detect commented dynamic remote imports in packaged code.",
+      "closed_by": "S16",
+      "disposition": "Fixed (S1.1): DYNAMIC_IMPORT_REMOTE allows any block or line comments before the specifier and catches protocol-relative //host; seeds dynamic-import-http-block-comment, dynamic-import-http-line-comment, dynamic-import-protocol-relative."
     },
     {
       "source": "codex",
@@ -183,7 +187,9 @@
       "file": "scripts/check-xpi.mjs:64",
       "text": "manifest page paths with query strings skip MANIFEST_FILE_MISSING",
       "target_story": "S16",
-      "resolved_in": "S2"
+      "resolved_in": "S2",
+      "closed_by": "S16",
+      "disposition": "Verified already resolved in S2: a manifest page path with a query string is checked as its plain path; seed tests/seeded/xpi/manifest-options-page-query-missing.json still passes."
     },
     {
       "source": "codex",
@@ -192,7 +198,9 @@
       "text": "sentinel strings in archive entry names not scanned (AC-SEC-1 hardening)",
       "target_story": "S16",
       "status": "release",
-      "reason": "Check archive entry names for credential sentinels before distribution."
+      "reason": "Check archive entry names for credential sentinels before distribution.",
+      "closed_by": "S16",
+      "disposition": "Fixed (S1.3): check-xpi and package's findSentinelFiles scan archive entry names and relative paths for SENTINELS (SENTINEL_CREDENTIAL); seed sentinel-entry-name and tests/build/xpi.test.ts."
     },
     {
       "source": "codex",
@@ -201,7 +209,9 @@
       "text": "npm.cmd fallback with shell:false cannot launch on Windows without npm_execpath",
       "target_story": "S16",
       "status": "release",
-      "reason": "Verify clean reproducibility on Windows without npm_execpath."
+      "reason": "Verify clean reproducibility on Windows without npm_execpath.",
+      "closed_by": "S16",
+      "disposition": "Fixed (S1.4): npmCommand never spawns npm.cmd or npm through a shell; without npm_execpath it runs the npm-cli.js installed next to node through node, else fails with a clear message; tests/build/verify-reproducible.test.ts. Not executed on a Windows host (none available to agents): the Windows rows of the manual checklist remain the human check."
     }
   ],
   "review": {

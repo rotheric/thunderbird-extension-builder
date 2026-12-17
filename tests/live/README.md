@@ -1,12 +1,13 @@
 # Live checks
 
 Informative and non-gating (acceptance-criteria.md, "live check"): every file here is skipped unless its environment variables are set, and
-nothing here is part of the gate. Run them with `npx vitest run tests/live`.
+nothing here is part of the gate. Run them with `npx vitest run tests/live`. A live check of one reference module lives with that module's tests,
+so that removing the module removes it too; the table names its path.
 
 | File | Covers | Needs |
 |---|---|---|
 | `providers.live.test.ts` | AC-MODEL-5: chat, stream, tools and structured output per provider | `LIVE_OLLAMA_URL`, `LIVE_OPENAI_KEY` or `LIVE_ANTHROPIC_KEY` (see the file header) |
-| `briefing.live.test.ts` | AC-BRF-5: the inbox briefing synthesizes across threads | `LIVE_OPENAI_KEY` |
+| `tests/reference/briefing/briefing.live.test.ts` | AC-BRF-5: the inbox briefing synthesizes across threads | `LIVE_OPENAI_KEY` |
 
 ## The briefing judge (AC-BRF-5)
 

@@ -2,7 +2,9 @@ import {
   McpError,
   ModelError,
   PROVIDER_DEFAULT_ENDPOINTS,
+  cutSecrets,
   endpointUrlProblem,
+  isEndpointOriginPattern,
   originPattern,
   type Logger,
   type McpCredentials,
@@ -84,9 +86,7 @@ const OLLAMA_HINT = `If Ollama is running but refuses this extension, start it w
 
 /** Removes the given secrets and every credential shape from text that is about to be shown or logged (the adapters scrub the configured key already; this is the second line). */
 export function scrubForDisplay(text: string, secrets: readonly (string | undefined)[] = []): string {
-  let out = text;
-  for (const secret of secrets) if (secret && secret.length >= 4) out = out.split(secret).join("[redacted]");
-  return redactText(out);
+  return redactText(cutSecrets(text, secrets));
 }
 
 const secretsOf = (config: Pick<ModelConfig, "apiKey">, credentials?: McpCredentials): string[] => [
@@ -221,7 +221,18 @@ export type RemoveOutcome = { status: "removed" | "stale" | "failed"; message: s
  * save first). A `failed` outcome with `saved: true` is a connection that failed AFTER the configuration committed: the stored state changed, the
  * message says so, and the page must show it. Absent: this operation stored nothing (refused or denied before the save, or the save itself failed).
  */
-export type McpTestOutcome = TestOutcome & { tools?: number; server?: Pick<McpServerInfo, "name" | "version" | "protocolVersion">; saved?: boolean };
+export type McpTestOutcome = TestOutcome & {
+  tools?: number;
+  server?: Pick<McpServerInfo, "name" | "version" | "protocolVersion">;
+  saved?: boolean;
+  /** With `permission_needed`: `origin` is the server's AUTHORIZATION SERVER (AC-HARD-3), whose own grant the sign-in needs; the page offers to allow exactly it. */
+  authorizationServer?: true;
+};
+
+/** The sign-in of an MCP server whose authorization server's origin the click requests (AC-HARD-3): `authorizationServer` is that origin's pattern. */
+export interface McpAuthorizeOptions {
+  authorizationServer?: string;
+}
 
 const deniedMessage = (origin: string): string => `Access to ${origin} was not granted, so this endpoint cannot be used. Nothing was saved or sent. Allow the access when asked to continue.`;
 
@@ -258,8 +269,11 @@ export interface EndpointBackend {
   saveAndTestMcp(config: McpServerConfig, secrets?: McpCredentials): Promise<McpTestOutcome>;
   /** Saves the submitted server, then lists, caches and registers its tools: what is discovered is what the form describes. The enabled set is not touched (only `setMcpTools` changes it). */
   discoverMcp(config: McpServerConfig, options?: { secrets?: McpCredentials }): Promise<McpTestOutcome>;
-  /** Saves the submitted server, then runs its OAuth sign-in (`identity.launchWebAuthFlow`, from the background). */
-  authorizeMcp(config: McpServerConfig, secrets?: McpCredentials): Promise<McpTestOutcome>;
+  /**
+   * Saves the submitted server, then runs its OAuth sign-in (`identity.launchWebAuthFlow`, from the background). `authorizationServer`: the authorization server's
+   * origin the click was granted; given back afterwards when nothing stored uses it.
+   */
+  authorizeMcp(config: McpServerConfig, secrets?: McpCredentials, options?: McpAuthorizeOptions): Promise<McpTestOutcome>;
   /**
    * A per-tool delta applied to the stored set (MCP selection authority). `revision`: the revision of the server as the page displayed it (`mcpSnapshot`); a change
    * naming a tool outside that discovery, or made on another discovery, is `stale` and stores nothing. There is no selection without one.
@@ -363,9 +377,16 @@ export class EndpointSetup {
     return this.#mcpAction(config, () => this.#d.backend.discoverMcp(config, options));
   }
 
-  /** The interactive OAuth sign-in of the server the form describes (the permission request first: the sign-in talks to the server's origin). */
-  authorizeMcp(config: McpServerConfig, secrets?: McpCredentials): Promise<McpTestOutcome> {
-    return this.#mcpAction(config, () => this.#d.backend.authorizeMcp(config, secrets));
+  /**
+   * The interactive OAuth sign-in of the server the form describes (the permission request first: the sign-in talks to the server's origin). With
+   * `authorizationServer` (the follow-up of a `permission_needed` that named the server's authorization server, AC-HARD-3) the click requests THAT origin instead,
+   * once and before anything awaits: the server's own grant was in use a moment ago, and the background re-checks it before it saves.
+   */
+  authorizeMcp(config: McpServerConfig, secrets?: McpCredentials, options: McpAuthorizeOptions = {}): Promise<McpTestOutcome> {
+    const extra = options.authorizationServer;
+    if (extra === undefined) return this.#mcpAction(config, () => this.#d.backend.authorizeMcp(config, secrets));
+    if (!isEndpointOriginPattern(extra)) return Promise.resolve({ status: "invalid", message: "The authorization server's address cannot be allowed." });
+    return this.#mcpAction(config, () => this.#d.backend.authorizeMcp(config, secrets, { authorizationServer: extra }), extra);
   }
 
   /** Changes which discovered tools are offered (storage only: no network, so no permission request). */
@@ -390,10 +411,12 @@ export class EndpointSetup {
 
   // ---- shared -----------------------------------------------------------------------------------------------------
 
-  #mcpAction(config: McpServerConfig, act: () => Promise<McpTestOutcome>): Promise<McpTestOutcome> {
+  /** `requested`: the origin the click asks for (default: the server's). */
+  #mcpAction(config: McpServerConfig, act: () => Promise<McpTestOutcome>, requested?: string): Promise<McpTestOutcome> {
     const checked = checkMcpConfig(config);
     if (checked.status !== "ok") return Promise.resolve(checked.outcome as McpTestOutcome);
-    return this.#request(checked.origin).then((granted) => (granted ? act().catch((error: unknown): McpTestOutcome => ({ status: "failed", origin: checked.origin, ...refusal(error) })) : (denied(checked.origin) as McpTestOutcome)));
+    const origin = requested ?? checked.origin;
+    return this.#request(origin).then((granted) => (granted ? act().catch((error: unknown): McpTestOutcome => ({ status: "failed", origin: checked.origin, ...refusal(error) })) : (denied(origin) as McpTestOutcome)));
   }
 
   /** The request, made synchronously. A synchronous throw and a rejection are both a denial. */
@@ -432,8 +455,6 @@ export function checkMcpConfig(config: McpServerConfig): { status: "ok"; origin:
   }
 }
 
-/** An MCP request the transport refused because the server origin's host permission is not granted (E1). */
-export const isMcpPermissionDenied = (error: unknown): boolean => error instanceof McpError && error.code === "permission_denied";
 
 const MODEL_KIND_TEXT: Record<string, string> = {
   unauthorized: "The endpoint rejected the credentials (HTTP 401). Check the API key.",
@@ -470,7 +491,7 @@ const MCP_KIND_TEXT: Record<string, string> = {
 /** The text of a `server_changed` refusal: the server's configuration differs from the one the user approved. */
 export const SERVER_CHANGED_MESSAGE = "The server's configuration changed after you approved this call, so nothing was sent. Check the server in the settings and try again.";
 
-/** An MCP failure (`McpError`: the three AC-MCP-7 kinds, with the code and hint) or a configuration error, scrubbed. `permission_denied` (E1, a `connect_failed` with that code) is reported by the callers as the denial it is. */
+/** An MCP failure (`McpError`: the three AC-MCP-7 kinds, with the code and hint) or a configuration error, scrubbed. `permission_denied` (E1, a `connect_failed` with that code) is reported by the callers (`mcpOperationFailure`): a denial of the server's origin, or `permission_needed` for its authorization server. */
 export function describeMcpFailure(error: unknown, origin: string, credentials?: McpCredentials): Extract<TestOutcome, { status: "failed" }> {
   const secrets = secretsOf({}, credentials);
   if (error instanceof McpError) {

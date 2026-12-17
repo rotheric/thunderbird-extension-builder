@@ -7,7 +7,9 @@ import { folder, refsOf, settle, storeCounts, world, confirmFlow } from "./onboa
 
 const report = (remaining: number, permissionDenied = false): CleanupReport => ({ removed: 0, missing: 0, ambiguous: 0, failed: remaining, remaining, ...(permissionDenied ? { permissionDenied: true } : {}) }) as CleanupReport;
 
-function recording(cleanup: CleanupReport = report(0), failAt?: string) {
+/** `removes`: what the permissions API answers for a removal (`true`: given up). */
+/** `origins`: overrides of the host-permission lookups (`used`, `grantedOrigins`). */
+function recording(cleanup: CleanupReport = report(0), failAt?: string, removes: () => Promise<boolean> = async () => true, origins: { used?: () => Promise<string[]>; grantedOrigins?: () => Promise<string[]> } = {}) {
   const log: string[] = [];
   const step = (name: string) => {
     log.push(name);
@@ -25,7 +27,7 @@ function recording(cleanup: CleanupReport = report(0), failAt?: string) {
     records,
     mcp: { clearAll: async () => step("mcp.clearAll") },
     storage,
-    origins: { used: async () => (step("origins.used"), ["https://a.test/*"]), remove: async (o) => (step(`origins.remove ${o}`), true) },
+    origins: { used: origins.used ?? (async () => (step("origins.used"), ["https://a.test/*"])), remove: async (o) => (step(`origins.remove ${o}`), removes()), ...(origins.grantedOrigins ? { grantedOrigins: origins.grantedOrigins } : {}) },
   });
   return { log, cleaner };
 }
@@ -36,9 +38,11 @@ describe("AC-SEC-5: the steps run in order", () => {
     const outcome = await cleaner.run();
     expect(outcome.status).toBe("cleared");
     // AC-SEC-5 literally: step 1 cancels (and deletes nothing), the stores (the index's included) go in step 4; the accepted new-mail
-    // events are drained after the steps (step 1 aborts what is in flight, so waiting before it could wait for an endpoint that never answers), and the index stores are deleted once more at the end.
+    // events are drained right after step 1 (it aborts what is in flight, so waiting before it could wait for an endpoint that never answers) and
+    // before anything is deleted, drained again after the steps, and the index stores are deleted once more at the end.
     expect(log.filter((l) => !l.startsWith("actions") && !l.startsWith("origins.used"))).toEqual([
       "indexing.cancelAll",
+      "newMail.drain",
       "projection.cleanup",
       `records.delete ${PROJECTION_COLLECTION}/${LEDGER_KEY}`,
       "indexing.deleteStores",
@@ -71,7 +75,7 @@ describe("AC-SEC-5: the steps run in order", () => {
     const outcome = await cleaner.run();
     expect(outcome).toMatchObject({ status: "cleanup_incomplete" });
     // nothing is deleted: not the ledger, not the stores (the index included), not the settings
-    expect(log).toEqual(["indexing.cancelAll", "actions", "projection.cleanup", "newMail.drain"]);
+    expect(log).toEqual(["indexing.cancelAll", "newMail.drain", "actions", "projection.cleanup", "newMail.drain"]);
     if (outcome.status === "cleanup_incomplete") expect(outcome.message).toMatch(/nothing was deleted/i);
   });
 
@@ -88,6 +92,33 @@ describe("AC-SEC-5: the steps run in order", () => {
     expect(outcome.status).toBe("failed");
     expect(log.filter((l) => l !== "newMail.drain").at(-1)).toBe(failAt);
     expect(log.some((l) => l.startsWith("storage.remove"))).toBe(false);
+  });
+
+  it.each<[string, () => Promise<boolean>, string[]]>([
+    ["resolves true: given up", async () => true, []],
+    ["resolves false: the permissions API did not remove it, so it is kept", async () => false, ["https://a.test/*"]],
+    ["rejects: kept", async () => Promise.reject(new Error("no")), ["https://a.test/*"]],
+  ])("a host permission removal that %s", async (_name, removes, kept) => {
+    const outcome = await recording(report(0), undefined, removes).cleaner.run();
+    expect(outcome).toMatchObject({ status: "cleared", permissionsKept: kept });
+    expect(outcome.steps.includes("release_permissions")).toBe(kept.length === 0);
+  });
+
+  it.each<[string, { used?: () => Promise<string[]>; grantedOrigins?: () => Promise<string[]> }, string]>([
+    ["the granted origins cannot be listed", { grantedOrigins: () => Promise.reject(new Error("permissions.getAll failed")) }, "https://a.test/*"],
+    ["the origins in use cannot be read", { used: () => Promise.reject(new Error("unreadable")), grantedOrigins: async () => ["https://orphan.test/*"] }, "https://orphan.test/*"],
+  ])("when %s, the permission release is not reported done: the outcome says the permissions are unknown, and everything else is still deleted", async (_name, origins, released) => {
+    const { log, cleaner } = recording(report(0), undefined, async () => true, origins);
+    const outcome = await cleaner.run();
+    expect(outcome).toMatchObject({ status: "cleared", permissionsUnknown: true, permissionsKept: [] });
+    expect(outcome.steps).toEqual(["cancel_jobs", "projection_cleanup", "delete_ledger", "delete_stores", "delete_storage"]);
+    expect(log).toEqual(expect.arrayContaining(["records.clear", "mcp.clearAll", "storage.remove tbas.onboarding", `origins.remove ${released}`]));
+  });
+
+  it("when both lookups answer, the release is done and the permissions are not reported unknown", async () => {
+    const outcome = await recording(report(0), undefined, async () => true, { grantedOrigins: async () => ["https://orphan.test/*"] }).cleaner.run();
+    expect(outcome.steps).toContain("release_permissions");
+    expect((outcome as { permissionsUnknown?: boolean }).permissionsUnknown).toBeUndefined();
   });
 
   it("concurrent requests share one run", async () => {
@@ -127,7 +158,7 @@ describe("AC-SEC-5: the real stores are empty afterwards, nothing runs and nothi
     const requestsBefore = w.fetchDouble.requests.length;
     expect((await storeCounts(w.indexedDB)).reduce((n, s) => n + s.count, 0)).toBeGreaterThan(3); // there was something to clear
 
-    const outcome = await page.link.clearAll();
+    const outcome = await page.link.clearAll({ confirmed: true });
     expect(outcome).toMatchObject({ status: "cleared" });
 
     // tags and ledger
@@ -169,7 +200,7 @@ describe("AC-SEC-5: the real stores are empty afterwards, nothing runs and nothi
     await confirmFlow(flow, c.guarded.interactive());
     for (let i = 0; i < 50 && w.fetchDouble.requests.length === 0; i++) await new Promise((r) => setTimeout(r, 10));
     expect(w.fetchDouble.requests.length).toBe(1);
-    expect(await w.startPage().link.clearAll()).toMatchObject({ status: "cleared" });
+    expect(await w.startPage().link.clearAll({ confirmed: true })).toMatchObject({ status: "cleared" });
     await settle(c);
     expect(await c.jobStore.list()).toEqual([]);
     expect(w.fetchDouble.requests.length).toBe(1);

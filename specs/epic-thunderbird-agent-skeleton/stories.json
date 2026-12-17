@@ -692,7 +692,7 @@
       "complexity": "medium",
       "mock_dependencies": [],
       "introduces_mocks": [],
-      "status": "pending",
+      "status": "done",
       "owning_module": "docs-skills",
       "creates_seam": false,
       "lighter_path": false,
@@ -731,7 +731,7 @@
       "complexity": "high",
       "mock_dependencies": [],
       "introduces_mocks": [],
-      "status": "pending",
+      "status": "done",
       "owning_module": "build",
       "creates_seam": false,
       "lighter_path": false,
@@ -765,7 +765,7 @@
       "complexity": "high",
       "mock_dependencies": [],
       "introduces_mocks": [],
-      "status": "pending",
+      "status": "done",
       "creates_seam": false,
       "lighter_path": false,
       "is_integration_story": true,
@@ -1130,6 +1130,38 @@
         "S25"
       ],
       "notes": "Review bar D4 with the D3 stop rule applies from here on."
+    },
+    {
+      "id": "S27",
+      "title": "Platform hardening follow-ups",
+      "status": "done",
+      "acceptance_criteria": [
+        "AC-HARD-1",
+        "AC-HARD-2",
+        "AC-HARD-3",
+        "AC-HARD-4",
+        "AC-HARD-5",
+        "AC-HARD-6",
+        "AC-HARD-7"
+      ],
+      "scope": {
+        "includes": [
+          "src/application/",
+          "src/adapters/mcp/",
+          "src/reference/",
+          "src/ui/settings-view.ts",
+          "tests/"
+        ],
+        "excludes": [
+          "release checks and the removal matrix (S16)",
+          "docs beyond what the fixes make wrong"
+        ]
+      },
+      "dependencies": [
+        "S15"
+      ],
+      "dir": "27-platform-hardening",
+      "notes": "Inserted 2026-12-17 by user decision. It closes every deferred_review_findings entry with target_story S16 and required true, except the four S15 removal-test items, which stay in S16. It also closes the S25 cancel_jobs-deadline and tag-ledger-pruning entries. Fix orphan registration and the Clear all deadline together. Re-target each closed entry: set closed_by S27 in its result.json."
     }
   ],
   "story_order": [
@@ -1157,6 +1189,7 @@
     "S13",
     "S14",
     "S15",
+    "S27",
     "S16",
     "S17"
   ],

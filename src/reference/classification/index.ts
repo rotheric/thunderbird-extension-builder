@@ -44,8 +44,9 @@ export function classificationModule(context: ModuleContext): ModuleRegistration
     lifecycle: {
       // The one tag it applies, and so the one tag its clear-all cleanup may remove.
       tagKeys: [CLASSIFIER_TAG_KEY],
-      // AC-CONS-17: cached verdicts older than CACHE_MAX_AGE_MS are dropped (at most once a day), so the cache does not grow until Clear all. A model
-      // change, a permission removal or a change while the background was not running needs nothing here: the host's grant handles them.
+      // AC-CONS-17: cached verdicts older than CACHE_MAX_AGE_MS are dropped (at most once a day), so the cache does not grow until Clear all; and
+      // (AC-HARD-5) tag-ledger entries whose message no longer carries the tag, on a fresh read of it. A model change, a permission removal or a change
+      // while the background was not running needs nothing here: the host's grant handles them.
       started: (options) => pruneVerdictCache(deps, options).then(() => undefined),
       // AC-SEC-5: the tags it applied are removed with "Clear all local data", from its own tag ledger.
       clearMailEffects: (actions, options) => clearClassifierTags(deps, actions, options),

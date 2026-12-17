@@ -62,6 +62,7 @@ const REASON_TEXT: Record<DeniedReason, string> = {
   ambiguous: "A message it needs could not be told apart from another one.",
   dedup_required: "This action needs a deduplication key from a background workflow.",
   server_changed: SERVER_CHANGED_MESSAGE,
+  unapproved: "This background workflow has no approval of yours for that server, so nothing was sent.",
 };
 
 /** What a denied guarded call is told to the user as, `server_changed` included (the server was edited after the approval: nothing was sent). */

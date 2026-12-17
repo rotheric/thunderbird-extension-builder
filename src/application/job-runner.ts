@@ -447,10 +447,20 @@ export class JobRunner {
     return deleted;
   }
 
-  /** Cancels every queued, running and paused job and waits for the runs to end. Deletes nothing (step 1 of AC-SEC-5, "cancel jobs"). */
-  async cancelAll(): Promise<void> {
+  /**
+   * Cancels every queued, running and paused job and waits for the runs to end. Deletes nothing (step 1 of AC-SEC-5, "cancel jobs"). Once `signal`
+   * has fired (the clear stopped waiting and gave the latch back) it plans, lists and cancels nothing more: a job read now may be a new one. Each cancel
+   * is a compare-and-set on the stage the job was listed in and on the signal, so a job resumed or resubmitted after the latch was given back stays.
+   */
+  async cancelAll(signal?: AbortSignal): Promise<void> {
+    if (signal?.aborted) return;
     this.#execution.invalidatePlans();
-    for (const job of await this.#execution.listIn(["queued", "running", "paused"])) await this.cancel(job.id);
+    const jobs = await this.#execution.listIn(["queued", "running", "paused"]);
+    for (const job of jobs) {
+      if (signal?.aborted) return;
+      await this.#control(job.id, ["queued", "running", "paused"], "cancelled", (cur) => !signal?.aborted && expectedStage(job.status)(cur));
+    }
+    if (signal?.aborted) return;
     await this.idle();
   }
 
@@ -465,9 +475,10 @@ export class JobRunner {
     await this.#execution.syncWake();
   }
 
-  /** `cancelAll`, then deletes all job state for a global clear. */
-  async clearAll(): Promise<void> {
-    await this.cancelAll();
+  /** `cancelAll`, then deletes all job state for a global clear. Past `signal` (Clear all's deadline) it deletes nothing (it rejects with the signal's reason). */
+  async clearAll(signal?: AbortSignal): Promise<void> {
+    await this.cancelAll(signal);
+    signal?.throwIfAborted();
     await this.#store.clear();
     this.#execution.resetQuarantine();
     await this.#execution.syncWake();

@@ -52,7 +52,7 @@ const logger = () => {
   return { lines, logger: { info: (message: string) => void lines.push({ level: "info", message }), warn: (message: string) => void lines.push({ level: "warn", message }) } };
 };
 
-function setup(registrations: ModuleRegistration[], options: { granted?: string[]; latch?: ClearLatch } = {}) {
+function setup(registrations: ModuleRegistration[], options: { granted?: string[]; latch?: ClearLatch; mail?: { read: (ref: MailRef) => Promise<null> } } = {}) {
   const registry = new ToolRegistryImpl({ validator: createJsonSchemaValidator(), constraints: PROVIDER_WIRE_CONSTRAINTS });
   const policy = new DefaultExecutionPolicy();
   const deps = hostDeps(policy);
@@ -62,7 +62,7 @@ function setup(registrations: ModuleRegistration[], options: { granted?: string[
   const granted = new Set(options.granted ?? []);
   const log = logger();
   const insights: InsightContribution[] = registrations.flatMap((r) => (r.insights ? [r.insights] : []));
-  const ui = new UiIntegrations({ host, menus: () => modules.moduleMenus(), insights: () => insights, permissions: { has: async (p) => p.every((x) => granted.has(x)) }, logger: log.logger, ...(options.latch ? { latch: options.latch } : {}) });
+  const ui = new UiIntegrations({ host, menus: () => modules.moduleMenus(), insights: () => insights, permissions: { has: async (p) => p.every((x) => granted.has(x)) }, logger: log.logger, ...(options.latch ? { latch: options.latch } : {}), ...(options.mail ? { mail: options.mail as never } : {}) });
   return { ui, host, granted, log, deps };
 }
 
@@ -185,6 +185,16 @@ describe("the inline panel's question", () => {
     expect(await ui.handleInlineMessage(4)).toEqual({ ok: true, insights: [{ title: "Summary", text: "Short." }, { title: "Category", text: "Work" }] });
     expect(asked[1]).toEqual(ref(1));
     expect(host.displayed.get(4)).toEqual([ref(1)]);
+  });
+
+  it("a contribution that throws before it returns a promise leaves no reader open: the displayed message cannot be read afterwards", async () => {
+    let kept: ((options?: { countCopies?: boolean }) => Promise<unknown>) | undefined;
+    let reads = 0;
+    const { ui, host } = setup([{ id: "a", insights: { cached: (_r, o) => { kept = o.read; throw new Error("broken before its promise"); } } }], { mail: { read: async () => (reads++, null) } });
+    host.displayed.set(4, [ref(1)]);
+    expect(await ui.handleInlineMessage(4)).toEqual({ ok: true, insights: [] });
+    await expect(kept!()).rejects.toThrow(/only while its lookup runs/);
+    expect(reads).toBe(0);
   });
 
   it.each<[string, number | undefined, MailRef[] | "fail"]>([

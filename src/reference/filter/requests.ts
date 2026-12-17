@@ -1,14 +1,18 @@
 // The filter's page requests (`tbas.module.filter.*`), answered in the background under `BackgroundModuleHost`: fresh interactive authority per
 // request, cancellation by the page's signal and on Clear all. The view only sends these, after the user's click (E3'): the model calls, the mail
 // reads and the projection all run here. A run carries the destination the page showed and is refused (`changed`, nothing sent) when another model
-// is configured when it starts (as the briefing's `bound`). Its result stays in the background under an id: Tag matches tags the background's own
-// matches of that result, never refs a page names (an unknown or expired id, or one made before a Clear all, is `result_expired`).
+// is configured when it starts (as the briefing's `bound`), or is saved before a send: the executor compares it before every fetch (AC-HARD-1),
+// and a run any of whose sends was refused so is `changed` as a whole (nothing of it is kept; `sent` counts the messages that may have reached
+// the model before the change, one refused at a re-ask or a retry after its first send included, when there are any). Its result stays in the
+// background under an id:
+// Tag matches tags the background's own matches of that result, never refs a page names (an unknown or expired id, or one made before a Clear
+// all, is `result_expired`).
 // The context menu (AC-UI-2) leaves a handoff here: the refs the shell collected, in memory only, the latest click only, for a few minutes. A run
 // over it checks each ref's location (a message found elsewhere is `moved`, never sent); a completed run uses it up. Each handoff has an opaque id that
 // `status` reports and a run must name: a run naming another handoff than the live one (a newer click replaced it) is `selection_changed`, nothing
 // sent, never run over the newer selection; with no live handoff (expired, cleared, used up) it is `handoff_expired`.
-import { MODULE_REQUEST_MAX_MS, sameModelSignature, type BackgroundAccess, type MenuClick, type ModelSignature, type ModuleContext, type ModuleRequestContext, type ProjectionService, type RequestContribution } from "../../application";
-import type { Clock, JsonValue, Logger, MailAccess, MailRef, MailSelection, ProviderKind, PromptExecutor, RecordStore } from "../../domain";
+import { MODULE_REQUEST_MAX_MS, mailActingFor, sameModelSignature, type BackgroundAccess, type MenuClick, type ModelSignature, type ModuleContext, type ModuleMail, type ModuleRequestContext, type ProjectionService, type RequestContribution } from "../../application";
+import type { Clock, JsonValue, Logger, MailRef, MailSelection, ProviderKind, PromptExecutor, RecordStore } from "../../domain";
 import { runFilter, type FilterResult, type ScopeChoice } from "./filter";
 
 type Refusal = "invalid_request" | "not_configured" | "changed" | "endpoint_permission_denied" | "handoff_expired" | "selection_changed" | "result_expired" | "projection_disabled" | "notice_required" | "failed";
@@ -29,6 +33,8 @@ const short = (v: unknown, max: number): v is string => typeof v === "string" &&
 const asJson = (answer: unknown): JsonValue => JSON.parse(JSON.stringify(answer)) as JsonValue;
 const refKey = (r: MailRef): string => JSON.stringify([r.accountId, r.folderPath, r.messageId ?? null, r.fingerprint]);
 const PROVIDERS: readonly string[] = ["ollama", "openai-compatible", "openai", "anthropic"];
+/** How many of a run's messages may have reached the model: the verdicts, and the failures of a message a request about it may have reached (a re-ask or a retry refused after a first send included). */
+const sentOf = (result: FilterResult): number => result.matches.length + result.nonMatches + result.errors.filter((e) => e.sent === true).length;
 
 /** The scope the page asks for: one of the view's choices, or the context-menu handoff it was offered (by id). A days value that is not a number reaches `runFilter` as NaN (it says why). */
 type RequestedScope = Exclude<ScopeChoice, { kind: "refs" }> | { kind: "handoff"; id: string };
@@ -67,7 +73,7 @@ interface Handoff {
 }
 
 interface FilterBackgroundDeps {
-  mail: MailAccess;
+  mail: ModuleMail;
   selection: MailSelection;
   projection: ProjectionService;
   prompts: ModuleContext["promptExecutor"];
@@ -133,13 +139,18 @@ export function filterBackground(deps: FilterBackgroundDeps): { requests: Reques
     const source = scope.kind === "selected" ? await deps.selection.source({ signal: context.signal }) : undefined;
     const bornIn = await epoch();
     const { actions, signal } = context;
-    const executor: PromptExecutor = { run: (r) => deps.prompts.run({ ...r, actions }), runOne: (r) => deps.prompts.runOne({ ...r, actions }) };
+    const executor: PromptExecutor = { run: (r) => deps.prompts.run({ ...r, actions, expectedSignature: shown }), runOne: (r) => deps.prompts.runOne({ ...r, actions, expectedSignature: shown }) };
     const result = await runFilter(
-      { executor, mail: deps.mail, selection: deps.selection, logger: deps.logger },
+      // The user's run reads under this request's interactive actions, wherever the scope lies (AC-HARD-2: only background reads are limited).
+      { executor, mail: mailActingFor(deps.mail, actions), selection: deps.selection, logger: deps.logger },
       { condition: request.condition as string, scope: choice, ...(model === undefined ? {} : { model: model.trim() }), signal, onProgress: (p) => context.progress({ done: p.done + p.failed + p.cancelled, total: p.total }) },
     );
     // Cancelled by the page, the deadline or Clear all: the host answers for it, and nothing of this run is kept.
     signal.throwIfAborted();
+    if (result.errors.some((e) => e.kind === "destination_changed")) {
+      const sent = sentOf(result);
+      return sent === 0 ? { ok: false, error: "changed" } : { ok: false, error: "changed", sent };
+    }
     let resultId: string | null = null;
     if (result.matches.length > 0) {
       resultId = crypto.randomUUID();

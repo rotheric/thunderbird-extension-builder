@@ -126,9 +126,9 @@ describe("AC-SEC-5: a batch settles every tag write before a cancel or Clear all
     await deliver(w, [urgent]);
     await held.entered;
     const page = w.startPage();
-    expect(await page.link.clearAll()).toMatchObject({ status: "cleanup_incomplete" });
+    expect(await page.link.clearAll({ confirmed: true })).toMatchObject({ status: "cleanup_incomplete" });
     expect(await c.records.listKeys(TAGGED_COLLECTION)).toHaveLength(1);
-    expect(await page.link.clearAll({ force: true })).toMatchObject({ status: "cleared", tagsLeft: 1 });
+    expect(await page.link.clearAll({ confirmed: true, force: true })).toMatchObject({ status: "cleared", tagsLeft: 1 });
   });
 });
 
@@ -463,7 +463,7 @@ describe("AC-CLS-5: Clear all narrows the new-mail listener", () => {
     await quiesce(c);
     await enable(w, c, [ARCHIVE]);
     expect(w.newMail.registrations.at(-1)).toBe(true);
-    expect(await w.startPage().link.clearAll({ force: true })).toMatchObject({ status: "cleared" });
+    expect(await w.startPage().link.clearAll({ confirmed: true, force: true })).toMatchObject({ status: "cleared" });
     await until(() => w.newMail.registrations.at(-1) === false);
   });
 });

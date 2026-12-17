@@ -1,0 +1,105 @@
+{
+  "module_name": "platform-hardening",
+  "purpose": "S27 closes the required review follow-ups deferred from S12 to S15 (AC-HARD-1 to AC-HARD-7) inside the existing host primitives. It adds no new module. Every fix lives in the host (application services, the MCP adapter, the composition root), so that no reference module has to enforce the rule itself.",
+  "public_api": [
+    {
+      "name": "InteractivePrompts.run / runOne (ModuleContext.promptExecutor)",
+      "signature": "run<I, O>(request: PromptRunRequest<I, O> & { actions: GuardedActions; expectedSignature?: ModelSignature }): BatchRun<O>",
+      "description": "AC-HARD-1. With expectedSignature, the host resolves the generative configuration, refuses at once when its signature differs, and builds a client whose every fetch re-reads the configuration and refuses a mismatch before any byte is sent. Retries and re-asks are included. A refused item fails with kind `changed`."
+    },
+    {
+      "name": "AgentStart.expectedSignature",
+      "signature": "expectedSignature?: ModelSignature",
+      "description": "AC-HARD-1. The same check for an agent run (the chat turn). It applies when the runtime is bound and again before every model request of the run."
+    },
+    {
+      "name": "ModuleHost option promptFor",
+      "signature": "promptFor?: (actions: GuardedActions, expectedSignature?: ModelSignature) => PromptExecutor",
+      "description": "AC-HARD-1. The composition builds the interactive executor bound to the displayed destination."
+    },
+    {
+      "name": "ModuleMail (ModuleContext.mail)",
+      "signature": "interface ModuleMail { listFolders(options?: { actions?: GuardedActions }): Promise<MailFolderInfo[]>; search(scope: MailScope, query?: string, limit?: number, options?: MailSearchOptions & { actions?: GuardedActions }): Promise<MailSummary[]>; read(ref: MailRef, options?: MailReadOptions & { actions?: GuardedActions }): Promise<MailMessage | null>; listAttachments(ref: MailRef, options?: { actions?: GuardedActions }): Promise<MailAttachmentInfo[]>; getAttachment(ref: MailRef, partName: string, options?: { actions?: GuardedActions }): Promise<MailAttachmentContent | null> }",
+      "description": "AC-HARD-2. In the background composition every module gets its own host-scoped mail. A call is unrestricted only with the live, host-minted interactive actions of a user-started dispatch (a page request, a menu click, a tool call). Otherwise (workflows, jobs, new-mail handlers, lifecycle hooks) it reaches only the folders of the module's own active WorkflowGrants. Each call reads status() before and after the read, checks the location again after resolution and refuses with MailScopeError. In a page the mail is not scoped."
+    },
+    {
+      "name": "MailScopeError",
+      "signature": "class MailScopeError extends Error { name: 'MailScopeError' }",
+      "description": "AC-HARD-2. Thrown for a background read outside the user-approved scope. It carries no mail data."
+    },
+    {
+      "name": "GrantSpec.mcpServers / WorkflowGrant.mcp / WorkflowGrants.mcpApproved",
+      "signature": "GrantSpec.mcpServers?: string[]; WorkflowGrant.mcp?: Array<{ server: string; fingerprint: string }>; mcpApproved(workflowId: string, server: string, fingerprint: string | undefined): Promise<boolean>",
+      "description": "AC-HARD-2. A grant may name MCP servers. The host records each server's binding fingerprint when the grant activates. mcpApproved goes through status() after its last await (the consent-reader contract)."
+    },
+    {
+      "name": "GuardedActionsDeps.workflowApproval",
+      "signature": "workflowApproval?: (workflowId: string) => UserConfirmation",
+      "description": "AC-HARD-2. Who a background workflow scope asks: the host's approval check, never a user. The policy decides `confirm` for an allow-listed MCP action in background context (policy.ts), so a workflow MCP call goes ahead only when mcpApproved holds for the server's current binding at call time. Without an approval the call is refused (`declined`)."
+    },
+    {
+      "name": "MCP bound fetch (AC-HARD-3)",
+      "signature": "createBoundFetch(...): every request is checked against its own origin's pattern; a request to the configured server's origin is checked against the server pattern",
+      "description": "AC-HARD-3. OAuth discovery, registration, token and refresh requests to an authorization server on another origin need that origin's own host permission. The refusal names the origin. The settings page requests it in the click and the sign-in consent shows it. The origin is recorded per server so that the release of unused origins keeps it."
+    },
+    {
+      "name": "BatchCappedError (keptAliveJobHandler) / JobExecution orphans / Clear all job wait",
+      "signature": "unchanged signatures",
+      "description": "AC-HARD-4. Once the cap fires, the run ends with BatchCappedError whatever the batch does in its grace. An unsettled capped batch is an orphan whatever the controller's abort state. dispose() waits for orphans. Clear all waits for cancel_jobs with a deadline. At the deadline it returns cleanup_incomplete and deletes nothing, even when forced."
+    },
+    {
+      "name": "latchedRecords",
+      "signature": "latchedRecords(base: RecordStore, latch: ClearLatch): RecordStore",
+      "description": "AC-HARD-5. The module record store sends every creating write (put, putIfAbsent, update) through ClearLatch.write: refused while a clear holds it, and drained before the clear deletes records. Deletes pass through, because they cannot recreate data."
+    }
+  ],
+  "private_files": [
+    "src/application/module-mail.ts (new)",
+    "src/application/prompt-executor.ts",
+    "src/application/agent-access.ts",
+    "src/application/module-registration.ts",
+    "src/application/module-background.ts",
+    "src/application/job-execution.ts",
+    "src/application/clear-local-data.ts",
+    "src/application/clear-latch.ts",
+    "src/application/policy.ts",
+    "src/application/guarded-actions.ts",
+    "src/application/workflow-grants.ts",
+    "src/application/endpoint-ops.ts",
+    "src/adapters/mcp/bound-fetch.ts",
+    "src/reference/briefing/*", "src/reference/filter/*", "src/reference/chat/*", "src/reference/classification/*",
+    "src/ui/settings-view.ts", "src/ui/settings-mcp.ts",
+    "src/composition.ts (scope deviation authorised by the lead's brief: composition.ts:549)"
+  ],
+  "owned_data": [
+    "classification-tagged entries gain `at` (ms) for age-bounded pruning",
+    "workflow-grants records gain optional `mcp`",
+    "MCP server records gain the authorization-server origin they signed in with"
+  ],
+  "dependencies_allowed": [
+    "application -> domain",
+    "adapters/mcp -> domain",
+    "reference -> application, domain",
+    "composition -> everything"
+  ],
+  "dependencies_forbidden": [
+    "reference -> another reference module",
+    "application/domain -> adapters",
+    "domain -> application"
+  ],
+  "external_ports": ["MailAccess", "McpClient", "OriginPermissions", "RecordStore", "JobStore", "ModelClient (fetch)"],
+  "events_emitted": [],
+  "events_consumed": ["permissions.onRemoved (unchanged)", "new mail (unchanged)"],
+  "test_targets": [
+    "tests/application/interactive-expected-signature.test.ts (AC-HARD-1)",
+    "tests/reference/chat/* rendered signature (AC-HARD-1)",
+    "tests/application/module-mail-scope.test.ts (AC-HARD-2)",
+    "tests/application/mcp-workflow.test.ts and consent-matrix additions (AC-HARD-2)",
+    "tests/adapters/mcp/* authorization-server origin (AC-HARD-3)",
+    "tests/application/job-*.test.ts, clear-local-data.test.ts, workflow-models-epoch.test.ts (AC-HARD-4)",
+    "tests/reference/classification/*, tests/reference/briefing/* (AC-HARD-5, AC-HARD-7)",
+    "tests/ui/settings-stale-controls.test.ts, tests/application/mcp-selection-delta.test.ts, tests/reference/filter/view.test.ts (AC-HARD-6, existing)"
+  ],
+  "seam": { "cross_story": true, "consumed_by": ["S16"] },
+  "notes": "Scope deviations, authorised by the lead's brief and recorded in result.json: src/composition.ts, src/domain/* (types only), src/ui/settings-mcp.ts, and the docs the fixes make wrong (docs/architecture.md, docs/architecture-history.md, docs/privacy-and-safety.md, docs/provider-and-mcp-auth.md, AGENTS.md, skills/)."
+}

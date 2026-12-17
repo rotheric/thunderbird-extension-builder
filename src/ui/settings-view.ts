@@ -1,9 +1,9 @@
-import type { SettingsModel } from "../application";
+import type { ClearOutcome, SettingsModel, TagsLeft } from "../application";
 import { button, h, status } from "./dom";
 import { indexingStatus, renderIndexingSection } from "./settings-indexing";
 import { renderMcpSection } from "./settings-mcp";
 import { renderModelSection } from "./settings-model";
-import { captureFormState, markBaseline, restoreFormState, run, section, type RefreshNotice, type SettingsActions } from "./settings-shared";
+import { captureFormState, markBaseline, restoreFormState, run, section, SECTION_IDS, type RefreshNotice, type SettingsActions } from "./settings-shared";
 
 export { createIndexingPoller, JOB_GONE_TEXT, JOB_STALE_TEXT, OLD_INDEX_STALE_TEXT, oldIndexText, renderIndexingSection } from "./settings-indexing";
 export { MCP_SERVER_CHANGED_TEXT, MCP_SERVER_UNCONFIRMED_TEXT, renderMcpSection } from "./settings-mcp";
@@ -35,30 +35,85 @@ function renderOnboardingSection(doc: Document, model: SettingsModel["onboarding
   );
 }
 
-/** Clear all local data: a confirmation step, then the ordered clear with its outcome (and a way to go on when tags could not be removed). */
+/** The line for host permissions a clear did not give up (housekeeping the clear's deadline cut off, or a removal that failed). */
+const permissionsKeptLine = (kept: readonly string[]): string =>
+  kept.length === 0 ? "" : ` ${kept.length} site permission(s) of this extension were not given up; you can remove them in Thunderbird's add-on settings, or run Clear all again.`;
+
+/** The line for a clear that could not read which site permissions it holds, so it cannot say they were all given up. */
+const permissionsUnknownLine = (unknown: boolean | undefined): string =>
+  unknown ? " This extension could not confirm which site permissions it still holds: check them under Add-ons Manager, this extension, Permissions, and remove any you no longer want, or run Clear all again." : "";
+
+/** The line for result tags a clear left on messages (a forced clear past tags it could not remove, or one that left them uncounted). */
+const tagsLeftLine = (tagsLeft: TagsLeft): string =>
+  tagsLeft === "unknown" ? " Some result tags may stay on messages (how many is not known); you can remove them in Thunderbird by hand." : tagsLeft > 0 ? ` ${tagsLeft} result tag(s) stay on messages.` : "";
+
+/**
+ * The last Clear-all outcome of a page (keyed by its actions) that still tells the user something: a warning, a way on. Every redraw replaces
+ * this section, so it draws that outcome again (its line and its button); a new click forgets it, and an outcome that needs nothing more is not kept.
+ * A carried button is destructive, so like every clear it runs only while the confirmation box, as this section is drawn now, is ticked.
+ */
+const carriedClear = new WeakMap<SettingsActions, ClearOutcome>();
+const needsUser = (outcome: ClearOutcome): boolean => !(outcome.status === "cleared" && outcome.permissionsKept.length === 0 && outcome.tagsLeft === 0 && outcome.permissionsUnknown !== true);
+
+const ALL_SECTIONS = [...Object.values(SECTION_IDS), "section-onboarding"];
+/**
+ * Whether a clear that failed at `step` may have deleted what a section shows. The steps before the store deletion delete nothing a section shows
+ * (`cancel_jobs` stops work, `projection_cleanup` removes result tags, `delete_ledger` deletes the tag ledger, which no section reads), so the forms
+ * keep what the user typed (the indexing poll, running while a job is active, shows the jobs it stopped). From `delete_stores` on (jobs, vectors, records, MCP servers, then
+ * every setting and credential), part of the step may be done, so every section is drawn from what is stored, as after a whole clear.
+ */
+const failedRedraw = (step: Extract<ClearOutcome, { status: "failed" }>["failedStep"]): boolean => step !== "cancel_jobs" && step !== "projection_cleanup" && step !== "delete_ledger";
+
+/** Clear all local data: a confirmation step, then the ordered clear with its outcome (and a way to go on: past tags that could not be removed or a tag cleanup that was cut off, or a retry while work had not stopped). */
 export function renderClearAllSection(doc: Document, actions: SettingsActions): HTMLElement {
   const ui = status(doc);
   const confirmBox = h(doc, "input", { id: "clear-all-confirm", attrs: { type: "checkbox" } });
   const retry = h(doc, "div", { class: "row" });
-  const clear = (force: boolean) =>
-    // The page is redrawn only after a clear that succeeded: a redraw replaces the sections, and with them the "incomplete" message and its
-    // "Clear anyway" button, which the user still needs after `cleanup_incomplete` (nothing was deleted, so there is nothing new to show).
-    run(ui, "Clearing...", actions.clearAll({ force }).then((outcome) => { if (outcome.status === "cleared") actions.refresh(); return outcome; }), (outcome) => {
-      retry.replaceChildren();
-      if (outcome.status === "cleared") return { text: outcome.tagsLeft > 0 ? `Everything was cleared. ${outcome.tagsLeft} result tag(s) stay on messages.` : "Everything was cleared.", kind: "ok" as const };
-      if (outcome.status === "cleanup_incomplete") {
-        retry.append(button(doc, "Clear anyway and leave the tags", () => clear(true), { kind: "danger" }));
-        return { text: outcome.message, kind: "error" as const };
-      }
-      return { text: outcome.message, kind: "error" as const };
-    });
+  /** The outcome's line, with its way on (if any) put into `retry`. */
+  const present = (outcome: ClearOutcome): { text: string; kind: "ok" | "error" } => {
+    retry.replaceChildren();
+    const kept = outcome.status === "cleared" || outcome.status === "cleared_unconfirmed" ? permissionsKeptLine(outcome.permissionsKept) + permissionsUnknownLine(outcome.permissionsUnknown) : "";
+    if (outcome.status === "cleared") return { text: "Everything was cleared." + tagsLeftLine(outcome.tagsLeft) + kept, kind: kept ? "error" : "ok" };
+    if (outcome.status === "cleanup_incomplete") {
+      retry.append(button(doc, "Clear anyway and leave the tags", () => clear({ force: true }), { kind: "danger" }));
+      return { text: outcome.message, kind: "error" };
+    }
+    // A tag cleanup the deadline cut off: a retry goes on where it stopped; one that can never finish in time is passed by leaving the remaining tags.
+    if (outcome.status === "cleanup_cut_off") {
+      retry.append(button(doc, "Try again", () => clear({ force: false })), button(doc, "Clear anyway and leave the remaining tags", () => clear({ force: true, leaveTags: true }), { kind: "danger" }));
+      return { text: outcome.message, kind: "error" };
+    }
+    // Work that had not stopped may still write: a forced clear would stop at the same place, so the way on is an ordinary retry.
+    if (outcome.status === "work_running" || outcome.status === "cleared_unconfirmed") retry.append(button(doc, "Try again", () => clear({ force: false })));
+    if (outcome.status === "cleared_unconfirmed") return { text: outcome.message + tagsLeftLine(outcome.tagsLeft) + kept, kind: "error" };
+    return { text: outcome.message, kind: "error" };
+  };
+  /** Every clear, first or a way on, needs the box ticked now (D3 (b)); the tick is used up, so the next clear asks for it again. */
+  const clear = (mode: { force: boolean; leaveTags?: true }): void => {
+    if (!confirmBox.checked) return ui.show("Tick the box to confirm first.", "error");
+    confirmBox.checked = false;
+    carriedClear.delete(actions);
+    // The page is redrawn only after a clear that may have deleted something a section shows: after `cleanup_incomplete`, `cleanup_cut_off` or
+    // `work_running` nothing was deleted, so there is nothing new to show, and a redraw would throw away what the user has typed and not saved.
+    // `cleared_unconfirmed` deleted everything, and a `failed` clear redraws what its failed step may already have deleted (`failedRedraw`). The
+    // outcome is carried before the redraw is asked for, so this section draws it again.
+    run(ui, "Clearing...", actions.clearAll({ ...mode, confirmed: true }).then((outcome) => {
+      if (needsUser(outcome)) carriedClear.set(actions, outcome);
+      if (outcome.status === "cleared") actions.refresh();
+      else if (outcome.status === "cleared_unconfirmed") actions.refresh(ALL_SECTIONS);
+      else if (outcome.status === "failed" && failedRedraw(outcome.failedStep)) actions.refresh(ALL_SECTIONS);
+      return outcome;
+    }), present);
+  };
+  const carried = carriedClear.get(actions);
+  if (carried !== undefined) {
+    const line = present(carried);
+    ui.show(line.text, line.kind);
+  }
   return section(doc, "section-clear-all", "Clear all local data",
     h(doc, "p", { text: "Removes the index, jobs, settings, saved keys and credentials, and the result tags this extension added to messages. Uninstalling the extension without clearing can leave result tags on messages." }),
     h(doc, "div", { class: "field check" }, confirmBox, h(doc, "label", { text: "I want to delete all local data of this extension.", attrs: { for: "clear-all-confirm" } })),
-    button(doc, "Clear all local data", () => {
-      if (!confirmBox.checked) return ui.show("Tick the box to confirm first.", "error");
-      clear(false);
-    }, { kind: "danger" }),
+    button(doc, "Clear all local data", () => clear({ force: false }), { kind: "danger" }),
     retry,
     ui.el,
   );

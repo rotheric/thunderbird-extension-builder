@@ -21,7 +21,7 @@ describe("clear-all aborts the endpoint operations that are waiting for a server
     for (let i = 0; i < 100 && w.fetchDouble.count("https://emb.example.test") === 0; i++) await new Promise((r) => setTimeout(r, 5));
     expect(w.fetchDouble.count("https://emb.example.test")).toBe(1); // the request is out and nothing will answer it
 
-    const cleared = await Promise.race([page.link.clearAll(), new Promise<string>((r) => setTimeout(() => r("hung"), 2000))]);
+    const cleared = await Promise.race([page.link.clearAll({ confirmed: true }), new Promise<string>((r) => setTimeout(() => r("hung"), 2000))]);
     expect(cleared).toMatchObject({ status: "cleared" });
     expect(await test).toMatchObject({ status: "failed", kind: "aborted" });
     expect(tbas(w)).toEqual([]);
@@ -34,7 +34,7 @@ describe("clear-all aborts the endpoint operations that are waiting for a server
     const server: McpServerConfig = { id: "srv", name: "S", url: "https://mcp.example.test/mcp", auth: { kind: "none" }, enabledTools: [] };
     const test = page.setup.saveAndTestMcp(server);
     for (let i = 0; i < 40; i++) await new Promise((r) => setTimeout(r, 5));
-    const cleared = await Promise.race([page.link.clearAll(), new Promise<string>((r) => setTimeout(() => r("hung"), 3000))]);
+    const cleared = await Promise.race([page.link.clearAll({ confirmed: true }), new Promise<string>((r) => setTimeout(() => r("hung"), 3000))]);
     expect(cleared).toMatchObject({ status: "cleared" });
     expect(await test).toMatchObject({ status: "failed" });
     expect(tbas(w)).toEqual([]);

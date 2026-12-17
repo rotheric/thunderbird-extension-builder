@@ -2,10 +2,10 @@
 // request, the 30 s deadline, cancellation on Clear all. A briefing is user-started: the page sends these after the user's click, and every model
 // call runs on the interactive path under that request's actions. No grant, no job, no tag: nothing here is unattended. Each request that sends
 // mail to the model carries the destination the page showed, and is refused (`changed`, nothing sent) when another model is configured when the
-// request starts (E2). The send itself is not compared again: that needs an expected signature on the interactive executor (S16 follow-up).
+// request starts (E2), and again at every send: the executor compares the signature before each fetch, a retry included (AC-HARD-1).
 // A plan is the background's: the page echoes its id, and only the plan's own messages, total and time are used (an unknown or expired id, or
 // one made before a Clear all, is `plan_expired`). Only `accept`, which the page sends for a briefing it drew, moves "since last briefing" on.
-import { sameModelSignature, type BackgroundAccess, type ModelSignature, type ModuleRequestContext, type RequestContribution } from "../../application";
+import { mailActingFor, sameModelSignature, type BackgroundAccess, type ModelSignature, type ModuleMail, type ModuleRequestContext, type RequestContribution } from "../../application";
 import type { JsonValue, MailRef, ProviderKind } from "../../domain";
 import { DEFAULT_BUDGET, FULL_BODY_LIMIT, MAX_BUDGET, MAX_RECENT_DAYS, PLANS_KEY, STATE_COLLECTION, SUMMARIZE_CHUNK, acceptBriefing, planBriefing, readWatermark, summarizeMessages, synthesizeBriefing, type BriefingDeps, type BriefingPlan, type BriefingScope } from "./briefing";
 
@@ -50,7 +50,9 @@ function parseRefs(value: unknown, max: number): MailRef[] | undefined {
   return keys.size === refs.length ? refs : undefined;
 }
 
-export function briefingRequests(deps: BriefingDeps & { background: Pick<BackgroundAccess, "modelDestination"> }): RequestContribution {
+export function briefingRequests(deps: Omit<BriefingDeps, "mail"> & { mail: ModuleMail; background: Pick<BackgroundAccess, "modelDestination"> }): RequestContribution {
+  // A user-started request reads under its own interactive actions: the host does not limit it to a grant's folders (AC-HARD-2).
+  const acting = (context: ModuleRequestContext): BriefingDeps => ({ ...deps, mail: mailActingFor(deps.mail, context.actions) });
   const plans = new Map<string, { plan: BriefingPlan; keys: Set<string>; expires: number; epoch: string; synthesized: boolean }>();
   /** The id the plans are bound to, from the owned records: Clear all removes it, so a plan made before a clear never matches the next one. */
   const epoch = async (): Promise<string> => {
@@ -63,14 +65,16 @@ export function briefingRequests(deps: BriefingDeps & { background: Pick<Backgro
     if (!short(id, 100)) return undefined;
     const held = plans.get(id);
     if (held !== undefined && held.expires >= deps.clock.now()) {
-      if (held.epoch === (await epoch())) return held;
-      plans.clear();
+      const current = await epoch();
+      if (held.epoch === current) return held;
+      // Only the plans of an obsolete epoch: one made after the clear stays valid (AC-HARD-5).
+      for (const [key, other] of plans) if (other.epoch !== current) plans.delete(key);
     }
     plans.delete(id);
     return null;
   };
   const destination = async () => (await deps.background.modelDestination())?.signature;
-  /** When the request starts: the model the page showed is the one configured, and its endpoint may be contacted (no send-time check, see above). */
+  /** When the request starts: the model the page showed is the one configured, and its endpoint may be contacted (each send is compared again, see above). */
   const bound = async (shown: ModelSignature): Promise<Refusal | undefined> => {
     const now = await deps.background.modelDestination();
     if (now === undefined) return "not_configured";
@@ -86,7 +90,7 @@ export function briefingRequests(deps: BriefingDeps & { background: Pick<Backgro
     const budget = request.budget === undefined ? DEFAULT_BUDGET : request.budget;
     if (scope === undefined || !Number.isSafeInteger(budget) || (budget as number) < 1 || (budget as number) > MAX_BUDGET) return { ok: false, error: "invalid_request" };
     const bornIn = await epoch();
-    const planned = await planBriefing(deps, scope, budget as number, context.signal);
+    const planned = await planBriefing(acting(context), scope, budget as number, context.signal);
     const id = crypto.randomUUID();
     plans.set(id, { plan: planned, keys: new Set(planned.messages.map((m) => refKey(m.ref))), expires: deps.clock.now() + PLAN_LIFETIME_MS, epoch: bornIn, synthesized: false });
     for (const old of plans.keys()) if (plans.size > MAX_PLANS) plans.delete(old);
@@ -102,7 +106,8 @@ export function briefingRequests(deps: BriefingDeps & { background: Pick<Backgro
     if (!refs.every((r) => held.keys.has(refKey(r)))) return { ok: false, error: "invalid_request" };
     const refused = await bound(shown);
     if (refused !== undefined) return { ok: false, error: refused };
-    return { ok: true, outcomes: await summarizeMessages({ ...deps, destination }, refs, shown, context.actions, context.signal) };
+    const outcomes = await summarizeMessages({ ...acting(context), destination }, refs, shown, context.actions, context.signal);
+    return outcomes === "changed" ? { ok: false, error: "changed" } : { ok: true, outcomes };
   };
   const synthesize = async (request: Record<string, unknown>, context: ModuleRequestContext) => {
     const shown = parseDestination(request.destination);
@@ -112,7 +117,7 @@ export function briefingRequests(deps: BriefingDeps & { background: Pick<Backgro
     const refused = await bound(shown);
     if (refused !== undefined) return { ok: false, error: refused };
     const { total, ambiguous, messages } = held.plan;
-    const outcome = await synthesizeBriefing(deps, { total, ambiguous, refs: messages.map((m) => m.ref) }, shown, context.actions, context.signal);
+    const outcome = await synthesizeBriefing(acting(context), { total, ambiguous, refs: messages.map((m) => m.ref) }, shown, context.actions, context.signal);
     // A briefing over a cut input may miss messages: it is shown, but it does not move "since last briefing" on.
     // Only the latest synthesis counts: one over a cut input after a clean one leaves the plan unaccepted.
     held.synthesized = outcome.ok && !outcome.briefing.truncated;

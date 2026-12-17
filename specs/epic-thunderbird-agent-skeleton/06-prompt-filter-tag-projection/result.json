@@ -219,35 +219,45 @@
       "finding": "projection reads the latest `last` result after async permission/ack steps; a rerun completing meanwhile changes the projected set. Capture the initiating result and invalidate on a new run, or block reruns during projection",
       "target_story": "S16",
       "required": true,
-      "resolved_in": "S7"
+      "resolved_in": "S7",
+      "closed_by": "S27",
+      "disposition": "Verified already fixed in S7 (AC-HARD-6): the page binds `pending` to the clicked result and the background projects by resultId; pinned by tests/reference/filter/view.test.ts rerun cases."
     },
     {
       "source": "codex S6 r3 P2",
       "file": "src/reference/filter/filter.ts:80-83",
       "finding": "selected-scope ambiguous refs are skipped silently by MailAccess.search({refs}); report them as per-item errors",
       "target_story": "S16",
-      "resolved_in": "S7"
+      "resolved_in": "S7",
+      "closed_by": "S16",
+      "disposition": "Verified already resolved in S7: ambiguous selected refs are per-item errors; tests/reference/filter/filter.test.ts green in S16."
     },
     {
       "source": "codex S6 r3 P2",
       "file": "src/adapters/thunderbird/mail-access.ts:28-32",
       "finding": "copy-probe pool keeps dequeuing after one worker fails; stop on first failure and settle workers",
       "target_story": "S16",
-      "resolved_in": "S7"
+      "resolved_in": "S7",
+      "closed_by": "S16",
+      "disposition": "Verified already resolved in S7: the copy-probe pool stops on the first failure; tests/adapters/thunderbird/mail-access.test.ts 'copy probes: the first failure stops the pool'."
     },
     {
       "source": "opus S6 r3 sev2",
       "file": "tests/application/projection-service.test.ts:521",
       "finding": "no test that #projecting clears when project() rejects",
       "target_story": "S16",
-      "resolved_in": "S7"
+      "resolved_in": "S7",
+      "closed_by": "S16",
+      "disposition": "Verified already resolved in S7: tests/application/projection-service.test.ts covers #projecting clearing when project() rejects."
     },
     {
       "source": "opus S6 r3 sev2",
       "file": "src/reference/filter/filter.ts:160",
       "finding": "same-folder copy just outside the limit window reported as gone instead of ambiguous",
       "target_story": "S16",
-      "resolved_in": "S7"
+      "resolved_in": "S7",
+      "closed_by": "S16",
+      "disposition": "Verified already resolved in S7: the same-folder copy outside the limit window is reported ambiguous; tests/reference/filter tests green in S16."
     }
   ],
   "carry_overs_resolved": [

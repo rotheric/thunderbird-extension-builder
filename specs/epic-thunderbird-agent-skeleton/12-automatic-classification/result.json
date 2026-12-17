@@ -117,7 +117,9 @@
       "finding": "A paginated delivery pending in continueList can survive Clear all; revisions restart after the clear, so the old delivery can match a new approval with the same revision and folder. Egress is still bound to the current approval and model (workflow-models.ts:84-87). Fix in the shared approval primitive: an approval identity that is never reused across Clear all; check whether the indexer consent epoch has the same reuse.",
       "target_story": "re-plan",
       "required": true,
-      "ruling": "REAL-DEFER (fable ruling, 2026-12-16)"
+      "ruling": "REAL-DEFER (fable ruling, 2026-12-16)",
+      "closed_by": "S25",
+      "closure_ref": "S25-approval-primitive-hardening/result.json#s12_deferred_dispositions[0]"
     },
     {
       "source": "codex S12 final P1",
@@ -125,7 +127,9 @@
       "finding": "The per-send current() does not check the tag permission live; a mid-batch revocation of messagesUpdate can let one send through to the approved destination before the removal hook switches off. Add projection.isEnabled() to current().",
       "target_story": "re-plan",
       "required": true,
-      "ruling": "REAL-DEFER (fable ruling)"
+      "ruling": "REAL-DEFER (fable ruling)",
+      "closed_by": "S25",
+      "closure_ref": "S25-approval-primitive-hardening/result.json#s12_deferred_dispositions[1]"
     },
     {
       "source": "codex S12 final P2",
@@ -133,7 +137,9 @@
       "finding": "Tag cleanup grouping is O(N^2) (array spread per entry). Push into the existing bucket.",
       "target_story": "re-plan",
       "required": true,
-      "ruling": "REAL-DEFER"
+      "ruling": "REAL-DEFER",
+      "closed_by": "S25",
+      "closure_ref": "S25-approval-primitive-hardening/result.json#s12_deferred_dispositions[2]"
     },
     {
       "source": "codex S12 final P2",
@@ -141,7 +147,9 @@
       "finding": "The view allows more than 50 folders; parseFolders rejects them with a misleading message. Enforce and explain the limit in the view.",
       "target_story": "re-plan",
       "required": true,
-      "ruling": "REAL-DEFER"
+      "ruling": "REAL-DEFER",
+      "closed_by": "S25",
+      "closure_ref": "S25-approval-primitive-hardening/result.json#s12_deferred_dispositions[3]"
     },
     {
       "source": "codex S12 r5 P2",
@@ -149,35 +157,45 @@
       "finding": "If addListener throws after removeListener in update(), the only new-mail listener is lost and the dispatcher still believes it is subscribed. Fails closed. Make update failure-safe.",
       "target_story": "re-plan",
       "required": true,
-      "ruling": "REAL-DEFER (fable ruling)"
+      "ruling": "REAL-DEFER (fable ruling)",
+      "closed_by": "S25",
+      "closure_ref": "S25-approval-primitive-hardening/result.json#s12_deferred_dispositions[4]"
     },
     {
       "source": "opus S12 r3",
       "file": "src/reference/classification/classifier.ts:147",
       "finding": "In-flight mail-mutation tracking for Clear all lives in the classifier only; move it into the host (GuardedActions/WorkflowModels) so future modules are covered.",
       "target_story": "re-plan",
-      "required": false
+      "required": false,
+      "closed_by": "S25",
+      "closure_ref": "S25-approval-primitive-hardening/result.json#s12_deferred_dispositions[5]"
     },
     {
       "source": "opus S12 r6 sev2",
       "file": "src/reference/classification/requests.ts:124",
       "finding": "A folder deleted during Enable is not re-checked after the commit; a folder recreated later at the same path is covered without a new Enable.",
       "target_story": "re-plan",
-      "required": false
+      "required": false,
+      "closed_by": "S25",
+      "closure_ref": "S25-approval-primitive-hardening/result.json#s12_deferred_dispositions[6]"
     },
     {
       "source": "opus S12 r1",
       "file": "src/reference/classification/classifier.ts:15",
       "finding": "classification-cache and classification-tagged grow without bound until Clear all. Prune by age; drop ledger entries whose tag is gone.",
       "target_story": "re-plan",
-      "required": false
+      "required": false,
+      "closed_by": "S25",
+      "closure_ref": "S25-approval-primitive-hardening/result.json#s12_deferred_dispositions[7]"
     },
     {
       "source": "architect S12",
       "file": "tests/reference/chat/injection.test.ts",
       "finding": "chatWorld has no storage option, so the chat injection test asserts MCP silence only from after discovery.",
       "target_story": "re-plan",
-      "required": false
+      "required": false,
+      "closed_by": "S25",
+      "closure_ref": "S25-approval-primitive-hardening/result.json#s12_deferred_dispositions[8]"
     }
   ]
 }

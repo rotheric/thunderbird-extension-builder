@@ -36,13 +36,30 @@ export function compareVersions(a, b) {
 const unquote = (cell) => cell.replace(/`/g, "").trim();
 const isHostPattern = (t) => /^<all_urls>$|^[a-z*]+:\/\//i.test(t);
 
+/** Namespace paths named in an API cell (see permissionRow). */
+function apiCalls(cell) {
+  const calls = [];
+  for (const [, token] of cell.matchAll(/`([^`]+)`/g)) {
+    const m = /^(?:browser|messenger)\.([\w$.]+(?:\/[\w$]+)*(?:\.\*)?)$/.exec(token.trim());
+    if (!m) continue;
+    const path = m[1];
+    const cut = path.lastIndexOf(".", path.indexOf("/") < 0 ? path.length : path.indexOf("/"));
+    const head = path.slice(0, cut + 1);
+    for (const last of path.slice(cut + 1).split("/")) calls.push(head + last);
+  }
+  return calls;
+}
+
 /**
  * One permission-table row. The "Permission" cell lists permission names and/or host match
  * patterns separated by "+" or ","; "none" (or "-") means the API needs no permission.
  * "Required or optional" is `required` (listed in `permissions`), `optional` (only ever in
  * `optional_permissions` / `optional_host_permissions`) or `never` (must not be requested).
  * "Can be optional" records what the platform allows (from the Thunderbird schemas).
- * @returns {{api: string, permissions: string[], hosts: string[], mode: string, canBeOptional: string}}
+ * `calls` are the API cell's backticked `browser.` / `messenger.` tokens as namespace paths without the root
+ * (`browser.mailTabs.update/create/query` -> mailTabs.update, mailTabs.create, mailTabs.query; a trailing `.*`
+ * stays as a wildcard). Prose and other backticked words in the cell are not calls.
+ * @returns {{api: string, calls: string[], permissions: string[], hosts: string[], mode: string, canBeOptional: string}}
  */
 function permissionRow(r) {
   const tokens = unquote(r[1] ?? "")
@@ -52,6 +69,7 @@ function permissionRow(r) {
     .filter((t) => t && !/^(none|-)$/i.test(t));
   return {
     api: unquote(r[0] ?? ""),
+    calls: apiCalls(r[0] ?? ""),
     permissions: tokens.filter((t) => !isHostPattern(t)),
     hosts: tokens.filter(isHostPattern),
     mode: unquote(r[2] ?? "").toLowerCase(),

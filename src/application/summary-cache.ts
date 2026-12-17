@@ -41,9 +41,8 @@ export class SummaryCache {
   /** The summary stored under `key`, unless it is missing, damaged (an entry without its `truncated` flag included) or older than the maximum age. */
   async get(key: string): Promise<{ summary: string; truncated: boolean } | undefined> {
     const value = await this.options.records.get(this.options.collection, key);
-    const at = storedAt(value);
-    if (!isRecord(value) || typeof value.summary !== "string" || typeof value.truncated !== "boolean" || at === undefined || !this.#fresh(at)) return undefined;
-    return { summary: value.summary, truncated: value.truncated };
+    if (!this.#servable(value, this.options.clock.now()) || !isRecord(value)) return undefined;
+    return { summary: value.summary as string, truncated: value.truncated as boolean };
   }
 
   async put(key: string, summary: string, options: { truncated: boolean }): Promise<void> {
@@ -53,7 +52,7 @@ export class SummaryCache {
   /**
    * Deletes every entry stored more than the maximum age ago, and every damaged one, at most once per `PRUNE_INTERVAL_MS`. Each deletion is a
    * compare-and-delete on the entry as it is then, so a summary stored again meanwhile is kept. `signal` stops it between entries; the rest is
-   * pruned next time (the pass is recorded only once it is complete). Resolves how many entries it deleted.
+   * pruned next time (the pass is recorded only once it is complete, and never once the signal fired: a Clear all recreates nothing). Resolves how many entries it deleted.
    */
   async prune(options: { signal?: AbortSignal } = {}): Promise<number> {
     const { records, collection, clock } = this.options;
@@ -63,17 +62,22 @@ export class SummaryCache {
     let pruned = 0;
     for (const key of await records.listKeys(collection)) {
       options.signal?.throwIfAborted();
-      const keep = (value: JsonValue) => {
-        const at = storedAt(value);
-        return at !== undefined && this.#fresh(at, now);
-      };
-      if (await records.deleteIf(collection, key, keep)) pruned++;
+      // The same test as get(): what would not be served (old or damaged) is deleted.
+      if (await records.deleteIf(collection, key, (value) => this.#servable(value, now))) pruned++;
     }
+    // After the last await: a Clear all that fired the signal meanwhile has wiped the records, and this write would recreate one.
+    options.signal?.throwIfAborted();
     await records.put(this.#maintenance, LAST_PRUNED_KEY, { at: now });
     return pruned;
   }
 
   #fresh(at: number, now = this.options.clock.now()): boolean {
     return now - at <= (this.options.maxAgeMs ?? SUMMARY_MAX_AGE_MS);
+  }
+
+  /** Whether a stored value is a complete entry (summary, `truncated` flag, time) younger than the maximum age: what get() serves and prune() keeps. */
+  #servable(value: JsonValue | undefined, now: number): boolean {
+    const at = storedAt(value);
+    return isRecord(value) && typeof value.summary === "string" && typeof value.truncated === "boolean" && at !== undefined && this.#fresh(at, now);
   }
 }

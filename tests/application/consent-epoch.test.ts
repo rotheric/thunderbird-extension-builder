@@ -1,8 +1,11 @@
 // S25: the consent epoch is bounded (one entry per dependency kind, the model kind keeping two) and supersedes exactly what a full log of every
 // change would: compared with that log over generated sequences of removals, model saves, grants and queries.
+import { readFileSync } from "node:fs";
+import { resolve } from "node:path";
 import { describe, expect, it } from "vitest";
 import fc from "fast-check";
 import { ConsentEpoch, TAG_PERMISSIONS, patternCovers, sameModelSignature, type ConsentChange, type ModelSignature } from "../../src/application";
+import { buildOriginPattern, isEndpointOriginPattern } from "../../src/domain";
 
 const MODELS: ModelSignature[] = ["a", "b", "c"].map((model) => ({ provider: "openai-compatible", model, endpoint: "https://gen.example.test" }));
 const ORIGINS = ["https://gen.example.test/*", "https://other.example.test/*", "https://*/*", "<all_urls>"];
@@ -72,5 +75,33 @@ describe("ConsentEpoch", () => {
     expect(epoch.changedSince(epoch.session, since, { destination: MODELS[0]! })).toBe("model_changed");
     expect(epoch.changedSince(epoch.session, since + 1, { destination: MODELS[0]! })).toBeUndefined();
     expect(epoch.size).toBeLessThanOrEqual(1 + ORIGINS.length + 2);
+  });
+});
+
+describe("a removed pattern covers every origin pattern a grant can depend on", () => {
+  /** What the extension can hold: the manifest's optional host patterns, requested whole or as one literal origin of them. */
+  const optional: string[] = JSON.parse(readFileSync(resolve(import.meta.dirname, "../../manifest.json"), "utf8")).optional_host_permissions;
+  /** WebExtension match-pattern semantics, for whole origins only: does `entry` match every URL of `origin` (`<scheme>://<host>/*`)? */
+  const matches = (entry: string, origin: string): boolean => {
+    if (entry === "<all_urls>") return true;
+    const e = /^(\*|https?):\/\/([^/]+)\/\*$/.exec(entry);
+    const o = /^(https?):\/\/([^/]+)\/\*$/.exec(origin)!;
+    if (e === null) return false;
+    return (e[1] === "*" || e[1] === o[1]) && (e[2] === "*" || e[2] === o[2] || (e[2]!.startsWith("*.") && o[2]!.endsWith(e[2]!.slice(1))));
+  };
+  const broad = (entry: string) => entry === "<all_urls>" || /^(\*|https?):\/\/\*\/\*$/.test(entry);
+  const host = fc.domain().filter((h) => !h.includes("*"));
+  const builtOrigin = fc.oneof(host.map((h) => buildOriginPattern("https:", h)), fc.constantFrom("localhost", "127.0.0.1", "[::1]").map((h) => buildOriginPattern("http:", h)));
+
+  it("every optional host pattern is one literal origin (the shape `originPattern` builds) or a broad pattern `patternCovers` handles", () => {
+    expect(optional.length).toBeGreaterThan(0);
+    for (const entry of optional) expect({ entry, handled: isEndpointOriginPattern(entry) || broad(entry) }).toEqual({ entry, handled: true });
+  });
+
+  it("removing any of them supersedes every origin pattern the extension builds under it", () => {
+    fc.assert(fc.property(fc.constantFrom(...optional), builtOrigin, (entry, origin) => {
+      if (matches(entry, origin)) expect(patternCovers(entry, origin)).toBe(true);
+      if (isEndpointOriginPattern(entry)) expect(patternCovers(entry, entry)).toBe(true);
+    }), { numRuns: 500 });
   });
 });

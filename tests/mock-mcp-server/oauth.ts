@@ -26,13 +26,17 @@ export interface MockAs {
   expire(token: string): void;
   issued: { access: string[]; refresh: string[] };
   /** Misbehaviour switches. */
-  behave: { tamperState?: boolean; omitState?: boolean; denyAuthorize?: boolean; failRefresh?: boolean; noDcr?: boolean; omitIssuer?: boolean; /** Awaited at the start of every /token request (before anything is minted): a test uses it to act while an exchange is in flight. */ beforeToken?: () => Promise<void> | void };
+  behave: { tamperState?: boolean; omitState?: boolean; denyAuthorize?: boolean; failRefresh?: boolean; noDcr?: boolean; omitIssuer?: boolean; /** The host the metadata names for the token and registration endpoints (another origin than the issuer; the test maps it back). */ endpointHost?: string; /** Awaited at the start of every /token request (before anything is minted): a test uses it to act while an exchange is in flight. */ beforeToken?: () => Promise<void> | void; /** The code exchange fails with an error body that echoes the code and the PKCE verifier it received. */ echoExchange?: boolean };
   close(): Promise<void>;
 }
 
 const b64url = (b: Buffer): string => b.toString("base64url");
 
-export async function startMockAs(): Promise<MockAs> {
+/**
+ * `issuerHost`: the host the issuer (and every endpoint in the metadata) names, while the server still listens on 127.0.0.1. A test that needs the authorization
+ * server on ANOTHER host-permission origin than the MCP server (patterns carry no port) names `localhost` here and maps it back to 127.0.0.1 in its fetch.
+ */
+export async function startMockAs(options: { issuerHost?: string } = {}): Promise<MockAs> {
   const requests: AsRequest[] = [];
   const sockets = new Set<Socket>();
   const clients = new Map<string, { redirectUris: string[] }>();
@@ -67,11 +71,12 @@ export async function startMockAs(): Promise<MockAs> {
     entries.set(res, entry);
 
     if (url.pathname === "/.well-known/oauth-authorization-server") {
+      const endpoints = behave.endpointHost === undefined ? issuer : issuer.replace(/\/\/[^:/]+(?=:\d+$)|\/\/\[[^\]]+\](?=:\d+$)/, `//${behave.endpointHost}`);
       return json(res, 200, {
         issuer: behave.omitIssuer ? `${issuer}/other` : issuer,
         authorization_endpoint: `${issuer}/authorize`,
-        token_endpoint: `${issuer}/token`,
-        ...(behave.noDcr ? {} : { registration_endpoint: `${issuer}/register` }),
+        token_endpoint: `${endpoints}/token`,
+        ...(behave.noDcr ? {} : { registration_endpoint: `${endpoints}/register` }),
         response_types_supported: ["code"],
         grant_types_supported: ["authorization_code", "refresh_token"],
         code_challenge_methods_supported: ["S256"],
@@ -116,6 +121,7 @@ export async function startMockAs(): Promise<MockAs> {
         return { access_token: a, token_type: "Bearer", expires_in: 3600, refresh_token: r, scope: "mcp" };
       };
       if (p.grant_type === "authorization_code") {
+        if (behave.echoExchange) return json(res, 400, { error: "invalid_grant", error_description: `rejected code=${p.code ?? ""} with code_verifier=${p.code_verifier ?? ""}; raw ${p.code ?? ""} / ${p.code_verifier ?? ""}` });
         const c = codes.get(p.code ?? "");
         if (!c || c.used) return fail("invalid_grant");
         c.used = true; // single use
@@ -142,7 +148,7 @@ export async function startMockAs(): Promise<MockAs> {
     s.on("close", () => sockets.delete(s));
   });
   await new Promise<void>((resolve, reject) => http.once("error", reject).listen(0, "127.0.0.1", resolve));
-  issuer = `http://127.0.0.1:${(http.address() as { port: number }).port}`;
+  issuer = `http://${options.issuerHost ?? "127.0.0.1"}:${(http.address() as { port: number }).port}`;
   return {
     issuer,
     requests,

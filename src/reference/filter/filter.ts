@@ -44,6 +44,8 @@ interface FilterError {
   subject: string;
   kind: string;
   message: string;
+  /** A request about it may have reached the model (an answer, no answer in time, a failure other than a refusal before the send). */
+  sent?: true;
 }
 
 export interface FilterResult {
@@ -276,11 +278,11 @@ export async function runFilter(deps: FilterDeps, request: FilterRequest): Promi
     } else if (r.status === "cancelled") {
       // counted below with the summaries that never reached the model
     } else if (r.status === "invalid_output") {
-      errors.push({ ref: summary.ref, subject: summary.subject, kind: "invalid_output", message: `The model's answer was not usable: ${r.issues.slice(0, 3).join("; ")}` });
+      errors.push({ ref: summary.ref, subject: summary.subject, kind: "invalid_output", message: `The model's answer was not usable: ${r.issues.slice(0, 3).join("; ")}`, sent: true });
     } else if (r.status === "timeout") {
-      errors.push({ ref: summary.ref, subject: summary.subject, kind: "timeout", message: "The model did not answer in time." });
+      errors.push({ ref: summary.ref, subject: summary.subject, kind: "timeout", message: "The model did not answer in time.", sent: true });
     } else {
-      errors.push({ ref: summary.ref, subject: summary.subject, kind: r.error.kind, message: r.error.hint ? `${r.error.message} ${r.error.hint}` : r.error.message });
+      errors.push({ ref: summary.ref, subject: summary.subject, kind: r.error.kind, message: r.error.hint ? `${r.error.message} ${r.error.hint}` : r.error.message, ...(r.sent ? { sent: true as const } : {}) });
     }
   }
   const cancelled = unanswered(matches.length + nonMatches);

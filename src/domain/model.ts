@@ -78,6 +78,11 @@ export interface ModelRequest {
   /** Native structured output: the reply text is JSON for this schema. `unsupported_capability` when the model lacks it. */
   responseSchema?: { name?: string; schema: JsonSchema };
   signal?: AbortSignal;
+  /**
+   * Called when a request of this call may have reached the endpoint: its transport answered, or failed other than by the host's own typed
+   * refusal (a `ModelError` thrown before the send). Never called when every attempt was refused so.
+   */
+  onSent?: () => void;
 }
 
 export interface ModelToolCall {
@@ -147,7 +152,13 @@ export type ModelErrorKind =
   /** The fixed part of the prompt (system prompt) alone exceeds the context budget. */
   | "context_exceeded"
   /** The host permission of the endpoint's origin is not granted (never granted, or revoked): nothing was sent (AC-PERM-2, invariant E1). */
-  | "permission_denied";
+  | "permission_denied"
+  /**
+   * The configured model is no longer the destination the request was bound to (the one a page displayed, AC-HARD-1): another model was saved
+   * after the request started. The host's transport refuses it before each send, a retry's included: nothing more is sent (an earlier attempt of
+   * the same call, such as one answered with a 429, may have been).
+   */
+  | "destination_changed";
 
 /** The one error type every `ModelClient` failure surfaces as (AC-MODEL-3). It names the provider and, when there was a reply, the HTTP status. */
 export class ModelError extends Error {

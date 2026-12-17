@@ -1,4 +1,4 @@
-import { sameMcpShownState, type McpForm, type McpServerModel, type McpShownState, type McpTestOutcome, type McpToolView, type RemoveOutcome } from "../application";
+import { mcpFromForm, mcpShownState, sameMcpShownState, type McpForm, type McpServerModel, type McpShownState, type McpTestOutcome, type McpToolView, type RemoveOutcome } from "../application";
 import { add, button, field, h, input, select, status, uid } from "./dom";
 import { SECTION_IDS, afterRemove, mcpServerToken, outcomeLine, removeLine, run, section, submitForm, value, type SettingsActions } from "./settings-shared";
 
@@ -17,8 +17,38 @@ function readMcpForm(root: ParentNode): McpForm {
   };
 }
 
+/**
+ * Per page (its actions) and server id: the authorization server's origin (a pattern) the server's last sign-in, test or discovery needed and was not granted
+ * (AC-HARD-3), with the configuration that operation submitted. In memory only, and read when the server is drawn: the outcome's redraw (the save committed) shows
+ * the button that allows exactly that origin. It belongs to that configuration only: a drawing of the server as another configuration (a changed save, here or in
+ * another tab) discards it, and so do a Disconnect and a Remove, so it never comes back for a server that was replaced in between.
+ */
+const authorizationNeeds = new WeakMap<SettingsActions, Map<string, { origin: string; config: McpShownState }>>();
+/** The configuration a form describes, or a server is drawn as, compared as a shown state (the credentials counter is not part of it). */
+const configOf = (c: Pick<McpServerModel, "name" | "url" | "auth">): McpShownState => mcpShownState(c, 0);
+function noteAuthorization(actions: SettingsActions, f: McpForm, outcome: McpTestOutcome): void {
+  const needs = authorizationNeeds.get(actions) ?? new Map<string, { origin: string; config: McpShownState }>();
+  authorizationNeeds.set(actions, needs);
+  const id = f.id.trim();
+  if (outcome.status === "permission_needed" && outcome.authorizationServer === true) needs.set(id, { origin: outcome.origin, config: configOf(mcpFromForm(f).config) });
+  // A declined prompt leaves the need as it was; anything else (signed in, or a failure that is not this permission) ends it.
+  else if (outcome.status !== "permission_denied") needs.delete(id);
+}
+/** The need to offer for `server` as drawn: only when it is the configuration the need was produced for; a need for another configuration is discarded. */
+function authorizationFor(actions: SettingsActions, server: McpServerModel): { origin: string; config: McpShownState } | undefined {
+  const needs = authorizationNeeds.get(actions);
+  const need = needs?.get(server.id);
+  if (need === undefined) return undefined;
+  if (sameMcpShownState(need.config, configOf(server))) return need;
+  needs!.delete(server.id);
+  return undefined;
+}
+/** The text of an Allow pressed after the form was edited away from the configuration the prompt was made for: nothing was requested or saved. */
+export const MCP_AUTHORIZATION_CHANGED_TEXT = "This server's settings changed since that prompt, so nothing was allowed or saved. Sign in again.";
+
 /** The outcome of an operation that saves first: when the save committed the section is redrawn and the outcome travels with the redraw. */
-function refreshIfSaved(actions: SettingsActions, outcome: McpTestOutcome, affected: readonly string[]): { text: string; kind: "ok" | "error"; hint?: string } {
+function refreshIfSaved(actions: SettingsActions, outcome: McpTestOutcome, affected: readonly string[], submitted: McpForm): { text: string; kind: "ok" | "error"; hint?: string } {
+  noteAuthorization(actions, submitted, outcome);
   const line = outcomeLine(outcome);
   // A successful step implies the save before it; a failed one says `saved` itself.
   if (outcome.saved === true || outcome.status === "ok") actions.refresh(affected, { ...line, section: SECTION_IDS.mcp });
@@ -209,18 +239,36 @@ function renderMcpServer(doc: Document, server: McpServerModel, actions: Setting
   // when the click starts, never when the answer comes: the field may have been edited meanwhile.
   const mcpAffected = (submittedId: string): string[] => [...new Set([mcpServerToken(server.id), mcpServerToken(submittedId)])];
   /** Starts an action on the submitted form: the form is read once, synchronously in the click, and the outcome redraws what THAT form was submitted as. */
-  const submit = (pending: string, act: (f: McpForm) => Promise<McpTestOutcome>) => (): void => {
+  const submit = (pending: string, act: (f: McpForm) => Promise<McpTestOutcome>, accepts: (f: McpForm) => boolean = () => true) => (): void => {
+    if (!accepts(readMcpForm(root))) return;
     const f = form();
     const affected = mcpAffected(f.id);
-    run(ui, pending, act(f), (o) => refreshIfSaved(actions, o, affected));
+    run(ui, pending, act(f), (o) => refreshIfSaved(actions, o, affected, f));
   };
   /** Disconnect and Remove are bound to the revision this page displays; with none known there is nothing to bind them to, and nothing is sent. */
   const bound = (pending: string, act: (revision: string) => Promise<RemoveOutcome>) => (): void => {
     if (stale) return ui.show(displayed === undefined ? MCP_SERVER_UNCONFIRMED_TEXT : MCP_SERVER_CHANGED_TEXT, "error");
     const revision = shownRevision;
     if (revision === undefined) return ui.show("This server's state could not be read, so nothing was changed. Retry the tool list first.", "error");
-    run(ui, pending, act(revision).then((o) => afterRemove(actions, o, mcpAffected(server.id), SECTION_IDS.mcp)), removeLine);
+    run(ui, pending, act(revision).then((o) => {
+      // Disconnected or removed: a sign-in prompt of the server as it was is over, even if the same configuration is saved again.
+      if (o.status === "removed") authorizationNeeds.get(actions)?.delete(server.id);
+      return afterRemove(actions, o, mcpAffected(server.id), SECTION_IDS.mcp);
+    }), removeLine);
   };
+  const need = server.id === "" ? undefined : authorizationFor(actions, server);
+  /**
+   * The Allow belongs to the configuration its prompt was made for, but its click submits the form as it is now: when that is another configuration (or another
+   * id), nothing is requested or saved, the prompt is discarded and the page says to sign in again (with the edited form).
+   */
+  const sameAsPrompt = (f: McpForm): boolean => {
+    if (need !== undefined && f.id.trim() === server.id && sameMcpShownState(need.config, configOf(mcpFromForm(f).config))) return true;
+    authorizationNeeds.get(actions)?.delete(server.id);
+    authorization?.remove();
+    ui.show(MCP_AUTHORIZATION_CHANGED_TEXT, "error");
+    return false;
+  };
+  const authorization = authorizationBlock(doc, need?.origin, (pattern) => submit("Signing in...", (f) => actions.authorizeMcp(f, { authorizationServer: pattern }), sameAsPrompt));
   add(root,
     h(doc, "h3", { text: server.name }),
     server.disabled ? h(doc, "p", { class: "hint warn", text: server.disabled }) : null,
@@ -239,11 +287,25 @@ function renderMcpServer(doc: Document, server: McpServerModel, actions: Setting
       server.id !== "" ? keep(destructive, button(doc, "Disconnect", bound("Disconnecting...", (revision) => actions.disconnectMcp(server.id, revision)))) : null,
       server.id !== "" ? keep(destructive, button(doc, "Remove server", bound("Removing...", (revision) => actions.removeMcp(server.id, revision)), { kind: "danger" })) : null,
     ),
+    authorization,
     staleNote,
     ui.el,
     tools,
   );
   return root;
+}
+
+/**
+ * AC-HARD-3: the server's sign-in needs its authorization server's origin, which is not allowed. Says which origin and why, and offers the one button that requests
+ * exactly that origin (in its click, before anything awaits: `EndpointSetup.authorizeMcp`) and signs in again.
+ */
+function authorizationBlock(doc: Document, pattern: string | undefined, signIn: (pattern: string) => () => void): HTMLElement | null {
+  if (pattern === undefined) return null;
+  const shown = pattern.replace(/\/\*$/, "");
+  return h(doc, "div", { class: "mcp-authorization" },
+    h(doc, "p", { class: "hint warn", text: `Signing in to this server needs its authorization server ${shown}, which the server named. The extension contacts ${shown} only after you allow it.` }),
+    button(doc, `Allow ${shown} and sign in`, signIn(pattern), { kind: "primary" }),
+  );
 }
 
 /** Collects `el` into `into` and returns it (for buttons a later state change disables). */

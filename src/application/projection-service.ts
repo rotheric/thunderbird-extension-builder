@@ -23,7 +23,10 @@ export const PROJECTION_COLLECTION = "projection";
 export const LEDGER_KEY = "ledger";
 const TAG_SYNC_ACK_KEY = "tag-sync-ack";
 
-/** Messages per `removeTag` call during cleanup (one policy decision and one reconcile pass each). */
+/**
+ * The most messages per `removeTag` call during cleanup (one policy decision and one reconcile pass each). Cleanup does not start at this size: see
+ * `cleanupChunks`.
+ */
 export const CLEANUP_CHUNK = 50;
 /** How often a projection re-reconciles and retries when a message vanishes between its check and the tag call. */
 const PROJECT_ATTEMPTS = 3;
@@ -91,7 +94,8 @@ export interface ProjectionService {
   ledger(): Promise<MailRef[]>;
   /**
    * Removes the ledger's tag from exactly the ledger's messages and deletes what is done from the ledger. With a `signal`,
-   * every removal call carries it and cleanup stops between calls once it fires: what is left stays in the ledger.
+   * every removal call carries it and cleanup stops between calls once it fires: what is left stays in the ledger. A signal that fires before the
+   * ledger was read (or had fired already) rejects with its reason: nothing was read, removed or written.
    */
   cleanup(actions: GuardedActions, options?: { signal?: AbortSignal }): Promise<CleanupReport>;
   /**
@@ -111,7 +115,8 @@ interface ProjectionServiceDeps {
   logger?: Logger;
   /**
    * Invariant E4 for tagging: while "Clear all local data" holds it, a projection that was asked for earlier but has not started does not start (it would write a
-   * ledger and tags into stores the clear is emptying). A run that is already tagging finishes, and the clear's cleanup, queued behind it, removes what it tagged.
+   * ledger and tags into stores the clear is emptying). A run that is already tagging finishes, and the clear's cleanup, queued behind it, removes what it tagged;
+   * once any clear began after a run was requested, the run writes the ledger no more (`#observeClears`), so a clear that left the tags keeps it deleted.
    */
   latch?: ClearGate;
 }
@@ -124,9 +129,15 @@ const json = (value: unknown): JsonValue => JSON.parse(JSON.stringify(value)) as
 
 const refKey = (r: MailRef): string => JSON.stringify([r.accountId, r.messageId ?? null, r.fingerprint, r.folderPath]);
 
-function chunks<T>(items: readonly T[], size: number): T[][] {
+/**
+ * `items` in removal chunks of 1, 2, 4, ... up to `max`. A removal reconciles every message it names before it touches any, and a deadline that fires
+ * meanwhile cancels the whole call, so a first chunk of `max` messages on a slow mailbox can outlast the deadline and leave every attempt without
+ * progress. Starting at one message and doubling guarantees that an attempt that can reconcile one message keeps it, and that the chunk a deadline
+ * cuts off is never larger than everything finished before it (plus one), while a fast mailbox still reaches full chunks after a few calls.
+ */
+export function cleanupChunks<T>(items: readonly T[], max: number): T[][] {
   const out: T[][] = [];
-  for (let i = 0; i < items.length; i += size) out.push(items.slice(i, i + size));
+  for (let i = 0, size = 1; i < items.length; i += size, size = Math.min(size * 2, max)) out.push(items.slice(i, i + size));
   return out;
 }
 
@@ -176,7 +187,9 @@ export class ProjectionServiceImpl implements ProjectionService {
   }
 
   cleanup(actions: GuardedActions, options: { signal?: AbortSignal } = {}): Promise<CleanupReport> {
-    return this.#serial(() => this.#cleanup(actions, options.signal));
+    // Observed here, at the request, not when the queued job starts: a clear that runs while this cleanup waits in the queue counts.
+    const cleared = this.#observeClears();
+    return this.#serial(() => this.#cleanup(actions, options.signal, cleared));
   }
 
   project(actions: GuardedActions, request: ProjectRequest): Promise<ProjectOutcome> {
@@ -185,7 +198,9 @@ export class ProjectionServiceImpl implements ProjectionService {
     this.#projecting = true;
     const clear = this.#deps.latch?.allSignal?.();
     const scoped = clear ? { ...request, signal: request.signal ? AbortSignal.any([request.signal, clear]) : clear } : request;
-    return this.#serial(() => this.#project(actions, scoped)).finally(() => {
+    // Every ledger write of this run (its cleanup's included) is skipped once a clear started since this request, the wait in the queue included.
+    const cleared = this.#observeClears();
+    return this.#serial(() => this.#project(actions, scoped, cleared)).finally(() => {
       this.#projecting = false;
     });
   }
@@ -194,6 +209,18 @@ export class ProjectionServiceImpl implements ProjectionService {
     const run = this.#tail.then(job, job);
     this.#tail = run.catch(() => undefined);
     return run;
+  }
+
+  /**
+   * Post-clear write suppression for the ledger: called synchronously at the request, before any await (the wait in `#serial`'s queue included), it
+   * answers whether any clear started since. A run that read the ledger (or decided what to tag) before a Clear all deleted it must not write it back afterwards. It compares generations only,
+   * never `held()`: a Clear all's own cleanup runs under its hold, which is already counted. A skipped write leaves the ledger as the clear left it (deleted),
+   * or, after a "Clear index" (which keeps the ledger), the earlier record, a superset of what is tagged, which the next cleanup handles.
+   */
+  #observeClears(): () => boolean {
+    const gate = this.#deps.latch;
+    const since = gate?.generation?.();
+    return () => since !== undefined && gate?.generation?.() !== since;
   }
 
   async #readLedger(): Promise<LedgerRecord | undefined> {
@@ -210,7 +237,8 @@ export class ProjectionServiceImpl implements ProjectionService {
    * changes none of those outcomes and is not allowed to replace them: the ledger on disk is then a SUPERSET of what is tagged (it still names this run's messages),
    * which is the safe direction: the next cleanup removes the tag from every message it names and a message without the tag is a no-op.
    */
-  async #settleLedger(record: LedgerRecord | undefined): Promise<void> {
+  async #settleLedger(record: LedgerRecord | undefined, cleared: () => boolean): Promise<void> {
+    if (cleared()) return;
     try {
       await this.#writeLedger(record);
     } catch (error) {
@@ -218,19 +246,39 @@ export class ProjectionServiceImpl implements ProjectionService {
     }
   }
 
-  async #cleanup(actions: GuardedActions, signal?: AbortSignal): Promise<CleanupReport> {
+  /**
+   * The cleanup itself runs inside `#serial`, so a read-only wait of it that never settles (the ledger read, the permission check) would hold every later
+   * projection and cleanup behind it until a restart. Both are raced with `signal`, so a cleanup the signal cuts off there settles and releases the
+   * queue, having written nothing: cut off in the permission check it reports `cancelled` with the whole ledger remaining; cut off before the ledger
+   * was read (a signal that had fired when the queued cleanup started, too) it rejects with the signal's reason, since nothing is known of what is
+   * left. The late answer of the abandoned call is dropped; no write follows it.
+   */
+  async #cleanup(actions: GuardedActions, signal: AbortSignal | undefined, cleared: () => boolean): Promise<CleanupReport> {
     const log = this.#deps.logger;
-    const ledger = await this.#readLedger();
+    const ledger = await untilAborted(this.#readLedger(), signal);
     const report: CleanupReport = { removed: 0, missing: 0, ambiguous: 0, failed: 0, remaining: 0 };
     if (ledger === undefined) return report;
-    if (!(await this.isEnabled().catch(() => false))) {
+    let enabled: boolean;
+    try {
+      enabled = await untilAborted(this.isEnabled().catch(() => false), signal);
+    } catch (error) {
+      // Cut off in the permission check: nothing was tried, the whole ledger stays.
+      if (signal?.aborted) return { ...report, remaining: ledger.refs.length, cancelled: true };
+      throw error;
+    }
+    if (!enabled) {
       log?.warn("cleanup skipped: tag permissions are not granted", { ledgerSize: ledger.refs.length });
       return { ...report, remaining: ledger.refs.length, permissionDenied: true };
     }
     const kept: MailRef[] = [];
     let pending = [...ledger.refs];
-    /** Persists what is still to do: the entries not yet processed plus the ones kept. */
-    const checkpoint = (): Promise<void> => this.#writeLedger({ ...ledger, refs: [...kept, ...pending] });
+    /**
+     * Persists what is still to do: the entries not yet processed plus the ones kept. Not once a later clear has begun (`cleared`, observed before this
+     * run's first await): a removal or a permission check that returns after it would otherwise write the ledger back over a Clear all that deleted it.
+     */
+    const checkpoint = async (): Promise<void> => {
+      if (!cleared()) await this.#writeLedger({ ...ledger, refs: [...kept, ...pending] });
+    };
 
     const callOptions = signal ? { signal } : undefined;
     const removeOne = async (ref: MailRef): Promise<void> => {
@@ -261,7 +309,7 @@ export class ProjectionServiceImpl implements ProjectionService {
       }
     };
 
-    for (const chunk of chunks(ledger.refs, CLEANUP_CHUNK)) {
+    for (const chunk of cleanupChunks(ledger.refs, CLEANUP_CHUNK)) {
       // Cancellation is checked between chunks, never inside one removal call: what is not processed stays in the ledger.
       if (signal?.aborted) {
         report.cancelled = true;
@@ -295,7 +343,7 @@ export class ProjectionServiceImpl implements ProjectionService {
     return report;
   }
 
-  async #project(actions: GuardedActions, request: ProjectRequest): Promise<ProjectOutcome> {
+  async #project(actions: GuardedActions, request: ProjectRequest, cleared: () => boolean): Promise<ProjectOutcome> {
     const { resolver, clock, logger } = this.#deps;
     // It waited in the queue (behind a cleanup or another run): the latch may have been taken meanwhile.
     if (this.#deps.latch?.held()) return CLEARING_OUTCOME;
@@ -309,7 +357,14 @@ export class ProjectionServiceImpl implements ProjectionService {
     if (request.signal?.aborted) return cancelledOutcome();
 
     // AC-TAG-4: the previous run goes first. What it could not clean (ambiguous, failed) stays in the ledger and is carried over.
-    const cleanup = await this.#cleanup(actions, request.signal);
+    let cleanup: CleanupReport;
+    try {
+      cleanup = await this.#cleanup(actions, request.signal, cleared);
+    } catch (error) {
+      // Cut off by the signal before it read the ledger or the permissions: nothing was removed.
+      if (request.signal?.aborted) return cancelledOutcome();
+      throw error;
+    }
     if (cleanup.permissionDenied) return { status: "permission_denied", message: DENIED_MESSAGE };
     // Cancelled during cleanup: it stopped between calls and kept what was left in the ledger; nothing new is tagged.
     if (cleanup.cancelled === true || request.signal?.aborted) {
@@ -357,7 +412,11 @@ export class ProjectionServiceImpl implements ProjectionService {
     // AC-TAG-3: the ledger is durable BEFORE the first tag is applied.
     const runId = `run-${clock.now()}-${++this.#runs}`;
     const startedAt = clock.now();
-    const persist = (phase: LedgerRecord["phase"]) => this.#writeLedger({ runId, tagKey, phase, startedAt, refs: [...carried, ...targets] });
+    const persist = async (phase: LedgerRecord["phase"]) => {
+      if (!cleared()) await this.#writeLedger({ runId, tagKey, phase, startedAt, refs: [...carried, ...targets] });
+    };
+    // No tag without its ledger: a clear that started since this run began may have deleted the ledger it read, so nothing is tagged.
+    if (cleared()) return CLEARING_OUTCOME;
     await persist("applying");
 
     let applied = false;
@@ -373,17 +432,17 @@ export class ProjectionServiceImpl implements ProjectionService {
           // is told a message changed while they decided, and running the filter again gives a fresh set.
           targets = await reconcile(targets);
           if (request.signal?.aborted) {
-            await this.#settleLedger(left);
+            await this.#settleLedger(left, cleared);
             return cancelledOutcome();
           }
           if (targets.length === 0) {
-            await this.#settleLedger(left);
+            await this.#settleLedger(left, cleared);
             return nothing();
           }
           await persist("applying");
         } else {
           // Declined, cancelled, denied by policy or revoked: nothing was applied; this run leaves the ledger again.
-          await this.#settleLedger(left);
+          await this.#settleLedger(left, cleared);
           return result.reason === "declined"
             ? { status: "declined", message: "Tagging was declined; no message was tagged." }
             : result.stage === "post_confirm"

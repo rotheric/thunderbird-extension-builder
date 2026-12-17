@@ -7,6 +7,7 @@ import type { MailActions, McpClient } from "../../src/domain";
 import { FakeAlarms, FakeClock, ScriptedConfirmation } from "../doubles/ports";
 import { FakeMailbox, standardMailbox } from "../doubles/mailbox";
 import { MemorySettingsStorage } from "../doubles/settings-storage";
+import { INSTALLED_MODULES, installed } from "../installed-modules";
 
 
 function app(extra: { confirmation?: ScriptedConfirmation; alarms?: FakeAlarms; mailbox?: FakeMailbox } = {}) {
@@ -17,14 +18,14 @@ function app(extra: { confirmation?: ScriptedConfirmation; alarms?: FakeAlarms; 
 }
 
 describe("composition root", () => {
-  it("starts with nothing scheduled; the default composition registers the chat, the filter, semantic search, the classifier and the briefing, and the only tools are the chat's three read tools (the schedule is off by default)", () => {
+  it("starts with nothing scheduled; the default composition registers every installed reference module, and the only tools are the chat's three read tools (the schedule is off by default)", () => {
     const c = app();
     expect(c.alarms.store.size).toBe(0);
     expect(c.alarms.listeners).toHaveLength(1);
-    expect(c.registry.list().map((t) => t.name).sort()).toEqual(["mail_read", "mail_search", "mail_selected"]);
+    expect(c.registry.list().map((t) => t.name).sort()).toEqual(installed("chat") ? ["mail_read", "mail_search", "mail_selected"] : []);
     // Every one of them is a read: the interactive policy allows it without a prompt.
     for (const t of c.registry.list()) expect(c.policy.decide({ action: t.policyAction ?? t.name, context: { kind: "interactive" } }), t.name).toBe("allow");
-    expect(c.modules.modules().map((m) => m.id)).toEqual(["chat", "filter", "classification", "semantic-search", "briefing"]);
+    expect(c.modules.modules().map((m) => m.id)).toEqual([...INSTALLED_MODULES]);
     // No module has a handler. The one menu is the filter's message-list entry (S14, AC-UI-2): a user's click, which opens the filter view.
     // Only the classifier has a workflow: it runs only as jobs for new mail it was enabled for (off by default, AC-CLS-2).
     for (const m of c.modules.modules()) {
@@ -32,7 +33,7 @@ describe("composition root", () => {
       expect(m.handlers ?? [], m.id).toEqual([]);
       expect((m.menus ?? []).map((menu) => [menu.id, menu.contexts, menu.opensView]), m.id).toEqual(m.id === "filter" ? [["analyze", ["message_list"], "filter"]] : []);
     }
-    expect(c.modules.modules().find((m) => m.id === "filter")!.tools ?? []).toEqual([]);
+    expect(c.modules.modules().find((m) => m.id === "filter")?.tools ?? []).toEqual([]);
   });
 
   it("the module context holds no raw MailActions or McpClient and no way to choose who actions act as (AC-POL-5)", () => {

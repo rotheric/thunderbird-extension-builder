@@ -149,6 +149,18 @@ describe("AC-BRF-3: source references and the synthesis input", () => {
     expect(w.model.syntheses[0]).toContain("BODY-SENTINEL");
   });
 
+  // AC-HARD-7: identical messages in one chunk share one model call, and each gets its outcome.
+  it("identical messages within one summary chunk make one model call, and every one of them is summarized", async () => {
+    const w = briefingWorld();
+    for (let i = 0; i < SUMMARIZE_CHUNK; i++) w.add({ subject: "same", date: NOW - 60_000 });
+    const c = w.startBackground();
+    const { plan } = await ask(c, "plan", { scope: { kind: "unread" } });
+    expect(plan.messages).toHaveLength(SUMMARIZE_CHUNK);
+    const answer = await ask(c, "summarize", { planId: plan.id, refs: plan.messages.map((m: { ref: unknown }) => m.ref), destination: destination(w) });
+    expect(answer.outcomes).toEqual(Array.from({ length: SUMMARIZE_CHUNK }, () => "summarized"));
+    expect(w.model.summaries).toHaveLength(1);
+  });
+
   it("a summary is asked for once: the next briefing over the same messages takes them from the cache, keyed without mail text", async () => {
     const w = briefingWorld();
     for (let i = 1; i <= 12; i++) w.add({ subject: `m ${i}`, date: NOW - i * 60_000 });
@@ -181,6 +193,23 @@ describe("the destination the page showed", () => {
     const refs = plan.messages.map((m: { ref: unknown }) => m.ref);
     expect(await ask(c, "summarize", { planId: plan.id, refs: refs.slice(0, SUMMARIZE_CHUNK), destination: shown })).toEqual({ ok: false, error: "changed" });
     expect(await ask(c, "synthesize", { planId: plan.id, destination: shown })).toEqual({ ok: false, error: "changed" });
+    expect(w.fetchDouble.count(GEN_ORIGIN)).toBe(0);
+  });
+
+  // AC-HARD-1: compared again at the send, not only when the request starts. The change lands after the request's start check, while it reads the mail.
+  it.each(["summarize", "synthesize"])("a model saved after %s started and before its send is refused as changed, and nothing is sent", async (type) => {
+    const w = briefingWorld();
+    for (let i = 1; i <= 3; i++) w.add({ subject: `m ${i}`, date: NOW - i * 60_000 });
+    const c = w.startBackground();
+    const { plan } = await ask(c, "plan", { scope: { kind: "unread" } });
+    const shown = destination(w);
+    const getFull = w.mailbox.messages.getFull;
+    w.mailbox.messages.getFull = async (id) => {
+      w.configure({ ...w.defaultGenerative, model: "gen-2" });
+      return getFull(id);
+    };
+    const refs = plan.messages.map((m: { ref: unknown }) => m.ref);
+    expect(await ask(c, type, { planId: plan.id, ...(type === "summarize" ? { refs } : {}), destination: shown })).toEqual({ ok: false, error: "changed" });
     expect(w.fetchDouble.count(GEN_ORIGIN)).toBe(0);
   });
 
@@ -239,7 +268,7 @@ describe("owned data", () => {
     for (let i = 1; i <= 11; i++) w.add({ subject: `more ${i}`, date: NOW - 60_000 });
     await brief(w, c, { kind: "unread" });
     expect((await c.records.listKeys(SUMMARY_COLLECTION)).length).toBeGreaterThan(0);
-    expect(await w.startPage().link.clearAll({ force: true })).toMatchObject({ status: "cleared" });
+    expect(await w.startPage().link.clearAll({ confirmed: true, force: true })).toMatchObject({ status: "cleared" });
     expect(await c.records.get(STATE_COLLECTION, WATERMARK_KEY)).toBeUndefined();
     expect(await c.records.listKeys(SUMMARY_COLLECTION)).toEqual([]);
   });

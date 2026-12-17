@@ -1,0 +1,8 @@
+{
+  "description": "AC-PROMPT-6: a registered module that runs prompts through promptExecutor has no prompts.ts",
+  "expect": "PROMPT_MODULE_WITHOUT_PROMPTS",
+  "files": {
+    "src/composition.ts": "// <module:asker>\nimport { asker } from \"./reference/asker/index\";\n// </module:asker>\n",
+    "src/reference/asker/index.ts": "export const asker = (ctx: { promptExecutor: { run(x: unknown): unknown } }) => ctx.promptExecutor.run({ template: \"Is this urgent?\" });\n"
+  }
+}

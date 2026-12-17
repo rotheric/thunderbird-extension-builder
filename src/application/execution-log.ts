@@ -1,7 +1,7 @@
 import type { ClearLatch } from "./clear-latch";
 import { JOB_STATUSES, type Clock, type ExecutionLog, type ExecutionLogEntry, type JobCounts, type JobFailure, type Logger, type RecordStore } from "../domain";
 
-const EXECUTION_LOG_COLLECTION = "execution-log";
+export const EXECUTION_LOG_COLLECTION = "execution-log";
 /**
  * The log keeps about this many newest entries; older ones are pruned in batches: every `PRUNE_EVERY` appends of an instance and
  * at an instance's first append (an event page that starts, appends a few entries and is suspended would otherwise never reach

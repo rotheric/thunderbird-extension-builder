@@ -1,0 +1,430 @@
+{
+  "story_id": "S16",
+  "status": "done",
+  "remediation_rounds": 1,
+  "completed_at": "2026-12-17T18:00:00Z",
+  "implementation_summary": "Release story. AC-REL-1: npm run check:removal (scripts/check-removal.mjs) builds a full copy once to record each module's registration token (the factory constant its block pushes, e.g. chatModule), then for each module on scripts/lib/reference-modules.mjs copies the tree, deletes src/reference/<id>/, tests/reference/<id>/ and the // <module:<id>> block, checks no reference/<id> path is left in src/ or tests/, runs typecheck, test (count > 0), build and package (which runs check-xpi), and checks the token is absent from build/. Cross-cutting tests were made presence-aware (tests/installed-modules.ts), the classifier's consent-matrix readers and its latched pruning case moved to tests/reference/classification/, the live briefing check moved under tests/reference/briefing/, and check-exports tolerates the documented entry points of a removed listed module (check:docs stays strict). AC-FEAS-6: check-xpi --root reads API calls in src/adapters/thunderbird and src/background against the Permission table (scripts/lib/api-calls.mjs). AC-PROMPT-6: check:deps PROMPT_MODULE_WITHOUT_PROMPTS. AC-SEC-2: tests/contracts/sentinel-run.test.ts captures every log, storage write, request, error and rendered text across chat, filter, indexing and an MCP workflow and finds no sentinel. AC-REL-2: docs/manual-verification.md (steps and empty results templates), README links, Release section. AC-REL-3: dist/<name>-<version>.xpi produced (not committed) and un-ignored. All nine release findings and every open S16-targeted deferred finding are closed or carried forward with a reason; the S27 GATE (MCP grant identity) is fixed although the fingerprint read stays unexposed.",
+  "ac_evidence": {
+    "AC-REL-1": "npm run check:removal exit 0 on the final tree: all five removals pass dangling check, typecheck, test (remaining count > 0), build, package/check-xpi and token-absent-from-build; the pre-removal build contains every token. Seeded negatives in tests/build/check-removal.test.ts: a module referenced from outside its block (REMOVAL_DANGLING_REFERENCE), a failing step, zero tests, a token left in build, a token never built. Static per-module dangling test in the real tree.",
+    "AC-FEAS-6": "tests/build/api-call-coverage.test.ts: seeded unlisted browser./messenger. call in src/adapters/thunderbird and in src/background fails with API_CALL_NOT_IN_TABLE; a method declared by a structural API interface (ThunderbirdMailApi, UiApis, AlarmsApi, ...: what an alias such as api.messages.query can reach) without a row fails the same way, and an unmapped interface *Api fails with API_INTERFACE_UNMAPPED (round 1); the real tree passes with 49 declared paths checked; npm run package runs check-xpi --root.",
+    "AC-PROMPT-6": "tests/seeded/deps/prompt-module-without-prompts-{executor,agent}.json fail with PROMPT_MODULE_WITHOUT_PROMPTS; ok-* seeds pass; real-copy test deletes each present prompting module's prompts.ts and expects the failure (tests/build/check-deps.test.ts).",
+    "AC-SEC-2": "tests/contracts/sentinel-run.test.ts: one run over a chat turn, a filter run, indexing and an MCP workflow call with sentinel credentials, plus two error paths (a model connection test the provider refuses and an MCP tool that fails, each echoing its credential). Scanned: logger calls and output, every IndexedDB record, the execution log, every request (credentials only in their own auth header), every page reply and error message, and storage.local (no body sentinel; credentials only as the whole value of the three stored credential fields). The sentinel scanner is tested against planted leaks, and disabling the MCP scrub makes the run fail. Chat and filter are gated on module presence so the test holds under check:removal.",
+    "AC-REL-2": "docs/manual-verification.md: MV-1..MV-6 numbered steps with empty results templates (agents did not fill results); MV-2's new-mail steps deliver the message as new mail (another IMAP client or a server-side rule, Projects checked for new messages), never a UI copy, and step 5's negative is bracketed by positive deliveries and checks the message was seen as new (round 1); tests/build/release.test.ts checks structure, empty results, the required steps and the README links.",
+    "AC-REL-3": "npm run package produced dist/thunderbird-agent-skeleton-0.1.0.xpi, SHA-256 cd3ad5e999ffcd608766cf7c2093871eecbfdb9664bd24a13f3abd58a2c9eff3; npm run verify:reproducible OK. NOT committed (the lead commits). The hash MUST be re-verified against the final commit: rebuild from that commit and compare. .gitignore keeps dist/*.xpi trackable while other dist/ content stays ignored (tests/build/release.test.ts)."
+  },
+  "adjacent_fixes": [
+    {
+      "what": "check:docs no longer accepts `npm tests` as the `npm test` row",
+      "why": "The command-row regex matched a prefix",
+      "files": [
+        "scripts/check-docs.mjs",
+        "tests/build/check-docs.test.ts"
+      ],
+      "test": "tests/build/check-docs.test.ts 'a command-table row `npm tests`'"
+    },
+    {
+      "what": "search-access.ts comment stopped citing a semantic-search test path",
+      "why": "It was a dangling reference after removing semantic-search",
+      "files": [
+        "src/application/search-access.ts"
+      ]
+    },
+    {
+      "what": "Documented four module-facing platform types as entry points (AgentStart, ToolContribution, SearchResultItem, CoverageOutcome)",
+      "why": "Only reference modules consume them, so check:exports reported them unused once that module was removed",
+      "files": [
+        "docs/extension-api.md"
+      ]
+    },
+    {
+      "what": "Corrected baseline captured_at to UTC",
+      "why": "It had local time with a Z suffix",
+      "files": [
+        "specs/epic-thunderbird-agent-skeleton/16-release/baseline.json"
+      ]
+    }
+  ],
+  "files_created": [
+    "docs/manual-verification.md",
+    "scripts/check-removal.mjs",
+    "scripts/lib/api-calls.mjs",
+    "scripts/smoke/smoke-inputs.mjs",
+    "src/domain/secrets.ts",
+    "tests/adapters/mcp/short-secret-scrub.test.ts",
+    "tests/adapters/models/error-scrub.test.ts",
+    "tests/application/consent-matrix-rig.ts",
+    "tests/application/mcp-grant-identity.test.ts",
+    "tests/build/api-call-coverage.test.ts",
+    "tests/build/check-removal.test.ts",
+    "tests/build/release.test.ts",
+    "tests/contracts/sentinel-run.test.ts",
+    "tests/contracts/sentinel-scan.test.ts",
+    "tests/contracts/sentinel-scan.ts",
+    "tests/installed-modules.ts",
+    "tests/reference/classification/consent-matrix-classifier.test.ts",
+    "tests/seeded/deps/ok-module-without-prompts.json",
+    "tests/seeded/deps/ok-prompt-module-with-prompts.json",
+    "tests/seeded/deps/prompt-module-without-prompts-agent.json",
+    "tests/seeded/deps/prompt-module-without-prompts-executor.json",
+    "tests/seeded/xpi/csp-eval-default-src-all-contexts-overridden.json",
+    "tests/seeded/xpi/dynamic-import-http-block-comment.json",
+    "tests/seeded/xpi/dynamic-import-http-line-comment.json",
+    "tests/seeded/xpi/dynamic-import-protocol-relative.json",
+    "tests/seeded/xpi/sentinel-entry-name.json",
+    "tests/reference/briefing/briefing.live.test.ts (moved from tests/live/, staged as a git rename)",
+    "specs/epic-thunderbird-agent-skeleton/16-release/{architecture,baseline,result}.json"
+  ],
+  "files_modified": [
+    ".gitignore",
+    "AGENTS.md",
+    "README.md",
+    "docs/architecture.md",
+    "docs/build-and-distribution.md",
+    "docs/compatibility.md",
+    "docs/customization.md",
+    "docs/extension-api.md",
+    "docs/privacy-and-safety.md",
+    "docs/provider-and-mcp-auth.md",
+    "examples/README.md",
+    "fixtures/README.md",
+    "package.json",
+    "scripts/check-deps.mjs",
+    "scripts/check-docs.mjs",
+    "scripts/check-exports.mjs",
+    "scripts/check-xpi.mjs",
+    "scripts/lib/compat.mjs",
+    "scripts/lib/xpi.mjs",
+    "scripts/package.mjs",
+    "scripts/smoke/run-smoke.mjs",
+    "scripts/verify-reproducible.mjs",
+    "src/adapters/mcp/mcp-client.ts",
+    "src/adapters/mcp/oauth.ts",
+    "src/adapters/models/errors.ts",
+    "src/application/clear-local-data.ts",
+    "src/application/endpoint-setup.ts",
+    "src/application/logger.ts",
+    "src/application/mcp-servers.ts",
+    "src/application/mcp-service.ts",
+    "src/application/module-mail.ts",
+    "src/application/module-registration.ts",
+    "src/application/search-access.ts",
+    "src/application/summary-cache.ts",
+    "src/application/workflow-grants.ts",
+    "src/composition.ts",
+    "src/domain/index.ts",
+    "src/domain/mcp.ts",
+    "src/reference/classification/maintenance.ts",
+    "src/ui/settings-view.ts",
+    "src/ui/settings-shared.ts",
+    "src/ui/page-actions.ts",
+    "src/application/setup-messages.ts",
+    "tests/application/setup-boundary.test.ts",
+    "tests/application/onboarding-transaction.test.ts",
+    "tests/application/clear-all-latch.test.ts",
+    "tests/application/clear-endpoint-abort.test.ts",
+    "tests/application/inflight-mutations.test.ts",
+    "tests/application/module-background.test.ts",
+    "tests/application/workflow-grants.test.ts",
+    "tests/reference/briefing/briefing.test.ts",
+    "tests/reference/briefing/plan-integrity.test.ts",
+    "tests/reference/classification/approval-hardening.test.ts",
+    "tests/reference/classification/classification.test.ts",
+    "tests/reference/classification/consent-and-concurrency.test.ts",
+    "tests/reference/classification/follow-ups.test.ts",
+    "tests/reference/filter/space.test.ts",
+    "tests/build/api-call-coverage.test.ts (round 1)",
+    "tests/application/clear-local-data.test.ts",
+    "tests/application/composition.test.ts",
+    "tests/application/consent-matrix.test.ts",
+    "tests/application/endpoint-setup.test.ts",
+    "tests/application/latched-records.test.ts",
+    "tests/application/logger.test.ts",
+    "tests/application/mail-registry.test.ts",
+    "tests/application/mcp-lifecycle-owner.test.ts",
+    "tests/application/mcp-selection-delta.test.ts",
+    "tests/application/mcp-service-lifecycle.test.ts",
+    "tests/application/module-mail-scope.test.ts",
+    "tests/application/summary-cache.test.ts",
+    "tests/build/check-deps.test.ts",
+    "tests/build/check-docs.test.ts",
+    "tests/build/check-exports.test.ts",
+    "tests/build/check-xpi.test.ts",
+    "tests/build/verify-reproducible.test.ts",
+    "tests/build/xpi.test.ts",
+    "tests/live/README.md",
+    "tests/reference/classification/ledger-pruning.test.ts",
+    "tests/smoke/smoke.test.ts",
+    "tests/ui/integrations-registration.test.ts",
+    "tests/ui/settings-view.test.ts",
+    "the source result.json files of S1, S2, S3, S5, S6, S7, S10, S13, S14, S15, S25, S27 (closed_by S16 and dispositions)"
+  ],
+  "modules_touched": [
+    "build",
+    "docs-skills",
+    "application",
+    "adapters-mcp",
+    "adapters-models",
+    "domain-types",
+    "reference-classification",
+    "ui-settings",
+    "composition"
+  ],
+  "mocks": [],
+  "test_counts": {
+    "baseline": 4544,
+    "final": 4680,
+    "net_new": 136,
+    "skipped": 16
+  },
+  "verification": {
+    "tests": "Round 1: two full runs on the final tree, each 250 files passed, 2 skipped; 4680 passed, 16 skipped; exit 0; no Errors line",
+    "typecheck": "clean",
+    "lint": "NO_LINT",
+    "check_deps": "OK (normative guide unchanged at 299 of 300 lines: S16 edited lines 65 and 93 in place)",
+    "check_exports": "OK",
+    "check_docs": "OK",
+    "check_removal": "OK after round 1 (exit 0, 14m32s; remaining tests chat 4510, filter 4583, classification 4434, semantic-search 4627, briefing 4618)",
+    "build": "OK",
+    "check_bundle": "OK",
+    "check_xpi": "OK",
+    "package": "OK",
+    "verify_reproducible": "OK",
+    "file_budget": "largest non-composition source: endpoint-ops.ts 590 lines (untouched); S16-touched: mcp-service.ts 584, check-deps.mjs 509, mcp-client.ts 484, setup-messages.ts 445, check-xpi.mjs 379"
+  },
+  "decisions": [
+    "The removal token is the factory constant a block registers (e.g. chatModule), not the module id: the ids are bare words (AC-REL-1 forbids those as the token).",
+    "check:removal also runs package, which runs check-xpi on the built XPI, so AC-REL-1's check-xpi step is the shipped artifact's check.",
+    "Copies are made from git ls-files (tracked plus untracked, not ignored) with a real node_modules copy; a symlinked node_modules made module resolution escape the copy.",
+    "Cross-cutting tests read the installed modules from tests/installed-modules.ts (REFERENCE_MODULES filtered by presence), the same list check:removal iterates.",
+    "The consent matrix is split into a shared rig (tests/application/consent-matrix-rig.ts) with the platform readers, and the classifier's arrival/job readers in tests/reference/classification/; the cell count is unchanged (842 + 7 static).",
+    "check:exports tolerates documented entry points of an absent listed module, mirroring the documentation test's tolerance; check:docs still fails on the stale rows.",
+    "The manual checklist lives in docs/manual-verification.md and docs/compatibility.md links it; results stay empty for the human tester.",
+    "S27 GATE: the MCP binding fingerprint now covers a per-creation server instance and the credential identity, and grants naming a server are revoked on remove, disconnect, sign-in and credential save; the fingerprint read is still not exposed to modules.",
+    "User-entered MCP credentials are redacted at any length; walked OAuth values keep the 4-character floor (short ones there are descriptors such as token_type)."
+  ],
+  "scope_deviations": "Beyond the release scripts and docs, S16 edited platform code to close the S16-targeted findings and the S27 cap items: src/application/{module-mail,clear-local-data,workflow-grants,mcp-service,mcp-servers,summary-cache,endpoint-setup,logger,module-registration,search-access}.ts, src/adapters/{mcp/mcp-client,mcp/oauth,models/errors}.ts, src/domain/{secrets,mcp,index}.ts, src/ui/settings-view.ts, src/reference/classification/maintenance.ts and src/composition.ts. src/application/mcp-servers.ts (3 lines, keep a well-formed `instance` in validateMcpServerConfig) was outside the MCP dev's brief and accepted.",
+  "known_limits": [
+    "check:removal takes about 14 minutes (one full build plus five copies, each running the full suite).",
+    "The XPI hash is of the working tree at return time; it must be re-verified against the final commit.",
+    "check:removal proves removal of each single module, not of combinations; the documentation test covers two-module removal statically.",
+    "The clear request's confirmed: true is the page's statement that its user ticked the box; the background cannot see the box, so it refuses a page that skips the confirmation, not a hostile extension page (extension pages are trusted).",
+    "MV-2's delivery recipe (an unread IMAP APPEND from another client, or a server-side rule, with Projects checked for new messages) is the agents' best reading of when onNewMailReceived fires; the human run of MV-2 confirms it."
+  ],
+  "deferred_review_findings": [
+    {
+      "source": "13-inbox-briefing/result.json deferred_review_findings[2] (architect (S13 self-review))",
+      "file": "src/reference/briefing/briefing.ts synthesizeBriefing",
+      "finding": "A single synthesis call over 25 summaries, or over 10 full messages, can exceed the 30 s request deadline on a slow local model (answered timeout). The map step is split. The reduce step is one call by design.",
+      "target_story": "post-epic",
+      "required": false,
+      "reason": "A single reduce call over 25 summaries or 10 full messages may exceed the 30 s request deadline on a slow local model; the reduce step is one call by design and changing it (streaming, a longer deadline or a split reduce) is a product decision, not a release defect."
+    },
+    {
+      "source": "14-ui-integrations/result.json deferred_review_findings[1] (S14 architect, part B report)",
+      "file": "src/reference/chat/remote.ts",
+      "finding": "A turn stopped by the request deadline or Clear all after it started streaming shows a generic 'Chat' error instead of the specific refusal advice.",
+      "target_story": "post-epic",
+      "required": false,
+      "reason": "UX polish: a chat turn stopped by the deadline or Clear all after streaming shows a generic error instead of the specific advice; no safety or data path."
+    },
+    {
+      "source": "14-ui-integrations/result.json deferred_review_findings[2] (S14 architect, part A report)",
+      "file": "src/reference/filter/view.ts",
+      "finding": "Cancel now shows 'Stopped. Nothing was tagged.' without the partial matches (the page request ends on abort; the background's partial result is dropped).",
+      "target_story": "post-epic",
+      "required": false,
+      "reason": "UX polish: Cancel drops the background's partial filter result; changing it needs a page-request protocol change."
+    },
+    {
+      "source": "14-ui-integrations/result.json deferred_review_findings[3] (S14 architect, part C report)",
+      "file": "src/reference/classification/message-requests.ts, src/reference/briefing/message-requests.ts",
+      "finding": "The inline panel's insights read the displayed message in the background to compute the content-hash cache key (no mail text leaves the background or reaches the panel). A fingerprint-keyed index would avoid the read but is a new owned collection Clear all must cover.",
+      "target_story": "post-epic",
+      "required": false,
+      "reason": "Design note: a fingerprint-keyed insight index would avoid the background read but is a new owned collection Clear all must cover; no defect today."
+    },
+    {
+      "source": "14-ui-integrations/result.json deferred_review_findings[4] (S14 architect)",
+      "file": "src/application/ui-integrations.ts",
+      "finding": "menus.onClicked carries info.selectedMessages only with messagesRead; without it the filter handoff is empty and the view offers its normal scopes. A hint to grant read access on an empty handoff would help.",
+      "target_story": "post-epic",
+      "required": false,
+      "reason": "UX polish: a hint to grant read access on an empty filter handoff."
+    },
+    {
+      "source": "15-agent-docs-skills-catalogue/result.json deferred_review_findings[5] (S15 architect)",
+      "file": "",
+      "finding": "check:docs verifies cited paths and npm scripts but not cited TypeScript identifiers (e.g. CLASSIFIER_PROMPT_VERSION, WorkflowGrants); a renamed symbol can leave a doc stale without failing the check.",
+      "target_story": "post-epic",
+      "required": false,
+      "reason": "check:docs does not verify cited TypeScript identifiers; a new rule with its own seeded negatives, beyond the AC-DOC set."
+    },
+    {
+      "source": "S16 dev (redaction)",
+      "file": "src/application/logger.ts",
+      "finding": "A credential used as the user-name part of URL userinfo (https://TOKEN@host) is not redacted; only the password part and an empty user name are.",
+      "target_story": "post-epic",
+      "required": false,
+      "reason": "A bare user name is not a credential shape the logger can tell from an account name; the sentinel run found no path that puts a token there."
+    },
+    {
+      "source": "S16 dev (cap items)",
+      "file": "src/application/clear-local-data.ts",
+      "finding": "permissions.remove resolving false for an origin that was never granted is reported as kept, which can show a spurious warning.",
+      "target_story": "post-epic",
+      "required": false,
+      "reason": "Fail-safe direction (warns rather than hides); filtering needs a has() before remove, a second host round-trip."
+    },
+    {
+      "source": "S16 dev (MCP identity)",
+      "file": "src/application/workflow-grants.ts, docs/capabilities.md",
+      "finding": "GrantStatus.reason `mcp_server_changed` is not listed in the reason table, and a credential write that fails and rolls back revokes no grant (the old identity stays bound, which is correct but undocumented).",
+      "target_story": "post-epic",
+      "required": false,
+      "reason": "No module can request an MCP grant yet (the fingerprint read is not exposed), so no page shows the reason; document it in the item that exposes the read."
+    },
+    {
+      "source": "codex S16 r1 P2",
+      "file": "src/reference/classification/maintenance.ts:103-110",
+      "finding": "A cursor checkpoint only every 25 entries can still starve later entries when the deadline expires before the first checkpoint. Checkpoint after every entry (cheap), or reserve time for one before the deadline.",
+      "target_story": "S17",
+      "required": true,
+      "ruling": "required follow-up, not D3 (D4 stop rule, lead, 2026-12-17)",
+      "closed_by": "S17",
+      "disposition": "Fixed (S17): the ledger pass saves its cursor after every finished entry, only while its signal is live (a save while aborted is dropped); LEDGER_CHECKPOINT_EVERY removed. tests/reference/classification/ledger-pruning.test.ts 'passes that the deadline always cuts short after a few entries still reach every entry' (failed before: 7 of 40 reached)."
+    },
+    {
+      "source": "codex S16 r1 P2",
+      "file": "src/application/workflow-grants.ts:283-287",
+      "finding": "revokeServer disables grants activated after it started, such as the grant for a replacement server approved during enumeration. Bind the revocation to the old server identity or generation inside the atomic update.",
+      "target_story": "S17",
+      "required": true,
+      "ruling": "required follow-up, not D3 (D4 stop rule, lead, 2026-12-17)",
+      "closed_by": "S17",
+      "disposition": "Fixed (S17): each grant activated in this session records, per server it names, the server's revocation count when it began; revokeServer switches off only grants bound before its own revocation, inside the atomic update (a grant from an earlier session counts as older). tests/application/mcp-grant-identity.test.ts 'a grant of the replacement server activated while the revoke enumerates stays active' (failed before)."
+    },
+    {
+      "source": "codex S16 r1 P2",
+      "file": "src/application/summary-cache.ts:66-68",
+      "finding": "prune() writes lastPrunedAt without checking the Clear-all signal, so it can recreate a record after the wipe. Check the captured signal before the final put.",
+      "target_story": "S17",
+      "required": true,
+      "ruling": "required follow-up, not D3 (D4 stop rule, lead, 2026-12-17)",
+      "closed_by": "S17",
+      "disposition": "Fixed (S17): prune() checks the captured signal after its last await, right before the lastPrunedAt put. tests/application/summary-cache.test.ts 'a Clear all during the pass recreates no record of it' (failed before)."
+    },
+    {
+      "source": "codex S16 r1 P3",
+      "file": "tests/build/release.test.ts:85-87",
+      "finding": "git check-ignore skips tracked files, so the test passes vacuously once the XPI is committed. Use --no-index.",
+      "target_story": "S17",
+      "required": true,
+      "ruling": "required follow-up, not D3 (D4 stop rule, lead, 2026-12-17)",
+      "closed_by": "S17",
+      "disposition": "Fixed (S17): git check-ignore -q --no-index; the vacuity of the old form for a tracked file was shown in a scratch repo (exit 1 without --no-index, 0 with it)."
+    },
+    {
+      "source": "opus S16 r1 sev3",
+      "file": "src/adapters/mcp/mcp-client.ts:167, src/adapters/mcp/oauth.ts:155-158,214-215, logger.ts",
+      "finding": "The OAuth authorization code and the PKCE verifier in flight are not in cutSecrets or the logger credential names, so an exchange error that echoes them would reach the settings page and the logs. Expose the in-flight secrets to secretsOf and add code and code_verifier to the logger names; test with an echoing token endpoint.",
+      "target_story": "S17",
+      "required": true,
+      "ruling": "required follow-up, not D3 (D4 stop rule, lead, 2026-12-17)",
+      "closed_by": "S17",
+      "disposition": "Fixed (S17): the OAuth provider keeps the in-flight authorization code and PKCE verifier and offers them to the client's error scrub (4-character floor); the logger redacts fields named code / code_verifier / codeVerifier and code_verifier (and ?code= / &code= parameters) in free text. tests/adapters/mcp/oauth.test.ts with an echoing token endpoint (tests/mock-mcp-server/oauth.ts echoExchange; failed before: both values in the error and its cause) and tests/application/logger.test.ts. A bare JSON \"code\" value in free text is not redacted by the logger, so JSON-RPC error codes stay readable; the real values are scrubbed from errors at the source."
+    }
+  ],
+  "remediation": {
+    "round_1": [
+      {
+        "item": 1,
+        "source": "Codex P1 D3 (b)",
+        "disposition": "fixed",
+        "detail": "Every clear (the first click, a carried \"Try again\" and \"Clear anyway and leave the tags\") needs the confirmation box of the section as drawn now, and the tick is used up by the clear it started (so a form-state restore cannot bring it back). The protocol carries confirmed: true: PageLink.clearAll and SettingsActions.clearAll require it, and the background answers invalid_request and runs nothing for a clear-all request without it. The carried outcome is the warning plus its way-on button, which is now inert without a fresh tick. Docs: privacy-and-safety.md Clear all section.",
+        "test": "tests/ui/settings-view.test.ts (cleared_unconfirmed then a save elsewhere, then Try again unticked: nothing cleared; same for the forced clear; failed before); tests/application/setup-boundary.test.ts (5 unconfirmed request shapes refused, failed before; 2 confirmed shapes clear)."
+      },
+      {
+        "item": 2,
+        "source": "Codex P2",
+        "disposition": "fixed",
+        "detail": "The ledger pass saves its cursor every LEDGER_CHECKPOINT_EVERY (25) entries while its signal is live and at the end; never after abort (a refused save while aborted is dropped). A pass cut short repeats only the entries after its last checkpoint, so a slow prefix no longer starves the rest. Removes the S16 carry-forward of the same concern.",
+        "test": "tests/reference/classification/ledger-pruning.test.ts 'a pass cut short by its deadline keeps its last checkpoint' (failed before: no cursor stored); every write is asserted to happen with the signal live."
+      },
+      {
+        "item": 3,
+        "source": "Codex P2",
+        "disposition": "fixed",
+        "detail": "A failed clear (it stops only once deleting began) redraws every other section like cleared_unconfirmed, and its failure line is carried across later redraws.",
+        "test": "tests/ui/settings-view.test.ts 'a clear that failed after it began deleting ...' (failed before)."
+      },
+      {
+        "item": 4,
+        "source": "Codex P2",
+        "disposition": "fixed",
+        "detail": "A cleared outcome with tagsLeft > 0 is carried across redraws, and cleared_unconfirmed states its tag count too.",
+        "test": "tests/ui/settings-view.test.ts 'a forced clear that left result tags keeps saying so ...' (failed before)."
+      },
+      {
+        "item": 5,
+        "source": "Opus sev 3",
+        "disposition": "fixed",
+        "detail": "check-xpi reads the structural API interfaces in the API sources (STRUCTURAL_APIS maps each to its namespace) and requires a Permission-table row for every method path they declare; an unknown interface *Api / *Apis is API_INTERFACE_UNMAPPED. The carry-forward entry is removed. Docs: compatibility.md, build-and-distribution.md.",
+        "test": "tests/build/api-call-coverage.test.ts (4 new tests incl. two seeded negatives, failed before; real tree 49 paths)."
+      },
+      {
+        "item": 6,
+        "source": "Opus sev 3",
+        "disposition": "fixed",
+        "detail": "Before-you-start step 5 says how to deliver new mail (another IMAP client's unread APPEND, or a server-side rule) and to have Projects checked for new messages, and that a UI copy fires no new-mail event; MV-2 steps 5 and 6 use that delivery, and step 5's Inbox negative checks the message was shown as new and is bracketed by two Projects positives.",
+        "test": "tests/build/release.test.ts 'MV-2's new-mail steps deliver the message as new mail ...' (failed before)."
+      },
+      {
+        "item": 7,
+        "source": "Opus sev 2",
+        "disposition": "fixed",
+        "detail": "The sentinel run now also scans storage.local and every page reply and error message, with two error paths that echo credentials; evidence text corrected to the surfaces scanned.",
+        "test": "tests/contracts/sentinel-run.test.ts; mutation check: with the MCP scrub disabled the run fails on 'page replies and errors'."
+      },
+      {
+        "item": 8,
+        "source": "Opus sev 2",
+        "disposition": "fixed",
+        "detail": "The OAuth walk cuts only credential fields (OAUTH_SECRET_KEY: access/refresh/id tokens, client_secret, registration_access_token, code_verifier); token_type, code_challenge_method, expires_in, the discovered token_endpoint and token_endpoint_auth_method stay readable. User-entered header and bearer values are still cut at any length.",
+        "test": "tests/adapters/mcp/short-secret-scrub.test.ts 'credentials are redacted; token_type ... are kept' (failed before: 'Bearer' was redacted)."
+      }
+    ]
+  },
+  "retrospective": {
+    "skipped": false,
+    "harder_than_needed": "AC-REL-1's matrix only surfaced its real blockers when it ran end to end (about 14 minutes per run): cross-cutting tests with hard-coded module lists, a symlinked node_modules resolving outside the copy, and check:exports failing because platform types consumed only by a module looked unused once it was gone. None of these show in the static dangling-reference check, so each needed a full matrix round. A cheap per-module static pre-pass (dangling refs plus check:exports on a stripped copy, seconds) would have found two of the three classes before the first slow run.",
+    "surprised_by": "The 'removable module' claim of Decision 10 was not true of the test suite: about ten tests and one check script assumed all five modules, although check:deps already enforced the source side. Round 1's P1 was introduced by S16 itself: carrying the Clear-all outcome across redraws (the S27 cap item) also carried a live destructive button past the confirmation it was drawn under.",
+    "scope": "project_specific",
+    "outcome": "planning_only",
+    "commits_made": [],
+    "absorbed_from": [
+      {
+        "agent": "dev",
+        "spawn_index": 1,
+        "note": "Scripts dev: AC-FEAS-6 cannot see methods reached through structural aliases (api.ts browser?.[name], tabs.ts, ui-host.ts); carried forward post-epic."
+      },
+      {
+        "agent": "dev",
+        "spawn_index": 2,
+        "note": "Redaction dev: mcp-client's 4-character floor and split/join scrub still skipped short secrets; fixed in S16 with cutSecrets for user-entered credentials. URL user-name tokens carried forward."
+      },
+      {
+        "agent": "dev",
+        "spawn_index": 3,
+        "note": "Cap-items dev: deadline aborts also skip the maintenance cursor (possible starvation) and remove-false for a never-granted origin warns spuriously; both carried forward."
+      },
+      {
+        "agent": "dev",
+        "spawn_index": 4,
+        "note": "MCP identity dev: mcp_server_changed is undocumented and a rolled-back credential write revokes nothing; carried forward to the item that exposes the fingerprint read."
+      }
+    ],
+    "lead_clarifications": []
+  },
+  "final_outcome": "accepted",
+  "review_note": "Accepted under D4 after 1 remediation round. The round-0 Codex P1 (Retry or Force clearing without a fresh confirmation, D3 (b)) was fixed in round 1. In round 1 Opus raised one sev-3 finding and Codex raised three P2s and one P3, none D3; all are routed to S17. XPI SHA-256 cd3ad5e999ffcd608766cf7c2093871eecbfdb9664bd24a13f3abd58a2c9eff3 must be re-verified against the final commit."
+}

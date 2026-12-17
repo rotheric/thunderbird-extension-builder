@@ -879,6 +879,49 @@ inline panel, tag folder) MAY be conceptual only while MV-3 is pending.
 - **provider-and-mcp-auth**: API keys, OAuth/PKCE, verified servers, and the Ollama
   `OLLAMA_ORIGINS=moz-extension://*` setting.
 
+## Platform hardening follow-ups (S27)
+
+Inserted 2026-12-17 (see spec.md Amendment of that date). Each AC closes the review
+follow-ups the D4 rulings deferred from S12 to S15. Every AC needs a test that fails
+before its fix.
+
+**AC-HARD-1**: Every interactive model send (briefing summarize and synthesize, prompt
+filter run, popup classify and summarize, chat turn) MUST compare the resolved model's
+signature with the destination the page displayed at the moment of sending, not only at
+request start, and MUST refuse a mismatch as `changed` before any byte is sent. The chat
+page MUST send the signature it has actually rendered.
+
+**AC-HARD-2**: The host MUST enforce a user-approved scope for mail read by module
+background code at every background entry point (workflows, jobs, new-mail handlers,
+lifecycle hooks): a read outside the scope the user chose is refused. An MCP action
+in workflow context MUST require a host-owned approval bound to the destination server,
+and MUST be refused at call time without one.
+
+**AC-HARD-3**: An MCP connection whose OAuth authorization server is on a different
+origin MUST NOT send discovery, registration, token or refresh requests to that origin
+without that origin's own host permission, which the user grants and the approval shows.
+
+**AC-HARD-4**: The job runner MUST track a capped, unsettled batch as an orphan whatever
+the controller's abort state. Once the cap fires, the run MUST end with
+`BatchCappedError`. The Clear all job wait MUST have a deadline and report an incomplete
+outcome, deleting no stores while a batch may still write. A test MUST cover Clear all
+against an in-flight pre-send check.
+
+**AC-HARD-5**: Retention and Clear all: completed classification delivery jobs MUST be
+pruned; tag-ledger entries whose tag is gone MUST be dropped; maintenance writes MUST NOT
+recreate records after Clear all; a stale briefing plan id MUST invalidate only plans
+from its own obsolete epoch.
+
+**AC-HARD-6**: Stale-tab edits MUST NOT destroy newer state: remove model, remove server
+and disconnect MUST be revision-bound; per-tool MCP enablement MUST be revision-checked;
+the filter projection MUST read the result of the run it belongs to.
+
+**AC-HARD-7**: Enable and Disable MUST bound their post-commit wait by the time left on
+the request deadline. Chat MUST forward only the newest history that fits the transport
+limits, or tell the user the conversation is full. Identical messages within a summary
+chunk MUST make one model call. The classifier's Enable text MUST say that its tag
+syncs to IMAP servers and other clients, pinned by a view test.
+
 ## Release and removability (S16)
 
 **AC-REL-1**: `npm run check:removal` MUST do the following for each of the five modules
@@ -969,7 +1012,11 @@ Spans modules: application, adapters/mcp, adapters/indexeddb.
 batches (including duplicates and events for out-of-scope folders), arbitrary runner
 restarts, and a configured concurrency c. The run fails if in-flight model calls ever
 exceed c, if any in-scope unique message is classified other than exactly once, or if
-any out-of-scope message is classified.
+any out-of-scope message is classified. A classification is the classifier completing for a
+message (its verdict stored and, when it needs attention, its tag written once); a model call
+that a restart cuts short is not one, so that message may be asked again, once per restart that
+found its call in flight, and never otherwise; a later redelivery asks nothing (spec Amendments,
+2026-12-17).
 Spans modules: background, application, reference/classification.
 
 **AC-INV-5** (S5): for identity reconciliation, the generator produces arbitrary

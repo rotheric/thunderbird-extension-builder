@@ -66,7 +66,11 @@ export type ItemResult<T> =
   | (ItemBase & { status: "ok"; value: T; raw: string; attempts: number; truncated: boolean })
   | (ItemBase & { status: "invalid_output"; raw: string; issues: string[]; attempts: number; truncated: boolean })
   | (ItemBase & { status: "timeout"; attempts: number })
-  | (ItemBase & { status: "error"; error: ItemFailure; attempts: number })
+  /**
+   * `sent`: whether a request of this item may have reached the model: one of its attempts did (an invalid answer that was re-asked, a 429
+   * before a refused retry), or the failure is not a refusal made before any send. False only when nothing of the item can have left.
+   */
+  | (ItemBase & { status: "error"; error: ItemFailure; attempts: number; sent: boolean })
   | (ItemBase & { status: "cancelled"; attempts: number });
 
 export interface BatchResult<T> {

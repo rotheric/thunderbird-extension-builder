@@ -73,6 +73,17 @@ describe("SummaryCache.prune", () => {
     expect(await c.prune()).toBe(1);
   });
 
+  it("drops a damaged entry that is recent (a time but no summary or truncated flag), exactly the entries get() would not serve", async () => {
+    const { cache: c, records, clock } = cache();
+    await c.put("fresh", "f", { truncated: true });
+    await records.put(COLLECTION, "no-flag", { summary: "d", at: clock.now() });
+    await records.put(COLLECTION, "no-summary", { truncated: false, at: clock.now() });
+    await records.put(COLLECTION, "not-a-record", "text");
+    expect(await c.get("no-flag")).toBeUndefined();
+    expect(await c.prune()).toBe(3);
+    expect(await records.listKeys(COLLECTION)).toEqual(["fresh"]);
+  });
+
   it("keeps an entry stored again while it was judged (compare-and-delete), and records nothing for an interrupted pass", async () => {
     const { cache: c, records, clock } = cache();
     await c.put("a", "old", { truncated: false });
@@ -95,5 +106,21 @@ describe("SummaryCache.prune", () => {
     // Interrupted: the next start prunes again (no record of a completed pass).
     records.deleteIf = base;
     expect(await c.prune()).toBe(1);
+  });
+
+  it("a Clear all during the pass recreates no record of it: the signal fired after the last entry was judged", async () => {
+    const { cache: c, records } = cache();
+    await c.put("a", "fresh", { truncated: false });
+    const clear = new AbortController();
+    const base = records.deleteIf.bind(records);
+    // The last entry's judgement is the pass's last await before it records itself: the Clear all begins and wipes every record there.
+    records.deleteIf = async (collection, key, keep) => {
+      const kept = await base(collection, key, keep);
+      clear.abort(new Error("clearing"));
+      await records.clear();
+      return kept;
+    };
+    await expect(c.prune({ signal: clear.signal })).rejects.toThrow("clearing");
+    expect(await records.listKeys(`${COLLECTION}-maintenance`)).toEqual([]);
   });
 });

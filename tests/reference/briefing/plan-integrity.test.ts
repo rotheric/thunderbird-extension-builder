@@ -92,12 +92,26 @@ describe("a plan does not outlive Clear all local data", () => {
     w.add({ subject: "m", date: NOW - 60_000 });
     const c = w.startBackground();
     const { plan } = await ask(c, "plan", { scope: { kind: "unread" } });
-    expect(await w.startPage().link.clearAll({ force: true })).toMatchObject({ status: "cleared" });
+    expect(await w.startPage().link.clearAll({ confirmed: true, force: true })).toMatchObject({ status: "cleared" });
     w.configure(w.defaultGenerative);
     w.origins.granted.add(`${GEN_ORIGIN}/*`);
     expect((await ask(c, "status")).destination).not.toBeNull();
     expect(await ask(c, "synthesize", { planId: plan.id, destination: destination(w) })).toEqual({ ok: false, error: "plan_expired" });
     expect(await ask(c, "accept", { planId: plan.id })).toEqual({ ok: false, error: "plan_expired" });
     expect(w.fetchDouble.count(GEN_ORIGIN)).toBe(0);
+  });
+
+  // AC-HARD-5: a stale plan id invalidates only the plans of its own obsolete epoch, never one made after the clear.
+  it("a plan made after the clear stays valid when a plan from before it is named", async () => {
+    const w = briefingWorld();
+    w.add({ subject: "m", date: NOW - 60_000 });
+    const c = w.startBackground();
+    const { plan: old } = await ask(c, "plan", { scope: { kind: "unread" } });
+    expect(await w.startPage().link.clearAll({ confirmed: true, force: true })).toMatchObject({ status: "cleared" });
+    w.configure(w.defaultGenerative);
+    w.origins.granted.add(`${GEN_ORIGIN}/*`);
+    const { plan: fresh } = await ask(c, "plan", { scope: { kind: "unread" } });
+    expect(await ask(c, "synthesize", { planId: old.id, destination: destination(w) })).toEqual({ ok: false, error: "plan_expired" });
+    expect(await ask(c, "synthesize", { planId: fresh.id, destination: destination(w) })).toMatchObject({ ok: true });
   });
 });

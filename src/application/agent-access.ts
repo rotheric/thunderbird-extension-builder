@@ -1,6 +1,7 @@
 import { untilAborted } from "../domain";
 import type { AgentHistoryMessage, AgentRun, AgentRuntime, Logger, ToolRegistry } from "../domain";
 import type { ClearLatch } from "./clear-latch";
+import type { ModelSignature } from "./endpoint-setup";
 import { toolGate, type GuardedActions } from "./guarded-actions";
 
 /** The supplied actions do not belong to an authorized, live dispatch. */
@@ -36,6 +37,12 @@ export interface AgentStart {
    * exists, cancelling it is `AgentRun.cancel()`.
    */
   signal?: AbortSignal;
+  /**
+   * The destination the requesting page displayed (AC-HARD-1). The binding compares it with the configured model before the runtime exists and
+   * again before every model request of the run (retries included): another model is refused as `ModelError` `destination_changed`, nothing
+   * sent. Before the run, `start` rejects with it; during the run, the run ends with that failure.
+   */
+  expectedSignature?: ModelSignature;
 }
 
 /**
@@ -46,7 +53,7 @@ export interface AgentStart {
 export interface AgentAccess {
   /**
    * Rejects before anything is sent when the run cannot be served: `AgentRefusedError` (`no_authority`: the actions are not authorized for this session), `ModelNotConfiguredError` (no generative model),
-   * `ModelError` `unsupported_capability` (tools offered to a model without tool calling) or `context_exceeded`, or with the
+   * `ModelError` `destination_changed` (another model than `expectedSignature` is configured), `unsupported_capability` (tools offered to a model without tool calling) or `context_exceeded`, or with the
    * abort reason of `request.signal` when it fired before the model request was issued.
    */
   start(request: AgentStart): Promise<AgentRun>;
@@ -66,12 +73,12 @@ export interface AgentBinding {
  */
 export class AgentAccessImpl implements AgentAccess {
   readonly #accepts: (actions: GuardedActions) => boolean;
-  readonly #bind: () => Promise<AgentBinding>;
+  readonly #bind: (expected?: ModelSignature) => Promise<AgentBinding>;
   readonly #registry: ToolRegistry;
   readonly #logger: Logger | undefined;
   readonly #latch: ClearLatch | undefined;
 
-  constructor(options: { bind: () => Promise<AgentBinding>; registry: ToolRegistry; logger?: Logger; latch?: ClearLatch; accepts?: (actions: GuardedActions) => boolean }) {
+  constructor(options: { bind: (expected?: ModelSignature) => Promise<AgentBinding>; registry: ToolRegistry; logger?: Logger; latch?: ClearLatch; accepts?: (actions: GuardedActions) => boolean }) {
     this.#accepts = options.accepts ?? ((a) => a.context.kind === "interactive");
     this.#bind = options.bind;
     this.#registry = options.registry;
@@ -91,7 +98,7 @@ export class AgentAccessImpl implements AgentAccess {
     this.#requireLive(actions);
     request.signal?.throwIfAborted();
     clearSignal?.throwIfAborted();
-    const { runtime, provider } = await untilAborted(this.#bind(), clearSignal);
+    const { runtime, provider } = await untilAborted(this.#bind(request.expectedSignature), clearSignal);
     // Binding is asynchronous (settings, model resolution): the authority may have been revoked, or the caller may have
     // stopped, while it ran. Either way the model is never asked.
     this.#requireLive(actions);

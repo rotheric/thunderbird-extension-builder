@@ -1,0 +1,9 @@
+From: News <news@newsletter.example>
+To: Test User <user@example.invalid>
+Subject: This week's ten best recipes
+Date: Mon, 14 Dec 2026 06:00:00 +0000
+Message-ID: <newsletter@fixtures.example.invalid>
+MIME-Version: 1.0
+Content-Type: text/plain; charset=utf-8
+
+Our weekly selection of recipes. You receive this newsletter because you subscribed. Unsubscribe at any time.

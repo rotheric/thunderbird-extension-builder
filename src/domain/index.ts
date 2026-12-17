@@ -16,6 +16,7 @@ export * from "./prompt-executor";
 export * from "./records";
 export * from "./schema";
 export * from "./search";
+export * from "./secrets";
 export * from "./tools";
 export * from "./vector-math";
 export * from "./ui";

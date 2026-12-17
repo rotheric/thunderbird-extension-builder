@@ -115,7 +115,8 @@ export class JobExecution {
       this.#stops.set(id, "suspended");
       active.controller.abort(new Error("suspended"));
     }
-    await Promise.allSettled([...this.#active.values()].map((a) => a.done));
+    // A capped batch still pending may still write: disposal waits for it as for an active run (also one that a stopping run leaves behind).
+    while (this.#active.size > 0 || this.#orphans.size > 0) await Promise.allSettled([...[...this.#active.values()].map((a) => a.done), ...[...this.#orphans.values()].map((o) => o.settled)]);
   }
 
   assertLive(): void {
@@ -316,15 +317,14 @@ export class JobExecution {
         try {
           result = await handler.runBatch({ job: current, signal: controller.signal, actions: scope.actions, bindParams: (params) => this.#bindParams(id, params) });
         } catch (error) {
+          // Capped and still pending: an orphan whatever stopped the run first (a cancel, a pause or Clear all aborted it, or the cap did), since it
+          // may still write. idle, cancelAll (so Clear all) and dispose wait for it, and no second batch of the job starts in this page meanwhile.
+          if (error instanceof BatchCappedError && error.unsettled) this.#orphan(id, current.kind, error.unsettled);
           if (controller.signal.aborted) await this.#stopped(id, current.kind);
           // Capped and settled within its grace: left as a suspension leaves it (`running`, this run counted toward `no_progress`); the pump
-          // starts it again. Capped and still pending: awaited as an orphan (idle, cancelAll and Clear all wait for it) and held back, so no
-          // second batch starts in this page while it may still write; a later recovery kick (resumeAll, the wake) resumes it.
-          else if (error instanceof BatchCappedError && error.unsettled) {
-            const settled = error.unsettled.then(() => undefined, () => undefined).finally(() => this.#orphans.delete(id));
-            this.#orphans.set(id, { kind: current.kind, settled });
-            this.#hold(id, "job batch reached its time cap and did not stop; held back until a later wake");
-          } else if (error instanceof BatchCappedError) this.#logger?.warn("job batch reached its time cap and stopped; it starts again from its checkpoint", { id, kind: current.kind });
+          // starts it again. Capped and still pending: also held back, so a later recovery kick (resumeAll, the wake) resumes it.
+          else if (error instanceof BatchCappedError && error.unsettled) this.#hold(id, "job batch reached its time cap and did not stop; held back until a later wake");
+          else if (error instanceof BatchCappedError) this.#logger?.warn("job batch reached its time cap and stopped; it starts again from its checkpoint", { id, kind: current.kind });
           else await this.#fail(id, current.kind, describeFailure(error), error);
           return;
         }
@@ -357,6 +357,15 @@ export class JobExecution {
       scope?.revoke();
       await this.syncWake().catch(() => undefined);
     }
+  }
+
+  /** Tracks a capped batch that is still pending until it settles; then the pump looks again (a job the user resumed meanwhile starts). */
+  #orphan(id: string, kind: string, unsettled: Promise<unknown>): void {
+    const settled = unsettled.then(() => undefined, () => undefined).finally(() => {
+      this.#orphans.delete(id);
+      this.kick();
+    });
+    this.#orphans.set(id, { kind, settled });
   }
 
   #hold(id: string, message = "job run could not record its state; held back"): void {

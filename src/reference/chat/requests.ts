@@ -2,16 +2,18 @@
 // view asks the background to run each turn. `turn` runs one agent turn under the request's fresh interactive actions (every tool call is gated
 // under them; a confirm-class tool asks the requesting page) and streams each run event to the page as progress, in order; the answer is the
 // run's outcome and is authoritative. The turn carries the destination the page showed, and is refused before anything is sent when another
-// model is configured now (`changed`), none is (`not_configured`), or its endpoint may not be contacted (`endpoint_permission_denied`).
+// model is configured now (`changed`), none is (`not_configured`), or its endpoint may not be contacted (`endpoint_permission_denied`). The run
+// is bound to it at every model request too (AC-HARD-1, `AgentStart.expectedSignature`): another model saved before the run starts is `changed`;
+// saved during the run, it ends the run with the `destination_changed` failure, nothing more sent, which the page shows as the changed settings.
 import { MODULE_REQUEST_MAX_MS, sameModelSignature, type AgentAccess, type BackgroundAccess, type ModelSignature, type ModuleRequestContext, type RequestContribution } from "../../application";
-import type { AgentHistoryMessage, AgentRunResult, JsonValue, Logger, ProviderKind } from "../../domain";
+import { ModelError, type AgentHistoryMessage, type AgentRunResult, type JsonValue, type Logger, type ProviderKind } from "../../domain";
 import { describeError } from "./errors";
 import { chatInstructions } from "./prompts";
 
 /** Bounds of what a page may send for one turn: the question, and the completed turns it holds. */
 export const MAX_TURN_CHARS = 20_000;
 export const MAX_HISTORY_MESSAGES = 200;
-const MAX_HISTORY_CHARS = 400_000;
+export const MAX_HISTORY_CHARS = 400_000;
 
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 const short = (v: unknown, max: number): v is string => typeof v === "string" && v.length <= max;
@@ -66,12 +68,13 @@ export function chatRequests(deps: { agent: AgentAccess; background: Pick<Backgr
     const text = short(request.text, MAX_TURN_CHARS) ? request.text.trim() : "";
     if (shown === undefined || history === undefined || text === "") return { ok: false, error: "invalid_request" };
     const refused = await bound(shown);
-    if (refused !== undefined) return { ok: false, error: refused };
+    if (refused !== undefined || shown === null) return { ok: false, error: refused ?? "changed" };
     let run;
     try {
-      run = await agent.start({ systemPrompt: chatInstructions(), history, prompt: text, actions: context.actions, signal: context.signal });
+      run = await agent.start({ systemPrompt: chatInstructions(), history, prompt: text, actions: context.actions, signal: context.signal, expectedSignature: shown });
     } catch (error) {
       if (context.signal.aborted) throw error;
+      if (error instanceof ModelError && error.kind === "destination_changed") return { ok: false, error: "changed" };
       // Refused before anything was sent (no model, a model without tool calling, a context budget the instructions fill): the page shows why.
       return { ok: false, error: "start_failed", view: describeError(error) };
     }

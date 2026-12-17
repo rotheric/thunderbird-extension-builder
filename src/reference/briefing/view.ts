@@ -1,8 +1,8 @@
 // The briefing view: a vanilla-DOM render function. Every piece of mail text and model text is shown with `textContent`. It holds no store and no
 // model path: each step is a trusted background request (`deps.background.request`), sent only after the user clicked Generate. Before anything is
 // sent the view shows where mail goes; each request carries that destination, and the background refuses it (`changed`) when another model is
-// configured when the request starts. The plan stays in the background; the view echoes its id. The map-reduce runs in steps so that no request outlives its deadline: plan, summarize in chunks (when more than B_full messages
-// are in scope), synthesize. The mount's interactive actions are used for one thing only: opening a source message (`GuardedMail.open`, which
+// configured when the request starts or before any of its sends. The plan stays in the background; the view echoes its id. The map-reduce runs
+// in steps so that no request outlives its deadline: plan, summarize in chunks (when more than B_full messages are in scope), synthesize. The mount's interactive actions are used for one thing only: opening a source message (`GuardedMail.open`, which
 // reconciles the ref through the resolver first). A newer Generate, Cancel or the unmount abandons the run: its requests carry the run's abort
 // signal, so the one in flight is cancelled in the background too; its later answers are not drawn, and a result not drawn is never accepted
 // (`accept`), so it does not move "since last briefing" on.

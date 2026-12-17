@@ -1,12 +1,15 @@
 #!/usr/bin/env node
 // check-xpi: lints a built XPI. Pure rules live in checkXpi(); the CLI is a thin wrapper.
-//   node scripts/check-xpi.mjs [<xpi>] [--compat <docs/compatibility.md>] [--chunk-map <build-meta/chunk-modules.json>]
-// With no <xpi>, the single dist/*.xpi is checked. Exit 0 = clean, 1 = violations, 2 = usage.
+//   node scripts/check-xpi.mjs [<xpi>] [--compat <docs/compatibility.md>] [--chunk-map <build-meta/chunk-modules.json>] [--root <project dir>]
+// With no <xpi>, the single dist/*.xpi is checked. --root (default: this repository) is the project whose
+// src/adapters/thunderbird and src/background API calls are checked against the Permission table (AC-FEAS-6).
+// Exit 0 = clean, 1 = violations, 2 = usage.
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { buildMetaDir } from "./lib/build-meta.mjs";
 import { sha256 } from "./lib/chunk-map.mjs";
+import { apiCallCoverage, readApiSources } from "./lib/api-calls.mjs";
 import { compareVersions, parseCompatibility } from "./lib/compat.mjs";
 import { SENTINELS, readXpiEntries } from "./lib/xpi.mjs";
 
@@ -23,9 +26,10 @@ const violation = (code, message) => ({ code, message });
  */
 const CSP_EXTRA_ALLOWED_SOURCES = new Set([]);
 
-function sourceViolations(name, sources, out) {
+function sourceViolations(name, sources, out, { evalOnly = false } = {}) {
   for (const source of sources) {
     const s = source.toLowerCase();
+    if (evalOnly && s !== "'unsafe-eval'" && s !== "'wasm-unsafe-eval'") continue;
     if (s === "'unsafe-eval'") out.push(violation("CSP_UNSAFE_EVAL", `${name} contains 'unsafe-eval'`));
     else if (s === "'wasm-unsafe-eval'" && !CSP_EXTRA_ALLOWED_SOURCES.has(s)) {
       out.push(violation("CSP_WASM_UNSAFE_EVAL", `${name} contains 'wasm-unsafe-eval', which this skeleton rejects: no dependency needs WebAssembly. A fork that does opts in via CSP_EXTRA_ALLOWED_SOURCES (docs/compatibility.md, "CSP and WebAssembly")`));
@@ -42,6 +46,9 @@ function sourceViolations(name, sources, out) {
  * chain (worker-src -> child-src -> script-src -> default-src), so the first directive present
  * in that chain is validated too: a worker-src or child-src allowing a remote origin is caught
  * even when script-src is 'self', and default-src governs workers when none of the others exist.
+ * eval and WebAssembly compilation are governed by script-src -> default-src whatever the per-context
+ * directives say, so that chain's eval keywords are always validated: a default-src 'unsafe-eval' is caught
+ * even when script-src-elem, script-src-attr and worker-src all exist (its other sources then govern no script).
  */
 function cspViolations(policy) {
   const out = [];
@@ -57,6 +64,8 @@ function cspViolations(policy) {
   }
   if (byName.has("script-src")) effective.add("script-src");
   for (const name of effective) sourceViolations(name, byName.get(name), out);
+  const evalHit = ["script-src", "default-src"].find((n) => byName.has(n));
+  if (evalHit && !effective.has(evalHit)) sourceViolations(evalHit, byName.get(evalHit), out, { evalOnly: true });
   return out;
 }
 
@@ -213,13 +222,22 @@ const EVAL_PATTERNS = [
 ];
 
 /**
+ * `import(` then any whitespace and block or line comments (`/* @vite-ignore *\/`), then a string or template
+ * specifier that starts with http:, https: or `//` (protocol-relative).
+ */
+const DYNAMIC_IMPORT_REMOTE = /\bimport\s*\(\s*(?:(?:\/\*[\s\S]*?\*\/|\/\/[^\n]*(?:\n|$))\s*)*["'`]\s*(?:https?:|\/\/)/i;
+
+/**
  * Pure lint. chunkMap: parsed build-meta/chunk-modules.json, or null.
  * @param {Map<string, Uint8Array>} entries @param {string} compatMarkdown
- * @param {{chunkMap?: any}} [opts]
+ * sources: project-relative path -> text of the files AC-FEAS-6 covers (readApiSources); the API-call rule
+ * runs only when it is given.
+ * @param {{chunkMap?: any, sources?: Map<string, string>|null}} [opts]
  * @returns {{code: string, message: string}[]} */
-export function checkXpi(entries, compatMarkdown, { chunkMap = null } = {}) {
+export function checkXpi(entries, compatMarkdown, { chunkMap = null, sources = null } = {}) {
   const v = [];
   const paths = [...entries.keys()];
+  const compat = parseCompatibility(compatMarkdown);
 
   // --- manifest
   const manifestBytes = entries.get("manifest.json");
@@ -250,7 +268,6 @@ export function checkXpi(entries, compatMarkdown, { chunkMap = null } = {}) {
     // AC-BUILD-5: manifest and docs/compatibility.md agree.
     const gecko = manifest.browser_specific_settings?.gecko;
     if (!gecko?.id) v.push(violation("GECKO_ID_MISSING", "browser_specific_settings.gecko.id is missing"));
-    const compat = parseCompatibility(compatMarkdown);
     if (!compat.strictMinVersion) {
       v.push(violation("COMPAT_TARGET_MISSING", "docs/compatibility.md has no Target ESR row"));
     } else {
@@ -273,6 +290,9 @@ export function checkXpi(entries, compatMarkdown, { chunkMap = null } = {}) {
       else allowlist.add(pkg);
     }
   }
+
+  // --- AC-FEAS-6: every API call of the adapters and the event page has a Permission-table row
+  if (sources) v.push(...apiCallCoverage(sources, compat.permissionTable));
 
   // --- required files
   if (!entries.has("LICENSE")) v.push(violation("LICENSE_MISSING", "LICENSE is not in the XPI"));
@@ -299,13 +319,16 @@ export function checkXpi(entries, compatMarkdown, { chunkMap = null } = {}) {
     if (base === ".env" || base.startsWith(".env.")) v.push(violation("DOTENV_FILE", `${path} is an env file`));
 
     const content = text(entries.get(path) ?? new Uint8Array());
-    for (const s of SENTINELS) if (content.includes(s)) v.push(violation("SENTINEL_CREDENTIAL", `${path} contains test sentinel ${s}`));
+    for (const s of SENTINELS) {
+      if (path.includes(s)) v.push(violation("SENTINEL_CREDENTIAL", `${path}: the entry name contains test sentinel ${s}`));
+      if (content.includes(s)) v.push(violation("SENTINEL_CREDENTIAL", `${path} contains test sentinel ${s}`));
+    }
 
     if (/\.(?:x?html?)$/i.test(path) && /<script\b[^>]*\bsrc\s*=\s*["']?\s*(?:https?:)?\/\//i.test(content)) {
       v.push(violation("REMOTE_SCRIPT", `${path} loads a remote <script src>`));
     }
     if (/\.m?js$/.test(path)) {
-      if (/\bimport\s*\(\s*["'`]\s*https?:/i.test(content)) v.push(violation("DYNAMIC_IMPORT_HTTP", `${path} has a dynamic import of an http(s) URL`));
+      if (DYNAMIC_IMPORT_REMOTE.test(content)) v.push(violation("DYNAMIC_IMPORT_HTTP", `${path} has a dynamic import of an http(s) or protocol-relative URL`));
       for (const { re, describe } of EVAL_PATTERNS) {
         for (const m of content.matchAll(re)) {
           if (staleChunks.has(path)) continue; // reported once above; cannot attribute against a stale map
@@ -326,6 +349,8 @@ function main(argv) {
   const compatPath = compatIdx >= 0 ? args.splice(compatIdx, 2)[1] : join(REPO_ROOT, "docs/compatibility.md");
   const mapIdx = args.indexOf("--chunk-map");
   const mapPath = mapIdx >= 0 ? args.splice(mapIdx, 2)[1] : join(buildMetaDir(REPO_ROOT), "chunk-modules.json");
+  const rootIdx = args.indexOf("--root");
+  const root = resolve(rootIdx >= 0 ? args.splice(rootIdx, 2)[1] : REPO_ROOT);
   let xpiPath = args[0];
   if (!xpiPath) {
     const dist = join(REPO_ROOT, "dist");
@@ -343,7 +368,8 @@ function main(argv) {
   }
   const chunkMap = mapExists ? JSON.parse(readFileSync(mapPath, "utf8")) : null;
   if (!chunkMap) console.error(`check-xpi: no chunk map at ${mapPath}; every eval occurrence counts as own code (never allowlisted)`);
-  const violations = checkXpi(readXpiEntries(readFileSync(xpiPath)), readFileSync(compatPath, "utf8"), { chunkMap });
+  const sources = readApiSources(root);
+  const violations = checkXpi(readXpiEntries(readFileSync(xpiPath)), readFileSync(compatPath, "utf8"), { chunkMap, sources });
   for (const x of violations) console.error(`check-xpi: ${x.code}: ${x.message}`);
   if (violations.length) return 1;
   console.log(`check-xpi: ${xpiPath} OK`);

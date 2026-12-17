@@ -43,3 +43,25 @@ describe("tbas.setup.endpoint: an MCP configuration is validated at the boundary
     expect(calls).toHaveLength(1);
   });
 });
+
+// D3 (b): Clear all deletes everything, so the background runs it only for a request that says the user confirmed it on the page
+// (`confirmed: true`, set by the settings page from its ticked box). A request without it (a page that skipped its confirmation) is refused.
+describe("tbas.setup.clear-all: only a confirmed request clears", () => {
+  const cleaning = () => {
+    const runs: unknown[] = [];
+    const d = { ...deps(spyBackend().backend), cleaner: { run: async (o: unknown) => (runs.push(o), { status: "cleared" }) as never } };
+    return { d, runs };
+  };
+
+  it.each([{}, { force: true }, { confirmed: false }, { confirmed: "yes" }, { confirmed: 1, force: false }, { confirmed: true, leaveTags: "yes" }, { leaveTags: true }])("%o is invalid_request and nothing is cleared", async (fields) => {
+    const { d, runs } = cleaning();
+    expect(await handleSetupRequest(d, { type: "tbas.setup.clear-all", ...fields }, true)).toMatchObject({ ok: false, error: "invalid_request" });
+    expect(runs).toEqual([]);
+  });
+
+  it.each([[{ confirmed: true }, { force: false }], [{ confirmed: true, force: true }, { force: true }], [{ confirmed: true, force: true, leaveTags: false }, { force: true }], [{ confirmed: true, force: true, leaveTags: true }, { force: true, leaveTags: true }]] as const)("%o clears (%o)", async (fields, options) => {
+    const { d, runs } = cleaning();
+    expect(await handleSetupRequest(d, { type: "tbas.setup.clear-all", ...fields }, true)).toMatchObject({ ok: true });
+    expect(runs).toEqual([options]);
+  });
+});

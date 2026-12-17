@@ -232,7 +232,7 @@ describe("Clear all hands each module's cleanup actions narrowed to its own tags
       },
     });
     w.startBackground({ modules: [factory] });
-    expect(await w.startPage().link.clearAll()).toMatchObject({ status: "cleared", tagsLeft: 0 });
+    expect(await w.startPage().link.clearAll({ confirmed: true })).toMatchObject({ status: "cleared", tagsLeft: 0 });
     expect(inside).toEqual({ foreign: "denied", read: "deny", tag: "denied", own: "ok", prompt: "refused", agent: "refused" });
     expect(w.mailbox.tagsOf(mine)).toEqual([]);
     expect(w.mailbox.tagsOf(theirs)).toEqual(["tbas_result"]);

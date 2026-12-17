@@ -1,20 +1,7 @@
-import type {
-  ActionContext,
-  ExecutionPolicy,
-  Logger,
-  MailActions,
-  MailFolderRef,
-  MailIdentityResolver,
-  MailOpener,
-  MailRef,
-  McpClient,
-  McpServerBinding,
-  McpToolResult,
-  PolicyDecision,
-  UserConfirmation,
-} from "../domain";
-import { TagAuthorizationError, McpError as McpErrorClass, deepFreeze, isExtensionTagKey, mcpAction, untilAborted } from "../domain";
-import type { McpDedup, McpOutcome, McpPriorOutcome } from "./mcp-dedup";
+import type { ActionContext, ExecutionPolicy, Logger, MailActions, MailFolderRef, MailIdentityResolver, MailOpener, MailRef, McpClient, McpToolResult, PolicyDecision, UserConfirmation } from "../domain";
+import { TagAuthorizationError, deepFreeze, isExtensionTagKey, untilAborted } from "../domain";
+import type { McpDedup, McpPriorOutcome } from "./mcp-dedup";
+import { SERVER_CHANGED_TEXT, guardedMcp, type WorkflowMcpApproval } from "./guarded-mcp";
 import type { ClearLatch } from "./clear-latch";
 import type { InflightMutations } from "./inflight-mutations";
 import { MAIL_OPEN, MAIL_SHOW_TAG_FOLDER, MAIL_TAG, MAIL_UNTAG } from "./policy";
@@ -29,7 +16,7 @@ const MAIL_CREATE_FOLDER = "mail_create_folder";
  * `server_changed`: the MCP server's configuration (endpoint or authentication; or the server itself, removed and created
  * again) is not the one the user approved the call for. Nothing was sent; always `post_confirm`: the user HAD approved.
  */
-export type DeniedReason = "policy" | "declined" | "cancelled" | "revoked" | "missing" | "ambiguous" | "dedup_required" | "server_changed";
+export type DeniedReason = "policy" | "declined" | "cancelled" | "revoked" | "missing" | "ambiguous" | "dedup_required" | "server_changed" | "unapproved";
 
 /**
  * Where a `missing` / `ambiguous` denial happened. `pre_confirm`: before the user was asked, so nothing was shown and a
@@ -44,7 +31,7 @@ export type Guarded<T> = { status: "ok"; value: T } | { status: "denied"; reason
 const UNRESOLVED_MESSAGES = {
   missing: "That message could not be found any more (it may have been deleted or moved away). Nothing was changed.",
   ambiguous: "That message exists in more than one place, so it is unclear which one is meant. Nothing was changed.",
-  server_changed: "The MCP server was changed or replaced after you approved the call, so the approval no longer applies. Nothing was sent.",
+  server_changed: SERVER_CHANGED_TEXT,
 } as const;
 
 /** What the guard's `prepare` step may refuse with. */
@@ -173,6 +160,8 @@ interface GuardedActionsDeps {
   logger?: Logger;
   /** Where the raw mail mutations of workflow and module scopes are registered until they settle (AC-CONS-15: Clear all waits for them). */
   inflight?: InflightMutations;
+  /** AC-HARD-2: who approves a workflow's MCP call (the host, from its grants); without it no background MCP call is approved. */
+  workflowApproval?: WorkflowMcpApproval;
 }
 
 export function createGuardedActions(deps: GuardedActionsDeps): GuardedActionsHost {
@@ -254,6 +243,7 @@ export function createGuardedActions(deps: GuardedActionsDeps): GuardedActionsHo
       effect: (prepared: P) => Promise<T>,
       signal?: AbortSignal,
       prepare?: () => Promise<Prepared<P>>,
+      asks: UserConfirmation = asker,
     ): Promise<Guarded<T>> => {
       if (isRevoked()) return revokedDenial(action);
       const decision = decide(action);
@@ -274,7 +264,7 @@ export function createGuardedActions(deps: GuardedActionsDeps): GuardedActionsHo
       if (decision === "confirm") {
         let approved = false;
         try {
-          approved = (await untilAborted(asker.confirm(structuredClone(ask(prepared.value)), signal ? { signal } : undefined), signal)) === true;
+          approved = (await untilAborted(asks.confirm(structuredClone(ask(prepared.value)), signal ? { signal } : undefined), signal)) === true;
         } catch (error) {
           logger?.warn("confirmation failed; treated as declined", { action, error });
         }
@@ -293,41 +283,6 @@ export function createGuardedActions(deps: GuardedActionsDeps): GuardedActionsHo
       }
       return { status: "ok", value: await effect(prepared.value) };
     };
-
-    /**
-     * Binds an MCP call to the server configuration it was first prepared against. The first `prepare` captures the server's
-     * generation and signature (`null`: no such server yet); every later one refuses with `server_changed` unless both are
-     * unchanged, so an approval is never applied to an edited server, or to one removed and created again under the same id.
-     * The captured binding goes to the connector too, which checks it again when it picks the connection.
-     */
-    const mcpBinding = (server: string, signal?: AbortSignal) => {
-      let first: McpServerBinding | null | undefined;
-      const now = async (): Promise<McpServerBinding | null> => {
-        try {
-          return await untilAborted(deps.mcp.bind(server), signal);
-        } catch (error) {
-          if (signal?.aborted) return null;
-          if (error instanceof McpErrorClass) return null; // unknown or unusable: the call itself reports it
-          throw error;
-        }
-      };
-      const prepare = async (): Promise<Prepared<McpServerBinding | null>> => {
-        const current = await now();
-        if (first === undefined) {
-          first = current;
-          return { ok: true, value: current };
-        }
-        const same = first === null ? current === null : current !== null && current.generation === first.generation && current.signature === first.signature;
-        return same ? { ok: true, value: first } : { ok: false, reason: "server_changed" };
-      };
-      return prepare;
-    };
-    const serverChanged = (action: string): Extract<Guarded<never>, { status: "denied" }> => {
-      logger?.info("mcp call refused: the server changed after the approval; nothing sent", { action });
-      return { status: "denied", reason: "server_changed", action, message: UNRESOLVED_MESSAGES.server_changed, stage: "post_confirm" };
-    };
-    const isServerChanged = (error: unknown): boolean => error instanceof McpErrorClass && error.code === "server_changed";
-    const mcpRequest = (server: string, tool: string, args: Record<string, unknown>, binding: McpServerBinding | null) => ({ kind: "mcp" as const, server, tool, args, ...(binding ? { origin: binding.origin, ...(binding.address === undefined ? {} : { address: binding.address }), ...(binding.auth === undefined ? {} : { auth: binding.auth }), ...(binding.fingerprint === undefined ? {} : { fingerprint: binding.fingerprint }) } : {}) });
 
     const denyByPolicy = (action: string): Promise<Guarded<void>> => {
       logger?.info("policy decision", { action, decision: "deny", context: context.kind, reason: "tag restriction" });
@@ -410,158 +365,7 @@ export function createGuardedActions(deps: GuardedActionsDeps): GuardedActionsHo
           return guard(MAIL_SHOW_TAG_FOLDER, () => ({ kind: "open" as const, messageCount: 0 }), () => deps.opener.showTagFolder(key), options?.signal);
         },
       },
-      mcp: {
-        callTool: async (server, tool, args, options) => {
-          const a = snapshot(args);
-          const clearSignal = deps.latch?.allSignal();
-          const signal = clearSignal && options?.signal ? AbortSignal.any([clearSignal, options.signal]) : clearSignal ?? options?.signal;
-          const action = mcpAction(server, tool);
-          // A workflow's MCP call must persist a deduplication key first (AC-MCP-8): the plain call is not available to it.
-          if (context.kind === "background" && !isRevoked() && decide(action) !== "deny") return { status: "denied", reason: "dedup_required", action };
-          let changed = false;
-          const guarded = await guard(
-            action,
-            (binding) => mcpRequest(server, tool, a, binding),
-            async (binding) => {
-              try {
-                return await untilAborted(deps.mcp.callTool({ server, tool, args: a, ...(binding ? { expected: binding } : {}), ...(signal ? { signal } : {}) }), clearSignal);
-              } catch (error) {
-                if (clearSignal?.aborted) return { text: "" };
-                // The connector refused a configuration other than the approved one: nothing was sent.
-                if (!isServerChanged(error)) throw error;
-                changed = true;
-                return { text: "" };
-              }
-            },
-            signal,
-            mcpBinding(server, signal),
-          );
-          if (clearSignal?.aborted) return { status: "denied", reason: "cancelled", action };
-          return guarded.status === "ok" && changed ? serverChanged(action) : guarded;
-        },
-        callToolOnce: async (server, tool, args, options): Promise<GuardedOnce> => {
-          const a = snapshot(args);
-          const clearSignal = deps.latch?.allSignal();
-          const signal = clearSignal && options?.signal ? AbortSignal.any([clearSignal, options.signal]) : clearSignal ?? options?.signal;
-          const key = String(options?.dedupKey ?? "");
-          const action = mcpAction(server, tool);
-          const dedup = deps.dedup;
-          if (isRevoked()) return revokedDenial(action);
-          if (key === "" || dedup === undefined) {
-            logger?.info("policy decision", { action, decision: "deny", context: context.kind, reason: "no deduplication key or store" });
-            return { status: "denied", reason: "dedup_required", action };
-          }
-          if (decide(action) === "deny") return { status: "denied", reason: "policy", action };
-          if (signal?.aborted) return { status: "denied", reason: "cancelled", action };
-          // A key that already blocks answers before anybody is asked: zero calls, the prior outcome.
-          let known: McpPriorOutcome | undefined;
-          try {
-            known = await untilAborted(dedup.peek(key), signal);
-          } catch (error) {
-            if (signal?.aborted) return { status: "denied", reason: "cancelled", action };
-            throw error;
-          }
-          if (signal?.aborted) return { status: "denied", reason: "cancelled", action };
-          if (known !== undefined) {
-            logger?.info("mcp call skipped: key already used", { action, outcome: known.outcome, interrupted: known.interrupted });
-            return { status: "duplicate", action, prior: known };
-          }
-          // Set when another run took the key between `peek` and `begin`: this run then makes no call.
-          const lost: { prior?: McpPriorOutcome } = {};
-          // Set when the authority ended or the caller cancelled while `begin` was persisting the key, or the server changed
-          // after the approval: nothing was sent.
-          const stopped: { reason?: "revoked" | "cancelled" | "server_changed" } = {};
-          const binder = mcpBinding(server, signal);
-          const guarded = await guard(
-            action,
-            (binding) => mcpRequest(server, tool, a, binding),
-            async (binding) => {
-              // Persisted BEFORE the call: durable once `begin` resolves.
-              let claim: Awaited<ReturnType<McpDedup["begin"]>>;
-              try {
-                const begin = () => dedup.begin(key, { server, tool }, clearSignal);
-                claim = await (deps.latch ? deps.latch.write(begin) : begin());
-              } catch (error) {
-                if (!clearSignal?.aborted) throw error;
-                stopped.reason = "cancelled";
-                return undefined;
-              }
-              if (!claim.claimed) {
-                lost.prior = claim.prior;
-                return undefined;
-              }
-              const attempt = claim.attempt;
-              const settle = async (outcome: McpOutcome, errorKind?: string) => {
-                const finish = () => dedup.finish(key, attempt, outcome, errorKind, clearSignal);
-                try {
-                  // Even an interrupted wipe must release a claim known never to have left the device.
-                  if (outcome === "not_sent") await finish();
-                  else if (!clearSignal?.aborted) await (deps.latch ? deps.latch.write(finish) : finish());
-                } catch (error) {
-                  if (!clearSignal?.aborted) logger?.warn("mcp dedup outcome not recorded", { action, error });
-                }
-              };
-              // `begin` may have taken a while: the approval is moot once the authority ended or the caller cancelled, and the
-              // raw port must not be reached. Nothing left, so the claim is settled `not_sent` and the key is free again.
-              // From the call below on this check is over: what happens after dispatch follows the outcome rules alone.
-              if (isRevoked() || signal?.aborted) {
-                stopped.reason = isRevoked() ? "revoked" : "cancelled";
-                await settle("not_sent");
-                return undefined;
-              }
-              // `begin` took time too: the server may have been edited, removed or replaced meanwhile. Checked against what the
-              // user approved, right before the call; the connector checks it once more when it picks the connection.
-              const still = await binder();
-              if (isRevoked() || signal?.aborted) {
-                stopped.reason = isRevoked() ? "revoked" : "cancelled";
-                await settle("not_sent");
-                return undefined;
-              }
-              if (!still.ok) {
-                stopped.reason = "server_changed";
-                await settle("not_sent");
-                return undefined;
-              }
-              try {
-                const result = await untilAborted(deps.mcp.callTool({ server, tool, args: a, ...(binding ? { expected: binding } : {}), ...(signal ? { signal } : {}) }), clearSignal);
-                await settle("success");
-                if (clearSignal?.aborted) {
-                  stopped.reason = "cancelled";
-                  return undefined;
-                }
-                return result;
-              } catch (error) {
-                if (clearSignal?.aborted) {
-                  stopped.reason = "cancelled";
-                  return undefined;
-                }
-                if (isServerChanged(error)) {
-                  stopped.reason = "server_changed";
-                  await settle("not_sent", error instanceof McpErrorClass ? error.kind : undefined);
-                  return undefined;
-                }
-                // Only a failure that provably sent nothing frees the key; everything else may have reached the server.
-                if (error instanceof McpErrorClass) await settle(error.kind === "tool_error" ? "tool_error" : error.delivery === "no" ? "not_sent" : "unknown", error.kind);
-                else await settle("unknown");
-                throw error;
-              }
-            },
-            signal,
-            binder,
-          ).catch((error: unknown) => {
-            if (clearSignal?.aborted) return { status: "denied", reason: "cancelled", action } as const;
-            throw error;
-          });
-          if (clearSignal?.aborted) return { status: "denied", reason: "cancelled", action };
-          if (guarded.status === "ok") {
-            if (lost.prior) return { status: "duplicate", action, prior: lost.prior };
-            if (stopped.reason === "server_changed") return serverChanged(action);
-            if (stopped.reason) return { status: "denied", reason: stopped.reason, action };
-            return guarded as Guarded<McpToolResult>;
-          }
-          return guarded;
-        },
-      },
+      mcp: guardedMcp({ context, deps, logger, isRevoked, decide, guard }),
     };
     // The facade is frozen as well: a module cannot swap `mail`, `mcp` or `decide` on a shared instance.
     Object.freeze(actions.mail);

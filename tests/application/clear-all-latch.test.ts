@@ -61,7 +61,7 @@ describe("E4: work that arrives during a clear-all is refused, and the stores ar
     const page = w.startPage();
     const embedsBefore = embedCalls(w);
 
-    const clearing = page.link.clearAll();
+    const clearing = page.link.clearAll({ confirmed: true });
     await held.entered; // step 2 (the projection cleanup) is in flight, the deletion has not happened
 
     // 1. new mail arrives
@@ -115,7 +115,7 @@ describe("E4: work that arrives during a clear-all is refused, and the stores ar
     for (let i = 0; i < 100 && !hold.release; i++) await new Promise((r) => setTimeout(r, 5));
     expect(hold.release).toBeDefined(); // the embed of the new mail is in flight
 
-    expect(await w.startPage().link.clearAll()).toMatchObject({ status: "cleared" });
+    expect(await w.startPage().link.clearAll({ confirmed: true })).toMatchObject({ status: "cleared" });
     await new Promise((r) => setTimeout(r, 30));
     expect((await storeCounts(w.indexedDB)).filter((s) => s.count > 0)).toEqual([]);
     expect(await c.jobStore.list()).toEqual([]);
@@ -127,7 +127,7 @@ describe("E4: work that arrives during a clear-all is refused, and the stores ar
       throw new Error("tag removal failed");
     };
     const before = (await storeCounts(w.indexedDB)).reduce((n, s) => n + s.count, 0);
-    const outcome = await w.startPage().link.clearAll();
+    const outcome = await w.startPage().link.clearAll({ confirmed: true });
     expect(outcome).toMatchObject({ status: "cleanup_incomplete" });
     expect(JSON.stringify(outcome)).toMatch(/nothing was deleted/);
     expect(w.storage.data.has(MODEL_SETTINGS_KEYS.embedding)).toBe(true);
@@ -144,7 +144,7 @@ describe("E4: the setup channel and the job channel answer `clearing` while it r
   it("a page's endpoint save during a blocked clear is refused as `clearing` and leaves no model configuration behind (E3', E4)", async () => {
     const { w, c, held } = await indexed({ hold: true });
     const page = w.startPage();
-    const clearing = page.link.clearAll();
+    const clearing = page.link.clearAll({ confirmed: true });
     await held.entered;
     const configured = JSON.stringify(w.storage.data.get(MODEL_SETTINGS_KEYS.generative));
 
@@ -162,7 +162,7 @@ describe("E4: the setup channel and the job channel answer `clearing` while it r
 
   it("the MCP lifecycle messages, and a job resume or rebuild, are refused", async () => {
     const { w, c, held } = await indexed({ hold: true });
-    const clearing = w.startPage().link.clearAll();
+    const clearing = w.startPage().link.clearAll({ confirmed: true });
     await held.entered;
     for (const message of [
       { type: "tbas.setup.endpoint", op: "mcp-disconnect", id: "x" },

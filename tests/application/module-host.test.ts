@@ -66,7 +66,8 @@ describe("ModuleHost (Decision 10: registered modules only)", () => {
     const { host, policy } = setup();
     host.register(reg("m", { workflows: [{ id: "wf", allowedActions: [mcpAction("files", "put")], run: noRun }] }));
     const ctx = { kind: "background", workflowId: "wf" } as const;
-    expect(policy.decide({ action: mcpAction("files", "put"), context: ctx })).toBe("allow");
+    // Listed: `confirm`, which the host answers from the workflow's grant of that server (AC-HARD-2), never `allow` by the list alone.
+    expect(policy.decide({ action: mcpAction("files", "put"), context: ctx })).toBe("confirm");
     expect(policy.decide({ action: mcpAction("files", "get"), context: ctx })).toBe("deny");
   });
 

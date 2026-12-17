@@ -173,7 +173,9 @@
       "file": "src/adapters/thunderbird/selection.ts:18-21",
       "finding": "selectedRefs drains selection pages without the caller signal; pass it through the MailSelection port",
       "target_story": "S16",
-      "resolved_in": "S8"
+      "resolved_in": "S8",
+      "closed_by": "S16",
+      "disposition": "Verified already resolved in S8: the selection source takes the caller's signal; tests/adapters/thunderbird/selection-source.test.ts 'an aborted signal stops source() before it queries'."
     },
     {
       "source": "codex S7 r3 P2",

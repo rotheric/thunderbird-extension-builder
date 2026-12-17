@@ -167,6 +167,14 @@ describe("form parsing", () => {
     expect(mcpFromForm({ id: "s", name: "S", url: "u", auth: "oauth", clientId: " c " }).config.auth).toEqual({ kind: "oauth", clientId: "c" });
   });
 
+  it("scrubForDisplay removes a configured secret of any length (1 to 3 characters too), longest first, without touching the marker", () => {
+    expect(scrubForDisplay("refused key Q (got Q)", ["Q"])).toBe("refused key [redacted] (got [redacted])");
+    expect(scrubForDisplay("bad key Q7z", ["Q7z"])).toBe("bad key [redacted]");
+    expect(scrubForDisplay("got abcdef and ab", ["ab", "abcdef"])).toBe("got [redacted] and [redacted]");
+    expect(scrubForDisplay("bad e", ["e"])).toBe("bad [redacted]");
+    expect(scrubForDisplay("plain text", ["", undefined])).toBe("plain text");
+  });
+
   it("scrubForDisplay removes the given secrets and credential shapes", () => {
     expect(scrubForDisplay("key=hunter2secret and Bearer abcdefghijklmnop0123", ["hunter2secret"])).not.toMatch(/hunter2secret|abcdefghijklmnop0123/);
   });

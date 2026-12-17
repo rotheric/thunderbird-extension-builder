@@ -16,6 +16,7 @@ const REFUSAL_TEXT: Record<string, string> = {
   invalid_request: "This message cannot be summarized.",
   not_configured: "No generative model is configured. Configure one in the settings.",
   changed: "The model settings changed, so nothing was sent. The view now shows where the message would go. Summarize again.",
+  changed_after_send: "The model settings changed after the message may already have been sent; nothing more was sent. The view now shows where the message would go. Summarize again.",
   endpoint_permission_denied: "The model's endpoint may not be contacted (permission denied). Grant it in the settings and summarize again.",
   moved: "The message was moved since it was displayed, so nothing was sent. Open it again to summarize it.",
   missing: "The message cannot be found any more.",
@@ -89,7 +90,7 @@ export function renderBriefingMessageView(target: Element, deps: { background: P
       if (made !== undefined) return showSummary(made);
       const error = String(answer.error);
       // The destination changed: show where the message would go now before saying why nothing was sent.
-      if (error === "changed" || error === "not_configured" || error === "endpoint_permission_denied") await refresh();
+      if (error === "changed" || error === "changed_after_send" || error === "not_configured" || error === "endpoint_permission_denied") await refresh();
       action.disabled = false;
       say(status, refusalText(error));
     });

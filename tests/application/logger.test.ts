@@ -9,7 +9,7 @@ const capture = () => {
 };
 
 // Every name `redactText` knows, in the spellings a dump can carry.
-const CRED_NAMES = ["access_token", "refresh_token", "id_token", "token", "api_key", "apiKey", "x-api-key", "password", "passwd", "secret", "client_secret", "credentials", "authorization", "Authorization", "cookie", "set-cookie"];
+const CRED_NAMES = ["access_token", "refresh_token", "id_token", "token", "api_key", "apiKey", "x-api-key", "password", "passwd", "secret", "client_secret", "credentials", "authorization", "Authorization", "cookie", "set-cookie", "code_verifier"];
 
 describe("Logger redaction (spec Decision 9)", () => {
   it("never lets a test sentinel credential reach the sink, in a message, a field value or a key-named field", () => {
@@ -112,6 +112,7 @@ describe("Logger redaction (spec Decision 9)", () => {
     ["URL key", (s) => `https://h.test/p?key=${s}#frag`],
     ["URL access_token", (s) => `GET /v1?access_token=${s} HTTP/1.1`],
     ["URL userinfo", (s) => `https://user:${s}@h.test/p`],
+    ["URL userinfo with an empty user name", (s) => `https://:${s}@h.test/p`],
     ["sk- key", (s) => `sk-${s}`],
     // One name list, every name form: quoted JSON, JS-ish single quotes, escaped quotes, YAML-ish.
     ...CRED_NAMES.flatMap((n): [string, (secret: string) => string][] => [
@@ -163,6 +164,17 @@ describe("Logger redaction (spec Decision 9)", () => {
     expect(redactText("my_access_token=abc123")).toBe(`my_access_token=${REDACTED}`);
   });
 
+  it("redacts the OAuth authorization code and PKCE verifier: fields named code or code_verifier, a verifier in text, a code as a query or form parameter", () => {
+    const { entries, log } = capture();
+    log.warn("the exchange failed", { code: "AUTHCODE-1234", code_verifier: "VERIFIER-5678", codeVerifier: "VERIFIER-9012", errorCode: "invalid_grant" });
+    expect(JSON.stringify(entries)).not.toMatch(/AUTHCODE|VERIFIER/);
+    // A field that only contains the word (an error's code name) stays readable.
+    expect(entries[0]!.fields).toMatchObject({ errorCode: "invalid_grant" });
+    expect(redactText("grant_type=authorization_code&code=AUTHCODE-1234&code_verifier=VERIFIER-5678")).toBe(`grant_type=authorization_code&code=${REDACTED}&code_verifier=${REDACTED}`);
+    expect(redactText('{"code_verifier": "VERIFIER-5678"}')).toBe(`{"code_verifier": ${REDACTED}}`);
+    expect(redactText("https://tbas.test/cb?code=AUTHCODE-1234&state=s")).toBe(`https://tbas.test/cb?code=${REDACTED}&state=s`);
+  });
+
   it("keeps prose that merely mentions credential words", () => {
     for (const prose of ["the password was wrong", "no token", "secret santa", "tokenizer: fast", "monkey=1", "credentials expired", "passwords differ"]) {
       expect(redactText(prose)).toBe(prose);
@@ -193,6 +205,49 @@ describe("Logger redaction (spec Decision 9)", () => {
   });
 });
 
+describe("credentials inside serialized JSON, at any serialization depth", () => {
+  // Exported diagnostics can carry JSON that was serialized more than once (a field holding a JSON string, a log line written
+  // into another JSON document): the credential's quotes are then escaped once (\\"), three times (\\\\\\"), and so on.
+  // The secret alphabet holds quotes, backslashes and JSON punctuation, so the value's own escaped quotes look like closers.
+  // Marker letters occur nowhere in the surrounding text: one that survives came from the secret.
+  const MARKS = ["Q", "X", "Z", "J"];
+  const hostile = fc
+    .array(fc.constantFrom(...MARKS, '"', "\\", "'", " ", ":", ",", "{", "}", "=", "/"), { minLength: 1, maxLength: 24 })
+    .map((chars) => chars.join(""))
+    .filter((s) => MARKS.some((m) => s.includes(m)));
+  const serialized = (value: unknown, times: number): string => {
+    let out: unknown = value;
+    for (let i = 0; i < times; i++) out = JSON.stringify(out);
+    return out as string;
+  };
+  const survivors = (text: string) => MARKS.filter((m) => text.includes(m));
+
+  it("property: a credential-named value serialized 1 to 4 times leaves no character of the secret, and the fields before it stay readable", () => {
+    const { entries, log } = capture();
+    fc.assert(
+      fc.property(fc.constantFrom(...CRED_NAMES), hostile, fc.integer({ min: 1, max: 4 }), (name, sec, times) => {
+        const text = serialized({ user: "alice", [name]: sec, n: 1 }, times);
+        const out = redactText(text);
+        expect(survivors(out)).toEqual([]);
+        expect(out).toContain("alice");
+        entries.length = 0;
+        log.info("export", { payload: text, nested: { line: text } });
+        expect(survivors(JSON.stringify(entries))).toEqual([]);
+      }),
+      { numRuns: 400 },
+    );
+  });
+
+  it("a doubly and a triply serialized apiKey whose value holds quotes and backslashes is redacted whole", () => {
+    const inner = { apiKey: 'sQ"X\\Z' };
+    const doubly = JSON.stringify(JSON.stringify(inner));
+    const triply = JSON.stringify(doubly);
+    expect(survivors(redactText(doubly))).toEqual([]);
+    expect(survivors(redactText(triply))).toEqual([]);
+    expect(redactText(doubly)).toBe(`"{\\"apiKey\\":${REDACTED}}"`);
+  });
+});
+
 describe("redactText runs in linear time", () => {
   const timed = (text: string) => {
     const start = performance.now();
@@ -214,11 +269,24 @@ describe("redactText runs in linear time", () => {
     expect(ms).toBeLessThan(50);
   });
 
+  it("escaped credential values of many serialization depths, mostly unclosed, are redacted in linear time", () => {
+    const input = Array.from({ length: 4_000 }, (_, i) => `password:${"\\".repeat((i % 40) + 1)}"x`).join(" ");
+    const { out, ms } = timed(input);
+    expect(out.startsWith(`password:${REDACTED}`)).toBe(true);
+    expect(ms).toBeLessThan(50);
+  });
+
   it("still redacts userinfo credentials: after a long run, glued to other text, and in several URLs", () => {
     const long = "a".repeat(100_000);
     expect(redactText(`${long} see https://bob:hunter2@example.test/x and ftp://u:p@h`)).toBe(`${long} see https://bob:${REDACTED}@example.test/x and ftp://u:${REDACTED}@h`);
     expect(redactText("1http://u:pw@h")).toBe(`1http://u:${REDACTED}@h`);
     expect(redactText("see:postgres://app:s3cret@db.internal:5432/x")).toBe(`see:postgres://app:${REDACTED}@db.internal:5432/x`);
     expect(redactText("https://no-credentials.example.test/path")).toBe("https://no-credentials.example.test/path");
+  });
+
+  it("redacts the password of a userinfo with an empty user name and keeps the host visible", () => {
+    expect(redactText("https://:pw@example.test/x")).toBe(`https://:${REDACTED}@example.test/x`);
+    expect(redactText("connect to wss://:s3cret@relay.example.test:443 failed")).toBe(`connect to wss://:${REDACTED}@relay.example.test:443 failed`);
+    expect(redactText("https://u:pw@example.test")).toBe(`https://u:${REDACTED}@example.test`);
   });
 });

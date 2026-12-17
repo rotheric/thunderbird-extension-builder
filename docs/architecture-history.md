@@ -100,7 +100,7 @@ A synthesis over an input the client cut to the model's context is marked `trunc
 The classifier's tag ledger stores a ref with its copies counted, so Clear all finds a tagged message the user moved; the tag write keeps the delivery's ref and folder restriction.
 Two S26 carry-overs closed here. The restricted tag write's final `live()` now reads the grant's liveness, and the consent matrix gained the tag write as a fifth reader.
 The classifier's Enable answers from the grant outcome and waits only briefly for the new-mail listener refresh.
-Residual (required S16 follow-up): the interactive path refuses a request when another model is configured when it starts, as the prompt filter does; a model saved during that request is not compared again before its send.
+The interactive path refused a request when another model was configured when it started; S27 closed the residual that a model saved during the request was not compared again before its send.
 A step that the page abandons (Cancel, unmount) still runs to its end in the background, within its deadline.
 
 ## S14 — UI integrations
@@ -111,4 +111,16 @@ That needed three request features: cancellation from the page signal, per-type 
 A confirm-class action inside a request used to meet the background's decline-all confirmation. The interactive scope of a request now asks the page that sent it (`relayConfirmation`); only that page answers, with its own dialog, which closes when the request settles.
 The selection adapter resolves the window's active mail tab, or the most recently used one when a Space or content tab is active, and reports which tab it used, so a view can name it.
 The inline panel is a classic message display script registered once `scripting` and `messagesRead` are granted. It renders cached results as text in a closed shadow root. Its question names nothing: the background answers for the message the sender tab displays, from caches only.
+
+## S27 — Platform hardening follow-ups
+
+S27 closed the required follow-ups the D4 rulings deferred from S12 to S15 (AC-HARD-1 to AC-HARD-7). Every fix lives in the host, so no module has to enforce the rule itself.
+
+- Interactive sends carry `expectedSignature`. The composition builds an uncached client whose guarded fetch re-reads the configuration before every attempt, and a mismatch is the model error kind `destination_changed`. It is a `ModelError` and not `DestinationChangedError`, because only a `ModelError` thrown inside fetch keeps its type through pi-ai's transport. The chat page sends the signature it drew; its first send waits for the first draw.
+- Background module mail is host-scoped (`scopedModuleMail`, `WorkflowGrants.mailScope`). The scope reports its own liveness, so one grant's `status()` finishing while another's read waits cannot hand data over. The inline panel gets a host-bound `read` of the displayed message. Rejected: detecting the caller (JavaScript has no ambient context) and a scope that unlocks while any request of the module is live (it would leak to concurrent background code).
+- Workflow MCP calls go through the policy as `confirm`, answered by the host approver from the workflow's grant (`mcpServers`, fingerprint bound at activation), not by a person. The MCP call paths moved from `guarded-actions.ts` to `guarded-mcp.ts` to stay within the file budget. Limitation: such a grant still names a model destination and a tag.
+- MCP egress is checked per request origin. The authorization-server origins in use are derived from the stored OAuth discovery state rather than a new record, so Disconnect, Remove and Clear all stay consistent without extra writes. A refused refresh is reported as the permission refusal, not as the SDK's fallback `authorization_required`.
+- Orphan lifecycle: an unsettled capped batch is an orphan even after a cancel; `dispose()` waits for orphans; Clear all bounds its job wait (`CLEAR_JOB_WAIT_MS`, 30 s) and then deletes nothing, even forced. Until an orphan settles, every Clear all reports `cleanup_incomplete` (fail-safe).
+- Retention: module job history is pruned per kind (`MODULE_DONE_KEPT` 25, one day). Classifier ledger entries carry `at` and are dropped at the daily maintenance only when older than a day and a fresh look shows exactly one message without the tag (at most 200 entries per pass; each pass goes on after the last ledger key the previous one finished with, kept in the maintenance records, and wraps around). Any doubt keeps the entry. Module record writes go through the clear latch (`latchedRecords`), and lifecycle hook signals fire on Clear all.
+- Already closed before S27 and verified: the revision-bound Remove model, Remove server and Disconnect, and the per-tool MCP deltas (S11), and the filter projection bound to its own result (S7).
 

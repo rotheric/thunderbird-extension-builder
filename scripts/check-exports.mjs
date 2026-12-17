@@ -1,9 +1,10 @@
 // Follow named imports through barrels. Only a consumer establishes usage.
 // Rolldown's TypeScript parser is already part of the Vite toolchain.
 import { parseSync } from "rolldown/utils";
-import { readFileSync, readdirSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { dirname, relative, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+import { REFERENCE_MODULES } from "./lib/reference-modules.mjs";
 
 const root = process.argv[2] === "--root" ? resolve(process.argv[3]) : fileURLToPath(new URL("../", import.meta.url));
 const documented = readFileSync(resolve(root, "docs/extension-api.md"), "utf8");
@@ -62,7 +63,10 @@ for (const [path, { entries }] of modules) {
     }
   }
 }
+// A removed reference module's rows are stale citations (check:docs reports them), not missing exports (AC-REL-1).
+const removed = (entry) => REFERENCE_MODULES.some((id) => entry.startsWith(`src/reference/${id}/`) && !existsSync(resolve(root, "src/reference", id)));
 for (const missing of entryPoints) {
+  if (removed(missing)) continue;
   console.error("Documented entry point missing", missing);
   process.exitCode = 1;
 }

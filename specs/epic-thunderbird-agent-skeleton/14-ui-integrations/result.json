@@ -260,35 +260,45 @@
       "file": "src/reference/chat/remote.ts",
       "finding": "A turn stopped by the request deadline or Clear all after it started streaming shows a generic 'Chat' error instead of the specific refusal advice.",
       "target_story": "S16",
-      "required": false
+      "required": false,
+      "closed_by": "S16",
+      "disposition": "Carried forward to post-epic (16-release/result.json deferred_review_findings[1]): UX polish: a chat turn stopped by the deadline or Clear all after streaming shows a generic error instead of the specific advice; no safety or data path."
     },
     {
       "source": "S14 architect, part A report",
       "file": "src/reference/filter/view.ts",
       "finding": "Cancel now shows 'Stopped. Nothing was tagged.' without the partial matches (the page request ends on abort; the background's partial result is dropped).",
       "target_story": "S16",
-      "required": false
+      "required": false,
+      "closed_by": "S16",
+      "disposition": "Carried forward to post-epic (16-release/result.json deferred_review_findings[2]): UX polish: Cancel drops the background's partial filter result; changing it needs a page-request protocol change."
     },
     {
       "source": "S14 architect, part C report",
       "file": "src/reference/classification/message-requests.ts, src/reference/briefing/message-requests.ts",
       "finding": "The inline panel's insights read the displayed message in the background to compute the content-hash cache key (no mail text leaves the background or reaches the panel). A fingerprint-keyed index would avoid the read but is a new owned collection Clear all must cover.",
       "target_story": "S16",
-      "required": false
+      "required": false,
+      "closed_by": "S16",
+      "disposition": "Carried forward to post-epic (16-release/result.json deferred_review_findings[3]): Design note: a fingerprint-keyed insight index would avoid the background read but is a new owned collection Clear all must cover; no defect today."
     },
     {
       "source": "S14 architect",
       "file": "src/application/ui-integrations.ts",
       "finding": "menus.onClicked carries info.selectedMessages only with messagesRead; without it the filter handoff is empty and the view offers its normal scopes. A hint to grant read access on an empty handoff would help.",
       "target_story": "S16",
-      "required": false
+      "required": false,
+      "closed_by": "S16",
+      "disposition": "Carried forward to post-epic (16-release/result.json deferred_review_findings[4]): UX polish: a hint to grant read access on an empty filter handoff."
     },
     {
       "source": "S14 review round 1 (coordinator)",
       "file": "src/reference/filter/requests.ts, src/reference/classification/message-requests.ts, src/reference/briefing/message-requests.ts, src/reference/chat/requests.ts",
       "finding": "The displayed destination is bound when the request starts, not compared again at send time; same gap and fix as the S13 entry (expected signature on the interactive executor).",
       "target_story": "S16",
-      "required": true
+      "required": true,
+      "closed_by": "S27",
+      "disposition": "Fixed (AC-HARD-1) with the S13 entry: expectedSignature on the interactive executor and agent, passed by the filter run, popup classify/summarize and chat turn."
     },
     {
       "source": "codex S14 r1 P1",
@@ -296,7 +306,9 @@
       "finding": "Send stays enabled while refreshDestination() is pending, so remoteAgent submits a signature the page has not drawn yet. Send the rendered signature, or disable Send while refreshing. Test: a turn sent while status is held carries the old signature and is refused as changed.",
       "target_story": "S16",
       "required": true,
-      "ruling": "required follow-up, not D3 (fable D4 ruling, 2026-12-16)"
+      "ruling": "required follow-up, not D3 (fable D4 ruling, 2026-12-16)",
+      "closed_by": "S27",
+      "disposition": "Fixed (AC-HARD-1): the chat page sends the signature it drew; a turn sent during a held refresh carries the old one and is refused as changed (tests/reference/chat/space-chat.test.ts)."
     },
     {
       "source": "codex S14 r1 P2",
@@ -304,7 +316,9 @@
       "finding": "Full chat history forwarded; after 200 messages or 400k chars every turn is invalid_request until reset. Trim to the newest messages that fit, or tell the user the conversation is full.",
       "target_story": "S16",
       "required": true,
-      "ruling": "required follow-up, not D3 (fable D4 ruling, 2026-12-16)"
+      "ruling": "required follow-up, not D3 (fable D4 ruling, 2026-12-16)",
+      "closed_by": "S27",
+      "disposition": "Fixed (AC-HARD-7): remote.ts fitHistory forwards the newest whole turns within MAX_HISTORY_MESSAGES and MAX_HISTORY_CHARS; space-chat and chat-properties tests."
     },
     {
       "source": "codex S14 r1 P2",
@@ -312,7 +326,9 @@
       "finding": "Identical copies within one chunk both miss the cache, causing duplicate model calls. Deduplicate misses by key.",
       "target_story": "S16",
       "required": true,
-      "ruling": "required follow-up, not D3 (fable D4 ruling, 2026-12-16) (low priority)"
+      "ruling": "required follow-up, not D3 (fable D4 ruling, 2026-12-16) (low priority)",
+      "closed_by": "S27",
+      "disposition": "Fixed (AC-HARD-7): summary misses are grouped by cache key, one model call per key; tests/reference/briefing/briefing.test.ts."
     }
   ],
   "retrospective": {

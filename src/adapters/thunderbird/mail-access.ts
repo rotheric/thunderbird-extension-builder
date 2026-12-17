@@ -59,11 +59,12 @@ export function createMailAccess(api: ThunderbirdMailApi, options: MailAccessOpt
   const clock = options.clock ?? { now: () => Date.now() };
   const probeCopies = options.probeCopies ?? true;
 
-  /** The header of the message `ref` designates now, or why it designates none. */
-  const locate = async (ref: MailRef, signal?: AbortSignal): Promise<{ header: TbHeader; ref: MailRef } | MailUnresolvedError> => {
+  /** The header of the message `ref` designates now, or why it designates none. With `followMoves: false`, one that is now in another folder is `missing`. */
+  const locate = async (ref: MailRef, signal?: AbortSignal, followMoves = true): Promise<{ header: TbHeader; ref: MailRef } | MailUnresolvedError> => {
     signal?.throwIfAborted();
     const outcome = await resolver.resolve(ref, signal ? { signal } : undefined);
     if (outcome.status !== "resolved") return new MailUnresolvedError(outcome.status);
+    if (!followMoves && (outcome.ref.accountId !== ref.accountId || outcome.ref.folderPath !== ref.folderPath)) return new MailUnresolvedError("missing");
     // Stopped during the reconciliation: the fetch that follows it is not issued.
     signal?.throwIfAborted();
     return { header: await untilAborted(api.messages.get(outcome.ref.lastNumericId), signal), ref: outcome.ref };
@@ -211,10 +212,10 @@ export function createMailAccess(api: ThunderbirdMailApi, options: MailAccessOpt
       });
     },
 
-    async read(ref: MailRef, readOptions: { countCopies?: boolean; signal?: AbortSignal; throwUnresolved?: boolean } = {}): Promise<MailMessage | null> {
+    async read(ref: MailRef, readOptions: { countCopies?: boolean; signal?: AbortSignal; throwUnresolved?: boolean; followMoves?: boolean } = {}): Promise<MailMessage | null> {
       const { signal } = readOptions;
       signal?.throwIfAborted();
-      const found = await locate(ref, signal);
+      const found = await locate(ref, signal, readOptions.followMoves);
       if (found instanceof MailUnresolvedError) {
         if (readOptions.throwUnresolved === true) throw found;
         return null;
@@ -228,14 +229,14 @@ export function createMailAccess(api: ThunderbirdMailApi, options: MailAccessOpt
       return { ...summary(found.header, issued), text };
     },
 
-    async listAttachments(ref: MailRef): Promise<MailAttachmentInfo[]> {
-      const found = await locate(ref);
+    async listAttachments(ref: MailRef, attachmentOptions: { followMoves?: boolean } = {}): Promise<MailAttachmentInfo[]> {
+      const found = await locate(ref, undefined, attachmentOptions.followMoves);
       if (found instanceof MailUnresolvedError) throw found;
       return attachmentsOf(found.header.id);
     },
 
-    async getAttachment(ref: MailRef, partName: string): Promise<MailAttachmentContent | null> {
-      const found = await locate(ref);
+    async getAttachment(ref: MailRef, partName: string, attachmentOptions: { followMoves?: boolean } = {}): Promise<MailAttachmentContent | null> {
+      const found = await locate(ref, undefined, attachmentOptions.followMoves);
       if (found instanceof MailUnresolvedError) throw found;
       const info = (await attachmentsOf(found.header.id)).find((a) => a.partName === partName);
       if (info === undefined) return null;

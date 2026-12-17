@@ -169,7 +169,9 @@
       "target_story": "S16",
       "status": "moved",
       "consolidated_into": "S3.1",
-      "reason": "Same work and evidence as S3.1. Verify release logs redact URL passwords with an empty user name."
+      "reason": "Same work and evidence as S3.1. Verify release logs redact URL passwords with an empty user name.",
+      "closed_by": "S16",
+      "disposition": "Closed with S3.1 (same work and evidence)."
     },
     {
       "source": "codex S5 r2 P2",
@@ -177,7 +179,9 @@
       "finding": "scrub skips secrets shorter than 4 chars while settings accept any length; redact every non-empty credential or enforce a minimum",
       "target_story": "S16",
       "status": "release",
-      "reason": "Verify short credentials cannot appear in release error reports."
+      "reason": "Verify short credentials cannot appear in release error reports.",
+      "closed_by": "S16",
+      "disposition": "Fixed (S5.1): every non-empty configured credential is cut out whatever its length, in one longest-first pass (src/domain/secrets.ts cutSecrets), in model errors (errors.ts scrub), in displayed setup errors (endpoint-setup scrubForDisplay) and for user-entered MCP credentials (mcp-client secretsOf); tests/adapters/models/error-scrub.test.ts, tests/application/endpoint-setup.test.ts, tests/adapters/mcp/short-secret-scrub.test.ts."
     },
     {
       "source": "codex S5 r2 P2",
@@ -186,7 +190,9 @@
       "target_story": "S16",
       "status": "moved",
       "consolidated_into": "S2.1",
-      "reason": "Same work and evidence as S2.1. Ensure the smoke control cannot hide an unrelated CSP failure."
+      "reason": "Same work and evidence as S2.1. Ensure the smoke control cannot hide an unrelated CSP failure.",
+      "closed_by": "S16",
+      "disposition": "Closed with S2.1 (same work and evidence)."
     },
     {
       "source": "codex S5 r2 P3",
@@ -195,7 +201,9 @@
       "target_story": "S16",
       "status": "moved",
       "consolidated_into": "S2.2",
-      "reason": "Same work and evidence as S2.2. Remove ambiguity over which release artifact a smoke run tested."
+      "reason": "Same work and evidence as S2.2. Remove ambiguity over which release artifact a smoke run tested.",
+      "closed_by": "S16",
+      "disposition": "Closed with S2.2 (same work and evidence)."
     },
     {
       "source": "codex S5 r2 P1 (logger free-text, standing S16 deferral)",
@@ -204,7 +212,9 @@
       "target_story": "S16",
       "status": "moved",
       "consolidated_into": "S3.0",
-      "reason": "Same work and evidence as S3.0. Verify exported release diagnostics redact doubly serialized credential values."
+      "reason": "Same work and evidence as S3.0. Verify exported release diagnostics redact doubly serialized credential values.",
+      "closed_by": "S16",
+      "disposition": "Closed with S3.0 (same work and evidence)."
     }
   ],
   "carry_overs_resolved": [],

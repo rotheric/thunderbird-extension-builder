@@ -1,4 +1,4 @@
-import { endpointUrlProblem, type MailFolderRef, McpCredentials, McpServerConfig, ModelConfig, ModelRole } from "../domain";
+import { endpointUrlProblem, isEndpointOriginPattern, type MailFolderRef, McpCredentials, McpServerConfig, ModelConfig, ModelRole } from "../domain";
 import type { ClearGate } from "./clear-latch";
 import type { ClearOutcome, LocalDataCleaner } from "./clear-local-data";
 import type { McpSnapshot, McpToolDelta } from "./mcp-service";
@@ -25,7 +25,8 @@ export type EndpointRequest =
   | { op: "mcp-save"; config: McpServerConfig; secrets?: McpCredentials }
   | { op: "mcp-save-test"; config: McpServerConfig; secrets?: McpCredentials }
   | { op: "mcp-discover"; config: McpServerConfig; secrets?: McpCredentials }
-  | { op: "mcp-authorize"; config: McpServerConfig; secrets?: McpCredentials }
+  /** `authorizationServer`: the authorization server's origin the click was granted (AC-HARD-3), one single-host pattern. */
+  | { op: "mcp-authorize"; config: McpServerConfig; secrets?: McpCredentials; authorizationServer?: string }
   | { op: "mcp-tools"; id: string; enable: string[]; disable: string[]; revision: string }
   | { op: "mcp-snapshot"; id: string }
   | { op: "mcp-disconnect"; id: string; revision: string }
@@ -65,8 +66,9 @@ export type OnboardingCompletionOutcome =
 export type SetupRequest =
   /** Cancels all jobs and deletes the vectors, jobs and selections (settings: "Clear index"). */
   | { type: "tbas.setup.clear-index" }
-  /** "Clear all local data": the whole ordered sequence of AC-SEC-5. `force` goes on even when result tags cannot be removed. */
-  | { type: "tbas.setup.clear-all"; force?: boolean }
+  /** "Clear all local data": the whole ordered sequence of AC-SEC-5. `force` goes on even when result tags cannot be removed; `leaveTags` runs no tag cleanup (after `cleanup_cut_off`). */
+  /** `confirmed`: the user confirmed this clear on the page (its box ticked when the clear was asked for); a request without it is refused. */
+  | { type: "tbas.setup.clear-all"; confirmed: true; force?: boolean; leaveTags?: boolean }
   /** Saves, tests, discovers, signs in, disconnects or removes a model or an MCP server, on the form's submitted configuration. */
   | ({ type: "tbas.setup.endpoint" } & EndpointRequest)
   /** Records the wizard's completion and the future-indexing opt-in. */
@@ -232,7 +234,11 @@ async function handleEndpoint(endpoint: EndpointBackend, request: Record<string,
       }
       if (request.op === "mcp-save") return answer(await endpoint.saveMcp(config, secrets));
       if (request.op === "mcp-save-test") return answer(await endpoint.saveAndTestMcp(config, secrets));
-      if (request.op === "mcp-authorize") return answer(await endpoint.authorizeMcp(config, secrets));
+      if (request.op === "mcp-authorize") {
+        const extra: unknown = request.authorizationServer;
+        if (extra !== undefined && (typeof extra !== "string" || !isEndpointOriginPattern(extra))) return INVALID;
+        return answer(await endpoint.authorizeMcp(config, secrets, extra === undefined ? {} : { authorizationServer: extra }));
+      }
       // A discovery never carries a selection: the enabled set changes only through `mcp-tools` (MCP selection authority), so whatever else the message says is ignored.
       return answer(await endpoint.discoverMcp(config, secrets === undefined ? {} : { secrets }));
     }
@@ -267,8 +273,9 @@ export async function handleSetupRequest(deps: SetupHandlerDeps, message: unknow
       await deps.indexing.clear();
       return { ok: true };
     case "tbas.setup.clear-all":
-      if (request.force !== undefined && typeof request.force !== "boolean") return { ok: false, error: "invalid_request" };
-      return { ok: true, clear: await deps.cleaner.run({ force: request.force === true }) };
+      // D3 (b): Clear all deletes everything; only a request that says the user confirmed it on the page runs it.
+      if (request.confirmed !== true || [request.force, request.leaveTags].some((flag) => flag !== undefined && typeof flag !== "boolean")) return { ok: false, error: "invalid_request" };
+      return { ok: true, clear: await deps.cleaner.run({ force: request.force === true, ...(request.leaveTags === true ? { leaveTags: true } : {}) }) };
     case "tbas.setup.install-key":
       await deps.ensureInstallKey?.();
       return { ok: true };
@@ -306,7 +313,8 @@ export interface BackgroundLink {
   indexStats(): Promise<{ otherSpaceVectors: number; active: string }>;
   /** Deletes the vectors of every space other than the active one; resolves with how many, or `stale` when the active space is not `expect` (the one the page showed). */
   removeOldIndex(expect: string): Promise<number | "stale">;
-  clearAll(options?: { force?: boolean }): Promise<ClearOutcome>;
+  /** `confirmed: true` only from a page whose user confirmed this clear (the background refuses a request without it). */
+  clearAll(options: { confirmed: true; force?: boolean; leaveTags?: boolean }): Promise<ClearOutcome>;
   /** Asks the background to make the per-install fingerprint key if it does not exist (a page cannot write storage). */
   ensureInstallKey(): Promise<void>;
   /** One endpoint operation, run by the background (E3'). Resolves with the operation's own outcome; rejects `BackgroundLinkError` when the background refused it (`clearing`, `invalid_request`) or did not answer. */
@@ -390,8 +398,8 @@ export function createBackgroundLink(send: (message: unknown) => Promise<unknown
       if (typeof reply.removed !== "number") throw new BackgroundLinkError("the background sent no outcome");
       return reply.removed;
     },
-    async clearAll(options = {}) {
-      const reply = await ask({ type: "tbas.setup.clear-all", ...(options.force === undefined ? {} : { force: options.force }) });
+    async clearAll(options) {
+      const reply = await ask({ type: "tbas.setup.clear-all", confirmed: options.confirmed, ...(options.force === undefined ? {} : { force: options.force }), ...(options.leaveTags === true ? { leaveTags: true } : {}) });
       if (!isObject(reply.clear)) throw new BackgroundLinkError("the background sent no clear outcome");
       return reply.clear as unknown as ClearOutcome;
     },
@@ -428,7 +436,7 @@ export function createRemoteEndpointBackend(link: Pick<BackgroundLink, "endpoint
     saveMcp: async (config, secrets) => (await link.endpoint({ op: "mcp-save", config, ...(secrets === undefined ? {} : { secrets }) })) as SaveOutcome,
     saveAndTestMcp: async (config, secrets) => (await link.endpoint({ op: "mcp-save-test", config, ...(secrets === undefined ? {} : { secrets }) })) as McpTestOutcome,
     discoverMcp: async (config, options = {}) => (await link.endpoint({ op: "mcp-discover", config, ...(options.secrets === undefined ? {} : { secrets: options.secrets }) })) as McpTestOutcome,
-    authorizeMcp: async (config, secrets) => (await link.endpoint({ op: "mcp-authorize", config, ...(secrets === undefined ? {} : { secrets }) })) as McpTestOutcome,
+    authorizeMcp: async (config, secrets, options = {}) => (await link.endpoint({ op: "mcp-authorize", config, ...(secrets === undefined ? {} : { secrets }), ...(options.authorizationServer === undefined ? {} : { authorizationServer: options.authorizationServer }) })) as McpTestOutcome,
     setMcpTools: async (id, change: McpToolDelta, revision) => (await link.endpoint({ op: "mcp-tools", id, enable: [...change.enable], disable: [...change.disable], revision })) as McpToolsOutcome,
     mcpSnapshot: async (id) => ((await link.endpoint({ op: "mcp-snapshot", id })) ?? undefined) as McpSnapshot | undefined,
     disconnectMcp: async (id, revision) => (await link.endpoint({ op: "mcp-disconnect", id, revision })) as RemoveOutcome,

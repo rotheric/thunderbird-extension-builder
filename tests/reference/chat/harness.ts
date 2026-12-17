@@ -93,6 +93,9 @@ export async function until(check: () => boolean, ms = 2_000): Promise<void> {
   }
 }
 
+/** Waits until a mounted chat view's Send is on: its destination is drawn (Send is off before, so a turn always carries a destination the user saw). */
+export const sendReady = (root: ParentNode): Promise<void> => until(() => root.querySelector("#chat-send")?.hasAttribute("disabled") === false);
+
 /** The text a session streamed to the user, in order, per assistant message id. */
 export const deltasOf = (updates: ChatUpdate[]): string[] => updates.flatMap((u) => (u.type === "assistant_delta" ? [u.text] : []));
 

@@ -3,12 +3,14 @@
 // under that request's interactive actions and streams every run event back as progress; the answer is the authoritative outcome. Driven through
 // the onboarding rig (page composition -> runtime messages -> background composition) with recorded model replies.
 import { afterEach, describe, expect, it, vi } from "vitest";
-import { MAIL_SELECTED, modelSignature, type GuardedActions } from "../../../src/application";
+import { MAIL_SELECTED, modelSignature, type BackgroundAccess, type GuardedActions } from "../../../src/application";
 import type { Composition } from "../../../src/composition";
+import type { JsonValue } from "../../../src/domain";
 import { CUT_OFF_TEXT, MAX_HISTORY_MESSAGES, MAX_TURN_CHARS, renderChatView } from "../../../src/reference/chat";
+import { remoteAgent } from "../../../src/reference/chat/remote";
 import type { Responder } from "../../adapters/models/fetch-double";
 import { sse, streamResponse } from "../../adapters/pi/recorded";
-import { OLLAMA_CONFIG, chatPageWorld, scriptedBackground, settle, textTurn, toolTurn, until } from "./harness";
+import { OLLAMA_CONFIG, SCRIPTED_DESTINATION, chatPageWorld, scriptedBackground, sendReady, settle, textTurn, toolTurn, until } from "./harness";
 
 afterEach(() => document.body.replaceChildren());
 
@@ -22,6 +24,7 @@ const statusOf = (root: ParentNode) => $(root, "#chat-status").getAttribute("dat
 const type = (root: ParentNode, text: string) => (($(root, "#chat-input") as HTMLTextAreaElement).value = text);
 const click = (root: ParentNode, id: string) => $(root, `#${id}`).dispatchEvent(new Event("click", { bubbles: true }));
 async function send(root: ParentNode, text: string): Promise<void> {
+  await sendReady(root);
   type(root, text);
   click(root, "chat-send");
   await until(() => statusOf(root) !== "working" && statusOf(root) !== "idle");
@@ -71,6 +74,7 @@ describe("a turn in the Space runs in the background and streams to the page", (
         return streamResponse([sse.role(), sse.text("partial ")], { gate: new Promise<void>(() => {}), afterGate: [sse.text("LATE-DELTA")] });
       },
     ]);
+    await sendReady(s.target);
     type(s.target, "tell me");
     click(s.target, "chat-send");
     await until(() => entries(s.target, "assistant")[0]?.textContent?.includes("partial") === true);
@@ -136,6 +140,7 @@ describe("the final answer is authoritative", () => {
 
   it("a delta lost on the way: the final text still renders, whole and once", async () => {
     const { target, turns } = mount();
+    await sendReady(target);
     type(target, "q");
     click(target, "chat-send");
     await until(() => turns.length === 1);
@@ -148,6 +153,7 @@ describe("the final answer is authoritative", () => {
 
   it("a delta that arrives after the answer, and a streamed terminal event, render nothing", async () => {
     const { target, turns } = mount();
+    await sendReady(target);
     type(target, "q");
     click(target, "chat-send");
     await until(() => turns.length === 1);
@@ -205,6 +211,122 @@ describe("the turn request in the background", () => {
   it("answers the outcome itself: completed with the final text", async () => {
     const s = chatPageWorld({ responses: [textTurn(["a", "b"])] });
     expect(await ask(s.background, "turn", { text: "q", destination: shown(), history: [] })).toEqual({ ok: true, status: "completed", text: "ab" });
+  });
+});
+
+// AC-HARD-1: the turn is bound to the destination the page displayed, at every send, and the page sends the one it has drawn.
+describe("the destination of a turn, at the send", () => {
+  const OTHER = { ...OLLAMA_CONFIG, model: "another-model" };
+
+  it("a model saved after the turn's start check and before its first send is refused as changed, and nothing is sent", async () => {
+    const s = chatPageWorld({ responses: [textTurn(["never"])] });
+    const has = s.w.origins.has.bind(s.w.origins);
+    // The start check reads the configuration, then the endpoint's permission: the change lands in between.
+    s.w.origins.has = async (pattern) => (s.w.configure(OTHER), has(pattern));
+    expect(await ask(s.background, "turn", { text: "q", destination: shown() })).toEqual({ ok: false, error: "changed" });
+    expect(s.modelRequests()).toEqual([]);
+  });
+
+  it("a model saved during the run ends it as changed: the next model request is not sent, and the page shows the model settings changed", async () => {
+    const holder: { s?: ReturnType<typeof space> } = {};
+    // The first model request goes out; another model is saved while it is answered (a tool call), before the run's next request.
+    const first: Responder = () => (holder.s!.w.configure(OTHER), streamResponse([sse.role(), sse.toolCallStart("call_1", "mail_search", JSON.stringify({ query: "Hello" })), sse.finish("tool_calls"), sse.usage(), sse.done()]));
+    const s = space([first, textTurn(["never"])]);
+    holder.s = s;
+    await until(() => $(s.target, "#chat-destination").textContent!.includes("recorded-model"));
+    await send(s.target, "Find the hello mail");
+    expect(statusOf(s.target)).toBe("failed");
+    const [error] = entries(s.target, "error");
+    expect($(error!, ".chat-who").textContent).toBe("Problem: Model settings");
+    expect($(error!, ".chat-cause").textContent).toMatch(/changed/);
+    expect(s.modelRequests()).toHaveLength(1);
+  });
+
+  it("a turn sent while the destination is read again carries the destination the page shows, and the background refuses it as changed", async () => {
+    const pw = chatPageWorld({ responses: [textTurn(["first answer"]), textTurn(["never"])] });
+    const held: Array<() => void> = [];
+    let hold = false;
+    const payloads: Array<Record<string, unknown>> = [];
+    const background: Pick<BackgroundAccess, "request"> = {
+      request: (kind, payload = {}) => {
+        if (kind === "turn") payloads.push(payload);
+        const answer = () => ask(pw.background, kind, payload);
+        return kind === "status" && hold ? new Promise((resolve) => held.push(() => resolve(answer()))) : answer();
+      },
+    };
+    const target = document.createElement("div");
+    document.body.append(target);
+    renderChatView(target, { background, requestReadAccess: async () => ({ granted: true, message: "" }) }, {} as GuardedActions);
+    await until(() => $(target, "#chat-destination").textContent!.includes("recorded-model"));
+    hold = true;
+    await send(target, "one");
+    expect(statusOf(target)).toBe("done");
+    // The turn's end asks for the destination again; that read is held, and another model is saved meanwhile.
+    await until(() => held.length === 1);
+    pw.w.configure(OTHER);
+    expect($(target, "#chat-destination").textContent).toContain("recorded-model");
+    type(target, "two");
+    click(target, "chat-send");
+    await until(() => payloads.length === 2 || statusOf(target) === "failed", 500).catch(() => undefined);
+    for (const release of held.splice(0)) release();
+    await until(() => statusOf(target) === "failed" || statusOf(target) === "done");
+    expect(payloads[1]!.destination).toEqual(shown());
+    expect(statusOf(target)).toBe("failed");
+    expect($(entries(target, "error")[0]!, ".chat-cause").textContent).toMatch(/changed/);
+    expect(pw.modelRequests()).toHaveLength(1);
+  });
+});
+
+describe("destination reads that answer out of order", () => {
+  it("only the latest read draws the line, and the next turn carries the signature that read drew", async () => {
+    const destination = (model: string) => ({ ...SCRIPTED_DESTINATION, signature: { ...SCRIPTED_DESTINATION.signature, model }, text: `Ollama, ${model}` });
+    let current = destination("first-model");
+    const held: Array<{ release: () => void }> = [];
+    const turns: Array<Record<string, unknown>> = [];
+    const background: Pick<BackgroundAccess, "request"> = {
+      request: (kind, payload = {}) => {
+        if (kind === "turn") return (turns.push(payload), Promise.resolve({ ok: true, status: "completed", text: "done" }));
+        // Each read answers with the destination configured when it was asked; the mount's read answers at once, later ones when released.
+        const answer = { ok: true, destination: current } as unknown as JsonValue;
+        if (turns.length === 0) return Promise.resolve(answer);
+        return new Promise((resolve) => held.push({ release: () => resolve(answer) }));
+      },
+    };
+    const target = document.createElement("div");
+    document.body.append(target);
+    renderChatView(target, { background, requestReadAccess: async () => ({ granted: true, message: "" }) }, {} as GuardedActions);
+    await until(() => $(target, "#chat-destination").textContent!.includes("first-model"));
+    current = destination("older-model");
+    await send(target, "one");
+    await until(() => held.length === 1);
+    current = destination("newer-model");
+    await send(target, "two");
+    await until(() => held.length === 2);
+    // The newer read answers first, the older one after it.
+    held[1]!.release();
+    await until(() => $(target, "#chat-destination").textContent!.includes("newer-model"));
+    held[0]!.release();
+    await settle();
+    expect($(target, "#chat-destination").textContent).toContain("newer-model");
+    await send(target, "three");
+    expect((turns[2]!.destination as { model: string }).model).toBe("newer-model");
+  });
+});
+
+// AC-HARD-7: a long conversation keeps working: the page forwards the newest completed turns that fit what the background accepts.
+describe("a conversation longer than one turn request may carry", () => {
+  it("forwards the newest turns that fit, and the background serves the turn instead of refusing it", async () => {
+    const pw = chatPageWorld({ responses: [textTurn(["served"])] });
+    const payloads: Array<Record<string, unknown>> = [];
+    const background: Pick<BackgroundAccess, "request"> = { request: (kind, payload = {}) => (kind === "turn" && payloads.push(payload), ask(pw.background, kind, payload)) };
+    const history = Array.from({ length: MAX_HISTORY_MESSAGES + 40 }, (_, i) => ({ role: i % 2 === 0 ? ("user" as const) : ("assistant" as const), text: `m${i}` }));
+    const run = await remoteAgent(background, async () => modelSignature(OLLAMA_CONFIG)).start({ prompt: "the question", history, actions: {} as GuardedActions });
+    expect(await run.result).toEqual({ status: "completed", text: "served" });
+    const forwarded = payloads[0]!.history as Array<{ role: string; text: string }>;
+    expect(forwarded).toEqual(history.slice(history.length - forwarded.length));
+    expect(forwarded.length).toBeLessThanOrEqual(MAX_HISTORY_MESSAGES);
+    expect(forwarded[0]!.role).toBe("user");
+    expect(payloads[0]!.text).toBe("the question");
   });
 });
 

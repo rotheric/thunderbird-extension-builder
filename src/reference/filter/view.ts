@@ -36,12 +36,14 @@ interface ShownResult {
 
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 
-/** What the view says when a run is refused or fails. */
-function refusalText(error: string): string {
+/** What the view says when a run is refused or fails. `sent`: how many messages may have reached the model before a `changed` run was stopped. */
+function refusalText(error: string, sent = 0): string {
   switch (error) {
     case "not_configured":
       return "No generative model is configured. Configure one in the settings.";
     case "changed":
+      // `sent` counts possible deliveries (a timed-out request may or may not have arrived), so it is an upper bound.
+      if (sent > 0) return `The model settings changed during the run. Up to ${sent} ${sent === 1 ? "message" : "messages"} may have been sent; nothing more was sent. The view now shows where mail would go. Run again.`;
       return "The model settings changed, so nothing was sent. The view now shows where mail would go. Run again.";
     case "endpoint_permission_denied":
       return "The model's endpoint may not be contacted (permission denied). Grant it in the settings and run again.";
@@ -313,7 +315,7 @@ export function renderFilterView(target: Element, deps: FilterViewDeps): () => v
       if (answer.ok !== true || !isRecord(answer.result)) {
         const error = typeof answer.error === "string" ? answer.error : "failed";
         if (error === "changed" || error === "not_configured" || error === "endpoint_permission_denied" || error === "handoff_expired" || error === "selection_changed") await (ready = refresh());
-        return say(status, refusalText(error));
+        return say(status, refusalText(error, typeof answer.sent === "number" ? answer.sent : 0));
       }
       const result = answer.result as unknown as ShownResult;
       last = { resultId: typeof answer.resultId === "string" ? answer.resultId : null, matches: result.matches.length };

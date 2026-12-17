@@ -1,0 +1,29 @@
+{
+  "module_name": "build",
+  "purpose": "Release verification: the module-removal matrix (check:removal), the source-level API call coverage rule in check-xpi, the prompts.ts rule in check:deps, the release hardening of check-xpi / verify-reproducible / the smoke runner / the logger, the manual-verification Checklist and the committed reproducible release XPI. Also closes the S15 and S27 follow-ups routed to S16.",
+  "public_api": [
+    { "name": "npm run check:removal", "signature": "node scripts/check-removal.mjs [--only <id>[,<id>]] [--keep]", "description": "For each module of scripts/lib/reference-modules.mjs that is present: copy the tree to a temp dir, delete src/reference/<id>/, its // <module:<id>> block and tests/reference/<id>/, fail on any remaining mention outside those, run typecheck, test (count > 0), build and check-xpi, and check the module's registration id token is in the pre-removal build and absent after. Exit 0 = all pass, 1 = a violation, 2 = usage." },
+    { "name": "removeModule", "signature": "removeModule(root: string, id: string): void", "description": "Deletes the module directory, its composition block and its tests/reference/<id>/ in a tree (pure file operation, used by the matrix and its tests)." },
+    { "name": "danglingReferences", "signature": "danglingReferences(root: string, id: string): {file: string, line: number, text: string}[]", "description": "Mentions of reference/<id> left in src/ and tests/ after removal (the seeded negative)." },
+    { "name": "registrationToken", "signature": "registrationToken(root: string, id: string): string | null", "description": "The namespaced registration id constant a module registers under, read from its index.ts." },
+    { "name": "apiCallCoverage", "signature": "apiCallCoverage(sources: Map<string,string>, permissionTable): {code, message}[]", "description": "AC-FEAS-6: every browser./messenger.<namespace>.<method> chain in src/adapters/thunderbird and src/background has a Permission table row (API_CALL_NOT_IN_TABLE)." },
+    { "name": "check:deps PROMPTS_MISSING", "signature": "violation code", "description": "AC-PROMPT-6: a registered reference module whose code names promptExecutor or agent lacks src/reference/<id>/prompts.ts." }
+  ],
+  "private_files": ["scripts/check-removal.mjs", "scripts/lib/api-calls.mjs"],
+  "owned_data": ["dist/<name>-<version>.xpi", "docs/manual-verification.md (the Checklist; results empty)"],
+  "dependencies_allowed": ["scripts/lib/*", "package.json scripts", "docs/compatibility.md (data)", "src/ and tests/ (read and copy only, for check:removal)"],
+  "dependencies_forbidden": ["src/ importing scripts/", "network access from any check"],
+  "external_ports": ["git ls-files (to copy the committable tree)", "npm / node child processes"],
+  "events_emitted": [],
+  "events_consumed": [],
+  "test_targets": [
+    "tests/build/check-removal.test.ts",
+    "tests/build/check-xpi.test.ts (call coverage, CSP eval chain, commented remote import, sentinel entry names)",
+    "tests/build/check-deps.test.ts (PROMPTS_MISSING)",
+    "tests/build/manual-verification.test.ts (Checklist structure, empty results)",
+    "tests/build/release.test.ts (README links, dist XPI not ignored)",
+    "tests/contracts sentinel run (AC-SEC-2)"
+  ],
+  "seam": { "cross_story": false, "consumed_by": [] },
+  "notes": "The S27 cap-ruling fixes (MCP server identity, pending-read grant identity, Clear-all redraw, permissions.remove false, maintenance cursor) are remediation inside existing modules (application, adapters-mcp, ui-settings, reference-classification) through their existing public surfaces; no new seam. The MCP fingerprint read is not exposed to modules by this story; the identity binding is fixed regardless (gate)."
+}

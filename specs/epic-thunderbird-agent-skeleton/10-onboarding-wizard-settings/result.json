@@ -431,7 +431,10 @@
       "required": true,
       "status": "closed",
       "resolved_in": "S11",
-      "evidence": "tests/ui/settings-stale-controls.test.ts verifies displayed model signatures and server revisions. tests/application/mcp-selection-delta.test.ts verifies stale remove and disconnect requests."
+      "evidence": "tests/ui/settings-stale-controls.test.ts verifies displayed model signatures and server revisions. tests/application/mcp-selection-delta.test.ts verifies stale remove and disconnect requests.",
+      "verified_in": "S27",
+      "disposition": "Already closed in S11 (verified S27); cited tests re-run green in S16.",
+      "closed_by": "S16"
     },
     {
       "source": "opus S10 r14 sev-2",
@@ -449,7 +452,10 @@
       "required": true,
       "status": "closed",
       "resolved_in": "S11",
-      "evidence": "tests/application/mcp-selection-delta.test.ts exercises concurrent per-tool edits against the stored set."
+      "evidence": "tests/application/mcp-selection-delta.test.ts exercises concurrent per-tool edits against the stored set.",
+      "verified_in": "S27",
+      "disposition": "Already closed in S11 (verified S27); cited tests re-run green in S16.",
+      "closed_by": "S16"
     },
     {
       "source": "codex S10 r14 P2",
@@ -466,7 +472,9 @@
       "target_story": "S16",
       "status": "closed",
       "resolved_in": "S11",
-      "evidence": "tests/ui/settings-live.test.ts serializes checkbox changes and reconciles failed saves."
+      "evidence": "tests/ui/settings-live.test.ts serializes checkbox changes and reconciles failed saves.",
+      "closed_by": "S16",
+      "disposition": "Already closed in S11 (verified S27); cited tests re-run green in S16."
     },
     {
       "source": "codex S10 r14 P3",
@@ -475,7 +483,9 @@
       "target_story": "S16",
       "status": "closed",
       "resolved_in": "S11",
-      "evidence": "tests/ui/settings-stale-controls.test.ts checks the server ID captured on Save, Test connection and Discover tools."
+      "evidence": "tests/ui/settings-stale-controls.test.ts checks the server ID captured on Save, Test connection and Discover tools.",
+      "closed_by": "S16",
+      "disposition": "Already closed in S11 (verified S27); cited tests re-run green in S16."
     },
     {
       "source": "opus S10 r14 note",

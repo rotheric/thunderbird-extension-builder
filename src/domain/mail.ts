@@ -86,6 +86,9 @@ export class MailUnresolvedError extends Error {
  * Read-only access. No method here mutates mail. Reads by ref reconcile first: `read` returns null for a message that is
  * gone; `listAttachments` and `getAttachment` throw `MailUnresolvedError` for a ref that is missing or ambiguous (a read
  * never guesses between copies). `getAttachment` returns null when the message has no such part.
+ *
+ * `followMoves: false` (on `read`, `listAttachments` and `getAttachment`) reads only in the ref's own folder: a message that moved
+ * elsewhere is treated as missing there and nothing of it is fetched. A caller that judged the ref's location (a scope check) passes it.
  */
 export interface MailAccess {
   /** Real folders only: virtual (saved-search), tag and unified folders are never sources. */
@@ -115,9 +118,9 @@ export interface MailAccess {
    * `options.throwUnresolved` makes a ref that designates no single message throw `MailUnresolvedError` (its `reason` tells
    * `missing` from `ambiguous`) instead of returning null.
    */
-  read(ref: MailRef, options?: { countCopies?: boolean; signal?: AbortSignal; throwUnresolved?: boolean }): Promise<MailMessage | null>;
-  listAttachments(ref: MailRef): Promise<MailAttachmentInfo[]>;
-  getAttachment(ref: MailRef, partName: string): Promise<MailAttachmentContent | null>;
+  read(ref: MailRef, options?: { countCopies?: boolean; signal?: AbortSignal; throwUnresolved?: boolean; followMoves?: boolean }): Promise<MailMessage | null>;
+  listAttachments(ref: MailRef, options?: { followMoves?: boolean }): Promise<MailAttachmentInfo[]>;
+  getAttachment(ref: MailRef, partName: string, options?: { followMoves?: boolean }): Promise<MailAttachmentContent | null>;
 }
 
 export interface MailFolderRef {

@@ -2,7 +2,8 @@
 // node), never as markup: there is no innerHTML and no markdown-to-HTML step, so a reply that contains `<img onerror=...>`
 // is displayed as those characters. A page holds no agent (E3'): each turn, started by the user's Send, is the background's `turn` request
 // (`remoteAgent`), which runs every tool call under that request's own interactive actions and streams the run back. The model the turn may use is
-// the one the view shows (`status`): the turn carries it, and the background refuses it when another one is configured by then.
+// the one the view shows (`status`): the turn carries the signature the view has drawn (never one a refresh still reads, AC-HARD-1), and the
+// background refuses it when another one is configured by then, or is saved before any of its model requests.
 import type { BackgroundAccess, GuardedActions, ModelSignature } from "../../application";
 import type { JsonValue, Logger } from "../../domain";
 import type { ErrorView } from "./errors";
@@ -43,29 +44,38 @@ export function renderChatView(target: Element, deps: ChatViewDeps, actions: Gua
   const doc = target.ownerDocument;
   const lifetime = new AbortController();
   const destinationLine = el(doc, "p", { id: "chat-destination" }, "Checking the model settings...");
-  let current: Promise<ModelSignature | null> = Promise.resolve(null);
-  /** Reads the destination again (at mount and after every turn, so a refused `changed` turn shows the model now configured). */
+  /**
+   * The signature of the destination line as drawn, set with the line: a turn sent while a refresh is pending carries what the user sees, never
+   * what the refresh will draw. Send is off while there is none (before the first line is drawn, and while the line says no model is configured
+   * or the settings could not be read), so a turn always carries a destination the user saw.
+   */
+  let rendered: ModelSignature | null = null;
+  /** The latest read: an older one that answers after it draws nothing, so the line and `rendered` are never set back to what it read. */
+  let generation = 0;
+  /** Reads the destination again (at mount, after every turn, and when the message box is focused while none is drawn, so the user can recover). */
   const refreshDestination = (): void => {
-    current = deps.background.request("status", {}, { signal: lifetime.signal }).then(
+    const mine = ++generation;
+    const draw = (line: string, signature: ModelSignature | null): void => {
+      if (mine !== generation || lifetime.signal.aborted) return;
+      destinationLine.textContent = line;
+      rendered = signature;
+      setControls();
+    };
+    void deps.background.request("status", {}, { signal: lifetime.signal }).then(
       (answer) => {
         const d = destinationOf(answer);
-        if (!lifetime.signal.aborted) destinationLine.textContent = d === null ? "No model is configured. Open the model settings to choose one." : `Model: ${d.text}${d.permitted ? "" : " (the extension may not contact its endpoint yet)"}`;
-        return d?.signature ?? null;
+        draw(d === null ? "No model is configured. Open the model settings to choose one." : `Model: ${d.text}${d.permitted ? "" : " (the extension may not contact its endpoint yet)"}`, d?.signature ?? null);
       },
-      () => {
-        if (!lifetime.signal.aborted) destinationLine.textContent = "The model settings could not be read.";
-        return null;
-      },
+      () => draw("The model settings could not be read.", null),
     );
   };
-  refreshDestination();
-  const session = new ChatSession({ agent: remoteAgent(deps.background, () => current), actions, ...(deps.logger ? { logger: deps.logger } : {}) });
+  const session = new ChatSession({ agent: remoteAgent(deps.background, async () => rendered), actions, ...(deps.logger ? { logger: deps.logger } : {}) });
 
   const root = el(doc, "section", { "aria-labelledby": "chat-title" });
   const status = el(doc, "p", { id: "chat-status", role: "status", "aria-live": "polite", "data-status": "idle" }, "Ready.");
   const log = el(doc, "div", { id: "chat-log", role: "log", "aria-label": "Conversation" });
   const input = el(doc, "textarea", { id: "chat-input", rows: "3", cols: "60" });
-  const send = el(doc, "button", { id: "chat-send", type: "button" }, "Send");
+  const send = el(doc, "button", { id: "chat-send", type: "button", disabled: "" }, "Send");
   const stop = el(doc, "button", { id: "chat-stop", type: "button" }, "Stop");
   stop.setAttribute("disabled", "");
   const fresh = el(doc, "button", { id: "chat-new", type: "button" }, "New chat");
@@ -110,19 +120,21 @@ export function renderChatView(target: Element, deps: ChatViewDeps, actions: Gua
     log.append(node);
   };
 
-  const setControls = (): void => {
+  /** A turn may start: none is running and a destination is drawn. */
+  const canSend = (): boolean => !session.busy && rendered !== null;
+  function setControls(): void {
     const busy = session.busy;
+    if (canSend()) send.removeAttribute("disabled");
+    else send.setAttribute("disabled", "");
     if (busy) {
-      send.setAttribute("disabled", "");
       stop.removeAttribute("disabled");
       fresh.setAttribute("disabled", "");
     } else {
-      send.removeAttribute("disabled");
       stop.setAttribute("disabled", "");
       fresh.removeAttribute("disabled");
     }
     log.setAttribute("aria-busy", String(busy));
-  };
+  }
 
   const apply = (update: ChatUpdate): void => {
     if (!alive) return;
@@ -186,10 +198,11 @@ export function renderChatView(target: Element, deps: ChatViewDeps, actions: Gua
     setControls();
   };
   const unsubscribe = session.subscribe(apply);
+  refreshDestination();
 
   const submit = (): void => {
     const text = (input as HTMLTextAreaElement).value;
-    if (text.trim() === "" || session.busy) return;
+    if (text.trim() === "" || !canSend()) return;
     (input as HTMLTextAreaElement).value = "";
     const ended = (): void => {
       setControls();
@@ -202,6 +215,9 @@ export function renderChatView(target: Element, deps: ChatViewDeps, actions: Gua
     setControls();
   };
   send.addEventListener("click", submit);
+  input.addEventListener("focus", () => {
+    if (alive && rendered === null && !session.busy) refreshDestination();
+  });
   input.addEventListener("keydown", (e) => {
     const k = e as KeyboardEvent;
     if (k.key === "Enter" && (k.ctrlKey || k.metaKey)) {

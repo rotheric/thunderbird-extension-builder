@@ -3,13 +3,14 @@
 //   version and the model, so a verdict of another model or an older prompt is never shown as current), and where mail would go;
 // - `message-classify` {ref, destination}: one message classified on the INTERACTIVE path (the module's prompt executor under this request's
 //   actions), never under the workflow grant and never tagged: a verdict asked for in the popup is a dry verdict. It is bound to the destination
-//   the view showed (`changed`, nothing sent) and to where the page displayed the message: the ref is page-supplied, so it is resolved again and
-//   a message that is no longer in the ref's account and folder is refused (`moved`, nothing sent).
+//   the view showed (`changed`, nothing sent: when the request starts and again at the send, AC-HARD-1) and to where the page displayed the
+//   message: the ref is page-supplied, so it is resolved again and a message that is no longer in the ref's account and folder is refused
+//   (`moved`, nothing sent).
 // The verdict is stored in the classifier's own cache under the same key the job uses: the same content, prompt and model give the same answer,
 // so the job reuses it (and tags only under its own grant), and the popup shows a verdict the job made. Only the boolean is stored (the cache
 // keeps no mail or model text), and only while the model is still the one the request was bound to.
-import { sameModelSignature, sha256Hex, type BackgroundAccess, type InsightContribution, type ModelSignature, type ModuleContext, type ModuleRequestContext } from "../../application";
-import type { Clock, JsonValue, Logger, MailAccess, MailMessage, MailRef, RecordStore } from "../../domain";
+import { sameModelSignature, sha256Hex, type BackgroundAccess, type GuardedActions, type InsightContribution, type ModelSignature, type ModuleContext, type ModuleMail, type ModuleRequestContext } from "../../application";
+import type { Clock, JsonValue, Logger, MailMessage, MailRef, RecordStore } from "../../domain";
 import { CACHE_COLLECTION, cacheKey, readVerdict } from "./classifier";
 import { CLASSIFIER_ROLE, classifierInstructions, classifierSchema, renderClassifierInput } from "./prompts";
 import { parseDestination } from "./settings";
@@ -18,10 +19,10 @@ import { parseDestination } from "./settings";
 export const MESSAGE_VIEW_TITLE = "Requires attention?";
 export const verdictText = (attention: boolean): string => (attention ? "Requires attention" : "Does not require attention");
 
-type MessageRefusal = "invalid_request" | "not_configured" | "changed" | "endpoint_permission_denied" | "moved" | "missing" | "invalid_output" | "failed";
+type MessageRefusal = "invalid_request" | "not_configured" | "changed" | "changed_after_send" | "endpoint_permission_denied" | "moved" | "missing" | "invalid_output" | "failed";
 
 interface Deps {
-  mail: MailAccess;
+  mail: ModuleMail;
   records: RecordStore;
   clock: Clock;
   logger: Logger;
@@ -40,10 +41,13 @@ function parseRef(value: unknown): MailRef | undefined {
   return { accountId: value.accountId, folderPath: value.folderPath, fingerprint: value.fingerprint, lastNumericId: value.lastNumericId as number, ...(value.messageId === undefined ? {} : { messageId: value.messageId }), ...(value.copies === undefined ? {} : { copies: value.copies as number }) };
 }
 
-/** The message the ref names where the ref says it is; `moved` when it is now in another account or folder, `missing` when it is gone or ambiguous. */
-async function readAt(deps: Pick<Deps, "mail" | "logger">, ref: MailRef, signal: AbortSignal): Promise<MailMessage | "moved" | "missing"> {
+/**
+ * The message the ref names where the ref says it is; `moved` when it is now in another account or folder, `missing` when it is gone or ambiguous.
+ * Read under the request's interactive `actions` (a user-started read, not limited to the grant's folders: AC-HARD-2).
+ */
+async function readAt(deps: Pick<Deps, "mail" | "logger">, ref: MailRef, signal: AbortSignal, actions: GuardedActions): Promise<MailMessage | "moved" | "missing"> {
   try {
-    const message = await deps.mail.read(ref, { countCopies: false, signal });
+    const message = await deps.mail.read(ref, { countCopies: false, signal, actions });
     if (message === null) return "missing";
     return message.ref.accountId === ref.accountId && message.ref.folderPath === ref.folderPath ? message : "moved";
   } catch (error) {
@@ -71,7 +75,7 @@ export function messageRequests(deps: Deps) {
     const now = await deps.background.modelDestination();
     const destination = now === undefined ? null : { signature: now.signature, text: now.text, permitted: now.permitted };
     if (now === undefined) return { ok: true, verdict: null, destination };
-    const message = await readAt(deps, ref, context.signal);
+    const message = await readAt(deps, ref, context.signal, context.actions);
     if (typeof message === "string") return { ok: false, error: message, destination };
     return { ok: true, verdict: (await cachedVerdict(deps, message, now.signature)) ?? null, destination };
   };
@@ -79,18 +83,20 @@ export function messageRequests(deps: Deps) {
     const ref = parseRef(request.ref);
     const shown = parseDestination(request.destination);
     if (ref === undefined || shown === undefined) return { ok: false, error: "invalid_request" };
-    // E2: bound to the model the view showed, when the request starts.
+    // E2: bound to the model the view showed, when the request starts and at the send (`expectedSignature`).
     const now = await deps.background.modelDestination();
     if (now === undefined) return { ok: false, error: "not_configured" };
     if (!sameModelSignature(now.signature, shown)) return { ok: false, error: "changed" };
     if (!now.permitted) return { ok: false, error: "endpoint_permission_denied" };
-    const message = await readAt(deps, ref, context.signal);
+    const message = await readAt(deps, ref, context.signal, context.actions);
     if (typeof message === "string") return { ok: false, error: message };
     const key = await keyOf(message, shown);
     const known = readVerdict(await deps.records.get(CACHE_COLLECTION, key), deps.clock.now());
     if (known !== undefined) return { ok: true, verdict: known };
     context.signal.throwIfAborted();
-    const answer = await deps.prompts.runOne({ instructions: classifierInstructions(), schema: classifierSchema, input: renderClassifierInput(message), role: CLASSIFIER_ROLE, options: { signal: context.signal, maxRetries: 1 }, actions: context.actions });
+    const answer = await deps.prompts.runOne({ instructions: classifierInstructions(), schema: classifierSchema, input: renderClassifierInput(message), role: CLASSIFIER_ROLE, options: { signal: context.signal, maxRetries: 1 }, actions: context.actions, expectedSignature: shown });
+    // A change after the message was sent once (a re-ask or a retry refused) is told apart: something was sent, nothing more was.
+    if (answer.status === "error" && answer.error.kind === "destination_changed") return { ok: false, error: answer.sent ? "changed_after_send" : "changed" };
     if (answer.status === "invalid_output") return { ok: false, error: "invalid_output" };
     if (answer.status !== "ok") return { ok: false, error: "failed" };
     const after = await deps.background.modelDestination();
@@ -116,15 +122,15 @@ export function messageRequests(deps: Deps) {
 
 /**
  * The inline panel's answer: the cached verdict of the displayed message for the model configured now, or nothing. Cache only: never a model
- * call, and nothing is written. The message is read because the cache key is its content hash. The ref comes from the host (the tab's displayed
- * message), so no location check applies.
+ * call, and nothing is written. The message is read because the cache key is its content hash, through the host's read of exactly the displayed
+ * message (`read`: the displayed message may lie outside the grant's folders): the ref comes from the host, so no location check applies.
  */
 export function classificationInsights(deps: Pick<Deps, "mail" | "records" | "clock" | "logger" | "background">): InsightContribution {
   return {
-    async cached(ref, { signal }) {
+    async cached(_ref, { read }) {
       const now = await deps.background.modelDestination();
       if (now === undefined) return undefined;
-      const message = await deps.mail.read(ref, { countCopies: false, signal });
+      const message = await read({ countCopies: false });
       if (message === null) return undefined;
       const verdict = await cachedVerdict(deps, message, now.signature);
       return verdict === undefined ? undefined : { title: MESSAGE_VIEW_TITLE, text: verdictText(verdict) };

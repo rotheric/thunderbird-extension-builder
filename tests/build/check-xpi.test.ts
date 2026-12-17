@@ -117,6 +117,43 @@ describe("check-xpi", () => {
     expect(await run("default-src 'unsafe-eval'; script-src-attr 'self'")).toContain("CSP_UNSAFE_EVAL");
   });
 
+  it("validates the eval policy (script-src -> default-src) even when every script context has its own directive", async () => {
+    const run = async (policy: string) => {
+      const { files, compat } = await applySeed({ description: "x", expect: null, manifestPatch: { content_security_policy: { extension_pages: policy } } });
+      return checkXpi(readXpiEntries(seededXpi(files)), compat).map((v) => v.code);
+    };
+    const overridden = "script-src-elem 'self'; script-src-attr 'self'; worker-src 'self'";
+    expect(await run(`default-src 'unsafe-eval'; ${overridden}`)).toEqual(["CSP_UNSAFE_EVAL"]);
+    expect(await run(`default-src 'wasm-unsafe-eval'; ${overridden}`)).toEqual(["CSP_WASM_UNSAFE_EVAL"]);
+    // eval falls back to script-src first: a 'self' script-src governs it, whatever default-src says.
+    expect(await run(`default-src 'unsafe-eval'; script-src 'self'; ${overridden}`)).toEqual([]);
+    // A remote default-src governs no script context here; only the eval keywords matter for eval.
+    expect(await run(`default-src https://example.org; ${overridden}`)).toEqual([]);
+  });
+
+  it("the shipping manifest's CSP (or the MV3 default when it declares none) passes", async () => {
+    const manifest = JSON.parse(readRepo("manifest.json"));
+    const csp = manifest.content_security_policy ?? { extension_pages: "script-src 'self'; upgrade-insecure-requests;" };
+    const { files, compat } = await applySeed({ description: "x", expect: null, manifestPatch: { content_security_policy: csp } });
+    expect(checkXpi(readXpiEntries(seededXpi(files)), compat)).toEqual([]);
+  });
+
+  it("finds a remote dynamic import behind any comments, and a protocol-relative one; a local or variable specifier passes", () => {
+    const codes = (js: string) => checkXpi(readXpiEntries(seededXpi({ ...goodFiles(), "background.js": js })), readRepo("docs/compatibility.md")).map((v) => v.code);
+    for (const js of [
+      'import(/* @vite-ignore */ "https://evil.example/x.js");',
+      "import(\n  // a line comment\n  /* and */ /* two blocks */ `http://evil.example/x.js`);",
+      "import ( '//evil.example/x.js' );",
+    ]) expect(codes(js), js).toEqual(["DYNAMIC_IMPORT_HTTP"]);
+    for (const js of ['import(/* @vite-ignore */ "./chunk.js");', "import(/* @vite-ignore */ url);", 'import("/chunks/a.js");']) expect(codes(js), js).toEqual([]);
+  });
+
+  it("flags a test sentinel in an archive entry name, not only in its content", () => {
+    const v = checkXpi(readXpiEntries(seededXpi({ ...goodFiles(), "assets/sk-test-SENTINEL/a.txt": "clean" })), readRepo("docs/compatibility.md"));
+    expect(v.map((x) => x.code)).toEqual(["SENTINEL_CREDENTIAL"]);
+    expect(v[0]!.message).toContain("assets/sk-test-SENTINEL/a.txt");
+  });
+
   it("the bare CLI resolves its default chunk map through TBAS_BUILD_META_DIR", async () => {
     const dir = mkdtempSync(join(tmpdir(), "tbas-cli-meta-"));
     const { files, compat } = await applySeed({ description: "good", expect: null });

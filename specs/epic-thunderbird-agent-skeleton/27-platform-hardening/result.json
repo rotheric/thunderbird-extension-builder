@@ -1,0 +1,686 @@
+{
+  "story_id": "S27",
+  "status": "done",
+  "completed_at": "2026-12-17T12:00:00Z",
+  "modules_touched": [
+    "application",
+    "adapters-mcp",
+    "domain-types",
+    "reference-briefing",
+    "reference-chat",
+    "reference-classification",
+    "reference-filter",
+    "ui-settings",
+    "composition",
+    "docs-skills"
+  ],
+  "files_created": [
+    "tests/application/module-background-search.test.ts",
+    "src/application/endpoint-origins.ts",
+    "src/application/guarded-mcp.ts",
+    "src/application/module-job-history.ts",
+    "src/application/module-mail.ts",
+    "tests/adapters/mcp/auth-server-origin.test.ts",
+    "tests/application/clear-job-wait.test.ts",
+    "tests/application/interactive-expected-signature.test.ts",
+    "tests/application/job-orphans.test.ts",
+    "tests/application/latched-records.test.ts",
+    "tests/application/mcp-auth-origin.test.ts",
+    "tests/application/module-job-history.test.ts",
+    "tests/application/module-mail-scope.test.ts",
+    "tests/application/workflow-models-clear.test.ts",
+    "tests/reference/classification/ledger-pruning.test.ts",
+    "tests/reference/classification/request-deadline.test.ts",
+    "tests/reference/classification/tag-sync-disclosure.test.ts",
+    "tests/ui/settings-auth-origin.test.ts",
+    "specs/epic-thunderbird-agent-skeleton/27-platform-hardening/{architecture,baseline,result}.json",
+    "tests/application/clear-deadline.test.ts",
+    "tests/application/clear-deadline-work.test.ts"
+  ],
+  "files_modified": [
+    "docs/architecture-history.md",
+    "docs/architecture.md",
+    "docs/capabilities.md",
+    "docs/customization.md",
+    "docs/privacy-and-safety.md",
+    "docs/provider-and-mcp-auth.md",
+    "docs/ui-catalog.md",
+    "skills/connect-provider-or-mcp/SKILL.md",
+    "skills/create-workflow/SKILL.md",
+    "specs/epic-thunderbird-agent-skeleton/06-prompt-filter-tag-projection/result.json",
+    "specs/epic-thunderbird-agent-skeleton/10-onboarding-wizard-settings/result.json",
+    "specs/epic-thunderbird-agent-skeleton/13-inbox-briefing/result.json",
+    "specs/epic-thunderbird-agent-skeleton/14-ui-integrations/result.json",
+    "specs/epic-thunderbird-agent-skeleton/15-agent-docs-skills-catalogue/result.json",
+    "specs/epic-thunderbird-agent-skeleton/S25-approval-primitive-hardening/result.json",
+    "src/adapters/mcp/bound-fetch.ts",
+    "src/adapters/mcp/mcp-client.ts",
+    "src/application/agent-access.ts",
+    "src/application/clear-latch.ts",
+    "src/application/clear-local-data.ts",
+    "src/application/confirmation-text.ts",
+    "src/application/endpoint-ops.ts",
+    "src/application/endpoint-setup.ts",
+    "src/application/guarded-actions.ts",
+    "src/application/index.ts",
+    "src/application/job-execution.ts",
+    "src/application/mcp-service.ts",
+    "src/application/model-settings.ts",
+    "src/application/module-background.ts",
+    "src/application/module-registration.ts",
+    "src/application/policy.ts",
+    "src/application/setup-messages.ts",
+    "src/application/tool-gate.ts",
+    "src/application/ui-integrations.ts",
+    "src/application/workflow-grants.ts",
+    "src/composition.ts",
+    "src/domain/egress.ts",
+    "src/domain/mcp.ts",
+    "src/domain/model.ts",
+    "src/reference/briefing/briefing.ts",
+    "src/reference/briefing/index.ts",
+    "src/reference/briefing/message-requests.ts",
+    "src/reference/briefing/requests.ts",
+    "src/reference/briefing/view.ts",
+    "src/reference/chat/errors.ts",
+    "src/reference/chat/remote.ts",
+    "src/reference/chat/requests.ts",
+    "src/reference/chat/tools.ts",
+    "src/reference/chat/view.ts",
+    "src/reference/classification/classifier.ts",
+    "src/reference/classification/index.ts",
+    "src/reference/classification/maintenance.ts",
+    "src/reference/classification/message-requests.ts",
+    "src/reference/classification/requests.ts",
+    "src/reference/classification/view.ts",
+    "src/reference/filter/requests.ts",
+    "src/ui/page-actions.ts",
+    "src/ui/settings-mcp.ts",
+    "src/ui/settings-shared.ts",
+    "tests/adapters/mcp/harness.ts",
+    "tests/application/consent-matrix.test.ts",
+    "tests/application/mail-registry.test.ts",
+    "tests/application/mcp-workflow.test.ts",
+    "tests/application/module-host.test.ts",
+    "tests/application/policy.test.ts",
+    "tests/application/workflow-grants.test.ts",
+    "tests/build/check-docs.test.ts",
+    "tests/mock-mcp-server/oauth.ts",
+    "tests/reference/briefing/briefing.test.ts",
+    "tests/reference/briefing/message-view.test.ts",
+    "tests/reference/briefing/plan-integrity.test.ts",
+    "tests/reference/chat/chat-properties.test.ts",
+    "tests/reference/chat/space-chat.test.ts",
+    "tests/reference/classification/message-view.test.ts",
+    "tests/reference/filter/local-background.ts",
+    "tests/reference/filter/space.test.ts",
+    "src/application/search-access.ts",
+    "src/application/indexing-service.ts",
+    "src/application/index-runtime.ts",
+    "src/application/job-runner.ts",
+    "src/reference/filter/view.ts",
+    "tests/application/search-access.test.ts",
+    "tests/application/workflow-models.test.ts",
+    "tests/application/clear-job-wait.test.ts",
+    "src/application/consent-epoch.ts",
+    "src/application/prompt-executor.ts",
+    "src/domain/prompt-executor.ts",
+    "src/adapters/pi/model-client.ts",
+    "src/reference/filter/filter.ts",
+    "src/ui/settings-view.ts",
+    "tests/application/consent-epoch.test.ts",
+    "tests/ui/settings-view.test.ts",
+    "tests/application/ui-integrations.test.ts",
+    "tests/reference/chat/chat-view.test.ts",
+    "tests/reference/chat/harness.ts",
+    "tests/reference/chat/tool-correlation.test.ts",
+    "src/reference/briefing/message-view.ts",
+    "src/reference/classification/message-view.ts",
+    "tests/application/clear-local-data.test.ts"
+  ],
+  "implementation_summary": {
+    "AC-HARD-1": "ModuleContext.promptExecutor.run/runOne and AgentStart take expectedSignature; ModuleHost.promptFor(actions, expected) and AgentAccessImpl.bind(expected). The composition (boundTo, boundResolver, bindAgent) compares the signature at client build and builds an uncached client whose guarded fetch re-reads the configuration before every attempt (retries included). A mismatch is the new ModelErrorKind destination_changed (a ModelError, the only error type that survives pi-ai's transport), mapped to `changed` by briefing summarize/synthesize, filter run, popup classify/summarize and the chat turn. The chat page sends the signature it drew; its first send waits for the first draw.",
+    "AC-HARD-2": "src/application/module-mail.ts: ModuleMail, MailScopeError, scopedModuleMail. In the background each module gets host-scoped mail: unrestricted only with live host-minted interactive actions ({actions} or mailActingFor); otherwise limited to the folders of its own workflows' active grants (WorkflowGrants.mailScope, liveness checked before handing data over), with location checks after resolution. Insights get a host-bound read of the displayed message. GrantSpec.mcpServers binds each server's fingerprint at activation (mcp_unavailable otherwise); the policy decides `confirm` for an allow-listed MCP action in background context and the host approver (WorkflowGrants.mcpApproval) answers it, re-checked synchronously before the raw call; refusal reason `unapproved`. MCP call paths moved to guarded-mcp.ts (guarded-actions.ts 598 -> 402 lines). Consent matrix gained readers mail_scope and mcp_call.",
+    "AC-HARD-3": "bound-fetch checks every request against its own origin's pattern (the server's for its own origin); a refusal carries McpError.refusedOrigin {pattern, address, role}. A refused refresh is reported as the permission refusal. EndpointOps returns permission_needed with authorizationServer; the settings page names the origin and offers 'Allow <origin> and sign in', which requests that origin in the click. endpoint-origins.ts derives in-use authorization-server origins from stored OAuth discovery state; Disconnect/Remove release them; an unused follow-up grant is given back.",
+    "AC-HARD-4": "keptAliveJobHandler maps every batch outcome after the cap to BatchCappedError; JobExecution registers an unsettled capped batch as an orphan before the abort check and kicks the pump when it settles; dispose() waits for orphans; LocalDataCleaner races cancel_jobs against CLEAR_JOB_WAIT_MS (30 s) and returns cleanup_incomplete with nothing deleted even when forced. workflow-models-clear.test.ts pins Clear all against an in-flight pre-send check at each of 12 awaits over a real PiModelClient.",
+    "AC-HARD-5": "module-job-history.ts prunes done module jobs per kind at submit and completion (MODULE_DONE_KEPT 25, MODULE_DONE_MIN_AGE_MS 1 day). Ledger entries carry `at`; pruneTagLedger (daily, <= 200 entries per pass, rotating) drops an entry older than a day only when a fresh refs search returns exactly one message without the tag (compare-and-delete); any doubt keeps it. latchedRecords sends module put/putIfAbsent/update through ClearLatch.write; lifecycle started/modelChanged/permissionsRemoved signals fire on Clear all. Briefing planOf deletes only plans of an obsolete epoch.",
+    "AC-HARD-6": "No code change: already met. Remove model/server and Disconnect are revision-bound and per-tool MCP enablement uses deltas (S11; tests/ui/settings-stale-controls.test.ts, tests/application/mcp-selection-delta.test.ts); the filter projection binds the clicked result by resultId (S7; tests/reference/filter/view.test.ts rerun cases). Re-verified green.",
+    "AC-HARD-7": "ModuleRequestContext.deadline; classification Enable/Disable wait min(1 s, deadline - 250 ms - now). chat remote.ts fitHistory forwards the newest whole messages within MAX_HISTORY_MESSAGES/MAX_HISTORY_CHARS. Briefing summary misses grouped by cache key (one call per key). Classifier Enable text discloses IMAP tag sync."
+  },
+  "ac_evidence": {
+    "AC-HARD-1": "tests/application/interactive-expected-signature.test.ts (6, all failed before); per call site: briefing.test.ts summarize/synthesize, briefing/message-view.test.ts, classification/message-view.test.ts, filter/space.test.ts, chat/space-chat.test.ts (start, mid-run, rendered signature).",
+    "AC-HARD-2": "tests/application/module-mail-scope.test.ts (unit: failed 'scopedModuleMail is not a function'; composition per entry point workflow/job/new-mail/lifecycle/insight: failed reads not refused); tests/application/mcp-workflow.test.ts (unapproved, other server, changed fingerprint, mcp_unavailable, revoke during dedup write: all failed before); consent-matrix.test.ts readers mail_scope and mcp_call (non-vacuity shown by removing the liveness checks: 15 and 34 cells fail).",
+    "AC-HARD-3": "tests/adapters/mcp/auth-server-origin.test.ts (sign-in without AS grant sends nothing and names it; refresh after removal sends nothing; role field), tests/application/mcp-auth-origin.test.ts (permission_needed, follow-up click requests only the AS origin, in use and released on Disconnect/Remove), tests/ui/settings-auth-origin.test.ts (button and message name the origin, request inside the gesture).",
+    "AC-HARD-4": "tests/application/job-orphans.test.ts (orphan after cancel/pause, no second batch, dispose waits, late resolve/reject in grace -> BatchCappedError), tests/application/clear-job-wait.test.ts (both timed out before), tests/application/workflow-models-clear.test.ts (Clear all vs in-flight pre-send check; test-only, mutation-checked).",
+    "AC-HARD-5": "tests/application/module-job-history.test.ts, tests/reference/classification/ledger-pruning.test.ts (the six drop tests fail with pruning disabled; verified by the architect), tests/application/latched-records.test.ts, tests/reference/briefing/plan-integrity.test.ts.",
+    "AC-HARD-6": "Existing: tests/ui/settings-stale-controls.test.ts, tests/application/mcp-selection-delta.test.ts, tests/reference/filter/view.test.ts. No pre-fix failure possible (fixed in S11/S7).",
+    "AC-HARD-7": "tests/reference/classification/request-deadline.test.ts, chat/space-chat.test.ts + chat-properties.test.ts (history), briefing.test.ts (one call per identical message), classification/tag-sync-disclosure.test.ts."
+  },
+  "adjacent_fixes": [
+    {
+      "what": "Added a destination_changed row to the ModelError kind table",
+      "why": "The new kind would otherwise be undocumented",
+      "files": [
+        "docs/capabilities.md"
+      ]
+    },
+    {
+      "what": "Removed the now-unused export isMcpPermissionDenied",
+      "why": "check:exports flagged it once its callers moved to mcpOperationFailure",
+      "files": [
+        "src/application/endpoint-setup.ts"
+      ]
+    },
+    {
+      "what": "The filter test helper's request context sets the new required deadline field",
+      "why": "ModuleRequestContext.deadline is required (AC-HARD-7); the helper no longer typechecked",
+      "files": [
+        "tests/reference/filter/local-background.ts"
+      ],
+      "test": "typecheck; filter tests"
+    },
+    {
+      "what": "Updated two doc-pinning tests in tests/build/check-docs.test.ts to the host-enforced read scope and the authorization-server permission",
+      "why": "They asserted the documented S15 gaps that S27 closed",
+      "files": [
+        "tests/build/check-docs.test.ts"
+      ],
+      "test": "tests/build/check-docs.test.ts"
+    },
+    {
+      "what": "Corrected the ClearOutcome cleanup_incomplete doc comment that described the job-wait timeout",
+      "why": "that case is now the work_running outcome",
+      "files": [
+        "src/application/clear-local-data.ts"
+      ]
+    },
+    {
+      "what": "Corrected the destination_changed doc comment that said a refused retry meant nothing was sent",
+      "why": "an earlier attempt may already have been sent",
+      "files": [
+        "src/domain/model.ts"
+      ]
+    },
+    {
+      "what": "boundTo refusal messages say 'this request was not sent' at fetch time",
+      "why": "a refusal at a retry follows a send",
+      "files": [
+        "src/composition.ts"
+      ]
+    },
+    {
+      "what": "Updated the filter requests header comment on what sent counts",
+      "why": "it missed items refused at a retry after a first send",
+      "files": [
+        "src/reference/filter/requests.ts"
+      ]
+    },
+    {
+      "what": "The pending sign-in prompt is keyed by the trimmed server id instead of the raw form field",
+      "why": "saves trim the id, so an id typed with spaces stored the prompt under a key no drawn server matched",
+      "files": [
+        "src/ui/settings-mcp.ts"
+      ]
+    }
+  ],
+  "tests_added": {
+    "files": [
+      "src/application/endpoint-origins.ts",
+      "src/application/guarded-mcp.ts",
+      "src/application/module-job-history.ts",
+      "src/application/module-mail.ts",
+      "tests/adapters/mcp/auth-server-origin.test.ts",
+      "tests/application/clear-job-wait.test.ts",
+      "tests/application/interactive-expected-signature.test.ts",
+      "tests/application/job-orphans.test.ts",
+      "tests/application/latched-records.test.ts",
+      "tests/application/mcp-auth-origin.test.ts",
+      "tests/application/module-job-history.test.ts",
+      "tests/application/module-mail-scope.test.ts",
+      "tests/application/workflow-models-clear.test.ts",
+      "tests/reference/classification/ledger-pruning.test.ts",
+      "tests/reference/classification/request-deadline.test.ts",
+      "tests/reference/classification/tag-sync-disclosure.test.ts",
+      "tests/ui/settings-auth-origin.test.ts"
+    ],
+    "net_new_tests": 263
+  },
+  "test_counts": {
+    "baseline": 4217,
+    "after_initial": 4468,
+    "after_round_1": 4480,
+    "final": 4544,
+    "net_new": 327,
+    "skipped": 16,
+    "after_round_2": 4498,
+    "after_round_3": 4508,
+    "after_round_4": 4521,
+    "after_round_5": 4544
+  },
+  "verification": {
+    "tests": "Round 5: two full runs on the final tree, each 241 files passed, 2 skipped; 4544 passed, 16 skipped; exit 0; no Errors line",
+    "typecheck": "clean",
+    "lint": "NO_LINT",
+    "check_deps": "OK (normative guide at 299 of 300 lines; round-5 rules folded into the existing E4 line)",
+    "check_exports": "OK",
+    "check_docs": "OK",
+    "build": "OK",
+    "check_bundle": "OK",
+    "file_budget": "largest non-composition source: endpoint-ops.ts 590 lines"
+  },
+  "mocks": [],
+  "remediation_rounds": 5,
+  "scope_deviations": "Lead-authorised beyond scope.includes: src/composition.ts (promptFor, bindAgent, scopeMail, workflowApproval, mcpFingerprint, latchedRecords, submitJob pruning, lifecycle latch, clearJobWaitMs override), src/domain/{model,mcp,egress}.ts (types and comments), src/ui/{settings-mcp,settings-shared,page-actions}.ts, src/application/setup-messages.ts, the docs and skills the fixes made wrong, and the source result.json files' closure marks.",
+  "known_limits": [
+    "A grant naming mcpServers still requires a model destination and a tag; no reference module grants MCP servers and there is no UI for it.",
+    "Each background module read makes two status() reads per own workflow (about four per classified message).",
+    "Removing only an authorization server's origin closes no open MCP session; the next refresh is refused.",
+    "Until an orphan batch settles (or the page dies), every Clear all reports cleanup_incomplete (fail-safe).",
+    "Ledger entries of deleted or ambiguous messages stay until Clear all (doubt keeps the entry).",
+    "The settings page's live permission label does not show a revoked authorization-server origin.",
+    "Background module code can still read refs (selection, projection ledger, resolver locations) and open the setup tab; refs only (Message-ID, fingerprint of date, from, subject and size), no content (follow-ups from the round-1 audit).",
+    "No module-facing read exposes an MCP server's fingerprint, so no module can request an MCP grant until a host read is added (S16); the tests stand in for the review page."
+  ],
+  "retrospective": {
+    "skipped": false,
+    "harder_than_needed": "The findings were spread over six result.json files with mixed states (two already closed in S11, one resolved in S7 without a closed status), so assembling the closure set took a cross-file sweep. Several shipped files sat at the 598/594/568-line budget, which forced extractions (guarded-mcp.ts, endpoint-origins.ts, module-job-history.ts) before small fixes. Doc-pinning tests in tests/build/check-docs.test.ts encode documented gaps verbatim, so closing a gap breaks a test far from the change and only the full run shows it. In round 2, two findings (the model override and patternCovers) had no observable pre-fix failure, so their tests could only be proven by mutation; and the MCP reviewed-fingerprint requirement has no real producer, since no module-facing read exposes a server fingerprint. Rounds 4 and 5 showed that bounding a wait is not bounding the work: the deadline had to be threaded into every destructive callee, which the original E4 design did not anticipate.",
+    "surprised_by": "A guard error thrown inside fetch keeps its type through pi-ai only if it is a ModelError, so the suggested DestinationChangedError could not carry AC-HARD-1. The MCP SDK masks a refused refresh as authorization_required. Two dev agents skipped the run before the fix for some tests (ledger, matrix readers); the architect re-verified by disabling the fixes.",
+    "scope": "project_specific",
+    "outcome": "planning_only",
+    "commits_made": [],
+    "absorbed_from": [
+      {
+        "agent": "dev",
+        "spawn_index": 1,
+        "note": "AC-HARD-1: DestinationChangedError does not survive pi-ai's transport; 13 chat tests sent before the first draw"
+      },
+      {
+        "agent": "dev",
+        "spawn_index": 2,
+        "note": "AC-HARD-3: redraw after save wipes follow-up controls, needed per-page memory; check-docs test pinned the old gap"
+      },
+      {
+        "agent": "dev",
+        "spawn_index": 3,
+        "note": "AC-HARD-4/5/7: stuck-batch repro only through full composition, pre-fix runs cost 120 s timeouts; skipped pre-fix ledger run"
+      },
+      {
+        "agent": "dev",
+        "spawn_index": 4,
+        "note": "AC-HARD-2: consent-matrix port double deadlocks inside latch.write under Clear all; module mail separated from host mail broke five grant tests"
+      },
+      {
+        "agent": "dev",
+        "spawn_index": 8,
+        "note": "round 2: no module-facing MCP fingerprint read exists; grant tests stand in for the review page"
+      },
+      {
+        "agent": "dev",
+        "spawn_index": 9,
+        "note": "round 2: override fix not observable pre-fix (proven by mutation); a whole-file restore of shared composition.ts during mutation could have clobbered a concurrent edit (checked: intact)"
+      },
+      {
+        "agent": "dev",
+        "spawn_index": 11,
+        "note": "round 4: work_running must keep meaning 'nothing deleted', so the drains had to move ahead of the first deletion; mcp.clearAll and latch.drainWrites can wait on stalled work, so they are bounded too"
+      },
+      {
+        "agent": "dev",
+        "spawn_index": 12,
+        "note": "round 5: a permission release skipped at the deadline always implies a cut-off final check, so 4a and 4b co-occur; deep stall points were needed to prove the MCP key pass and job-store guards"
+      },
+      {
+        "agent": "dev",
+        "spawn_index": 13,
+        "note": "round 5: two cursor tests passed by chance under the calendar offset until the test days were changed"
+      }
+    ],
+    "lead_clarifications": []
+  },
+  "final_outcome": "accepted",
+  "remediation": {
+    "round_1": [
+      {
+        "item": 1,
+        "source": "Opus sev 6",
+        "disposition": "fixed",
+        "detail": "Background ModuleContext.search.search answers {status:'denied'} and never reaches SearchHost (composition backgroundSearch); only pages search (semantic-search view via createRemoteSearch). coverage/openSetup unchanged. Docs: architecture.md S1 line, skills/create-workflow.",
+        "test": "tests/application/module-background-search.test.ts (lifecycle hook and new-mail handler refused, embedding fetch count unchanged; page search still works; failed before)",
+        "audit": {
+          "mail": "safe (scopedModuleMail)",
+          "search.coverage": "safe (counts only)",
+          "search.openSetup": "follow-up: can open the onboarding tab without a click (nuisance, no data)",
+          "promptExecutor": "safe (promptFor refuses non-live-interactive)",
+          "agent": "safe (accepts live interactive only)",
+          "projection": "safe for effects; follow-up: ledger() exposes the last filter run's refs only (Message-ID, fingerprint of date, from, subject and size); no body; reads still scoped",
+          "selection": "follow-up: selectedRefs/displayedFolders expose the active tab's refs only (Message-ID, fingerprint of date, from, subject and size); reads still scoped",
+          "resolver": "follow-up: reveals a known Message-ID's current location (no content)",
+          "records": "safe (own records, hostOwnedRecords, latchedRecords)",
+          "requestReadAccess": "safe (browser needs a gesture)",
+          "background.request": "safe (BackgroundSelfRequestError)",
+          "background.submitJob/runModels/modelDestination/newMailChanged": "safe (own workflows, grant re-checked)",
+          "background.grants": "safe (status and revoke only)",
+          "workflows": "safe (own ids, workflow scope)",
+          "clock/logger": "safe"
+        }
+      },
+      {
+        "item": 2,
+        "source": "Codex P1",
+        "disposition": "fixed",
+        "detail": "module-mail.ts attachment reads re-resolve after the read and check the current location against the grant, then live() synchronously; read and search already check the location the adapter used (message.ref / result ref).",
+        "test": "tests/application/module-mail-scope.test.ts 'attachments: a message moved out of the grant as the read starts ... or while it is in flight is refused' (failed before)"
+      },
+      {
+        "item": 3,
+        "source": "Codex P1",
+        "disposition": "fixed",
+        "detail": "The deadline fires an AbortSignal passed through IndexingService.cancelAll -> IndexRuntime -> JobRunner.cancelAll, which returns before listing (and again after listing) once it fired.",
+        "test": "tests/application/clear-job-wait.test.ts 'the cancellation the deadline left behind cancels no job submitted after the clear gave the latch back' (failed before: 'cancelled')"
+      },
+      {
+        "item": 4,
+        "source": "Codex P2",
+        "disposition": "fixed",
+        "detail": "composition guarded send refuses only when a read permission was removed or a removed pattern covers the destination's pattern (patternCovers), per-pattern removal times; covers the WorkflowModels path too.",
+        "test": "interactive-expected-signature.test.ts (unrelated origin still sends: failed before; destination/<all_urls>/https wildcard refused: proved by reverting) and workflow-models.test.ts unrelated-origin case (failed before)"
+      },
+      {
+        "item": 5,
+        "source": "Codex P2",
+        "disposition": "fixed",
+        "detail": "filter run answers {ok:false,error:'changed',sent:n} when n>0; the view says 'N message(s) had already been sent; nothing more was sent'. Known undercount: an item whose first attempt went out before a refused retry counts as unsent.",
+        "test": "tests/reference/filter/space.test.ts request and view cases (failed before)"
+      },
+      {
+        "item": 6,
+        "source": "Codex P2",
+        "disposition": "fixed",
+        "detail": "chat view destination reads carry a generation; only the latest draws and sets the rendered signature.",
+        "test": "tests/reference/chat/space-chat.test.ts out-of-order refresh case (failed before)"
+      },
+      {
+        "item": 7,
+        "source": "Opus sev 2",
+        "disposition": "fixed",
+        "detail": "The job-wait cleanup_incomplete message and privacy-and-safety step 1 tell the user to restart Thunderbird if it keeps happening.",
+        "test": "tests/application/clear-job-wait.test.ts message assertion (failed before)"
+      }
+    ],
+    "round_2": [
+      {
+        "item": 1,
+        "finding": "Codex P1: MCP grant carried only server ids; the fingerprint was bound at activation",
+        "disposition": "fixed: GrantSpec.mcpServers entries are {server, fingerprint} as reviewed; a bare id is invalid_request; a fingerprint differing at activation fails `changed` and the grant stays inactive",
+        "tests": [
+          "tests/application/mcp-workflow.test.ts (server replaced between review and activation: new address, new auth)",
+          "tests/application/workflow-grants.test.ts (bare id, empty, non-string fingerprint)"
+        ],
+        "pre_fix": "bare id accepted (expected invalid_request, got mcp_unavailable)",
+        "follow_up": "no module-facing read of an MCP fingerprint exists, so no module can request an MCP grant until a host read is added (S16)"
+      },
+      {
+        "item": 2,
+        "finding": "Codex P2: boundTo checked the stored model while boundResolver applied a per-request override",
+        "disposition": "fixed: boundTo compares the effective configuration (with the request's model override) and also that the stored configuration is still the shown one, at build and before every fetch; no other interactive caller passes an override (briefing, popups, chat, examples checked)",
+        "tests": [
+          "tests/application/interactive-expected-signature.test.ts (3 override cases)",
+          "tests/reference/filter/space.test.ts (typed model reaches requests; refused after config change)"
+        ],
+        "pre_fix": "not observable before the fix (the override only changes the model id, not the endpoint); proven by mutating the new code: each of the two conditions removed breaks its test"
+      },
+      {
+        "item": 3,
+        "finding": "Codex P1 + Opus sev 3: cancelAll could cancel a job resumed or submitted after the deadline",
+        "disposition": "fixed: the deadline signal is checked after listing, before each cancel and inside the store update; each cancel expects the listed stage; added after-listing and per-cancel tests",
+        "tests": [
+          "tests/application/clear-job-wait.test.ts (list resolves after deadline with a new job; paused job resumed and job resubmitted before their cancel; normal cancel-all kept)"
+        ],
+        "pre_fix": "expected 'cancelled' to be 'running'"
+      },
+      {
+        "item": 4,
+        "finding": "Codex P2: filter sentOf missed a first attempt that reached the transport before a refused retry",
+        "disposition": "fixed with per-item tracking: ModelRequest.onSent, reported by the pi client when the transport answered or failed; ItemResult error carries sent; FilterError.sent; sentOf counts the flags",
+        "tests": [
+          "tests/reference/filter (429 then destination_changed counted)",
+          "tests/application/interactive-expected-signature.test.ts (executor sent true after 429 and re-ask, false before any send)"
+        ],
+        "pre_fix": "sent 2, expected 3"
+      },
+      {
+        "item": 5,
+        "finding": "Codex P2: popups said 'nothing was sent' after a re-ask",
+        "disposition": "fixed: briefing and classification popups return changed_after_send and say 'nothing more was sent'; before-send cases still say 'nothing was sent'",
+        "tests": [
+          "tests/reference/briefing/message-view.test.ts",
+          "tests/reference/classification/message-view.test.ts"
+        ],
+        "pre_fix": "expected 'The model settings changed, so nothin…' to match /after the message had been sent; noth…/"
+      },
+      {
+        "item": 6,
+        "finding": "Codex P2: a job-wait timeout returned cleanup_incomplete and offered 'Clear anyway and leave the tags'",
+        "disposition": "fixed: new ClearOutcome work_running (restart hint); settings offers a plain 'Try again' (unforced) and no force option; tag-cleanup cleanup_incomplete unchanged",
+        "tests": [
+          "tests/application/clear-job-wait.test.ts",
+          "tests/ui/settings-view.test.ts (work_running: Try again, no Clear anyway)"
+        ],
+        "pre_fix": "expected status cleanup_incomplete to match work_running"
+      },
+      {
+        "item": 7,
+        "finding": "Opus sev 2: patternCovers completeness assumption unstated and unchecked",
+        "disposition": "fixed: consent-epoch.ts doc states the handled shapes and the assumption; a unit test checks every manifest optional_host_permissions entry is a literal-host origin or a handled broad pattern, plus a fast-check property that patternCovers agrees with match-pattern matching; result.json audit and known_limits[6] now say 'refs only (Message-ID, fingerprint of date, from, subject and size)'",
+        "tests": [
+          "tests/application/consent-epoch.test.ts"
+        ],
+        "pre_fix": "passes by design; proven by mutation (scheme branch disabled: counterexample; unsupported '*.example.test' entry: shape test fails)"
+      }
+    ],
+    "round_3": [
+      {
+        "item": 1,
+        "finding": "Codex P2: a save that moves an MCP server to another origin released only the old server origin; its authorization-server origins were forgotten with its credentials",
+        "disposition": "fixed: #saveSubmitted reads the old server's authorization origins before the save when the origin moves, and releases the old origin and each of them (unless still in use) after the commit, as removeMcp does",
+        "tests": [
+          "tests/application/mcp-auth-origin.test.ts (a save that moves the server gives up the AS origin with the old server's)"
+        ],
+        "pre_fix": "removed was [server origin] only; expected [server origin, AS origin]"
+      },
+      {
+        "item": 2,
+        "finding": "Codex P2: chat Send worked before the first destination was drawn",
+        "disposition": "fixed: Send (button, Ctrl+Enter and the submit path) is enabled only while a real signature is drawn and no turn runs; a failed or unconfigured first read keeps it off and focusing the message box reads again, so the user can recover",
+        "tests": [
+          "tests/reference/chat/chat-view.test.ts (Send waits for the destination the user sees: before draw, failed first read with recovery, turn running)"
+        ],
+        "pre_fix": "expected false to be true (Send was not disabled)"
+      },
+      {
+        "item": 3,
+        "finding": "Codex P2: the pending OAuth 'Allow <origin>' prompt was cached by server id only and survived Save, Disconnect and Remove",
+        "disposition": "fixed: the prompt is stored with the submitted configuration (normalised name, URL and auth); it shows only while the drawn configuration is the same, and a successful Disconnect or Remove deletes it",
+        "tests": [
+          "tests/ui/settings-auth-origin.test.ts (the Allow prompt belongs to the configuration its sign-in was made for: unchanged redraw keeps; changed save, Disconnect and Remove discard)"
+        ],
+        "pre_fix": "expected <div class=\"mcp-authorization\"> to be null"
+      },
+      {
+        "item": 4,
+        "finding": "Codex P3: a synchronous throw from cached() left the inline reader open",
+        "disposition": "fixed: reader.close moved into a finally on the enclosing try",
+        "tests": [
+          "tests/application/ui-integrations.test.ts (a contribution that throws before it returns a promise leaves no reader open)"
+        ],
+        "pre_fix": "promise resolved \"null\" instead of rejecting"
+      }
+    ],
+    "round_4": [
+      {
+        "item": 1,
+        "finding": "Codex P1: after a job-wait timeout #run still awaited newMail.drain() without a bound, so Clear all could never return and the latch stayed held",
+        "disposition": "fixed: every wait in Clear all shares one deadline (CLEAR_JOB_WAIT_MS, 30 s from the latch); past it no wait is started; the clear returns work_running when nothing was deleted yet, or failed at the deletion step it cut off, and releases the latch. The drains (new mail, endpoint, onboarding) now also run before the first deletion, so work_running keeps meaning nothing was deleted",
+        "tests": [
+          "tests/application/clear-deadline.test.ts (real wiring: a delivery stalled in the permission lookup inside submitRefs returns work_running, nothing deleted, latch free; one case per stalled wait; a stall after deletion began is failed at delete_stores; fast-path ordering)",
+          "tests/application/clear-job-wait.test.ts and clear-local-data.test.ts updated to the new order"
+        ],
+        "pre_fix": "expected 'hung' to match object { status: 'work_running', steps: [] } (all 9)",
+        "await_audit": {
+          "indexing.cancelAll(signal)": "shared deadline; its signal stops the cancellation left running",
+          "newMail.drain (before deletion and at the end)": "shared deadline (newly bounded)",
+          "endpoint.idle (twice)": "shared deadline (newly bounded); abortAll fires first",
+          "onboarding.idle (twice)": "shared deadline (newly bounded)",
+          "mutations.settled": "own 5 s mutation deadline, inside the shared deadline",
+          "projection.cleanup": "shared deadline plus its signal (newly bounded)",
+          "modules.clearMailEffects": "each hook's 30 s limit, plus the shared deadline and its signal",
+          "records.delete (ledger)": "shared deadline; a timeout is failed at delete_ledger",
+          "origins.used / grantedOrigins": "withTimeout (10 s) plus the shared deadline; permission cleanup skipped on timeout",
+          "indexing.deleteStores, latch.drainWrites, records.clear, mcp.clearAll": "shared deadline (newly bounded; mcp.clearAll waits on per-server locks, drainWrites on log writes)",
+          "storage.keys / storage.remove sweeps": "shared deadline (local storage, bounded anyway)",
+          "final indexing.deleteStores": "shared deadline; a timeout is failed at delete_stores",
+          "origins.remove (each)": "withTimeout (10 s) plus the shared deadline; failures logged"
+        }
+      },
+      {
+        "item": 2,
+        "finding": "Codex P2: old authorization-server origins were captured only when the origin moved; they leaked on an auth change at the same URL and on a port-only change",
+        "disposition": "fixed: the old server's authorization origins are always read before a save and each is released afterwards unless still in use (#release check)",
+        "tests": [
+          "tests/application/mcp-auth-origin.test.ts (OAuth to bearer, OAuth to none, port-only change: AS origin released, server origin kept; an unchanged sign-in keeps it)"
+        ],
+        "pre_fix": "expected [] to deeply equal [ 'http://localhost/*' ] (3 cases)"
+      },
+      {
+        "item": 3,
+        "finding": "Codex P2: the filter view said the counted messages 'had already been sent' although sent counts possible deliveries",
+        "disposition": "fixed by rewording, keeping the conservative count: 'Up to N messages may have been sent; nothing more was sent.'; the two popups say 'after the message may already have been sent; nothing more was sent'; the capabilities table no longer says 'nothing was sent' for destination_changed. The briefing view already said 'nothing more was sent'",
+        "tests": [
+          "tests/reference/filter/space.test.ts",
+          "tests/reference/briefing/message-view.test.ts",
+          "tests/reference/classification/message-view.test.ts"
+        ],
+        "pre_fix": "the three wording assertions failed"
+      }
+    ],
+    "round_5": [
+      {
+        "item": 1,
+        "finding": "Codex P1 + Opus 2(c), D3(b): deadline.wait stopped the wait but not the work; a cut-off deletion kept running after the latch was released and could delete data created afterwards",
+        "disposition": "fixed: deadline.signal reaches every deletion and sweep (deleteStores(signal), JobRunner.clearAll(signal), McpService.clearAll(signal), #sweepNamespace(deadline)); the signal is checked immediately before each destructive call, between items, and after each awaited sub-step inside the same callback, so a late-resuming callback starts no further destructive call",
+        "destructive_call_guards": {
+          "cancelAll job cancels (step 1)": "signal checked after listing and before each cancel; each cancel expects the listed stage",
+          "projection.cleanup / modules.clearMailEffects": "not started past the deadline (deadline.wait); projection.cleanup checks the deadline signal between tag removals; a module hook's actions are revoked when the signal fires",
+          "records.delete (ledger)": "deadline.passed check, then deadline.check() inside the callback",
+          "jobs.clearAll -> store.clear()": "deleteStores checks first; clearAll checks after cancelAll(signal)",
+          "vectors.clear() and the two index records.clear(...)": "signal check before each (deleteStores(signal))",
+          "records.clear() (all records)": "deadline.check() right after drainWrites, in the same callback",
+          "mcp.clearAll: per-server forget and remove": "checks before listing, before each server, inside its serialized callback, and between forget and remove",
+          "mcp.clearAll: inside each server's forget (#forget / #dropDiscovery)": "signal checked before the credential delete, before the registry unregistration, and before each of the two discovery-cache removals (tbas.mcp.tools.<id>, tbas.mcp.discovered.<id>); the network close is not destructive and is still started first and awaited last; other #forget callers pass no signal (added by S17 round 3)",
+          "mcp.clearAll: each credential / tbas.mcp.* key": "checks before reading keys and before each removal",
+          "namespace sweep (steps and final pass)": "checks before keys() and before each storage.remove",
+          "final-pass deleteStores": "receives the signal (same checks)",
+          "origins.remove (each)": "deadline.check() inside the call, plus deadline.wait"
+        },
+        "remaining_window": "one call already issued when the deadline fires still completes (a single storage.remove, an IndexedDB clear/delete, or one MCP credential delete or discovery-cache removal; since S17 round 3 no further step of that server's forget or removal starts after it); storage.local and IndexedDB apply calls in issue order, so it lands before anything stored after the clear ended; a same-id MCP save waits on the per-server lock. Documented in the ClearDeadline comment and docs/privacy-and-safety.md",
+        "tests": [
+          "tests/application/mcp-clear-all.test.ts (S17 round 3: credential delete stalled past the abort, then released: no tool unregistration, no discovery-cache removal and no server removal afterwards; clearAll rejects with the deadline reason)",
+          "tests/application/clear-deadline-work.test.ts (real composition: stalled drainWrites, jobs.clearAll, its cancelAll, records.clear, an MCP credential removal and the MCP namespace pass; after the clear returns the user saves a setting, adds an MCP server and writes a record, vector and job; all survive the released stall; storage sweep stalled between removals: later keys survive and no removal starts after the deadline)"
+        ],
+        "pre_fix": "expected [] to include 'new'; expected undefined to be 2",
+        "proof": "removing each guard on its own (before records.clear, #deleteIndex, MCP key loop, sweep loop, JobRunner.clearAll) fails its case; two composition cases were written after the fix and proven this way"
+      },
+      {
+        "item": 2,
+        "finding": "Codex P2: the calendar-based ledger window could skip part of the ledger forever",
+        "disposition": "fixed: a key-based scan cursor (LEDGER_CURSOR_KEY in the maintenance records, written through the latched records, saved in a finally) continues after the last key inspected, in sorted key order, and wraps; a missing or invalid cursor starts at the first entry; dropped entries shift nothing; Clear all removes it with the module's records",
+        "tests": [
+          "tests/reference/classification/ledger-pruning.test.ts (400 entries on alternating days all inspected; wrap; drops mid-scan; invalid cursors; abort resumes; refused write during a clear)"
+        ],
+        "pre_fix": "expected 200 to be 400 (calendar offset restored on one line)"
+      },
+      {
+        "item": 3,
+        "finding": "Opus sev 3: a tag cleanup cut off by the deadline got the restart hint",
+        "disposition": "fixed: work_running from a cut-off projection.cleanup or clearMailEffects says 'Removing the result tags took longer than allowed; some were removed and nothing was deleted. Run Clear all again to continue.' with no restart advice; other causes keep the hint",
+        "tests": [
+          "tests/application/clear-deadline-work.test.ts (slow cleanup doubles for both; stalled mutations.settled still gets the restart hint)"
+        ],
+        "pre_fix": "work_running message did not match"
+      },
+      {
+        "item": 4,
+        "finding": "Opus sev 2 (a) skipped permission releases reported as done; (b) a cut-off final quiesce after all steps reported 'failed at delete stores'",
+        "disposition": "fixed: (a) cleared and cleared_unconfirmed carry permissionsKept (skipped or failed releases); release_permissions is listed only when none were kept; the settings view names the kept permissions as an error line. (b) new status cleared_unconfirmed: everything was deleted, only the final check was cut off; the settings view redraws every section except Clear all, which keeps the message and a plain Try again",
+        "tests": [
+          "tests/application/clear-deadline-work.test.ts (stalled first removal: both origins kept, no release_permissions; clean release; second drain never ends: cleared_unconfirmed with all steps and empty storage)",
+          "tests/ui/settings-view.test.ts (kept-permission line; cleared_unconfirmed redraw list and Try again; written after the fix)"
+        ],
+        "pre_fix": "expected status failed to match cleared / cleared_unconfirmed; permissionsKept missing"
+      }
+    ]
+  },
+  "review_note": "Accepted under D4 at the 5-round cap; the cap ruling did not use the extra round. Opus was clean in rounds 2-3 and left only a sev-2 nit in round 5. The round-4 D3 (b) data loss (destructive Clear-all calls resuming after the deadline) was closed in round 5.",
+  "deferred_review_findings": [
+    {
+      "source": "codex S27 r5 P1",
+      "file": "src/application/workflow-grants.ts:171-176, src/adapters/mcp/mcp-client.ts:68,394",
+      "finding": "The MCP workflow approval binds server id plus a fingerprint of [url, auth], so a server recreated with the same url and auth, or reconnected with another account, matches an old grant. Bind a per-creation server identity and the credential identity (generation), and switch off grants that name a server when it is removed or reconnected. GATE: close this in the same item that exposes the fingerprint read to modules, before any module can request an MCP grant.",
+      "target_story": "S16",
+      "required": true,
+      "ruling": "required follow-up, not D3 (fable cap ruling, 2026-12-17)",
+      "closed_by": "S16",
+      "disposition": "Fixed (gate): the binding fingerprint is a keyed HMAC over address, authentication, a per-creation server instance (McpServerConfig.instance, minted by McpService) and the credential identity (McpCredentials.identity, minted on every credential write and sign-in); WorkflowGrants.revokeServer switches off grants naming a server on remove, disconnect, sign-in and credential save (mcp_server_changed). The fingerprint read is NOT exposed to modules by S16. tests/application/mcp-grant-identity.test.ts (21 tests, incl. a fast-check property)."
+    },
+    {
+      "source": "codex S27 r5 P1",
+      "file": "src/application/module-mail.ts:81-87",
+      "finding": "A pending background read is handed over under a replacement grant. Compare the scope approvals before and after the read, and refuse when they differ.",
+      "target_story": "S16",
+      "required": true,
+      "ruling": "required follow-up, not D3 (fable cap ruling, 2026-12-17)",
+      "closed_by": "S16",
+      "disposition": "Fixed: a background read keeps the scope judged before it and is refused unless the scope after it has the same approvals and both are live; tests/application/module-mail-scope.test.ts (replacement, same-folder re-grant, replacement without revoke)."
+    },
+    {
+      "source": "codex S27 r5 P2",
+      "file": "src/ui/settings-view.ts:47-54",
+      "finding": "The cleared_unconfirmed warning, its Try-again button and the kept-permission warning are lost on the settings redraw. Carry the outcome into the redrawn Clear-all section.",
+      "target_story": "S16",
+      "required": true,
+      "ruling": "required follow-up, not D3 (fable cap ruling, 2026-12-17)",
+      "closed_by": "S16",
+      "disposition": "Fixed: the settings page remembers the last Clear-all outcome that still needs the user and redraws its warning and Try again on every redraw until the next click; tests/ui/settings-view.test.ts 'clear all: the outcome that still asks something of the user survives the settings redraw'."
+    },
+    {
+      "source": "codex S27 r5 P2",
+      "file": "src/application/clear-local-data.ts:327",
+      "finding": "permissions.remove resolving false is counted as released. Treat false as kept. Fix together with the redraw item.",
+      "target_story": "S16",
+      "required": true,
+      "ruling": "required follow-up, not D3 (fable cap ruling, 2026-12-17)",
+      "closed_by": "S16",
+      "disposition": "Fixed: a permissions.remove that does not resolve true is reported in permissionsKept; tests/application/clear-local-data.test.ts 'a host permission removal that %s'."
+    },
+    {
+      "source": "codex S27 r5 P2",
+      "file": "src/reference/classification/maintenance.ts:94-99",
+      "finding": "The cursor write in finally runs after the Clear-all signal, so a lookup that stalls past the clear recreates the cursor record (a hashed ledger key). Skip the write when the signal has aborted.",
+      "target_story": "S16",
+      "required": true,
+      "ruling": "required follow-up, not D3 (fable cap ruling, 2026-12-17)",
+      "closed_by": "S16",
+      "disposition": "Fixed: the ledger pass writes no cursor once its signal aborted; tests/reference/classification/ledger-pruning.test.ts 'a lookup that stalls past a Clear all'."
+    },
+    {
+      "source": "opus S27 r5 sev2",
+      "file": "tests/ui/settings-view.test.ts:260",
+      "finding": "Two survivors: assert the error kind of the kept-permission status line, and cover cleared_unconfirmed with permissionsKept.",
+      "target_story": "S16",
+      "required": false,
+      "ruling": "nit",
+      "closed_by": "S16",
+      "disposition": "Fixed: the kept-permission status line is asserted as an error, and cleared_unconfirmed with permissionsKept is covered; tests/ui/settings-view.test.ts."
+    }
+  ]
+}

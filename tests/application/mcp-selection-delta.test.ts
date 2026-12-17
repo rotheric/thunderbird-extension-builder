@@ -96,7 +96,7 @@ describe("Concurrent edits and removal", () => {
       // The other tab saves the server with a new token: nothing it shows differs except the credentials.
       expect(await background.handleSetupMessage(endpoint("mcp-save", { config: server(m.url), secrets: { bearer: "tbas-bearer-NEWER" } }), true)).toMatchObject({ ok: true, result: { status: "saved" } });
       expect(await background.handleSetupMessage(endpoint("mcp-disconnect", { id: "s", revision: shown }), true)).toMatchObject({ ok: true, result: { status: "stale" } });
-      expect(credentialKeys(w).map((k) => JSON.stringify(w.storage.data.get(k)))).toEqual([JSON.stringify({ bearer: "tbas-bearer-NEWER" })]);
+      expect(credentialKeys(w).map((k) => w.storage.data.get(k))).toEqual([{ bearer: "tbas-bearer-NEWER", identity: expect.any(String) }]); // plus the host-minted credential identity, nothing else
       const current = (await background.mcp.snapshot("s"))!.revision;
       expect(await background.handleSetupMessage(endpoint("mcp-disconnect", { id: "s", revision: current }), true)).toMatchObject({ ok: true, result: { status: "removed" } });
       expect(credentialKeys(w)).toEqual([]);

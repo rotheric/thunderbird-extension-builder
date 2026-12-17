@@ -75,8 +75,11 @@ requested at run time from a user gesture) or `never`, and whether the platform 
 permission be optional (read from the Thunderbird 153.9.0esr API schemas, 2026-12-14).
 Spec Decision 15: this table is data. `check-xpi` compares the manifest against it and fails
 (`PERMISSION_NOT_IN_TABLE`, `PERMISSION_OPTIONAL_AS_REQUIRED`, `PERMISSION_FORBIDDEN`,
-`PERMISSION_CANNOT_BE_OPTIONAL`, `HOST_PERMISSION_MODEL_ORIGIN`). AC-FEAS-6 (S5) later asserts
-that every `browser.*` call in `src/adapters/thunderbird` and `src/background` has a row here.
+`PERMISSION_CANNOT_BE_OPTIONAL`, `HOST_PERMISSION_MODEL_ORIGIN`). AC-FEAS-6: `check-xpi` fails
+(`API_CALL_NOT_IN_TABLE`, with file and line) when a `browser.*` or `messenger.*` call in `src/adapters/thunderbird` or
+`src/background` has no row here, and so does a method declared by a structural API interface there (`ThunderbirdMailApi`,
+`UiApis`, ...: what a call through an object handed on from `browser` can reach); an `interface *Api` it does not know is
+`API_INTERFACE_UNMAPPED`.
 `messagesDelete`, `messagesSend` and `messages.send` are refused whatever this table says.
 
 | API call | Permission | Required or optional | Can be optional |
@@ -379,7 +382,7 @@ Reading the table:
   was not run (the smoke grants the origins as required); it is an open question below.
 - **Origin header.** The event page sends `Origin: moz-extension://<uuid>`. The uuid is
   per-profile random, so an Ollama server must allow `moz-extension://*`: set
-  `OLLAMA_ORIGINS=moz-extension://*` (documented for users in S15). Not exercised against a real
+  `OLLAMA_ORIGINS=moz-extension://*` (documented for users in `docs/provider-and-mcp-auth.md`). Not exercised against a real
   Ollama; the mock accepts any origin.
 - **Event page lifetime.** `runtime.onSuspend` fired about 30 s after the last activity, the
   default idle timeout. Any run longer than that must keep the page alive with extension API
@@ -412,6 +415,17 @@ S6 note: the production background and manifest changed again (the filter module
 | Patched XPI sideloaded on ESR 153.9.0 | `a549384e0f647ae3ccec0d49d3ee7f1e06122fa7826c9e24674260ff1dcaa0a5` |
 
 The Release 162.0 row above was not re-run for S6. The hashes are those of the S6 gate-remediation round 2 build (the same smoke result: 11 probe steps passed, production background started).
+
+Epic release gate note (2026-12-17): the S16 attribution of the CSP detector control (only the control's own violation is exempt) first ran against a real host here and failed both CSP checks (`ran_fail`) although the control fired correctly. The host prints the CSP watcher line as `TBAS_SMOKE_CSP_VIOLATION script-src blocked=eval at moz-extension:<line>`: Gecko reports an extension script's `sourceFile` as the bare scheme, not as the `smoke/trigger.js` URL the runner required. It prints that line twice for the one `new Function`, on every recorded ESR 153.9.0 and Release 162.0 run. The runner (`scripts/smoke/smoke-inputs.mjs`) now attributes a watcher line to the control when it is an eval under `script-src` from the trigger's URL or the bare `moz-extension` scheme, at the trigger line that calls `new Function`, inside the control window. That window runs from `TBAS_SMOKE_CSP_CONTROL_BEGIN` to the control's result line. Every other CSP line, inside the window or outside it, still fails the run. Line-only attribution leaves a residual: an eval at the same line number in another extension script, within the control's 500 ms window after the probe finished, would be exempt. The fix changes only the smoke runner; no shipped file changed. Re-run on ESR 153.9.0 (`--idle-wait-ms 60000`): `SMOKE_STATUS: ran_pass` for `--variant scripting` (11 probe steps passed) and for the default variant (10 passed, `display-script-registration` skipped); `productionBackgroundStarted`, `modelStream`, `toolCall`, `mcpInitializeAndToolsList`, `noCspViolation` and `cspViolationDetectorControl` all true in both.
+
+| Artifact | SHA-256 |
+|---|---|
+| Production XPI the smoke started from (`dist/thunderbird-agent-skeleton-0.1.0.xpi`; equals the `verify:reproducible` hash) | `2d231d874075c5a0c284bbef19d87e04f43c12d27815d01d3726bcd82a5e8e72` |
+| Smoke build (`smoke/**`) | `f291e18cfb28dfa3a84b758a8bfa3d5bbf202f79e71fb975c4b19c0cc846a900` |
+| Patched XPI sideloaded on ESR 153.9.0 (`--variant scripting`) | `d966e7f52478a1c48942e953063ed2f435362524666fa798420ef6dee1f974c2` |
+| Patched XPI sideloaded on ESR 153.9.0 (default variant) | `7561be1be1aeeb2a1133b39afbaa5383e58ed7bb64308d5135eea58dcf4115d9` |
+
+Release 162.0 was not re-run for this gate.
 
 ## Pi and MCP findings (ADR-001)
 
@@ -469,7 +483,11 @@ Sources read for this story (checked 2026-12-14; the SDK facts against the insta
 - **Thunderbird identity API in MV3 is unconfirmed.** The page above lists both functions under the MV3 reference but does
   not say whether a Manifest V3 extension can run the flow in the ESR, and no real OAuth sign-in has been made against a
   real authorization server. The code reaches them through an injectable `WebAuthFlow`; every test uses a double that
-  fetches a local authorization server. Settle it in S15's manual checklist before relying on OAuth in a release.
+  fetches a local authorization server. **Real authorization-server check: pending (manual check MV-5, not run).** No agent run
+  can drive a real Thunderbird with a third-party consent screen, so the check is recorded as open, not as passed: a person signs
+  in to one named real MCP server from the settings page on 153.9.0esr and records the server, the result or error, and whether
+  the background stayed alive past 60 s on the consent screen, in the "Verified servers" table of `docs/provider-and-mcp-auth.md`.
+  Do not rely on OAuth in a release before that row is filled in.
 - **The sign-in runs in the background (invariant E3').** The identity reference states no restriction on the caller (no user-gesture
   or page-only rule, unlike `permissions.request`), so `McpService.authorize` runs `identity.launchWebAuthFlow` from the
   background; a page composition's web-auth flow refuses. The page's click only requests the host permission and sends the
@@ -529,7 +547,7 @@ the automated smoke recorded under "Automated smoke" (ESR 153.9.0).
   lifetime" finding and the "Event page idle suspension" row of the smoke table, in "Automated smoke" above). Consequences taken in S9: no job state lives only in memory (the checkpoint is
   written to IndexedDB after every batch); a batch in flight when the page is suspended is sent again by the next runner (at most one
   batch of inputs, by design, see `docs/architecture.md`); nothing waits on a timer. Not proven in a real host: an indexing job that
-  crosses the idle timeout (MV-4; the Checklist step is in S16's scope).
+  crosses the idle timeout (MV-4, step 4 of [manual-verification.md](manual-verification.md)).
 - **IndexedDB in the background page.** The `tbas` database is opened from the event page (`indexedDB` is available in extension
   background pages; the production background has used it since S3 for records). S9 raises its version to 2 (adds the `jobs` and
   `vectors` object stores and their indexes; an upgrade never touches the `records` data, tested against a version-1 database).
@@ -577,7 +595,7 @@ manifest that declares optional hosts but not all four (`OPTIONAL_HOST_PERMISSIO
 
 ## Open questions
 
-Unresolved by the automated smoke; each is to be settled by S15's manual checklist or the story named.
+Unresolved by the automated smoke; each is to be settled by the manual checklist ([manual-verification.md](manual-verification.md), MV-1 to MV-6) or the story named.
 
 - Does a registered display script run on a displayed message with only `scripting` + `messagesRead`?
   Registration succeeded; execution was not observed (no message in the profile).
@@ -585,6 +603,8 @@ Unresolved by the automated smoke; each is to be settled by S15's manual checkli
   the required grant in the smoke is? (S5/S15.)
 - Live Anthropic and live Ollama behaviour (CORS/Origin handling by the real services, key
   rejection messages). Untested; mocks only.
+- Does `identity.launchWebAuthFlow` complete a real OAuth sign-in from the MV3 event page against a real authorization server
+  (S8)? Pending MV-5; see "Verified servers" in `docs/provider-and-mcp-auth.md`.
 - Virtual-folder (saved search) semantics for `messages.query` / `messages.move`. Not probed.
 - Windows and macOS: only Linux aarch64 was run. Per-OS rows below stay empty.
 - Signed-state on first install through the UI (`Install Add-on From File`) rather than a
@@ -592,7 +612,7 @@ Unresolved by the automated smoke; each is to be settled by S15's manual checkli
 
 ## Manual checklist results
 
-Filled in by a person (spec Decision 21); agents leave these rows empty.
+Filled in by a person (spec Decision 21) from the results templates of [manual-verification.md](manual-verification.md); agents leave these rows empty.
 
 | Version | OS | Result | Notes |
 |---|---|---|---|

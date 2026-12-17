@@ -47,8 +47,9 @@ export const INTERACTIVE_DECISIONS: Readonly<Record<string, PolicyDecision>> = O
 });
 
 /**
- * Background workflows never prompt: each declares an explicit allow-list (its `ModuleRegistration`
- * `workflows`), an action on it is allowed and everything else is denied, as is an undeclared workflow.
+ * Background workflows never prompt a person: each declares an explicit allow-list (its `ModuleRegistration` `workflows`), an action on it is
+ * allowed and everything else is denied, as is an undeclared workflow. An allow-listed MCP action is `confirm` (AC-HARD-2): the host approves it,
+ * from a grant of that workflow naming the destination server (`GuardedActions` asks `WorkflowGrants.mcpApproval`), never the allow-list alone.
  */
 export class DefaultExecutionPolicy implements ExecutionPolicy {
   readonly #workflows = new Map<string, ReadonlySet<string>>();
@@ -70,7 +71,7 @@ export class DefaultExecutionPolicy implements ExecutionPolicy {
   }
 
   decide({ action, context }: PolicyRequest): PolicyDecision {
-    if (context.kind === "background") return this.#workflows.get(context.workflowId)?.has(action) ? "allow" : "deny";
+    if (context.kind === "background") return this.#workflows.get(context.workflowId)?.has(action) ? (isMcpAction(action) ? "confirm" : "allow") : "deny";
     // Clear all's tag cleanup: removing the module's own tags (the key check is the guard's) and nothing else.
     if (context.kind === "cleanup") return action === MAIL_UNTAG ? "allow" : "deny";
     if (isMcpAction(action)) return "confirm";

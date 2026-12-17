@@ -103,19 +103,19 @@ describe("AC-CONS-15: Clear all waits for the host-tracked mail writes of a modu
   it("a write that never settles: an unforced clear stops before removing or deleting anything; a forced one counts it as left", async () => {
     const { w, c, cleanupSaw } = await arrange({ mutationSettleMs: 20 });
     const page = w.startPage();
-    const first = await page.link.clearAll();
+    const first = await page.link.clearAll({ confirmed: true });
     expect(first).toMatchObject({ status: "cleanup_incomplete", message: expect.stringContaining("1 mail change(s) had not finished") });
     // Nothing was removed (no cleanup ran) and nothing was deleted (the model configuration is still there).
     expect(cleanupSaw).toEqual([]);
     expect(await c.models.settings.get("generative")).toBeDefined();
-    expect(await page.link.clearAll({ force: true })).toMatchObject({ status: "cleared", tagsLeft: 1 });
+    expect(await page.link.clearAll({ confirmed: true, force: true })).toMatchObject({ status: "cleared", tagsLeft: 1 });
     expect(cleanupSaw).toHaveLength(1);
   });
 
   it("a write that settles while Clear all waits: the module's cleanup runs after it landed, and nothing is counted as left", async () => {
     const { w, uid, held, cleanupSaw } = await arrange({ mutationSettleMs: 5_000 });
     let done = false;
-    const clearing = w.startPage().link.clearAll().finally(() => (done = true));
+    const clearing = w.startPage().link.clearAll({ confirmed: true }).finally(() => (done = true));
     for (let i = 0; i < 30; i++) await new Promise((r) => setTimeout(r, 1));
     expect(done).toBe(false);
     held.release();

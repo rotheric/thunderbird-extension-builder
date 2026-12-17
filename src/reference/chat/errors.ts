@@ -33,12 +33,22 @@ const MODEL_REMEDIATION: Readonly<Record<ModelErrorKind, string>> = Object.freez
   unsupported_capability: "This model cannot call tools, which the chat needs. Choose a model with tool calling in the model settings.",
   context_exceeded: "The conversation is too long for the model's context budget. Start a new chat, or raise the context budget in the model settings.",
   permission_denied: "Access to the model endpoint is not allowed, so nothing was sent. Open the model settings and save the endpoint again to allow the access.",
+  destination_changed: "Check the model shown above, then send the message again.",
+});
+
+/** The model settings changed after the page showed the model (AC-HARD-1): before the turn ran (`nothing` was sent), or during its run. */
+const changedView = (when: "before" | "during"): ErrorView => ({
+  source: "setup",
+  name: "Model settings",
+  cause: when === "before" ? "The model settings changed after this page showed the model, so nothing was sent." : "The model settings changed after this page showed the model, so the turn stopped before its next model request.",
+  hint: MODEL_REMEDIATION.destination_changed,
 });
 
 const SETUP_HINT = "Open the model settings, choose a provider and a model for the generative role, then send the message again.";
 
 /** A model failure (from the run's `error` event or a `ModelError`), laid out for the user. */
 export function describeModelFailure(failure: AgentFailure): ErrorView {
+  if (failure.kind === "destination_changed") return changedView("during");
   const status = failure.status === undefined ? "" : ` (HTTP ${failure.status})`;
   const remediation = MODEL_REMEDIATION[failure.kind] ?? MODEL_REMEDIATION.provider_error;
   return {
@@ -105,7 +115,7 @@ export function describeRefusal(code: string, provider: ProviderKind | undefined
     case "not_configured":
       return describeError(new ModelNotConfiguredError("generative"));
     case "changed":
-      return { source: "setup", name: "Model settings", cause: "The model settings changed after this page showed the model, so nothing was sent.", hint: "Check the model shown above, then send the message again." };
+      return changedView("before");
     case "endpoint_permission_denied":
       if (provider !== undefined) return describeModelFailure({ kind: "permission_denied", provider, detail: "the extension may not contact the model endpoint" });
       break;

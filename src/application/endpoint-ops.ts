@@ -5,10 +5,8 @@ import {
   checkMcpConfig,
   checkModelConfig,
   denied,
-  describeMcpFailure,
   describeMcpSaveFailure,
   describeModelFailure,
-  isMcpPermissionDenied,
   keepStoredKey,
   keepStoredOverrides,
   permissionNeeded,
@@ -17,6 +15,7 @@ import {
   sameModelSignature,
   scrubForDisplay,
   type EndpointBackend,
+  type McpAuthorizeOptions,
   type ModelSignature,
   type RemoveOutcome,
   type McpSaveOutcome,
@@ -25,6 +24,7 @@ import {
   type SaveOutcome,
   type TestOutcome,
 } from "./endpoint-setup";
+import { afterSave, endpointOriginsInUse, isAuthorizationOrigin, mcpOperationFailure } from "./endpoint-origins";
 import { McpConfigError } from "./mcp-servers";
 import { McpStaleSelectionError, McpStaleServerError, mcpShownState, type McpService, type McpSnapshot, type McpToolDelta } from "./mcp-service";
 import { ModelSettingsError, type ModelSettingsStore } from "./model-settings";
@@ -70,20 +70,7 @@ interface EndpointOpsDeps {
 /** The grace the composition gives an unsaved test's origin before it is released (see `EndpointOpsDeps.releaseGraceMs`). */
 export const TEST_ORIGIN_RELEASE_GRACE_MS = 10_000;
 
-/** The host-permission patterns every stored model configuration and MCP server uses. */
-export async function endpointOriginsInUse(stores: { models: Pick<ModelSettingsStore, "get">; mcp: Pick<McpService, "list"> }): Promise<Set<string>> {
-  const used = new Set<string>();
-  for (const role of ["generative", "embedding"] as const) {
-    const config = await stores.models.get(role);
-    const origin = config === undefined ? undefined : modelOrigin(config);
-    if (origin !== undefined) used.add(origin);
-  }
-  for (const server of await stores.mcp.list()) {
-    const origin = originPattern(server.url);
-    if (origin !== undefined) used.add(origin);
-  }
-  return used;
-}
+export { endpointOriginsInUse } from "./endpoint-origins";
 
 /** How long a connection test or a discovery may take before it is given up (the model client's own request timeout is shorter; this is the operation's bound). */
 const ENDPOINT_OPERATION_TIMEOUT_MS = 30_000;
@@ -111,18 +98,6 @@ function stopped(origin: string, why: StopWhy, signIn = false): Extract<TestOutc
 
 /** What a refusal during a clear says: the clear that is running (everything, or only the index), not always "local data". */
 const clearingMessage = (error: ClearInProgressError): string => `${clearingSentence(error.reason)}, so nothing was changed. Try again when it is done.`;
-
-/**
- * Marks the outcome of a network step that ran AFTER the submitted server was saved: the save committed, so `saved: true` says the stored state
- * changed whatever the step did, and a failed or denied step says so in its message (a denial here is the permission being gone now, not "nothing
- * was saved": `denied`'s own text would be wrong after a committed save).
- */
-function afterSave(outcome: McpTestOutcome): McpTestOutcome {
-  if (outcome.status === "ok") return { ...outcome, saved: true };
-  if (outcome.status === "permission_denied") return { ...outcome, saved: true, message: `Access to ${outcome.origin} is not granted, so the server could not be contacted. Your changes to this server were saved.` };
-  if (outcome.status === "invalid") return outcome;
-  return { ...outcome, saved: true, message: `${outcome.message} Your changes to this server were saved.` };
-}
 
 /**
  * Everything the setup pages ask for that touches an endpoint or a credential, run by the BACKGROUND (invariant E3': a page
@@ -350,15 +325,19 @@ export class EndpointOps implements EndpointBackend {
         const found = run.value;
         return afterSave({ status: "ok", origin: saved.origin, message: `${found.tools.length} tool(s) found, ${found.registered.length} enabled.`, tools: found.tools.length } as McpTestOutcome);
       } catch (error) {
-        if (isMcpPermissionDenied(error)) return afterSave(denied(saved.origin) as McpTestOutcome);
-        return afterSave(describeMcpFailure(error, saved.origin, options.secrets));
+        return afterSave(mcpOperationFailure(error, saved.origin, options.secrets));
       }
     });
   }
 
-  /** The interactive OAuth sign-in of the SUBMITTED server (saved first), run here: `identity.launchWebAuthFlow` is called from the background. */
-  authorizeMcp(config: McpServerConfig, secrets?: McpCredentials): Promise<McpTestOutcome> {
-    return this.#track(async () => {
+  /**
+   * The interactive OAuth sign-in of the SUBMITTED server (saved first), run here: `identity.launchWebAuthFlow` is called from the background. `authorizationServer`:
+   * the authorization server's origin the click was granted (AC-HARD-3); like an unsaved test's grant it goes back afterwards unless the server's stored sign-in
+   * state now uses it (`originsInUse`).
+   */
+  authorizeMcp(config: McpServerConfig, secrets?: McpCredentials, options: McpAuthorizeOptions = {}): Promise<McpTestOutcome> {
+    const extra = isAuthorizationOrigin(options.authorizationServer, originPattern(config?.url ?? "") ?? "") ? options.authorizationServer : undefined;
+    const signIn = async (): Promise<McpTestOutcome> => {
       const saved = await this.#saveSubmitted(config, secrets);
       if (saved.status === "invalid") return saved.outcome as McpTestOutcome;
       if (saved.status === "refused") return saved.outcome;
@@ -367,8 +346,14 @@ export class EndpointOps implements EndpointBackend {
         if (!run.done) return this.#afterStop(saved.origin, run.why, true);
         return afterSave({ status: "ok", origin: saved.origin, message: "Signed in." } as McpTestOutcome);
       } catch (error) {
-        if (isMcpPermissionDenied(error)) return afterSave(denied(saved.origin) as McpTestOutcome);
-        return afterSave(describeMcpFailure(error, saved.origin, secrets));
+        return afterSave(mcpOperationFailure(error, saved.origin, secrets));
+      }
+    };
+    return this.#track(async () => {
+      try {
+        return await signIn();
+      } finally {
+        if (extra !== undefined) await this.#releaseIfUnused(extra);
       }
     });
   }
@@ -405,6 +390,8 @@ export class EndpointOps implements EndpointBackend {
       this.#exclusive(async (): Promise<RemoveOutcome> => {
         refuseWhileClearing(this.#d.latch, "removing an MCP server");
         const before = (await this.#d.mcp.list()).find((s) => s.id === id);
+        // Read before the credentials go: the authorization servers its sign-in used are given up with it when nothing else uses them (AC-HARD-3).
+        const authorization = before === undefined ? [] : await this.#d.mcp.authorizationOrigins(before);
         try {
           await this.#d.mcp.remove(id, revision);
         } catch (error) {
@@ -412,22 +399,28 @@ export class EndpointOps implements EndpointBackend {
           throw error;
         }
         const origin = before === undefined ? undefined : originPattern(before.url);
-        if (origin !== undefined) await this.#release(origin);
+        for (const gone of new Set([...(origin === undefined ? [] : [origin]), ...authorization])) await this.#release(gone);
         return { status: "removed", message: "Removed." };
       }),
     );
   }
 
-  /** Disconnects a server (credentials and discovery go, the configuration stays: its origin stays too). Bound to `revision` as `removeMcp` is. */
+  /**
+   * Disconnects a server (credentials and discovery go, the configuration stays: its origin stays too). Bound to `revision` as `removeMcp` is. The authorization
+   * servers its sign-in state named are no longer used by it: each is given up when nothing else uses it (AC-HARD-3).
+   */
   disconnectMcp(id: string, revision: string): Promise<RemoveOutcome> {
     return this.#track(async (): Promise<RemoveOutcome> => {
       refuseWhileClearing(this.#d.latch, "disconnecting an MCP server");
+      const before = (await this.#d.mcp.list()).find((s) => s.id === id);
+      const authorization = before === undefined ? [] : await this.#d.mcp.authorizationOrigins(before);
       try {
         await this.#d.mcp.disconnect(id, revision);
       } catch (error) {
         if (error instanceof McpStaleServerError) return { status: "stale", message: STALE_REMOVE_MESSAGE };
         throw error;
       }
+      for (const origin of authorization) await this.#releaseNow(origin);
       return { status: "removed", message: "Disconnected. Credentials and the tool list were removed." };
     });
   }
@@ -562,9 +555,13 @@ export class EndpointOps implements EndpointBackend {
           // Nothing is stored for an endpoint that cannot be used, and it is not called a denial: the user did not refuse.
           if (!(await this.#stillGranted(checked.origin))) return { status: "refused", outcome: permissionNeeded(checked.origin) } as const;
           const before = (await this.#d.mcp.list()).find((s) => s.id === checked.config.id);
-          await this.#d.mcp.save(checked.config, secrets);
           const beforeOrigin = before === undefined ? undefined : originPattern(before.url);
-          if (beforeOrigin !== undefined && beforeOrigin !== checked.origin) await this.#release(beforeOrigin);
+          const moved = beforeOrigin !== undefined && beforeOrigin !== checked.origin ? [beforeOrigin] : [];
+          // Read before the save, which may drop the old sign-in state (another address or port, another authentication): each authorization server it named is
+          // given up afterwards unless something stored still uses it, as on Remove (AC-HARD-3).
+          const authorization = before === undefined ? [] : await this.#d.mcp.authorizationOrigins(before);
+          await this.#d.mcp.save(checked.config, secrets);
+          for (const gone of new Set([...moved, ...authorization])) await this.#release(gone);
           return { status: "ok", origin: checked.origin, config: checked.config } as const;
         });
       } catch (error) {
@@ -587,8 +584,7 @@ export class EndpointOps implements EndpointBackend {
       const result = run.value;
       return { status: "ok", origin, message: `Connected to ${result.name} ${result.version}: ${result.toolCount} tool(s) offered.`, tools: result.toolCount, server: { name: result.name, version: result.version, protocolVersion: result.protocolVersion } };
     } catch (error) {
-      if (isMcpPermissionDenied(error)) return denied(origin) as McpTestOutcome;
-      return describeMcpFailure(error, origin, secrets);
+      return mcpOperationFailure(error, origin, secrets);
     }
   }
 }

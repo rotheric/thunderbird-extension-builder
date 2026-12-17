@@ -1,6 +1,6 @@
 // `McpConnector` over the MCP SDK's Streamable HTTP client (AC-MCP-1..7). Nothing here runs at start-up: a connection is
 // made on the first call for a server, from what the directory and the credential store hold at that moment.
-import { McpError, type OriginPermissions, type Clock, type Logger, type McpConnector, type McpCredentialStore, type McpDelivery, type McpServerBinding, type McpServerConfig, type McpServerDirectory, type McpServerInfo, type McpToolInfo, type McpToolResult, type WebAuthFlow, endpointUrlProblem, describeAddress, describeAuth, keyedFingerprint, type FingerprintKey } from "../../domain";
+import { McpError, cutSecrets, type OriginPermissions, type Clock, type Logger, type McpConnector, type McpCredentialStore, type McpCredentials, type McpDelivery, type McpServerBinding, type McpServerConfig, type McpServerDirectory, type McpServerInfo, type McpToolInfo, type McpToolResult, type WebAuthFlow, endpointUrlProblem, describeAddress, describeAuth, keyedFingerprint, type FingerprintKey } from "../../domain";
 import type { JsonSchema } from "../../domain";
 import { Client, ProtocolError, SdkError, SdkErrorCode, SdkHttpError, StreamableHTTPClientTransport, UnauthorizedError } from "./client";
 import { OPERATION_HEADER, createBoundFetch, createTrace, type FetchFn, type FetchTrace } from "./bound-fetch";
@@ -10,6 +10,8 @@ const DEFAULT_REQUEST_TIMEOUT_MS = 60_000;
 /** A tool result longer than this is cut: it goes to the model and the chat view. */
 const MAX_RESULT_CHARS = 100_000;
 const MAX_ERROR_CHARS = 1_000;
+/** The OAuth state fields that hold a credential (RFC 6749 / 7636 / OIDC names, and this adapter's stored `codeVerifier`); nothing else there is a secret. */
+const OAUTH_SECRET_KEY = /^(?:access_token|refresh_token|id_token|client_secret|registration_access_token|code_verifier|codeVerifier|code)$/;
 /** The longest the best-effort end of a session (DELETE) may take; the request timeout bounds it too when shorter. */
 const SESSION_END_TIMEOUT_MS = 5_000;
 const CLIENT_INFO = { name: "thunderbird-agent-skeleton", version: "0.1.0" };
@@ -65,13 +67,17 @@ interface Mark {
   failures: number;
 }
 
-const signatureOf = (c: McpServerConfig): string => JSON.stringify([c.url, c.auth]);
+/** The instance of a server stored before instances existed: one stable value, never a minted (random) one. */
+const LEGACY_INSTANCE = "legacy";
+const signatureOf = (c: McpServerConfig): string => JSON.stringify([c.url, c.auth, c.instance ?? LEGACY_INSTANCE]);
+/** The credential identity a binding fingerprint covers: none stored, a record written before identities existed, or the minted id. Never a secret. */
+const credentialIdentityOf = (c: McpCredentials | undefined): string | null => (c === undefined ? null : typeof c.identity === "string" ? c.identity : LEGACY_INSTANCE);
 
 const markOf = (c: Connection): Mark => ({ calls: c.trace.toolCalls.length, blocked: c.trace.blocked.length, failures: c.provider?.failures.length ?? 0 });
 
 /** The same error with `delivery: "maybe"`. */
 const asMaybe = (e: McpError): McpError =>
-  new McpError({ kind: e.kind, server: e.server, message: e.message, ...(e.code === undefined ? {} : { code: e.code }), ...(e.status === undefined ? {} : { status: e.status }), delivery: "maybe", ...(e.hint === undefined ? {} : { hint: e.hint }), ...(e.cause === undefined ? {} : { cause: e.cause }) });
+  new McpError({ kind: e.kind, server: e.server, message: e.message, ...(e.code === undefined ? {} : { code: e.code }), ...(e.status === undefined ? {} : { status: e.status }), delivery: "maybe", ...(e.hint === undefined ? {} : { hint: e.hint }), ...(e.cause === undefined ? {} : { cause: e.cause }), ...(e.refusedOrigin === undefined ? {} : { refusedOrigin: e.refusedOrigin }) });
 
 const textOf = (content: unknown, structured: unknown): string => {
   const parts: string[] = [];
@@ -152,7 +158,12 @@ export function createMcpClient(options: McpClientOptions): McpConnector {
     return config;
   };
 
-  /** Every secret the server's credentials hold, to cut out of any text that leaves this module. */
+  /**
+   * Every secret the server's credentials hold, to cut out of any text that leaves this module. What the user entered (header values, a
+   * bearer token) counts whatever its length. Of the OAuth state only the values of credential fields (`OAUTH_SECRET_KEY`: the tokens, the
+   * client secret, the PKCE verifier) of at least 4 characters do; a descriptor beside them (`token_type`, `code_challenge_method`, the
+   * discovered `token_endpoint`) is not a secret and stays readable.
+   */
   const secretsOf = async (server: string): Promise<string[]> => {
     const c = await credentials.get(server);
     if (!c) return [];
@@ -160,18 +171,14 @@ export function createMcpClient(options: McpClientOptions): McpConnector {
     if (c.bearer) out.push(c.bearer);
     const walk = (candidate: unknown, key: string): void => {
       if (typeof candidate === "string") {
-        if (/token|secret|verifier|code/i.test(key)) out.push(candidate);
+        if (OAUTH_SECRET_KEY.test(key) && candidate.length >= 4) out.push(candidate);
       } else if (candidate && typeof candidate === "object") for (const [k, x] of Object.entries(candidate)) walk(x, k);
     };
     walk(c.oauth, "");
-    return out.filter((s) => s.length >= 4);
-  };
-
-  const scrub = (text: string, secrets: readonly string[]): string => {
-    let out = text;
-    for (const s of secrets) out = out.split(s).join("[redacted]");
     return out;
   };
+
+  const scrub = cutSecrets;
 
   /**
    * Maps whatever the SDK, the fetch wrapper or the provider threw onto the three kinds. `phase` tells what was being done, and
@@ -186,7 +193,8 @@ export function createMcpClient(options: McpClientOptions): McpConnector {
    */
   const mapError = async (server: string, error: unknown, ctx: { phase: "connect" | "list" | "call"; connection: Connection; mark: Mark; aborted?: boolean; tool?: string; operation?: string }): Promise<McpError> => {
     const { connection } = ctx;
-    const secrets = await secretsOf(server);
+    // The stored secrets and those of an authorization in flight (its code and verifier are held by the provider alone).
+    const secrets = [...(await secretsOf(server)), ...(connection.provider?.inFlightSecrets() ?? [])];
     const safe = (text: string): string => scrub(text, secrets).slice(0, MAX_ERROR_CHARS);
     // The cause is kept for debugging, but as a scrubbed copy: the SDK's own errors quote response bodies.
     const cause = error instanceof Error ? Object.assign(new Error(safe(error.message)), { name: error.name }) : undefined;
@@ -196,8 +204,10 @@ export function createMcpClient(options: McpClientOptions): McpConnector {
     const delivery: McpDelivery = dispatched.length > 0 ? "maybe" : "no";
     /** True when nothing was dispatched, or every dispatched request was answered with one of `statuses`. */
     const refusedBy = (...statuses: number[]): boolean => dispatched.every((c) => c.status !== undefined && statuses.includes(c.status));
-    // The first McpError raised inside this operation's flow (a refused redirect, a state mismatch) beats the SDK's wrapping of it.
-    const known = connection.provider?.failures.slice(ctx.mark.failures)[0] ?? connection.trace.blocked.slice(ctx.mark.blocked).at(-1) ?? findMcpError(error);
+    // The first McpError raised inside this operation's flow (a refused redirect, a state mismatch) beats the SDK's wrapping of it. A missing host permission
+    // beats them all: it is the cause (a refresh refused for the authorization server's origin makes the SDK fall back to the consent leg, which fails too).
+    const blocked = connection.trace.blocked.slice(ctx.mark.blocked);
+    const known = blocked.find((e) => e.code === "permission_denied") ?? connection.provider?.failures.slice(ctx.mark.failures)[0] ?? blocked.at(-1) ?? findMcpError(error);
     if (known) return known.delivery === "no" && !refusedBy(401, 403) ? asMaybe(known) : known;
     const message = error instanceof Error ? error.message : String(error);
     const status = error instanceof SdkHttpError ? error.status : undefined;
@@ -389,7 +399,9 @@ export function createMcpClient(options: McpClientOptions): McpConnector {
     async bind(server) {
       const config = await configOf(server);
       const signature = signatureOf(config);
-      return { generation: generationOf(server), signature, origin: new URL(config.url).origin, address: describeAddress(config.url), auth: describeAuth(config.auth), fingerprint: await keyedFingerprint(signature, await fingerprintKey()) } satisfies McpServerBinding;
+      // Persistent identity: the server's instance (in `signature`) and the credentials the user gave it; nothing in memory, no secret.
+      const signed = JSON.stringify([signature, credentialIdentityOf(await credentials.get(server))]);
+      return { generation: generationOf(server), signature, origin: new URL(config.url).origin, address: describeAddress(config.url), auth: describeAuth(config.auth), fingerprint: await keyedFingerprint(signed, await fingerprintKey()) } satisfies McpServerBinding;
     },
 
     async callTool({ server, tool, args, signal, expected }) {
@@ -418,6 +430,9 @@ export function createMcpClient(options: McpClientOptions): McpConnector {
       if (config.auth.kind !== "oauth") throw new McpError({ kind: "unauthorized", server, code: "not_oauth", delivery: "no", message: `server "${server}" is not configured for OAuth` });
       await this.close(server);
       const generation = generationOf(server);
+      // Every sign-in is another credential identity, also one that finds the tokens still working (it stores none): an approval of the credentials
+      // before it ends here. Under this generation only; a record that does not exist is not created.
+      await credentials.update(server, (c) => (c === undefined || generationOf(server) !== generation ? undefined : { ...c, identity: crypto.randomUUID() }));
       const abort = new AbortController();
       authorizing.set(server, abort);
       const linked = o?.signal ? AbortSignal.any([o.signal, abort.signal]) : abort.signal;

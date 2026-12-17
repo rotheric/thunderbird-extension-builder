@@ -53,9 +53,9 @@ export function createSettingsActions(app: PageComposition, options: { openOnboa
       const { config, secrets } = mcpFromForm(form);
       return app.setup.discoverMcp(config, secrets === undefined ? {} : { secrets });
     },
-    authorizeMcp: (form) => {
+    authorizeMcp: (form, options) => {
       const { config, secrets } = mcpFromForm(form);
-      return app.setup.authorizeMcp(config, secrets);
+      return app.setup.authorizeMcp(config, secrets, options);
     },
     setMcpTools: (id, change, revision) => app.setup.setMcpTools(id, change, revision),
     // The Retry of an unavailable tool list: ONE snapshot, nothing of the server's form. A rejection (the background did not answer) stays "unavailable".
@@ -73,7 +73,7 @@ export function createSettingsActions(app: PageComposition, options: { openOnboa
     rebuildJob: async (id, expect) => (await app.link.jobAction("rebuild", id, expect as JobStatus)).outcome,
     clearIndex: () => app.link.clearIndex(),
     removeOldIndex: (expect) => app.link.removeOldIndex(expect),
-    clearAll: ({ force }) => app.link.clearAll({ force }),
+    clearAll: ({ force, confirmed, leaveTags }) => app.link.clearAll({ confirmed, force, ...(leaveTags ? { leaveTags } : {}) }),
     rerunOnboarding: options.openOnboarding,
     allowMail: () => app.requestReadAccess(),
     refresh: options.refresh,

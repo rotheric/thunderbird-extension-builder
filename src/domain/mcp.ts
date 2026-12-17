@@ -29,6 +29,17 @@ type McpErrorKind = "connect_failed" | "unauthorized" | "tool_error";
  */
 export type McpDelivery = "no" | "maybe";
 
+/**
+ * The host permission a `permission_denied` refusal (E1) was missing (AC-HARD-3). `pattern`: the match pattern the request needed (`undefined`: its address can never
+ * be allowed, e.g. plain `http://` to another host). `role`: whether it is the configured server's own origin, or another origin the server's OAuth sign-in or refresh
+ * goes to (its authorization server, its metadata, registration or token endpoint), which needs its own grant. `address`: the request's origin, for the message.
+ */
+interface McpRefusedOrigin {
+  pattern: string | undefined;
+  address: string;
+  role: "server" | "authorization_server";
+}
+
 export class McpError extends Error {
   override readonly name = "McpError";
   readonly kind: McpErrorKind;
@@ -38,8 +49,10 @@ export class McpError extends Error {
   readonly status: number | undefined;
   readonly delivery: McpDelivery;
   readonly hint: string | undefined;
+  /** Set on a `permission_denied` refusal only: which origin's host permission was missing. */
+  readonly refusedOrigin: McpRefusedOrigin | undefined;
 
-  constructor(init: { kind: McpErrorKind; server: string; message: string; code?: string; status?: number; delivery?: McpDelivery; hint?: string; cause?: unknown }) {
+  constructor(init: { kind: McpErrorKind; server: string; message: string; code?: string; status?: number; delivery?: McpDelivery; hint?: string; cause?: unknown; refusedOrigin?: McpRefusedOrigin }) {
     super(init.message, init.cause === undefined ? undefined : { cause: init.cause });
     this.kind = init.kind;
     this.server = init.server;
@@ -47,6 +60,7 @@ export class McpError extends Error {
     this.status = init.status;
     this.delivery = init.delivery ?? "maybe";
     this.hint = init.hint;
+    this.refusedOrigin = init.refusedOrigin;
   }
 }
 
@@ -72,9 +86,9 @@ export interface McpClient {
 }
 
 /**
- * What an approval is bound to: the server's configuration generation (raised by every save, disconnect, removal and
- * authorization of the server, so a server removed and created again under the same id differs) and its signature (URL and
- * authentication). `origin` is the endpoint the user is shown.
+ * What an approval is bound to: the server's configuration generation (in memory: raised by every save, disconnect, removal and
+ * authorization of the server) and its signature (URL, authentication and the server's per-creation `instance`). `origin` is the
+ * endpoint the user is shown.
  */
 export interface McpServerBinding {
   generation: number;
@@ -82,7 +96,9 @@ export interface McpServerBinding {
   origin: string;
   /**
    * What `signature` binds, as a confirmation shows it: the address with its port, path and query (credential-like values redacted), the authentication in words, and
-   * a fingerprint of the signature (it tells apart two configurations whose redacted values differ). Absent: a binding from a connector that does not describe it.
+   * a keyed fingerprint of the signature together with the credential identity (`McpCredentials.identity`): persistent, so a grant can keep it, and another one
+   * once the server was created again or the user gave it credentials again (a save with secrets, a sign-in, a Disconnect). No secret enters it. Absent: a binding
+   * from a connector that does not describe it.
    */
   address?: string;
   auth?: string;
@@ -133,6 +149,11 @@ export interface McpServerConfig {
   auth: McpAuthConfig;
   /** Names (as the server calls them) of the tools offered to the model. Nothing is offered until the user enables it. */
   enabledTools: string[];
+  /**
+   * Minted by the host (random) when a server is created under its id and kept by every later save; what a page submits is ignored. A server created
+   * again under the same id, with the same address and authentication, is another instance. Absent on a server stored before instances existed.
+   */
+  instance?: string;
 }
 
 export const MCP_SERVER_ID = /^[a-z0-9][a-z0-9-]{0,31}$/;
@@ -143,6 +164,11 @@ export interface McpCredentials {
   bearer?: string;
   /** Opaque to everyone but the OAuth adapter: client information, tokens (each stamped with the `issuer`), discovery state. */
   oauth?: Record<string, JsonValue>;
+  /**
+   * Not a secret: a random id the host mints whenever the user gives the server credentials (a save with secrets, a sign-in, and in the same write as the tokens a
+   * consent leg obtained); a token refresh keeps it, a Disconnect deletes it with the record. An approval is bound to it (`McpServerBinding.fingerprint`).
+   */
+  identity?: string;
 }
 
 export interface McpCredentialStore {

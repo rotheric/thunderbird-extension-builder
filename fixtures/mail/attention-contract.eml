@@ -1,0 +1,9 @@
+From: Dana Example <dana@example.org>
+To: Test User <user@example.invalid>
+Subject: Contract renewal needs your signature by Friday
+Date: Mon, 14 Dec 2026 09:12:00 +0000
+Message-ID: <attention-contract@fixtures.example.invalid>
+MIME-Version: 1.0
+Content-Type: text/plain; charset=utf-8
+
+Hello, the renewal of the service contract has to be signed by Friday, otherwise it lapses. Can you sign the attached draft or tell me what to change? Thanks, Dana

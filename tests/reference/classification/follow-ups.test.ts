@@ -179,7 +179,7 @@ describe("the tag ledger follows a tagged message the user moved", () => {
     await quiesce(c);
     expect(tagsOf(w, urgent)).toEqual([CLASSIFIER_TAG_KEY]);
     w.mailbox.moveUid(urgent, "acct", "/Archive");
-    expect(await w.startPage().link.clearAll()).toMatchObject({ status: "cleared", tagsLeft: 0 });
+    expect(await w.startPage().link.clearAll({ confirmed: true })).toMatchObject({ status: "cleared", tagsLeft: 0 });
     expect(tagsOf(w, urgent)).toEqual([]);
     expect(await c.records.listKeys(TAGGED_COLLECTION)).toEqual([]);
   });

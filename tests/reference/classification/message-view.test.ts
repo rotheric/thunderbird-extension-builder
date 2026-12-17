@@ -125,7 +125,21 @@ describe("AC-UI-2: the classifier's view of the displayed message", () => {
     w.configure({ ...w.defaultGenerative, model: "gen-2" });
     classifyButton(target)!.click();
     await until(() => statusOf(target).includes("model settings changed"));
+    expect(statusOf(target)).toMatch(/so nothing was sent/);
     expect(fetches()).toBe(0);
+  });
+
+  // The first answer does not validate; another model is saved while it is answered, so the re-ask is refused at its send.
+  it("a change after the message was sent once, before the re-ask, says that nothing more was sent", async () => {
+    const holder: { w?: ClassifierWorld } = {};
+    const { w, mount, fetches } = await popup({ responder: () => (holder.w!.configure({ ...holder.w!.defaultGenerative, model: "gen-2" }), textReply("not json")) });
+    holder.w = w;
+    const { target } = mount();
+    await until(() => classifyButton(target) !== undefined);
+    classifyButton(target)!.click();
+    await until(() => statusOf(target).includes("model settings changed"));
+    expect(statusOf(target)).toMatch(/after the message may already have been sent; nothing more was sent/);
+    expect(fetches()).toBe(1);
   });
 
   it("refuses (moved) when the message is no longer in the folder it was displayed in: the model is never called", async () => {
@@ -172,6 +186,18 @@ describe("AC-UI-2: the classifier's popup requests refuse what the page could no
       expect(await ask("message-classify", payload)).toEqual({ ok: false, error: "invalid_request" });
     }
     expect(await ask("message-cached", { ref: "x" })).toEqual({ ok: false, error: "invalid_request" });
+    expect(fetches()).toBe(0);
+  });
+  // AC-HARD-1: compared again at the send. The change lands after the request's start check, while it reads the message.
+  it("a model saved after message-classify started and before its send is refused as changed, and nothing is sent", async () => {
+    const { w, c, ref, fetches } = await popup();
+    const getFull = w.mailbox.messages.getFull;
+    w.mailbox.messages.getFull = async (id) => {
+      w.configure({ ...w.defaultGenerative, model: "gen-2" });
+      return getFull(id);
+    };
+    const answer = await c.handleModuleMessage({ ref, destination: modelSignature(w.defaultGenerative), type: "tbas.module.classification.message-classify", id: "m-late" }, true);
+    expect(answer).toEqual({ ok: false, error: "changed" });
     expect(fetches()).toBe(0);
   });
 });

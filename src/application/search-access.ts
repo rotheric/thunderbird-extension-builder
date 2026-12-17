@@ -10,9 +10,9 @@ import { SEARCH_SEMANTIC } from "./policy";
 import type { SearchHit, SearchOutcome, SearchService } from "./search-service";
 
 // Semantic search for modules (docs/architecture.md, "Semantic search and the index scan (S11)"):
-//  S1  a module searches through `ModuleContext.search` (`SearchAccess`) and nothing else: no vector store, no provider, no job store. In the
-//      background it is `SearchHost`; a page composition gets `createRemoteSearch` (a trusted `tbas.search.*` message per call) and
-//      `pageModuleServices` requires it, so a page module has no store and no egress (E3').
+//  S1  a module searches through `ModuleContext.search` (`SearchAccess`) and nothing else: no vector store, no provider, no job store. A page
+//      composition gets `createRemoteSearch` (a trusted `tbas.search.*` message per call, answered by `SearchHost`) and `pageModuleServices`
+//      requires it, so a page module has no store and no egress (E3'). In the background a module's search is `denied` and sends nothing.
 //  S2  the background host re-establishes authority per request (trusted page, latch, validated input, a fresh interactive scope whose policy
 //      allows `search_semantic`, the mail permission), sends the query only to the destination of the space it searches (no request at all when
 //      that space holds nothing), bounds and cancels the embedding (timeout, the page's cancel; `untilAborted`), and reconciles every hit before
@@ -24,8 +24,8 @@ import type { SearchHit, SearchOutcome, SearchService } from "./search-service";
 //      all) aborts its controller synchronously when the hold is taken; every egress inside it (the provider build, `embed()`) checks the
 //      signal and the clear observation immediately before sending; every asynchronous unit it starts (the ranking cursor, the reconcile
 //      workers) observes the same signal and has settled before the search releases its scope and its timer.
-// Pinned by tests/application/search-access.test.ts, tests/application/search-clear-egress.test.ts and
-// tests/reference/semantic-search/binding.test.ts.
+// Pinned by tests/application/search-access.test.ts, tests/application/search-clear-egress.test.ts and the semantic search module's
+// binding test (binding.test.ts in its tests directory).
 
 const SEARCH_MAX_QUERY_CHARS = 2_000;
 const SEARCH_MAX_LIMIT = 50;

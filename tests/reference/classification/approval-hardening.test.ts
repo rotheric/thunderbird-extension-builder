@@ -54,7 +54,7 @@ describe("AC-CONS-13: a delivery captured under one grant is never accepted unde
     // Thunderbird fires the event under the first grant; its second page is still being read.
     const pending = paged.fire({ folder: ARCHIVE, refs: [uncounted(ref!)] });
 
-    expect(await w.startPage().link.clearAll()).toMatchObject({ status: "cleared" });
+    expect(await w.startPage().link.clearAll({ confirmed: true })).toMatchObject({ status: "cleared" });
     // The user sets everything up again: the same model, the same folder. The revision restarts and comes out the same.
     w.configure(w.defaultGenerative);
     w.origins.granted.add(`${GEN_ORIGIN}/*`);
@@ -75,7 +75,7 @@ describe("AC-CONS-13: a delivery captured under one grant is never accepted unde
     const paged = pagedSource();
     const c = start(w, { newMail: paged.source });
     await enable(w, c, [ARCHIVE]);
-    expect(await w.startPage().link.clearAll()).toMatchObject({ status: "cleared" });
+    expect(await w.startPage().link.clearAll({ confirmed: true })).toMatchObject({ status: "cleared" });
     w.configure(w.defaultGenerative);
     w.origins.granted.add(`${GEN_ORIGIN}/*`);
     await enable(w, c, [ARCHIVE]);

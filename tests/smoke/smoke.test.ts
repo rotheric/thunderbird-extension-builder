@@ -9,6 +9,7 @@ import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { checkXpi } from "../../scripts/check-xpi.mjs";
 import { createXpiBytes, readXpiEntries } from "../../scripts/lib/xpi.mjs";
+import { controlSourceLine } from "../../scripts/smoke/smoke-inputs.mjs";
 import { PROFILE_PREFS, SNAP_CHANNELS, checkSmokeXpi, createLineSplitter, defaultXpiPath, hashFileSet, installCommand, parseResultLine, partitionCspLines, patchManifest, productionBackgroundStatus, profilePrefs, resolveXpiPath, stopProfileProcesses, summarizeSteps, triggerSource, userJs } from "../../scripts/smoke/run-smoke.mjs";
 import { startMockModel } from "../../scripts/smoke/mock-model.mjs";
 import { REPO, goodFiles, readRepo } from "../build/helpers";
@@ -91,16 +92,49 @@ describe("smoke profile and XPI preparation", () => {
     expect(probe).toMatch(/\.catch\([^]*\.finally\([^]*tbas-feasibility-done/);
   });
 
-  it("partitions CSP console lines: before the control marker are ordinary violations, from it on belong to the control", () => {
+  it("partitions CSP console lines: only the control's own eval violation inside its window is exempt", () => {
     const log = (...lines: string[]) => lines.map((line) => ({ line }));
-    const v = "console.log: TBAS_SMOKE_CSP_VIOLATION script-src-elem blocked=inline";
-    const a = partitionCspLines(log("x", v, "TBAS_SMOKE_CSP_CONTROL_BEGIN", v, "Content-Security-Policy: blocked"));
-    expect(a).toEqual({ ordinary: [v], control: [v, "Content-Security-Policy: blocked"], controlStarted: true });
-    // The control never started (the probe never finished): every violation is ordinary.
-    expect(partitionCspLines(log(v, v))).toEqual({ ordinary: [v, v], control: [], controlStarted: false });
-    // A violation raised mid-probe, long after the old 8 s timer would have fired the control, is still ordinary.
-    const late = partitionCspLines(log("TBAS_SMOKE event received", "... 20 s of probe ...", v, "TBAS_SMOKE_RESULT {}", "TBAS_SMOKE_CSP_CONTROL_BEGIN"));
+    const at = controlSourceLine(triggerSource({ modelBaseUrl: "http://localhost:1" }));
+    expect(at).toBe(controlSourceLine(triggerSource({})));
+    expect(triggerSource({}).split("\n")[at! - 1]).toContain('new Function("return 1")');
+    const opts = { controlLine: at };
+    const begin = "console.log: \"TBAS_SMOKE_CSP_CONTROL_BEGIN\"";
+    const end = 'console.log: "TBAS_SMOKE_CSP_CONTROL {\\"blocked\\":true,\\"violation\\":true}"';
+    const v = "console.log: TBAS_SMOKE_CSP_VIOLATION script-src-elem blocked=inline at moz-extension://u/ui/pages/space.html:3";
+    // What ESR 153.9.0 and Release 162.0 print: the bare scheme as sourceFile, and the line twice for one new Function.
+    const own = `console.log: "TBAS_SMOKE_CSP_VIOLATION script-src blocked=eval at moz-extension:${at}"`;
+    const ownUrl = `console.log: "TBAS_SMOKE_CSP_VIOLATION script-src blocked=eval at moz-extension://u/smoke/trigger.js:${at}:9"`;
+    const native = "Content-Security-Policy: The page’s settings blocked a JavaScript eval (script-src) from being executed because it violates the following directive: “script-src 'self'”";
+
+    // The recorded host log (tbas-smoke-out/thunderbird.log): the duplicated control violation passes.
+    const recorded = partitionCspLines(log("TBAS_SMOKE_RESULT {}", begin, own, own, end), opts);
+    expect(recorded).toEqual({ ordinary: [], control: [own, own], controlStarted: true });
+    expect(partitionCspLines(log("x", v, begin, ownUrl, native, end), opts)).toEqual({ ordinary: [v], control: [ownUrl, native], controlStarted: true });
+
+    // The control never started (the probe never finished): every violation is ordinary, and nothing counts as control.
+    expect(partitionCspLines(log(v, v), opts)).toEqual({ ordinary: [v, v], control: [], controlStarted: false });
+    expect(partitionCspLines(log(own, own), opts)).toEqual({ ordinary: [own, own], control: [], controlStarted: false });
+    // The control started but its violation never reached the console: no control line, so the detector check fails.
+    expect(partitionCspLines(log(begin, end), opts)).toEqual({ ordinary: [], control: [], controlStarted: true });
+    // A violation raised mid-probe, before the marker, is ordinary.
+    const late = partitionCspLines(log("TBAS_SMOKE event received", "... 20 s of probe ...", v, "TBAS_SMOKE_RESULT {}", begin), opts);
     expect(late.ordinary).toEqual([v]);
+    // The control's own shape after its result line closed the window is ordinary: the window does not stay open.
+    expect(partitionCspLines(log(begin, own, end, own), opts)).toEqual({ ordinary: [own], control: [own], controlStarted: true });
+    // Without the provoking line, nothing in the window is exempt.
+    expect(partitionCspLines(log(begin, own, end), { controlLine: null }).ordinary).toEqual([own]);
+
+    // Inside the window, a violation from another script or line, of another directive or of another kind fails the run.
+    const otherLine = `console.log: "TBAS_SMOKE_CSP_VIOLATION script-src blocked=eval at moz-extension:${at! + 40}"`;
+    const otherSource = `console.log: TBAS_SMOKE_CSP_VIOLATION script-src blocked=eval at moz-extension://u/smoke/feasibility.js:${at}`;
+    const otherScheme = `console.log: TBAS_SMOKE_CSP_VIOLATION script-src blocked=eval at https:${at}`;
+    const otherDirective = `console.log: TBAS_SMOKE_CSP_VIOLATION connect-src blocked=https://evil.example at moz-extension:${at}`;
+    const otherKind = `console.log: TBAS_SMOKE_CSP_VIOLATION script-src blocked=https://cdn.example/x.js at moz-extension:${at}`;
+    const nativeOther = "Content-Security-Policy: The page’s settings blocked the loading of a resource (img-src) at https://evil.example/p.png";
+    const nativeOtherFile = `${native} at moz-extension://u/smoke/feasibility.js:90`;
+    const b = partitionCspLines(log(begin, own, otherLine, otherSource, otherScheme, otherDirective, otherKind, nativeOther, nativeOtherFile, native, own, end), opts);
+    expect(b.control).toEqual([own, native, own]);
+    expect(b.ordinary).toEqual([otherLine, otherSource, otherScheme, otherDirective, otherKind, nativeOther, nativeOtherFile]);
   });
 
   it("decodes the escaped console line Thunderbird prints, and nothing else", () => {
@@ -275,13 +309,32 @@ describe("smoke XPI path resolution", () => {
     expect(resolveXpiPath("/some/where/x.xpi", repo)).toBe("/some/where/x.xpi");
   });
 
-  it("without --xpi, picks the .xpi in dist/, or reports a missing path when dist/ is absent", () => {
+  it("without --xpi, picks the single .xpi in dist/, or reports a missing path when dist/ has none", () => {
     const repo = mkdtempSync(join(tmpdir(), "tbas-dist-"));
     expect(resolveXpiPath(null, repo)).toBe(join(repo, "dist", "missing.xpi"));
     mkdirSync(join(repo, "dist"));
+    expect(resolveXpiPath(null, repo)).toBe(join(repo, "dist", "missing.xpi"));
     writeFileSync(join(repo, "dist", "ext.xpi"), "x");
     expect(defaultXpiPath(repo)).toBe(join(repo, "dist", "ext.xpi"));
     expect(resolveXpiPath(null, repo)).toBe(join(repo, "dist", "ext.xpi"));
+  });
+
+  it("with several .xpi in dist/, picks <name>-<version>.xpi from package.json, else fails naming the candidates and --xpi", () => {
+    const repo = mkdtempSync(join(tmpdir(), "tbas-dist-many-"));
+    mkdirSync(join(repo, "dist"));
+    writeFileSync(join(repo, "package.json"), JSON.stringify({ name: "ext", version: "1.2.0" }));
+    for (const f of ["a-old.xpi", "z-other.xpi"]) writeFileSync(join(repo, "dist", f), "x");
+    expect(() => defaultXpiPath(repo)).toThrow(/a-old\.xpi[\s\S]*z-other\.xpi[\s\S]*--xpi/);
+    expect(() => resolveXpiPath(null, repo)).toThrow(/--xpi/);
+    expect(resolveXpiPath("/some/where/x.xpi", repo)).toBe("/some/where/x.xpi");
+    writeFileSync(join(repo, "dist", "ext-1.2.0.xpi"), "x");
+    expect(defaultXpiPath(repo)).toBe(join(repo, "dist", "ext-1.2.0.xpi"));
+  });
+
+  it("run-smoke resolves the XPI through resolveXpiPath and turns a selection failure into a usage error (exit 2)", () => {
+    const src = readRepo("scripts/smoke/run-smoke.mjs");
+    expect(src).toMatch(/resolveXpiPath\(arg\("--xpi", null\)\)/);
+    expect(src).toMatch(/catch \(e\) \{[\s\S]{0,120}smoke: [\s\S]{0,80}return 2/);
   });
 });
 

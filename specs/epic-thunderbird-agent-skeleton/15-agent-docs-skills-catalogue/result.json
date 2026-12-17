@@ -1,0 +1,467 @@
+{
+  "story_id": "S15",
+  "status": "done",
+  "completed_at": "2026-12-17T03:00:00Z",
+  "modules_touched": [
+    "docs-skills",
+    "build"
+  ],
+  "files_created": [
+    "AGENTS.md",
+    "docs/customization.md",
+    "docs/provider-and-mcp-auth.md",
+    "docs/ui-catalog.md",
+    "docs/experiments.md",
+    "docs/assets/concept-space.svg",
+    "docs/assets/concept-toolbar-menu.svg",
+    "docs/assets/concept-tag-folder.svg",
+    "docs/assets/concept-inline-panel.svg",
+    "docs/assets/concept-docked-sidebar.svg",
+    "docs/assets/screenshot-semantic-search.png",
+    "docs/assets/screenshot-onboarding.png",
+    "docs/assets/screenshot-settings.png",
+    "skills/requirements-interview/SKILL.md",
+    "skills/create-filter/SKILL.md",
+    "skills/create-classifier/SKILL.md",
+    "skills/create-workflow/SKILL.md",
+    "skills/create-view/SKILL.md",
+    "skills/connect-provider-or-mcp/SKILL.md",
+    "skills/build-and-verify/SKILL.md",
+    "examples/README.md",
+    "examples/word-count/index.ts",
+    "fixtures/README.md",
+    "fixtures/mail/attention-contract.eml",
+    "fixtures/mail/newsletter.eml",
+    "fixtures/mail/invoice-overdue.eml",
+    "fixtures/mail/deletion-counterexample.eml",
+    "scripts/check-docs.mjs",
+    "tests/build/check-docs.test.ts",
+    "tests/build/docs-example.test.ts",
+    "tests/reference/chat/privacy-doc.test.ts",
+    "tests/reference/filter/privacy-doc.test.ts",
+    "scripts/lib/reference-modules.mjs"
+  ],
+  "files_modified": [
+    "package.json",
+    "README.md",
+    "docs/architecture.md",
+    "docs/build-and-distribution.md",
+    "docs/compatibility.md",
+    "docs/privacy-and-safety.md"
+  ],
+  "implementation_summary": {
+    "check_docs": "scripts/check-docs.mjs (npm run check:docs) exports checkDocs(root, {files}), sections(markdown), MARKERS, MARKER_MIN_WORDS=40, REQUIRED_SKILLS. A marker is a heading outside fenced code whose own section (to the next heading of any level) has >= 40 words and names the marker's required terms; a second matching heading is MARKER_DUPLICATE so an emptied section cannot be satisfied elsewhere. Rules: DOC_MISSING, MARKER_MISSING/THIN/TERMS/DUPLICATE, COMMAND_UNDOCUMENTED (the command table under AGENTS.md 'Build and test commands' must list exactly the package.json scripts), COMMAND_UNKNOWN (any `npm run X` in any checked doc), PATH_MISSING (backticked repo paths and relative links; placeholders <,*,{,$ skipped; #symbol and :line suffixes dropped), PHRASE_MISSING, SKILL_POINTER_MISSING, MODULE_UNDOCUMENTED (every src/reference/<id>/), SKILL_MISSING, SKILL_FRONTMATTER (strict single-line YAML; name = directory, non-empty description), CATALOG_FIELD, CATALOG_IMAGE, CATALOG_SCREENSHOT (extension-owned pages need a real screenshot), IMAGE_EXTERNAL, IMAGE_MISSING (must be in docs/assets/), IMAGE_CAPTION, SCREENSHOT_NOT_RASTER. Checked documents: AGENTS.md, README.md, docs/*.md except architecture-history.md and docs/adr/, skills/, examples/, fixtures/.",
+    "docs": "AGENTS.md (philosophy with the required phrase, all 14 commands, layout, ports, reference modules, Thunderbird API docs, safety rules, the six destructive-operation markers, skill pointers). docs/privacy-and-safety.md gained the six agent markers, the toolbar popup and inline panel, and corrected permissions (menus required, scripting optional). docs/build-and-distribution.md: temporary loading, install from file, optional ATN unlisted signing, distinct gecko.id, versioning (stale 'S15 completes it' and the stale bundled-dependencies paragraph fixed). docs/architecture.md: a non-normative 'Orientation for new readers' (Ports, Composition, Module registration) after the defect checklist; the normative part stays 299 lines. New customization, provider-and-mcp-auth, experiments, ui-catalog.",
+    "screenshots": "The three extension-owned screenshots are real renders of the built pages (build/ui/pages/*.html) in Chromium (playwright-core with /opt/playwright-browsers chromium) with a stubbed browser global and, for search, a synthetic search reply; captions say so. Host chrome and the Experiment option are SVG conceptual illustrations, allowed while MV-3 is pending.",
+    "example": "examples/word-count/index.ts: a view plus one background request; exports only its factory; refuses oversized text distinguishably. tests/build/docs-example.test.ts registers it with the real ModuleHost, mounts it in jsdom, and runs a copy placed in src/reference/ with its composition block through check:exports and check:deps."
+  },
+  "ac_evidence": {
+    "AC-DOC-1": "check:docs markers agents-commands/ports/reference-modules/api-docs, COMMAND_UNDOCUMENTED/UNKNOWN, MODULE_UNDOCUMENTED, PATH_MISSING, PHRASE_MISSING, SKILL_POINTER_MISSING; tests/build/check-docs.test.ts 'AGENTS.md (AC-DOC-1)' and the per-marker negatives.",
+    "AC-DOC-2": "Six markers each in AGENTS.md and docs/privacy-and-safety.md (agents-*/privacy-* in MARKERS) with required terms (sync, irreversib, trash, archive, tag, review, scope, trigger, exclusion, perman, test, identity, move, shar); per-marker empty-section and removed-heading negatives.",
+    "AC-DOC-3": "REQUIRED_SKILLS (seven), SKILL_MISSING, SKILL_FRONTMATTER; eleven interview-* markers in skills/requirements-interview/SKILL.md; tests 'skills (AC-DOC-3)' and per-marker negatives.",
+    "AC-DOC-4": "Seven catalog-* entry markers in docs/ui-catalog.md, CATALOG_FIELD (location, rendering native|extension-owned, permissions, limitations, metadata yes|no), CATALOG_IMAGE, CATALOG_SCREENSHOT, IMAGE_MISSING, IMAGE_CAPTION, SCREENSHOT_NOT_RASTER; tests 'UI catalogue (AC-DOC-4)'.",
+    "AC-DOC-5": "experiments-permissions/maintenance/alternatives/approval markers in docs/experiments.md; per-marker negatives plus the 39/40-word boundary test.",
+    "AC-DOC-6": "build-temporary/install-file/atn/gecko-id/versioning markers in docs/build-and-distribution.md; per-marker negatives.",
+    "AC-DOC-8": "DOC_MISSING for architecture, capabilities, customization, provider-and-mcp-auth; architecture-ports/composition/registration, customization-prompt/tool/workflow/view/remove, provider-api-keys/oauth/verified/ollama (OLLAMA_ORIGINS=moz-extension://* required term, MARKER_TERMS negative)."
+  },
+  "adjacent_fixes": [
+    {
+      "what": "package.json: added the npm script check:docs",
+      "why": "The lead asked for the lint script to be wired as an npm script; package.json is outside scope.includes but this is the one line needed",
+      "files": [
+        "package.json"
+      ],
+      "test": "tests/build/check-docs.test.ts (CLI exit codes; COMMAND_UNDOCUMENTED pins AGENTS.md to the script set)"
+    },
+    {
+      "what": "README.md status line said 'build, packaging and checks only'; now describes the five modules and points coding agents to AGENTS.md",
+      "why": "Stale top-level orientation that contradicts AGENTS.md; three lines, no behaviour",
+      "files": [
+        "README.md"
+      ]
+    },
+    {
+      "what": "tests/build/docs-example.test.ts keeps examples/word-count compiling against the real ModuleHost",
+      "why": "An example under examples/ is outside tsconfig include; importing it from a test makes tsc and vitest check it",
+      "files": [
+        "tests/build/docs-example.test.ts"
+      ],
+      "test": "tests/build/docs-example.test.ts"
+    }
+  ],
+  "tests_added": {
+    "net_new_tests": 116,
+    "files": [
+      "tests/build/check-docs.test.ts (103)",
+      "tests/build/docs-example.test.ts (5)",
+      "tests/reference/chat/privacy-doc.test.ts (6)",
+      "tests/reference/filter/privacy-doc.test.ts (2)"
+    ]
+  },
+  "test_counts": {
+    "baseline": 4101,
+    "after_initial": 4180,
+    "after_round_1": 4188,
+    "after_round_2": 4193,
+    "final": 4217,
+    "after_round_3": 4199,
+    "after_round_4": 4210
+  },
+  "verification": {
+    "tests": "Remediation round 5: 4217 passed, 16 skipped (225 files passed, 2 skipped); npm test exit 0 and no Errors line in each of two full runs",
+    "typecheck": "clean",
+    "lint": "NO_LINT",
+    "check_deps": "OK (normative guide still 299 lines; docs/architecture.md not edited in rounds 4-5)",
+    "check_exports": "OK",
+    "check_docs": "OK",
+    "build": "OK",
+    "check_bundle": "OK",
+    "verify_reproducible": "OK in round 4 (npm ci -> build -> package in two fresh copies, equal SHA-256)"
+  },
+  "mocks": [],
+  "remediation_rounds": 5,
+  "carry_over_dispositions": [
+    {
+      "finding": "S8 deferred_review_findings[4] / S19 follow-up S8.4: identity.launchWebAuthFlow on MV3 ESR 153 unconfirmed against a real authorization server; record a real AS check in the compatibility guide",
+      "disposition": "recorded_pending_manual",
+      "detail": "Cannot be run by an agent (needs real Thunderbird and a third-party consent screen). Recorded as NOT RUN: docs/compatibility.md S8 bullet ('Real authorization-server check: pending (manual check MV-5, not run)') and Open questions; docs/provider-and-mcp-auth.md 'Verified servers' table with a pending 153.9.0esr row and the exact procedure. Carried forward to MV-5 below."
+    }
+  ],
+  "deferred_review_findings": [
+    {
+      "source": "S15 review round 3 (Codex item 6), corrected in round 4",
+      "file": "src/application/module-registration.ts:406, src/composition.ts:549, src/application/policy.ts:73",
+      "finding": "Every background entry point of a module can read mail from any real folder with only the read permissions granted: its workflows (WorkflowRunner.run/schedule), its durable jobs, its new-mail handlers and its lifecycle hooks (model change, Clear all) all run with the ModuleContext the factory received, whose `mail` is the unscoped MailAccess built at src/composition.ts:549 (createMailAccess). The host enforces no user-approved scope for local reading on any of them. In workflow context the policy allows any action named on the workflow's allow-list (src/application/policy.ts:73, context.kind === 'background'), so allow-listed MCP calls also run without a prompt or grant. Only model sends and tags are host-gated (WorkflowGrants). skills/create-workflow/SKILL.md tells module authors to enforce a user-approved scope themselves.",
+      "target_story": "S16",
+      "required": true,
+      "reason": "A host-level scope gate for every background entry point is code outside this docs story; no reference module currently reads unattended outside a granted scope (the classifier reads under its grant's folders).",
+      "closed_by": "S27",
+      "disposition": "Fixed (AC-HARD-2): background module mail is host-scoped to the active grants' folders (module-mail.ts, WorkflowGrants.mailScope); workflow MCP is confirm in the policy, approved only by the host from the grant's mcpServers and fingerprint (guarded-mcp.ts); module-mail-scope, mcp-workflow and consent-matrix tests (readers mail_scope, mcp_call)."
+    },
+    {
+      "source": "S15 review round 1 (Opus item 1)",
+      "file": "src/reference/classification/view.ts",
+      "finding": "The classifier's Enable text does not tell the user that the tbas_attention tag syncs to IMAP servers and is visible to other clients, unlike the prompt filter's disclosure before its first tag.",
+      "target_story": "S16",
+      "required": true,
+      "reason": "Classifier UI is code outside this docs story; docs/ui-catalog.md now states the gap.",
+      "closed_by": "S27",
+      "disposition": "Fixed (AC-HARD-7): the classifier's Enable text discloses IMAP tag sync; tests/reference/classification/tag-sync-disclosure.test.ts."
+    },
+    {
+      "source": "S8 architect (index 4) / S19 S8.4",
+      "finding": "identity.launchWebAuthFlow from the MV3 event page has not completed a real OAuth sign-in against a real authorization server on 153.9.0esr. The docs record it as pending; the result row is still empty.",
+      "target_story": "MV-5",
+      "required": true,
+      "reason": "A manual validation owned by the user (acceptance-criteria Manual Validation MV-5); agents cannot drive a real consent screen."
+    },
+    {
+      "source": "S15 architect",
+      "finding": "Host-chrome entries of docs/ui-catalog.md (Space, toolbar action and menu, tag folder, inline panel) are conceptual SVGs; real Thunderbird screenshots are to be captured during MV-3. The extension-owned screenshots were rendered in Chromium with stubbed browser APIs, not in Thunderbird.",
+      "target_story": "MV-3",
+      "required": false,
+      "reason": "AC-DOC-4 allows conceptual host chrome while MV-3 is pending; replacing the images is a doc edit check:docs already validates (Screenshot must be raster)."
+    },
+    {
+      "source": "S15 architect",
+      "file": "src/application/module-registration.ts",
+      "finding": "The ModuleRegistration.lifecycle field comment still says 'a generative model change' although since S25 the host grant handles model changes and the classifier registers no modelChanged hook. Comment only.",
+      "target_story": "S16",
+      "required": false,
+      "reason": "src/ code is outside S15 scope (docs and the lint script only).",
+      "closed_by": "S16",
+      "disposition": "Fixed: the ModuleRegistration.lifecycle comment names the module's own state hooks and says consent never lives there."
+    },
+    {
+      "source": "S15 architect",
+      "finding": "check:docs verifies cited paths and npm scripts but not cited TypeScript identifiers (e.g. CLASSIFIER_PROMPT_VERSION, WorkflowGrants); a renamed symbol can leave a doc stale without failing the check.",
+      "target_story": "S16",
+      "required": false,
+      "reason": "Not required by AC-DOC-*; identifiers were checked by hand against the tree for this story.",
+      "closed_by": "S16",
+      "disposition": "Carried forward to post-epic (16-release/result.json deferred_review_findings[5]): check:docs does not verify cited TypeScript identifiers; a new rule with its own seeded negatives, beyond the AC-DOC set."
+    },
+    {
+      "source": "S15 review round 4 (Codex item 2)",
+      "file": "src/adapters/mcp/bound-fetch.ts:148-150, src/domain/egress.ts:30-42",
+      "finding": "createBoundFetch checks every request of an MCP connection against the configured MCP server's origin (patternOf: () => serverPattern), including OAuth metadata discovery, dynamic client registration, the code exchange and refresh sent to an authorization server on another origin that the MCP server names in its metadata. The user never grants, or sees, that origin. Credentials are not leaked (configured headers and a static bearer go only to the server origin and are stripped elsewhere; redirects are refused), but granting one MCP server lets the extension contact any authorization server it points to.",
+      "target_story": "S16",
+      "required": true,
+      "reason": "Asking for the authorization server's origin (and showing it in the sign-in consent) is a code change; this round's scope is the doc. docs/provider-and-mcp-auth.md and skills/connect-provider-or-mcp/SKILL.md now state the real behaviour.",
+      "closed_by": "S27",
+      "disposition": "Fixed (AC-HARD-3): bound-fetch checks each request against its own origin; an authorization server needs its own grant, which the settings page names and requests; tests/adapters/mcp/auth-server-origin.test.ts, tests/application/mcp-auth-origin.test.ts, tests/ui/settings-auth-origin.test.ts."
+    },
+    {
+      "source": "codex S15 r5 P1",
+      "file": "tests/build/check-docs.test.ts:424-425",
+      "finding": "The onboarding doc test runs readdirSync over each module dir unconditionally, so it throws ENOENT once a module is removed. Enumerate only installed modules, or move it to module-local tests.",
+      "target_story": "S16",
+      "required": true,
+      "ruling": "required follow-up, not D3 (lead D4 judgement: test and doc-checker robustness, no data path)",
+      "closed_by": "S16",
+      "disposition": "Fixed (AC-REL-1): the onboarding claim test reads only installed modules; proven by npm run check:removal (the suite passes with each module removed)."
+    },
+    {
+      "source": "codex S15 r5 P2",
+      "file": "tests/build/check-docs.test.ts:364-365",
+      "finding": "The two-module removal test assumes filter is present and ignores prior removals other than chat. Skip when filter is absent and use the actual set of prior removals.",
+      "target_story": "S16",
+      "required": true,
+      "ruling": "required follow-up, not D3 (lead D4 judgement: test and doc-checker robustness, no data path)",
+      "closed_by": "S16",
+      "disposition": "Fixed (AC-REL-1): the two-module removal test takes the first two present modules and every already absent one as prior removals, and skips with fewer than two."
+    },
+    {
+      "source": "codex S15 r5 P2",
+      "file": "docs/customization.md:9-10",
+      "finding": "Installing a new module (the word-count example) fails the REFERENCE_MODULES completeness test. Document the update to scripts/lib/reference-modules.mjs, or let the inventory distinguish removable reference modules from added ones.",
+      "target_story": "S16",
+      "required": true,
+      "ruling": "required follow-up, not D3 (lead D4 judgement: test and doc-checker robustness, no data path)",
+      "closed_by": "S16",
+      "disposition": "Fixed: docs/customization.md and examples/README.md say to add a new module's id to scripts/lib/reference-modules.mjs (the list check:removal iterates); the completeness test's failure message says so; removal keeps the id listed."
+    },
+    {
+      "source": "codex S15 r5 P3",
+      "file": "scripts/check-docs.mjs:304-305",
+      "finding": "The command-table parser accepts `npm tests`. Require a boundary after `test`.",
+      "target_story": "S16",
+      "required": true,
+      "ruling": "required follow-up, not D3 (lead D4 judgement: test and doc-checker robustness, no data path)",
+      "closed_by": "S16",
+      "disposition": "Fixed: the command-table parser requires whitespace or the closing backtick after `npm test`; tests/build/check-docs.test.ts 'a command-table row `npm tests`'."
+    }
+  ],
+  "retrospective": {
+    "skipped": false,
+    "harder_than_needed": "AC-DOC-4 implies the non-host-chrome catalogue entries need real screenshots, but nothing said how an agent without Thunderbird should obtain one; the Playwright MCP expected a Chrome channel that is not installed, and only a local playwright-core pointed at /opt/playwright-browsers worked. AC-DOC-8 also requires architecture markers in a document whose normative part is at 299/300 lines, which forced an out-of-budget appendix rather than a natural place.",
+    "surprised_by": "Several shipped docs were already stale against the code: privacy-and-safety listed required permissions without menus or the optional scripting, build-and-distribution still said Pi, the MCP client and zod were not bundled, and README said 'build, packaging and checks only'. My own first privacy text repeated an unverified scope claim (chat reads only the selection) that tools.ts contradicts; data-scope sentences are now pinned to the code's constants by tests.",
+    "scope": "project_specific",
+    "outcome": "merged",
+    "commits_made": [],
+    "absorbed_from": [],
+    "lead_clarifications": []
+  },
+  "final_outcome": "accepted",
+  "remediation": {
+    "round_1": [
+      {
+        "item": 1,
+        "source": "Opus sev 3",
+        "disposition": "fixed",
+        "detail": "docs/ui-catalog.md now says only the prompt filter discloses IMAP tag sync before its first tag and that the classifier's settings do not yet; no classifier UI added. Required S16 follow-up recorded.",
+        "test": "tests/build/check-docs.test.ts 'does not claim the classifier discloses IMAP tag sync...' (failed before)"
+      },
+      {
+        "item": 2,
+        "source": "Opus sev 2",
+        "disposition": "fixed",
+        "detail": "docs/customization.md 'Remove a module' states that Clear all also deletes the index, all settings, API keys, MCP credentials and every other module's data, and names the alternative (a one-time cleanup of the module's own tags and records, which the skeleton does not provide, or leaving and reporting the leftovers).",
+        "test": "tests/build/check-docs.test.ts 'Remove a module says Clear all also deletes...' (failed before)"
+      },
+      {
+        "item": 3,
+        "source": "Opus sev 2",
+        "disposition": "fixed",
+        "detail": "AGENTS.md (Safety rules) and the check-docs.mjs header state that check:docs verifies presence and facts, not whether the safety prose is correct, and that a reviewer must read the safety sections.",
+        "test": "tests/build/check-docs.test.ts 'says that check:docs checks presence and facts...' (failed before)"
+      },
+      {
+        "item": 4,
+        "source": "Codex P1",
+        "disposition": "fixed",
+        "detail": "skills/create-view/SKILL.md description quoted. frontmatter() is now a strict single-line YAML parser (double/single-quoted or plain scalars; a plain scalar with ': ' or ' #' or an indicator start, an unclosed quote, a duplicate key or a non key line is malformed -> SKILL_FRONTMATTER). No dependency added.",
+        "test": "tests/build/check-docs.test.ts 'frontmatter that is not valid YAML...' (failed before; includes valid quoted counter-cases)"
+      },
+      {
+        "item": 5,
+        "source": "Codex P2",
+        "disposition": "fixed",
+        "detail": "countWords and the limit are module-private; the example exports only its factory. New test copies src/ to a temp tree, adds the example as src/reference/word-count/ with a composition block, and runs check:exports and check:deps over it.",
+        "test": "tests/build/docs-example.test.ts 'copied into src/reference/...' (failed before: Unused export src/reference/word-count/index.ts#countWords)"
+      },
+      {
+        "item": 6,
+        "source": "Codex P2",
+        "disposition": "fixed",
+        "detail": "Every catalogue image is validated; an external target is IMAGE_EXTERNAL.",
+        "test": "tests/build/check-docs.test.ts 'an external catalogue image is IMAGE_EXTERNAL' (failed before)"
+      },
+      {
+        "item": 7,
+        "source": "Codex P2",
+        "disposition": "fixed",
+        "detail": "COMMAND_UNDOCUMENTED now compares the rows of the command table under 'Build and test commands' with package.json; the document-wide COMMAND_UNKNOWN check is kept.",
+        "test": "tests/build/check-docs.test.ts 'the command table itself must list every package.json script...' (failed before: prose satisfied it)"
+      },
+      {
+        "item": 8,
+        "source": "Codex P2",
+        "disposition": "fixed",
+        "detail": "The MODULE_UNDOCUMENTED test picks an existing module from src/reference/ and adds a synthetic src/reference/zz-synthetic/ override; listFiles now honours overrides (added and null-deleted files), which the synthetic case needed.",
+        "test": "tests/build/check-docs.test.ts 'a reference module AGENTS.md does not name...' (failed before: overrides ignored)"
+      },
+      {
+        "item": 9,
+        "source": "Codex P3",
+        "disposition": "fixed",
+        "detail": "The view refuses text over the limit before sending (textarea maxLength and an explicit message); the handler answers {ok:false,error:'too_long'|'invalid'} or {ok:true,words}.",
+        "test": "tests/build/docs-example.test.ts 'an oversized text is refused distinguishably...' (failed before)"
+      }
+    ],
+    "round_2": [
+      {
+        "item": 1,
+        "source": "Codex P2 (safety doc)",
+        "disposition": "fixed",
+        "detail": "Verified against src/reference/chat/tools.ts and src/adapters/thunderbird/mail-access.ts: mail_search has no folder restriction (every real folder of every account; saved-search, tag and unified folders are never sources), default 10 / max 25 results per call with subject, sender, date, tags; mail_read reads any found ref and sends up to 8000 characters; no per-turn call cap and no confirmation for these read tools (policy allow), only the read permissions gate them. docs/privacy-and-safety.md gained 'Agent chat' and 'Prompt filter' sections (the filter's unread / last-N-days scopes also cover all folders: at most 200 messages, 8000 characters each with subject, sender, date) and a rewritten mail-reading bullet; AGENTS.md chat row and the ui-catalog Space entry now state the chat's reach. A sweep of every doc for data-scope claims found two more and fixed them: ui-catalog 'Nothing is read, indexed or sent until the user confirms the last onboarding step' (setup buttons act at once) and the privacy 'What leaves this computer' bullet (now names semantic-search queries and the mail the features read).",
+        "test": "tests/build/check-docs.test.ts 'data-scope statements match the code' (three tests; caps imported from src/reference/chat/tools.ts and src/reference/filter/filter.ts; all failed before)"
+      },
+      {
+        "item": 2,
+        "source": "Codex P2",
+        "disposition": "fixed",
+        "detail": "The copy test installs the example under a unique synthetic id (zz-example-copy-<pid>-<time>) with an aliased import, so a tree where the user already installed it as word-count is undisturbed.",
+        "test": "tests/build/docs-example.test.ts 'the copy check still works in a tree where the user already installed the example' (failed before: EEXIST)"
+      },
+      {
+        "item": 3,
+        "source": "Codex P2",
+        "disposition": "fixed",
+        "detail": "readText normalizes CRLF and CR to LF for every document before any parsing (frontmatter, sections, links).",
+        "test": "tests/build/check-docs.test.ts 'a skill with CRLF line endings passes' (failed before)"
+      },
+      {
+        "item": 4,
+        "source": "Codex P3",
+        "disposition": "fixed",
+        "detail": "The example's textarea has no maxLength; the explicit length check refuses oversized text with a message.",
+        "test": "tests/build/docs-example.test.ts oversized-text test now asserts no maxlength attribute (failed before)"
+      }
+    ],
+    "round_3": [
+      {
+        "item": 1,
+        "source": "Opus sev 3",
+        "disposition": "fixed",
+        "detail": "privacy-and-safety.md 'Agent chat' now says each search and selection result carries subject, sender, date, tags, the unread flag and the reference (account id, folder path, Message-ID; listing() in chat/tools.ts), and that folder names can be sensitive.",
+        "test": "tests/reference/chat/privacy-doc.test.ts 'says each listed message carries its reference...' (failed before)"
+      },
+      {
+        "item": 2,
+        "source": "Opus sev 2",
+        "disposition": "fixed",
+        "detail": "mail_read is described as reading any message whose reference the model has: from a search, the selection or an earlier turn.",
+        "test": "tests/reference/chat/privacy-doc.test.ts 'says mail_read reads any reference...' (failed before)"
+      },
+      {
+        "item": 3,
+        "source": "Opus sev 2",
+        "disposition": "fixed",
+        "detail": "Each cap is matched inside its own phrase ('returns up to <DEFAULT_LISTED> messages (at most <MAX_LISTED>)', 'up to <MAX_READ_CHARS> characters of its text', 'A run takes at most <DEFAULT_LIMIT> messages', 'up to <MAX_BODY_CHARS> characters of each message's text'), so swapping default and maximum fails.",
+        "test": "tests/reference/chat/privacy-doc.test.ts 'binds each cap to its own phrase'; tests/reference/filter/privacy-doc.test.ts. These pass on the correct text; the old loose form accepted a swap, the new exact phrases do not."
+      },
+      {
+        "item": 4,
+        "source": "Codex P2",
+        "disposition": "fixed",
+        "detail": "Module-specific data-scope assertions moved out of tests/build/check-docs.test.ts (static imports removed) into tests/reference/chat/privacy-doc.test.ts and tests/reference/filter/privacy-doc.test.ts, which import from the module index and are deleted with the module (docs/customization.md already says to delete tests/reference/<id>/)."
+      },
+      {
+        "item": 5,
+        "source": "Codex P2",
+        "disposition": "fixed",
+        "detail": "CATALOG_SCREENSHOT now counts only an image whose own caption says Screenshot and whose target is a local raster file in docs/assets/; stray captions or a captioned SVG no longer satisfy it.",
+        "test": "tests/build/check-docs.test.ts 'a screenshot counts only as one image with a Screenshot caption and a raster target...' (failed before)"
+      },
+      {
+        "item": 6,
+        "source": "Codex P2 (safety guidance)",
+        "disposition": "fixed_docs_and_followup",
+        "detail": "Code check: ModuleContext.mail (background) reads any real folder once accountsRead+messagesRead are granted, and WorkflowRunner.run/schedule and module jobs are not gated by any grant or user-approved scope; model calls from workflow actions are refused (promptFor requires interactive actions; agent refuses non-interactive) so model sends need WorkflowGrants via runModels; MCP actions on a workflow allow-list run unprompted. skills/create-workflow/SKILL.md now states: grant for model sends and tags, never send to a model without one; a local reader must read only a user-approved scope chosen in a click, recheck it each run and stop when turned off (module-enforced today); allow-listed MCP calls need the user's approval first. Required S16 follow-up recorded.",
+        "test": "tests/build/check-docs.test.ts 'skills/create-workflow/SKILL.md (unattended reading)' (failed before)"
+      },
+      {
+        "item": 7,
+        "source": "Codex P3",
+        "disposition": "fixed",
+        "detail": "The example view bumps a generation on every click, including a local refusal, and drops replies of older generations.",
+        "test": "tests/build/docs-example.test.ts 'a superseded reply never overwrites a newer result...' (failed before)"
+      }
+    ],
+    "round_4": [
+      {
+        "item": 1,
+        "source": "Codex P1",
+        "disposition": "fixed",
+        "detail": "Decision: npm run check:docs stays strict; the vitest real-tree test is made removal-compatible instead of dropped. checkDocs now records `path` on PATH_MISSING; the test filters only PATH_MISSING whose path lies under src/reference/<id>/ or tests/reference/<id>/ of a module absent from the tree. customization.md 'Remove a module' now says to remove every citation of the module from the docs and that npm test tolerates exactly those while check:docs stays strict. The CLI test now compares the CLI's exit to the strict result instead of assuming OK.",
+        "test": "tests/build/check-docs.test.ts 'module removal ...' (one per reference module, 5): a synthetic tree with the module's src and tests removed passes the tolerant view, fails strict checkDocs with only that module's PATH_MISSING, and passes strict once the citations are replaced (failed before: no path field); 'customization Remove a module says to remove the module's doc citations' (failed before)"
+      },
+      {
+        "item": 2,
+        "source": "Codex P2",
+        "disposition": "fixed_doc_and_deferred",
+        "detail": "Verified in code: models use hostPermitted with the exact request origin (permitted-fetch.ts); MCP uses the server's pattern for every request, so authorization-server requests go out under the MCP server's permission. provider-and-mcp-auth.md intro now says which origins can receive requests, under whose permission, and what credentials each receives; connect-provider-or-mcp skill step 5 says the same. Real weakness: required S16 follow-up recorded in deferred_review_findings. No code change.",
+        "test": "tests/build/check-docs.test.ts 'provider-and-mcp-auth: an MCP server's authorization-server requests go out under the MCP server's permission' (failed before; also pins `patternOf: () => serverPattern` in bound-fetch.ts so the doc test fails if the code changes)"
+      },
+      {
+        "item": 3,
+        "source": "Codex P2",
+        "disposition": "fixed",
+        "detail": "ATN signing text now reads npm ci, then npm run build, then npm run package. Verified from clean state: npm run verify:reproducible (two fresh temp copies, each npm ci -> build -> package) exit 0, equal SHA-256 7472b6ef...bef9.",
+        "test": "tests/build/check-docs.test.ts 'build-and-distribution: the signing steps build before they package' (failed before)"
+      },
+      {
+        "item": 4,
+        "source": "Codex P2",
+        "disposition": "fixed",
+        "detail": "check-docs.mjs fenceTracker(): a fence opens on 3+ backticks or tildes (up to 3 spaces indent; a backtick fence's info string may not hold a backtick) and closes only on the same character, at least as long, with nothing after it. Used by sections(), citedPaths() and links().",
+        "test": "tests/build/check-docs.test.ts 'a fence closes only on the same delimiter at least as long' (four-backtick fence containing a triple-backtick block with a fake heading, a missing path and a missing link; a tilde fence containing backticks) (failed before)"
+      },
+      {
+        "item": 5,
+        "source": "Codex P3",
+        "disposition": "fixed",
+        "detail": "Both privacy-doc tests normalize \\r\\n? to \\n before matching, like check-docs readText.",
+        "test": "tests/reference/{chat,filter}/privacy-doc.test.ts 'finds the same section in a CRLF checkout' (failed before: the old extractor returned an empty section on CRLF text)"
+      },
+      {
+        "item": 6,
+        "source": "Ledger correction",
+        "disposition": "fixed",
+        "detail": "deferred_review_findings S16 entry now names workflows, jobs, new-mail handlers and lifecycle hooks, ModuleContext.mail (composition.ts:549, passed through module-registration.ts:406) and MCP allow-listed actions in workflow context (policy.ts:73)."
+      }
+    ],
+    "round_5": [
+      {
+        "item": 1,
+        "source": "Codex P1 + Opus sev 2",
+        "disposition": "fixed",
+        "detail": "(a) New single named list scripts/lib/reference-modules.mjs (REFERENCE_MODULES: chat, filter, classification, semantic-search, briefing), documented as the list the AC-REL-1 check:removal (S16) iterates. The npm-test tolerance accepts a PATH_MISSING under src|tests/reference/<id>/ only when <id> is on that list and absent from the tree; a test keeps the list a superset of every module directory and every // <module:ID> block. (b) The removal matrix computes the modules already absent from the tree and expects, for each remaining module, strict violations only under that module and the already-absent ones; after the module's citations are removed only the already-absent ones may remain.",
+        "test": "tests/build/check-docs.test.ts 'a citation of a module id that is not on the list (a typo) is never tolerated' and 'with chat already removed ..., removing filter still passes and leaves only chat's citations' (both failed against the round-4 tolerance, checked with a throwaway copy of the test file that was deleted afterwards); 'REFERENCE_MODULES covers every module directory and every composition block'; matrix rows per listed module"
+      },
+      {
+        "item": 2,
+        "source": "Codex P2",
+        "disposition": "fixed",
+        "detail": "check-docs.mjs derives module ids only from paths at least one level below src/reference/<id>/, so a file directly under src/reference/ is not a module.",
+        "test": "tests/build/check-docs.test.ts 'only directories under src/reference/ are modules' (.DS_Store and README overrides give no violation; a new directory still gives MODULE_UNDOCUMENTED) (failed before)"
+      },
+      {
+        "item": 3,
+        "source": "Codex P2",
+        "disposition": "fixed",
+        "detail": "check-docs.test.ts reads every document through a local readRepo that normalizes CRLF to LF (the shared helpers.readRepo is left unchanged because other suites compare raw bytes), so all LF-pattern mutations work on a CRLF checkout.",
+        "test": "tests/build/check-docs.test.ts 'mutation tests on a CRLF checkout': IMAGE_CAPTION and SKILL_FRONTMATTER mutations give the same violation on LF and CRLF-converted input, and the test shows that without normalization the CRLF input leaves the mutation a no-op"
+      },
+      {
+        "item": 4,
+        "source": "Codex P2 (safety doc)",
+        "disposition": "fixed",
+        "detail": "Verified: only the indexing paths check onboarding completion (the held initial job released by completeOnboarding/settleHold, new-mail-indexer onboarding_incomplete); no chat, filter, classification or briefing source mentions onboarding. ui-catalog 'Onboarding and settings' now scopes the guarantee to the wizard's indexing and says chat, prompt filter, inbox briefing and the classifier (after its approval) can send once a model is saved and reading granted. Grep of every doc for similar claims found and fixed three more: privacy 'What leaves this computer' said MCP calls happen only after approving each call (false for a workflow allow-list, policy.ts:73) and that nothing goes to an address you did not configure (false for an OAuth authorization server, see round 4 item 2), and 'before anything starts' (now: before the wizard's indexing starts); customization 'Add a tool' said the policy confirms every MCP call (now: for a caller on a page; a workflow runs its allow-list). Kept after checking: privacy 'Afterwards nothing runs, nothing is sent' after Clear all (all settings, credentials and host permissions are removed, so no endpoint is left), capabilities.md 'No failover' and 'context_exceeded and nothing is sent' (pre-existing, tested with their stories).",
+        "test": "tests/build/check-docs.test.ts 'ui-catalog scopes the onboarding guarantee to the wizard's own indexing' (also pins that the reading modules do not reference onboarding and that new-mail-indexer does) and 'privacy What leaves this computer names the authorization-server exception and the workflow allow-list exception' (both failed before)"
+      }
+    ]
+  },
+  "review_note": "Accepted under D4 at the 5-round cap. Opus clean in rounds 3 and 5. The round-5 Codex findings are test and checker robustness only (no D3 class), recorded as required follow-ups for S16, which builds the removal matrix."
+}

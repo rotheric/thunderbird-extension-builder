@@ -393,7 +393,7 @@ describe("AC-SEC-5: Clear all local data removes the classifier's tags", () => {
 
   it("removes the example tag from every message the classifier tagged, and touches no other tag", async () => {
     const { w, c, urgent, plain } = await tagged();
-    expect(await w.startPage().link.clearAll()).toMatchObject({ status: "cleared", tagsLeft: 0 });
+    expect(await w.startPage().link.clearAll({ confirmed: true })).toMatchObject({ status: "cleared", tagsLeft: 0 });
     expect(tagsOf(w, urgent)).toEqual([]);
     expect(tagsOf(w, plain)).toEqual(["$label1"]);
     expect(await c.records.listKeys(TAGGED_COLLECTION)).toEqual([]);
@@ -403,11 +403,11 @@ describe("AC-SEC-5: Clear all local data removes the classifier's tags", () => {
     const { w, c, urgent } = await tagged();
     w.mailPermissions.granted.delete("messagesUpdate");
     const page = w.startPage();
-    expect(await page.link.clearAll()).toMatchObject({ status: "cleanup_incomplete" });
+    expect(await page.link.clearAll({ confirmed: true })).toMatchObject({ status: "cleanup_incomplete" });
     expect(await c.records.listKeys(TAGGED_COLLECTION)).toHaveLength(1);
     // Nothing was deleted: the approval is still stored (status shows it off while the tag permission is missing).
     expect(await c.workflowGrants.read("classification")).toMatchObject({ state: "active" });
-    expect(await page.link.clearAll({ force: true })).toMatchObject({ status: "cleared", tagsLeft: 1 });
+    expect(await page.link.clearAll({ confirmed: true, force: true })).toMatchObject({ status: "cleared", tagsLeft: 1 });
     expect(tagsOf(w, urgent)).toEqual([CLASSIFIER_TAG_KEY]);
   });
 });
@@ -442,7 +442,7 @@ describe("AC-SEC-5: a tag write already on its way when Clear all starts is sett
     await deliver(w, [urgent]);
     await entered;
     let settled = false;
-    const clearing = w.startPage().link.clearAll().finally(() => (settled = true));
+    const clearing = w.startPage().link.clearAll({ confirmed: true }).finally(() => (settled = true));
     for (let i = 0; i < 50; i++) await new Promise((r) => setTimeout(r, 1));
     // The clear waits for the write that is on its way rather than cleaning up before it lands.
     expect(settled).toBe(false);
@@ -467,14 +467,14 @@ describe("AC-SEC-5: the classifier's tag cleanup falls back to one message at a 
     w.mailbox.delete(gone);
     w.mailbox.copy(twin, "acct", "/Archive"); // the same Message-ID and fingerprint twice in one folder: ambiguous
     const page = w.startPage();
-    const incomplete = await page.link.clearAll();
+    const incomplete = await page.link.clearAll({ confirmed: true });
     expect(incomplete).toMatchObject({ status: "cleanup_incomplete" });
     expect((incomplete as { message: string }).message).toMatch(/^1 result tag/);
     const left = await Promise.all((await c.records.listKeys(TAGGED_COLLECTION)).map((k) => c.records.get(TAGGED_COLLECTION, k)));
     expect(left.map((e) => (e as { ref: { messageId: string } }).ref.messageId)).toEqual([(await refsOf(w, [twin]))[0]!.messageId]);
     expect(tagsOf(w, fine)).toEqual([]);
     expect(tagsOf(w, twin)).toEqual([CLASSIFIER_TAG_KEY]);
-    expect(await page.link.clearAll({ force: true })).toMatchObject({ status: "cleared", tagsLeft: 1 });
+    expect(await page.link.clearAll({ confirmed: true, force: true })).toMatchObject({ status: "cleared", tagsLeft: 1 });
     expect(tagsOf(w, twin)).toEqual([CLASSIFIER_TAG_KEY]);
     expect(await c.records.listKeys(TAGGED_COLLECTION)).toEqual([]);
   });

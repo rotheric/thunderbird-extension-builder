@@ -9,20 +9,29 @@ import { spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join, resolve } from "node:path";
+import { dirname, join, posix, resolve, win32 } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 
 /**
- * How to launch npm without a shell. Under `npm run`, npm_execpath is npm's own JS entry and is
- * run through this node, which works on every platform. Otherwise the platform's launcher is
- * used: npm.cmd on win32, npm elsewhere.
+ * How to launch npm without a shell, on every platform: npm's own JS entry run through this node. Under
+ * `npm run`, npm_execpath names that entry. Otherwise it is looked up where the Node installer puts it next
+ * to the running node (win32: <dir of node.exe>\node_modules\npm\bin\npm-cli.js; POSIX:
+ * <prefix>/bin/node -> <prefix>/lib/node_modules/npm/bin/npm-cli.js). The platform launchers are never
+ * used: a .cmd batch file cannot be spawned with shell:false (Node refuses it with EINVAL), and a missing
+ * entry is an error, not a guess.
+ * @param {(path: string) => boolean} [exists]
  * @returns {{cmd: string, prefix: string[]}}
  */
-export function npmCommand(env = process.env, platform = process.platform, execPath = process.execPath) {
+export function npmCommand(env = process.env, platform = process.platform, execPath = process.execPath, exists = existsSync) {
   if (env.npm_execpath) return { cmd: execPath, prefix: [env.npm_execpath] };
-  return { cmd: platform === "win32" ? "npm.cmd" : "npm", prefix: [] };
+  const p = platform === "win32" ? win32 : posix;
+  const cli = platform === "win32"
+    ? p.join(p.dirname(execPath), "node_modules", "npm", "bin", "npm-cli.js")
+    : p.join(p.dirname(execPath), "..", "lib", "node_modules", "npm", "bin", "npm-cli.js");
+  if (exists(cli)) return { cmd: execPath, prefix: [cli] };
+  throw new Error(`cannot locate npm: npm_execpath is not set and there is no npm-cli.js at ${cli}; run it as \`npm run verify:reproducible\``);
 }
 
 function npm(args, cwd) {

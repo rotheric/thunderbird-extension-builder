@@ -4,7 +4,7 @@
 import fc from "fast-check";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { createIdentityResolver, createMailAccess, createMailActions, createMailOpener } from "../../src/adapters/thunderbird";
-import { DefaultExecutionPolicy, McpDedupStore, MCP_DEDUP_COLLECTION, bytesMatchType, createAttachmentTransfer, createGuardedActions, type McpDedup, type TransferPolicy } from "../../src/application";
+import { ClearLatch, ConsentEpoch, DefaultExecutionPolicy, McpDedupStore, MCP_DEDUP_COLLECTION, WorkflowGrants, bytesMatchType, createAttachmentTransfer, createGuardedActions, modelSignature, type McpDedup, type TransferPolicy } from "../../src/application";
 import { mcpAction, type MailRef, type McpConnector } from "../../src/domain";
 import { startMockMcp, type MockMcp } from "../mock-mcp-server";
 import { FakeClock, ScriptedConfirmation } from "../doubles/ports";
@@ -38,15 +38,33 @@ async function world(mcpOptions: Parameters<typeof startMockMcp>[0] = {}, option
   const policy = new DefaultExecutionPolicy();
   const confirmation = new ScriptedConfirmation(true);
   const dedup = new McpDedupStore({ records, clock });
-  const guarded = createGuardedActions({ policy, confirmation, mail: createMailActions(mailbox), opener: createMailOpener(mailbox), resolver, mcp: h.connector, dedup: options.dedupWrap ? options.dedupWrap(dedup) : dedup });
+  // AC-HARD-2: the host's grants of unattended work, with each named MCP server bound to its configuration's fingerprint when the grant is made.
+  const latch = new ClearLatch();
+  const grants = new WorkflowGrants({
+    records: createInMemoryRecordStore(), latch, revoke: latch.revoker(), epoch: new ConsentEpoch(),
+    permissions: { has: async () => true, request: async () => true }, origins: { has: async () => true },
+    config: async () => GEN, listFolders: async () => [{ accountId: "acct", path: "/Archive", name: "Archive" }],
+    mcpFingerprint: async (server) => (await h.connector.bind(server)).fingerprint,
+  });
+  const guarded = createGuardedActions({ policy, confirmation, mail: createMailActions(mailbox), opener: createMailOpener(mailbox), resolver, mcp: h.connector, dedup: options.dedupWrap ? options.dedupWrap(dedup) : dedup, latch, workflowApproval: (workflowId, server, fingerprint) => grants.mcpApproval(workflowId, server, fingerprint) });
   const transfer = createAttachmentTransfer({ mail, resolver }, options.policy ?? POLICY);
   const refs = new Map<number, MailRef>();
   for (const s of await mail.search({})) {
     const uid = mailbox.uidOfNumeric(s.ref.lastNumericId);
     if (uid !== undefined) refs.set(uid, s.ref);
   }
-  return { m, mailbox, uids, mail, resolver, records, backing, clock, h, guarded, confirmation, transfer, policy, ref: refs.get(uids.report)!, plain: refs.get(uids.hello)! };
+  return { m, mailbox, uids, mail, resolver, records, backing, clock, h, guarded, confirmation, transfer, policy, grants, ref: refs.get(uids.report)!, plain: refs.get(uids.hello)! };
 }
+
+const GEN = { provider: "openai-compatible" as const, baseUrl: "https://gen.example.test/v1", model: "gen-1", apiKey: "k" };
+const WF_TAG = "tbas_sync";
+/** What the review page displays of a server: the fingerprint of its configuration now (one that cannot be bound shows a placeholder). */
+const reviewed = async (w: Awaited<ReturnType<typeof world>>, server: string) => ({ server, fingerprint: (await w.h.connector.bind(server).catch(() => undefined))?.fingerprint ?? "unseen" });
+/** The user's grant of workflow `sync` (made on a trusted page request in the product), naming the MCP servers it may call unattended as reviewed. */
+const grantReviewed = (w: Awaited<ReturnType<typeof world>>, mcpServers: Array<{ server: string; fingerprint: string }>, expectedRevision = 0) =>
+  w.grants.grant("sync", { folders: [{ accountId: "acct", path: "/Archive" }], destination: modelSignature(GEN), tagKey: WF_TAG, mcpServers }, { expectedRevision, tagKeys: [WF_TAG] });
+/** Reviewed and granted at once: nothing changes between the two. */
+const grantSync = async (w: Awaited<ReturnType<typeof world>>, servers: string[], expectedRevision = 0) => grantReviewed(w, await Promise.all(servers.map((s) => reviewed(w, s))), expectedRevision);
 
 describe("direct workflow: one attachment and extracted data to an MCP server (AC-MCP-3)", () => {
   it("validates server, attachment identity, MIME and size, then makes exactly one confirmed call carrying the extracted data and the attachment", async () => {
@@ -184,11 +202,103 @@ describe("direct workflow: one attachment and extracted data to an MCP server (A
     expect(await bg.mcp.callTool("files", "upload", {})).toMatchObject({ status: "denied", reason: "dedup_required" });
     expect(await bg.mcp.callToolOnce("files", "upload", {}, { dedupKey: "" })).toMatchObject({ status: "denied", reason: "dedup_required" });
     expect(toolCalls(w.m)).toBe(0);
+    expect(await grantSync(w, ["files"])).toMatchObject({ ok: true });
     const ok = await bg.mcp.callToolOnce("files", "upload", { a: 1 }, { dedupKey: "k1" });
     expect(ok.status).toBe("ok");
     expect(toolCalls(w.m)).toBe(1);
     // an undeclared workflow is denied by the policy
     expect(await w.guarded.forWorkflow("other").mcp.callToolOnce("files", "upload", {}, { dedupKey: "k2" })).toMatchObject({ status: "denied", reason: "policy" });
+    await w.h.connector.close("files");
+  });
+});
+
+describe("an MCP call in workflow context needs a host-owned approval bound to the destination server (AC-HARD-2)", () => {
+  const allowed = async (w: Awaited<ReturnType<typeof world>>) => {
+    w.policy.allowWorkflow("sync", [mcpAction("files", "upload"), mcpAction("other", "upload")]);
+    return w.guarded.workflowScope("sync").actions;
+  };
+
+  it("allow-listed but not approved: refused at call time, nothing reaches the server, no key is spent, nobody is asked", async () => {
+    const w = await world();
+    const bg = await allowed(w);
+    expect(bg.decide(mcpAction("files", "upload"))).toBe("confirm");
+    expect(await bg.mcp.callToolOnce("files", "upload", {}, { dedupKey: "k1" })).toMatchObject({ status: "denied", reason: "unapproved" });
+    expect(w.m.requests).toEqual([]);
+    expect(await w.records.get(MCP_DEDUP_COLLECTION, "k1")).toBeUndefined();
+    expect(w.confirmation.requests).toEqual([]);
+    // A grant without MCP servers approves no MCP call.
+    expect(await grantSync(w, [])).toMatchObject({ ok: true });
+    expect(await bg.mcp.callToolOnce("files", "upload", {}, { dedupKey: "k1" })).toMatchObject({ status: "denied", reason: "unapproved" });
+    expect(toolCalls(w.m)).toBe(0);
+  });
+
+  it("an approval for another server, or one whose server was reconfigured since (another fingerprint), is refused with zero calls", async () => {
+    const w = await world();
+    const other = await mock({});
+    await addServer(w.h, "other", other);
+    const bg = await allowed(w);
+    expect(await grantSync(w, ["other"])).toMatchObject({ ok: true });
+    expect(await bg.mcp.callToolOnce("files", "upload", {}, { dedupKey: "k1" })).toMatchObject({ status: "denied", reason: "unapproved" });
+    expect(await grantSync(w, ["files"], 1)).toMatchObject({ ok: true });
+    // The server's address changes after the user approved it: the binding fingerprint differs, so the approval does not cover it.
+    const moved = await mock({ tools: [{ name: "upload", call: () => ({ text: "ok" }) }] });
+    await addServer(w.h, "files", moved);
+    expect(await bg.mcp.callToolOnce("files", "upload", {}, { dedupKey: "k2" })).toMatchObject({ status: "denied", reason: "unapproved" });
+    expect(toolCalls(w.m) + toolCalls(moved) + toolCalls(other)).toBe(0);
+  });
+
+  it("an approval of that server with its current configuration: the call goes ahead, once", async () => {
+    const w = await world();
+    const bg = await allowed(w);
+    expect(await grantSync(w, ["files"])).toMatchObject({ ok: true, grant: { mcp: [{ server: "files" }] } });
+    expect(await bg.mcp.callToolOnce("files", "upload", { a: 1 }, { dedupKey: "k1" })).toMatchObject({ status: "ok" });
+    expect(toolCalls(w.m)).toBe(1);
+    expect(w.confirmation.requests).toEqual([]);
+    await w.h.connector.close("files");
+  });
+
+  it("a server replaced between the user's review and activation (same id, new address or authentication) is not granted: changed, the grant stays inactive", async () => {
+    for (const replace of [async (w: Awaited<ReturnType<typeof world>>) => addServer(w.h, "files", await mock({ tools: [{ name: "upload", call: () => ({ text: "ok" }) }] })), (w: Awaited<ReturnType<typeof world>>) => addServer(w.h, "files", w.m, { kind: "bearer" }, { bearer: "t" })]) {
+      const w = await world();
+      const bg = await allowed(w);
+      const shown = await reviewed(w, "files");
+      await replace(w);
+      expect(await grantReviewed(w, [shown])).toEqual({ ok: false, error: "changed" });
+      expect(await w.grants.read("sync")).toMatchObject({ state: "inactive" });
+      expect((await w.grants.status("sync")).active).toBe(false);
+      expect(await bg.mcp.callToolOnce("files", "upload", {}, { dedupKey: "k1" })).toMatchObject({ status: "denied", reason: "unapproved" });
+      // Reviewed again as it is now, the replacement can be granted: its fingerprint is the one bound.
+      const again = await reviewed(w, "files");
+      expect(again.fingerprint).not.toBe(shown.fingerprint);
+      expect(await grantReviewed(w, [again], 1)).toMatchObject({ ok: true, grant: { state: "active", mcp: [again] } });
+    }
+  });
+
+  it("a grant naming a server that does not exist stays inactive, with the reason", async () => {
+    const w = await world();
+    expect(await grantSync(w, ["nowhere"])).toEqual({ ok: false, error: "mcp_unavailable" });
+    expect((await w.grants.status("sync")).active).toBe(false);
+  });
+
+  it("a revoke that lands while the deduplication key is persisted sends nothing: the claim settles not_sent", async () => {
+    let revoke: (() => Promise<unknown>) | undefined;
+    const w = await world({}, { dedupWrap: (d) => ({ peek: (k) => d.peek(k), finish: (...a) => d.finish(...a), begin: async (k, i, s) => {
+      const claim = await d.begin(k, i, s);
+      await revoke?.();
+      return claim;
+    } }) });
+    const bg = await allowed(w);
+    expect(await grantSync(w, ["files"])).toMatchObject({ ok: true });
+    revoke = () => w.grants.revoke("sync", { expectedRevision: 1 });
+    expect(await bg.mcp.callToolOnce("files", "upload", {}, { dedupKey: "k1" })).toMatchObject({ status: "denied", reason: "revoked" });
+    expect(toolCalls(w.m)).toBe(0);
+    expect(await w.records.get(MCP_DEDUP_COLLECTION, "k1")).toMatchObject({ outcome: "not_sent" });
+  });
+
+  it("interactive MCP calls are unchanged: the user is asked, the host approval is not consulted", async () => {
+    const w = await world();
+    expect(await w.guarded.interactive().mcp.callToolOnce("files", "upload", {}, { dedupKey: "k1" })).toMatchObject({ status: "ok" });
+    expect(w.confirmation.requests).toHaveLength(1);
     await w.h.connector.close("files");
   });
 });

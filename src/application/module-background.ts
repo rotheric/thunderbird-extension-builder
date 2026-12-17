@@ -1,4 +1,4 @@
-import type { JsonValue, Logger, MailFolderRef, MailRef, NewMailEvent, UserConfirmation } from "../domain";
+import type { JsonValue, Logger, MailFolderRef, MailMessage, MailRef, NewMailEvent, UserConfirmation } from "../domain";
 import { DEFAULT_RESULT_TAG_KEY, cloneJson, isExtensionTagKey, untilAborted } from "../domain";
 import { BackgroundModuleHost, BackgroundRequests } from "./background-module-host";
 import type { ClearGate } from "./clear-latch";
@@ -36,6 +36,8 @@ export interface JobContribution {
 export interface ModuleRequestContext {
   actions: GuardedActions;
   signal: AbortSignal;
+  /** When the request times out (`Date.now()` time, ms): a handler bounds a wait after its last effect by what is left, so a committed change is answered. */
+  deadline: number;
   /**
    * The only way to grant consent (S25): minted for this trusted page request. It grants only while this request's actions (host-minted,
    * interactive) are live, so it refuses once the request ended; background code (a job, an arrival, a lifecycle hook) has no grant path.
@@ -93,9 +95,13 @@ export interface Insight {
   text: string;
 }
 
-/** A module's cached result for one message, for the inline panel. Background only; it is given no authority. */
+/**
+ * A module's cached result for one message, for the inline panel. Background only; it is given no authority. `read` is the host's read of exactly
+ * the displayed message (the ref the host resolved for the asking tab, not limited to a grant's folders: AC-HARD-2), refused once the lookup settled;
+ * the module's own `mail` reads under the background scope.
+ */
 export interface InsightContribution {
-  cached(ref: MailRef, options: { signal: AbortSignal }): Promise<Insight | undefined>;
+  cached(ref: MailRef, options: { signal: AbortSignal; read: (options?: { countCopies?: boolean }) => Promise<MailMessage | null> }): Promise<Insight | undefined>;
 }
 
 /**
@@ -122,9 +128,12 @@ export interface LifecycleContribution {
   permissionsRemoved?(removed: ModulePermissionRemoval, options: { signal: AbortSignal }): Promise<void>;
   /**
    * "Clear all local data", right after the projection cleanup: remove what this module itself put on messages, from its own ledger. `actions` are
-   * minted for this call alone, allow nothing but `mail_untag` of `tagKeys`, and are revoked when it settles or at the deadline (`signal`). Resolves
-   * how many it could not remove; those are kept on the messages and counted as left, and the clear stops before deleting anything unless it is
-   * forced, exactly as for the projection's result tags.
+   * minted for this call alone, allow nothing but `mail_untag` of `tagKeys`, and are revoked when it settles or at the deadline (`signal`).
+   * Work through the ledger in `cleanupChunks`, check `signal` before each removal and each ledger delete, delete an entry once its tag is removed
+   * and leave every unfinished one in place, so every attempt makes durable progress. Resolves how many it could not remove; those are kept on the
+   * messages and counted as left, and the clear stops before deleting anything unless it is forced, exactly as for the projection's result tags; a
+   * hook that rejects counts as one tag left. A hook still running at the clear's 30 s deadline makes the clear `cleanup_cut_off`: nothing is
+   * deleted, and the user can retry or run a freshly ticked `leaveTags` clear, which skips this hook.
    */
   clearMailEffects?(actions: GuardedActions, options: { signal: AbortSignal }): Promise<{ removed: number; remaining: number }>;
 }
@@ -309,6 +318,8 @@ interface LifecycleOptions {
   untagScope(tagKeys: readonly string[]): ActionsScope;
   logger?: Pick<Logger, "warn">;
   timeoutMs?: number;
+  /** The clear latch: `started`, `modelChanged` and `permissionsRemoved` are told to stop (their signal fires) when a Clear all begins. */
+  latch?: Pick<ClearGate, "allSignal">;
 }
 
 /** Runs one hook under its own deadline: it is handed the signal, and the wait for it ends at the deadline even if it ignores that signal. */
@@ -329,19 +340,23 @@ const isCount = (n: unknown): n is number => Number.isSafeInteger(n) && (n as nu
  * - `started`: once, when the background composition is built.
  * - `modelChanged`: after a generative model save or removal (`EndpointOps.onConfigChanged`).
  * - `permissionsRemoved`: after `permissions.onRemoved` (`PermissionWatcher`).
- * - `clearMailEffects`: inside "Clear all local data". Each hook gets its own `untagScope(tagKeys)`, revoked when it settles; one that fails,
- *   overruns or reports something other than counts counts as one tag left, so the clear stops before deleting anything unless it is forced.
+ *   These three are also told to stop (their signal fires) when a Clear all begins (`latch`), so their writes recreate nothing after it.
+ * - `clearMailEffects`: inside "Clear all local data". Each hook gets its own `untagScope(tagKeys)`, revoked when it settles; one that fails
+ *   or reports something other than counts counts as one tag left, so the clear stops before deleting anything unless it is forced. The clear's
+ *   deadline (`given.signal`) fires before this one, so a hook still running then makes the clear `cleanup_cut_off`.
  */
 export function moduleLifecycle(hooks: () => readonly LifecycleContribution[], options: LifecycleOptions) {
   const { logger } = options;
   const timeoutMs = options.timeoutMs ?? LIFECYCLE_HOOK_TIMEOUT_MS;
   /** Runs `call` for every hook that defines it, one after the other; a failure is logged with `what` and the next one still runs. */
   const each = async (what: string, call: (hook: LifecycleContribution) => ((signal: AbortSignal) => Promise<void>) | undefined): Promise<void> => {
+    // Captured before the first hook: a maintenance pass that began before a Clear all writes nothing after it (AC-HARD-5).
+    const cleared = options.latch?.allSignal?.();
     for (const hook of hooks()) {
       const run = call(hook);
       if (run === undefined) continue;
       try {
-        await bounded(timeoutMs, undefined, run);
+        await bounded(timeoutMs, cleared, run);
       } catch (error) {
         logger?.warn(what, { errorName: errorName(error) });
       }
@@ -388,7 +403,8 @@ export const MODULE_BATCH_CAP_MS = 5 * 60_000;
  * A module job handler whose every batch runs under `keepAlive` (the composition passes `keepAliveWhile`): the event page is not stopped while a
  * batch awaits, a slow model call say, which would otherwise end the page mid-batch and repeat the batch on every wake. Bounded: at `capMs` the
  * batch's signal is aborted and it gets `graceMs` to settle; then the beat stops and the run ends with `BatchCappedError` (carrying the batch when
- * it is still pending), which the runner handles (see there), so a batch that never settles cannot keep the page alive for ever.
+ * it is still pending), which the runner handles (see there), so a batch that never settles cannot keep the page alive for ever. Once the cap fired
+ * the run always ends so, even when the batch resolves or rejects within the grace: a late result commits no checkpoint and is no failure.
  */
 export function keptAliveJobHandler(handler: JobHandler, keepAlive: <T>(work: () => Promise<T>) => Promise<T>, capMs = MODULE_BATCH_CAP_MS, graceMs = WORK_SETTLE_GRACE_MS): JobHandler {
   return Object.freeze({
@@ -404,7 +420,10 @@ export function keptAliveJobHandler(handler: JobHandler, keepAlive: <T>(work: ()
           void settledWithin(batch, graceMs).then((settled) => reject(new BatchCappedError(settled ? undefined : batch)));
         }, capMs);
       });
-      return keepAlive(() => Promise.race([batch, capped])).finally(() => clearTimeout(timer));
+      // Once the cap fired the run ends with `BatchCappedError` whatever the batch does in the grace: a late result commits no checkpoint, and the
+      // rejection its abort causes is no failure of the job.
+      const own = batch.then((result) => (cap.signal.aborted ? capped : result), (error: unknown) => (cap.signal.aborted ? capped : Promise.reject(error)));
+      return keepAlive(() => Promise.race([own, capped])).finally(() => clearTimeout(timer));
     },
   });
 }
@@ -475,19 +494,22 @@ export class ModuleRequests extends BackgroundRequests<ModuleResponse> {
     const timeoutMs = declared === undefined ? this.#timeoutMs : Math.min(declared, MODULE_REQUEST_MAX_MS);
     const confirmation = this.#confirmation?.(requestId);
     const sendProgress = this.#progress?.(requestId);
-    const run = (signal: AbortSignal) =>
-      this.#host.run<ModuleResponse>(signal, (reason) => ({ ok: false, error: reason }), async ({ actions, operation }) => {
+    const run = (signal: AbortSignal) => {
+      // Taken before the host starts the request's timer: never later than the timeout itself.
+      const deadline = Date.now() + timeoutMs;
+      return this.#host.run<ModuleResponse>(signal, (reason) => ({ ok: false, error: reason }), async ({ actions, operation }) => {
         // Interim results stop with the request: nothing is sent once it settled, was cancelled or timed out.
         let settled = false;
         const progress = (data: JsonValue) => {
           if (!settled && !operation.signal.aborted && sendProgress !== undefined) sendProgress(cloneJson(data));
         };
         try {
-          return await handler.handle(given, { actions, signal: operation.signal, grants: this.#grants(moduleId, actions, operation.signal), progress });
+          return await handler.handle(given, { actions, signal: operation.signal, deadline, grants: this.#grants(moduleId, actions, operation.signal), progress });
         } finally {
           settled = true;
         }
       }, { timeoutMs, authority: () => this.#authority(confirmation) });
+    };
     return this.dispatch(requestId, () => ({ ok: false, error: "busy" }), (signal) => {
       this.#owners.set(requestId, moduleId);
       return (timeoutMs > this.#timeoutMs ? this.#keepAlive(() => run(signal)) : run(signal)).finally(() => this.#owners.delete(requestId));

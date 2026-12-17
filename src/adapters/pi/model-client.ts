@@ -95,7 +95,7 @@ export class PiModelClient implements ModelClient {
 
     const trace: RequestTrace = {};
     const fetchFn = createRetryingFetch({
-      fetch: this.#options.fetch,
+      fetch: request.onSent ? reportingSends(this.#options.fetch, request.onSent) : this.#options.fetch,
       provider: ctx.provider,
       ...(this.#config.maxRetries === undefined ? {} : { maxRetries: this.#config.maxRetries }),
       trace,
@@ -170,4 +170,18 @@ const ZERO_USAGE = { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, totalToke
 
 export function textOf(content: readonly { type: string; text?: string }[]): string {
   return content.filter((c) => c.type === "text").map((c) => c.text ?? "").join("");
+}
+
+/** `fetch` that reports each attempt that may have reached the endpoint: every outcome but the host transport's typed refusal before the send. */
+function reportingSends(fetchFn: FetchFn, onSent: () => void): FetchFn {
+  return (async (input: RequestInfo | URL, init?: RequestInit) => {
+    try {
+      const response = await fetchFn(input, init);
+      onSent();
+      return response;
+    } catch (error) {
+      if (!(error instanceof ModelError)) onSent();
+      throw error;
+    }
+  }) as FetchFn;
 }

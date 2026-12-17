@@ -1,5 +1,5 @@
 import { spawnSync } from "node:child_process";
-import { mkdtempSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { pathToFileURL } from "node:url";
@@ -50,5 +50,14 @@ describe("findSentinelFiles (AC-SEC-1)", () => {
     writeFileSync(join(dir, "clean.js"), "const a = 1;");
     writeFileSync(join(dir, "leak.js"), "const k = 'tbas-bearer-SENTINEL';");
     expect(findSentinelFiles(dir)).toEqual(["leak.js"]);
+  });
+
+  it("reports a file whose relative path names a test sentinel, even when its content is clean", () => {
+    const dir = mkdtempSync(join(tmpdir(), "tbas-sentinel-name-"));
+    mkdirSync(join(dir, "sk-test-SENTINEL"));
+    writeFileSync(join(dir, "sk-test-SENTINEL", "a.txt"), "clean");
+    writeFileSync(join(dir, "tbas-bearer-SENTINEL.js"), "clean");
+    writeFileSync(join(dir, "clean.js"), "clean");
+    expect(findSentinelFiles(dir).sort()).toEqual(["sk-test-SENTINEL/a.txt", "tbas-bearer-SENTINEL.js"]);
   });
 });

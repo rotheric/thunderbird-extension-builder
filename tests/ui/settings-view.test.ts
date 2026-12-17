@@ -1,9 +1,11 @@
 // @vitest-environment jsdom
 // S10 in a DOM: AC-SET-1 (the render functions), AC-PERM-1 (the click is the gesture), AC-PERM-2 (labels), AC-SEC-5 (the clear-all button).
 import { describe, expect, it } from "vitest";
-import type { SettingsModel } from "../../src/application";
+import type { ClearOutcome, SettingsModel } from "../../src/application";
+/** A step of the clear, as a failed outcome names it. */
+type ClearStep = Extract<ClearOutcome, { status: "failed" }>["failedStep"];
 import { createDialogConfirmation } from "../../src/ui/confirm-dialog";
-import { renderClearAllSection, renderIndexingSection, renderMcpSection, renderModelSection, renderSettings, type SettingsActions } from "../../src/ui/settings-view";
+import { redrawSettings, renderClearAllSection, renderIndexingSection, renderMcpSection, renderModelSection, renderSettings, type SettingsActions } from "../../src/ui/settings-view";
 import { folder, settle, world, EMB_KEY, EMB_URL, confirmFlow } from "../application/onboarding-rig";
 import { buttonByText, click, createSettingsActions, flush, setValue, trackGesture } from "./ui-rig";
 /** The server state the fixture forms display (xxiii): a saved selection or a Retry carrying it is bound to the form. */
@@ -31,7 +33,7 @@ const stubActions = (over: Partial<SettingsActions> = {}): SettingsActions => ({
   rebuildJob: applied,
   clearIndex: noop,
   removeOldIndex: async () => 0,
-  clearAll: async () => ({ status: "cleared", steps: [], cleanup: { removed: 0, missing: 0, ambiguous: 0, failed: 0, remaining: 0 } as never, tagsLeft: 0 }),
+  clearAll: async () => ({ status: "cleared", steps: [], cleanup: { removed: 0, missing: 0, ambiguous: 0, failed: 0, remaining: 0 } as never, tagsLeft: 0, permissionsKept: [] }),
   rerunOnboarding: noop,
   loadMcpTools: async () => undefined,
   allowMail: async () => ({ granted: true, message: "ok" }),
@@ -175,7 +177,7 @@ describe("AC-SET-1: the settings render as labelled sections", () => {
 
   it("clear all asks to tick the box first, then offers to go on when result tags could not be removed", async () => {
     const calls: boolean[] = [];
-    const root = renderClearAllSection(document, stubActions({ clearAll: async ({ force }) => (calls.push(force), force ? { status: "cleared", steps: [], cleanup: {} as never, tagsLeft: 2 } : { status: "cleanup_incomplete", steps: [], cleanup: {} as never, message: "2 result tag(s) could not be removed." }) }));
+    const root = renderClearAllSection(document, stubActions({ clearAll: async ({ force }) => (calls.push(force), force ? { status: "cleared", steps: [], cleanup: {} as never, tagsLeft: 2, permissionsKept: [] } : { status: "cleanup_incomplete", steps: [], cleanup: {} as never, message: "2 result tag(s) could not be removed." }) }));
     expect(root.textContent).toContain("Uninstalling the extension without clearing can leave result tags on messages");
     click(buttonByText(root, "Clear all local data"));
     await flush();
@@ -184,6 +186,7 @@ describe("AC-SET-1: the settings render as labelled sections", () => {
     click(buttonByText(root, "Clear all local data"));
     await flush();
     expect(root.textContent).toContain("2 result tag(s) could not be removed.");
+    root.querySelector<HTMLInputElement>("#clear-all-confirm")!.checked = true; // every way on needs the box ticked again
     click(buttonByText(root, "Clear anyway and leave the tags"));
     await flush();
     expect(calls).toEqual([false, true]);
@@ -198,7 +201,7 @@ describe("clear all: the page refreshes only after a clear that happened", () =>
       document,
       stubActions({
         refresh: () => void refreshed++,
-        clearAll: async ({ force }) => (force ? { status: "cleared", steps: [], cleanup: {} as never, tagsLeft: 2 } : { status: "cleanup_incomplete", steps: [], cleanup: {} as never, message: "2 result tag(s) could not be removed." }),
+        clearAll: async ({ force }) => (force ? { status: "cleared", steps: [], cleanup: {} as never, tagsLeft: 2, permissionsKept: [] } : { status: "cleanup_incomplete", steps: [], cleanup: {} as never, message: "2 result tag(s) could not be removed." }),
       }),
     );
     root.querySelector<HTMLInputElement>("#clear-all-confirm")!.checked = true;
@@ -208,9 +211,293 @@ describe("clear all: the page refreshes only after a clear that happened", () =>
     expect(root.textContent).toContain("2 result tag(s) could not be removed.");
     expect(buttonByText(root, "Clear anyway and leave the tags")).toBeTruthy();
 
+    root.querySelector<HTMLInputElement>("#clear-all-confirm")!.checked = true; // every way on needs the box ticked again
     click(buttonByText(root, "Clear anyway and leave the tags"));
     await flush();
     expect(refreshed).toBe(1);
+  });
+});
+
+describe("clear all: background work that had not stopped", () => {
+  it("work_running shows the message with a plain \"Try again\" (an unforced clear) and never \"Clear anyway\"; nothing is refreshed", async () => {
+    const calls: boolean[] = [];
+    let refreshed = 0;
+    const root = renderClearAllSection(
+      document,
+      stubActions({
+        refresh: () => void refreshed++,
+        clearAll: async ({ force }) => (calls.push(force), { status: "work_running", steps: [], message: "Background work had not stopped yet." }),
+      }),
+    );
+    root.querySelector<HTMLInputElement>("#clear-all-confirm")!.checked = true;
+    click(buttonByText(root, "Clear all local data"));
+    await flush();
+    expect(root.textContent).toContain("Background work had not stopped yet.");
+    expect(root.textContent).not.toContain("Clear anyway");
+    root.querySelector<HTMLInputElement>("#clear-all-confirm")!.checked = true; // every way on needs the box ticked again
+    click(buttonByText(root, "Try again"));
+    await flush();
+    expect(calls).toEqual([false, false]);
+    expect(refreshed).toBe(0);
+  });
+});
+
+describe("clear all: a tag cleanup cut off by the deadline", () => {
+  const CUT = "Removing the result tags took longer than allowed; nothing was deleted.";
+  it("cleanup_cut_off offers \"Try again\" and a confirmed \"Clear anyway and leave the remaining tags\", which asks to leave the tags; its outcome says the tags left are unknown", async () => {
+    const calls: Array<{ force: boolean; leaveTags?: true }> = [];
+    let refreshed = 0;
+    const root = renderClearAllSection(
+      document,
+      stubActions({
+        refresh: () => void refreshed++,
+        clearAll: async (options) => (calls.push({ force: options.force, ...(options.leaveTags ? { leaveTags: options.leaveTags } : {}) }), options.leaveTags ? { status: "cleared", steps: [], cleanup: {} as never, tagsLeft: "unknown", permissionsKept: [] } : { status: "cleanup_cut_off", steps: [], message: CUT }),
+      }),
+    );
+    root.querySelector<HTMLInputElement>("#clear-all-confirm")!.checked = true;
+    click(buttonByText(root, "Clear all local data"));
+    await flush();
+    expect(root.textContent).toContain(CUT);
+    expect(buttonByText(root, "Try again")).toBeTruthy();
+    expect(refreshed).toBe(0);
+    // Without a fresh tick the way on clears nothing.
+    click(buttonByText(root, "Clear anyway and leave the remaining tags"));
+    await flush();
+    expect(calls).toHaveLength(1);
+    expect(root.textContent).toContain("Tick the box to confirm first.");
+    root.querySelector<HTMLInputElement>("#clear-all-confirm")!.checked = true;
+    click(buttonByText(root, "Clear anyway and leave the remaining tags"));
+    await flush();
+    expect(calls).toEqual([{ force: false }, { force: true, leaveTags: true }]);
+    expect(refreshed).toBe(1);
+    expect(root.textContent).toContain("Everything was cleared.");
+    expect(root.textContent).toMatch(/Some result tags may stay on messages/);
+  });
+});
+
+describe("clear all: everything deleted, but not everything confirmed", () => {
+  it("cleared_unconfirmed redraws the other sections (their data is gone), keeps its own message and offers a plain \"Try again\"", async () => {
+    const refreshes: Array<readonly string[] | undefined> = [];
+    const root = renderClearAllSection(
+      document,
+      stubActions({
+        refresh: (affected) => void refreshes.push(affected),
+        clearAll: async () => ({ status: "cleared_unconfirmed", steps: [], cleanup: {} as never, tagsLeft: 0, permissionsKept: [], message: "Everything was deleted, but some background work had not stopped." }),
+      }),
+    );
+    root.querySelector<HTMLInputElement>("#clear-all-confirm")!.checked = true;
+    click(buttonByText(root, "Clear all local data"));
+    await flush();
+    expect(refreshes).toHaveLength(1);
+    expect(refreshes[0]).toEqual(expect.arrayContaining(["section-generative", "section-embedding", "section-mcp", "section-indexing", "section-onboarding"]));
+    expect(refreshes[0]).not.toContain("section-clear-all");
+    expect(root.textContent).toContain("Everything was deleted, but some background work had not stopped.");
+    expect(buttonByText(root, "Try again")).toBeTruthy();
+  });
+
+  it("a cleared outcome that kept host permissions says how many, as an error line", async () => {
+    const root = renderClearAllSection(document, stubActions({ clearAll: async () => ({ status: "cleared", steps: [], cleanup: {} as never, tagsLeft: 0, permissionsKept: ["https://a.example.test/*"] }) }));
+    root.querySelector<HTMLInputElement>("#clear-all-confirm")!.checked = true;
+    click(buttonByText(root, "Clear all local data"));
+    await flush();
+    expect(root.textContent).toContain("Everything was cleared. 1 site permission(s) of this extension were not given up");
+    expect(root.querySelector(".status")?.classList.contains("error")).toBe(true);
+  });
+
+  it("a cleared outcome whose permission cleanup could not be confirmed says so, how to check, as an error line that survives a redraw", async () => {
+    const actions = stubActions({ clearAll: async () => ({ status: "cleared", steps: [], cleanup: {} as never, tagsLeft: 0, permissionsKept: [], permissionsUnknown: true }) });
+    const root = renderClearAllSection(document, actions);
+    root.querySelector<HTMLInputElement>("#clear-all-confirm")!.checked = true;
+    click(buttonByText(root, "Clear all local data"));
+    await flush();
+    const line = root.querySelector(".status");
+    expect(line?.textContent).toContain("could not confirm which site permissions");
+    expect(line?.textContent).toContain("Add-ons Manager");
+    expect(line?.classList.contains("error")).toBe(true);
+    expect(renderClearAllSection(document, actions).querySelector(".status")?.textContent).toContain("could not confirm which site permissions");
+  });
+
+  it("cleared_unconfirmed that also kept host permissions shows both, as an error line, with \"Try again\"", async () => {
+    const root = renderClearAllSection(document, stubActions({ clearAll: async () => ({ status: "cleared_unconfirmed", steps: [], cleanup: {} as never, tagsLeft: 0, permissionsKept: ["https://a.example.test/*", "https://b.example.test/*"], message: "Everything was deleted, but some background work had not stopped." }) }));
+    root.querySelector<HTMLInputElement>("#clear-all-confirm")!.checked = true;
+    click(buttonByText(root, "Clear all local data"));
+    await flush();
+    expect(root.querySelector(".status")?.textContent).toBe("Everything was deleted, but some background work had not stopped. 2 site permission(s) of this extension were not given up; you can remove them in Thunderbird's add-on settings, or run Clear all again.");
+    expect(root.querySelector(".status")?.classList.contains("error")).toBe(true);
+    expect(buttonByText(root, "Try again")).toBeTruthy();
+  });
+});
+
+describe("clear all: the outcome that still asks something of the user survives the settings redraw", () => {
+  const KEPT = "1 site permission(s) of this extension were not given up";
+  const UNCONFIRMED = "Everything was deleted, but some background work had not stopped.";
+  const kept = ["https://a.example.test/*"];
+  /** A page whose `refresh` redraws it (as the settings page does, without its 1.5 s batching), over a scripted sequence of clear outcomes. */
+  const page = (outcomes: Array<Awaited<ReturnType<SettingsActions["clearAll"]>>>) => {
+    const container = document.createElement("div");
+    const calls: boolean[] = [];
+    const actions: SettingsActions = stubActions({
+      clearAll: async ({ force }) => (calls.push(force), outcomes.shift()!),
+      refresh: (affected) => void redrawSettings(document, container, model(), actions, affected),
+    });
+    redrawSettings(document, container, model(), actions);
+    const section = () => container.querySelector<HTMLElement>("#section-clear-all")!;
+    const line = () => section().querySelector(".status");
+    const clearNow = async () => {
+      section().querySelector<HTMLInputElement>("#clear-all-confirm")!.checked = true;
+      click(buttonByText(section(), "Clear all local data"));
+      await flush();
+    };
+    /** Ticks the confirmation box of the section as it is drawn now. */
+    const confirm = () => void (section().querySelector<HTMLInputElement>("#clear-all-confirm")!.checked = true);
+    /** Another redraw of the page (a storage change, another section's save). */
+    const redraw = (affected?: readonly string[]) => redrawSettings(document, container, model(), actions, affected);
+    return { container, calls, section, line, clearNow, redraw, confirm };
+  };
+
+  it.each<[string, Awaited<ReturnType<SettingsActions["clearAll"]>>, string[]]>([
+    ["cleared_unconfirmed", { status: "cleared_unconfirmed", steps: [], cleanup: {} as never, tagsLeft: 0, permissionsKept: [], message: UNCONFIRMED }, [UNCONFIRMED]],
+    ["cleared_unconfirmed with permissions kept", { status: "cleared_unconfirmed", steps: [], cleanup: {} as never, tagsLeft: 0, permissionsKept: kept, message: UNCONFIRMED }, [UNCONFIRMED, KEPT]],
+  ])("%s: the post-clear redraw and a later one still show the warning and \"Try again\", which clears again", async (_name, outcome, texts) => {
+    const p = page([outcome, { status: "cleared", steps: [], cleanup: {} as never, tagsLeft: 0, permissionsKept: [] }]);
+    const before = p.section();
+    await p.clearNow();
+    // The clear's own redraw replaced the section.
+    expect(p.section()).not.toBe(before);
+    for (const redraw of [() => undefined, () => p.redraw(["section-generative"]), () => p.redraw()]) {
+      redraw();
+      for (const text of texts) expect(p.line()?.textContent).toContain(text);
+      expect(p.line()?.classList.contains("error")).toBe(true);
+      expect(buttonByText(p.section(), "Try again")).toBeTruthy();
+    }
+    p.confirm();
+    click(buttonByText(p.section(), "Try again"));
+    await flush();
+    expect(p.calls).toEqual([false, false]);
+    // The retry cleared everything: the warning is gone, also after a further redraw.
+    p.redraw();
+    expect(p.section().textContent).not.toContain(UNCONFIRMED);
+    expect(p.section().textContent).not.toContain("Try again");
+  });
+
+  // D3 (b): a way on that the page carried across redraws (a retry, a forced clear) is destructive, so it needs the confirmation of the page as
+  // it is drawn now. After cleared_unconfirmed the user saves a new configuration (another section's save redraws the page): "Try again" with
+  // the box unticked deletes nothing.
+  it.each<[string, Awaited<ReturnType<SettingsActions["clearAll"]>>, string]>([
+    ["cleared_unconfirmed, then \"Try again\"", { status: "cleared_unconfirmed", steps: [], cleanup: {} as never, tagsLeft: 0, permissionsKept: [], message: UNCONFIRMED }, "Try again"],
+    ["cleanup_incomplete, then the forced clear", { status: "cleanup_incomplete", steps: [], cleanup: {} as never, message: "Some result tags could not be removed." }, "Clear anyway and leave the tags"],
+  ])("%s after a save elsewhere, with the box unticked, clears nothing; ticked, it clears", async (_name, outcome, label) => {
+    const p = page([outcome, { status: "cleared", steps: [], cleanup: {} as never, tagsLeft: 0, permissionsKept: [] }]);
+    await p.clearNow();
+    p.redraw(["section-generative"]);
+    click(buttonByText(p.section(), label));
+    await flush();
+    expect(p.calls).toHaveLength(1);
+    expect(p.line()?.textContent).toBe("Tick the box to confirm first.");
+    p.confirm();
+    click(buttonByText(p.section(), label));
+    await flush();
+    expect(p.calls).toEqual([false, label !== "Try again"]);
+  });
+
+  it("a clear that failed after it began deleting redraws the other sections and keeps its failure across later redraws", async () => {
+    const message = 'Clearing stopped at the step "delete stores". Something may be left; try again.';
+    const refreshes: Array<readonly string[] | undefined> = [];
+    const container = document.createElement("div");
+    const actions: SettingsActions = stubActions({
+      clearAll: async () => ({ status: "failed", steps: [], failedStep: "delete_stores", message }),
+      refresh: (affected) => (refreshes.push(affected), void redrawSettings(document, container, model(), actions, affected)),
+    });
+    redrawSettings(document, container, model(), actions);
+    container.querySelector<HTMLInputElement>("#clear-all-confirm")!.checked = true;
+    click(buttonByText(container.querySelector("#section-clear-all")!, "Clear all local data"));
+    await flush();
+    expect(refreshes).toHaveLength(1);
+    expect(refreshes[0]).toEqual(expect.arrayContaining(["section-generative", "section-embedding", "section-mcp", "section-indexing", "section-onboarding"]));
+    redrawSettings(document, container, model(), actions, ["section-mcp"]);
+    expect(container.querySelector("#section-clear-all .status")?.textContent).toBe(message);
+    expect(container.querySelector("#section-clear-all .status")?.classList.contains("error")).toBe(true);
+  });
+
+  // A failure before any stored setting could have gone (the stop of the work, the tag cleanup, the ledger no section shows) leaves every form as the
+  // user left it: an unsaved API key and model are still typed in. Once a step that deletes the stores or the settings may have run, the page is drawn
+  // from what is stored (the typed key is gone, as for every redraw of an affected section). The failure line is the same either way.
+  it.each<[ClearStep, boolean]>([
+    ["cancel_jobs", false],
+    ["projection_cleanup", false],
+    ["delete_ledger", false],
+    ["delete_stores", true],
+    ["delete_storage", true],
+  ])("a clear that failed at %s redraws the forms whose stored data may be gone, and only those (redrawn: %s)", async (failedStep, redrawn) => {
+    const message = `Clearing stopped at the step "${failedStep.replaceAll("_", " ")}".`;
+    const container = document.createElement("div");
+    const actions: SettingsActions = stubActions({
+      clearAll: async () => ({ status: "failed", steps: [], failedStep, message }),
+      refresh: (affected) => void redrawSettings(document, container, model(), actions, affected),
+    });
+    redrawSettings(document, container, model(), actions);
+    const generative = () => container.querySelector("#section-generative")!;
+    setValue(generative(), "model", "llama3");
+    setValue(generative(), "apiKey", "sk-unsaved");
+    container.querySelector<HTMLInputElement>("#clear-all-confirm")!.checked = true;
+    click(buttonByText(container.querySelector("#section-clear-all")!, "Clear all local data"));
+    await flush();
+    const typed = (name: string) => generative().querySelector<HTMLInputElement>(`[name="${name}"]`)!.value;
+    expect([typed("model"), typed("apiKey")]).toEqual(redrawn ? ["", ""] : ["llama3", "sk-unsaved"]);
+    expect(container.querySelector("#section-clear-all .status")?.textContent).toBe(message);
+    expect(container.querySelector("#section-clear-all .status")?.classList.contains("error")).toBe(true);
+  });
+
+  it("a forced clear that left result tags keeps saying so across redraws; cleared_unconfirmed names the tags it left too", async () => {
+    const p = page([{ status: "cleared", steps: [], cleanup: {} as never, tagsLeft: 2, permissionsKept: [] }]);
+    await p.clearNow();
+    p.redraw();
+    expect(p.line()?.textContent).toContain("2 result tag(s) stay on messages.");
+    const q = page([{ status: "cleared_unconfirmed", steps: [], cleanup: {} as never, tagsLeft: 3, permissionsKept: [], message: UNCONFIRMED }]);
+    await q.clearNow();
+    q.redraw();
+    expect(q.line()?.textContent).toContain(UNCONFIRMED);
+    expect(q.line()?.textContent).toContain("3 result tag(s) stay on messages.");
+  });
+
+  it("cleared with permissions kept: the full redraw after the clear (and a later one) still shows the kept-permission warning as an error line", async () => {
+    const p = page([{ status: "cleared", steps: [], cleanup: {} as never, tagsLeft: 0, permissionsKept: kept }]);
+    const before = p.section();
+    await p.clearNow();
+    expect(p.section()).not.toBe(before);
+    for (const redraw of [() => undefined, () => p.redraw()]) {
+      redraw();
+      expect(p.line()?.textContent).toContain(`Everything was cleared. ${KEPT}`);
+      expect(p.line()?.classList.contains("error")).toBe(true);
+    }
+  });
+
+  it("a new click replaces the carried outcome: one that needs nothing more is not carried", async () => {
+    const p = page([{ status: "cleared", steps: [], cleanup: {} as never, tagsLeft: 0, permissionsKept: kept }, { status: "cleared", steps: [], cleanup: {} as never, tagsLeft: 0, permissionsKept: [] }]);
+    await p.clearNow();
+    await p.clearNow();
+    p.redraw();
+    expect(p.section().textContent).not.toContain(KEPT);
+  });
+
+  it("through the real background: a permission the API did not give up (remove resolved false) is reported, and the warning survives the redraw", async () => {
+    const w = world();
+    w.configure(w.defaultGenerative, w.defaultEmbedding);
+    w.origins.granted.add("https://emb.example.test/*");
+    w.startBackground();
+    const app = w.startPage();
+    // The permissions API answers that it removed nothing; the permission stays granted.
+    w.origins.remove = async () => false;
+    const container = document.createElement("div");
+    const actions = createSettingsActions(app, { openOnboarding: noop, refresh: (affected) => void app.loadSettings().then((m) => redrawSettings(document, container, m, actions, affected)) });
+    redrawSettings(document, container, await app.loadSettings(), actions);
+    container.querySelector<HTMLInputElement>("#clear-all-confirm")!.checked = true;
+    click(buttonByText(container.querySelector("#section-clear-all")!, "Clear all local data"));
+    for (let i = 0; i < 20 && !container.querySelector("#section-clear-all .status.error"); i++) await new Promise((r) => setTimeout(r, 10));
+    await flush();
+    const line = container.querySelector("#section-clear-all .status");
+    expect(line?.textContent).toMatch(/site permission\(s\) of this extension were not given up/);
+    expect(line?.classList.contains("error")).toBe(true);
   });
 });
 

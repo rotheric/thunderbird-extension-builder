@@ -388,12 +388,12 @@ export class IndexingService implements JobHandler {
     this.#runtime.abortFutureOperations();
   }
 
-  cancelAll(): Promise<void> {
-    return this.#runtime.cancelAll();
+  cancelAll(signal?: AbortSignal): Promise<void> {
+    return this.#runtime.cancelAll(signal);
   }
 
-  deleteStores(): Promise<void> {
-    return this.#runtime.deleteStores();
+  deleteStores(signal?: AbortSignal): Promise<void> {
+    return this.#runtime.deleteStores(signal);
   }
 
   clear(): Promise<void> {
