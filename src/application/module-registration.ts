@@ -32,13 +32,23 @@ import { unscopedModuleMail, type ModuleMail } from "./module-mail";
 // the router see (no actions argument: the host supplies them); the `*Contribution` types are what a module registers.
 
 /** A screen the Space shell renders. `mount` returns an optional unmount function. */
-export interface ViewSpec {
+interface Presentation {
+  navigationLabel?: string;
+  description?: string;
+  order?: number;
+  category?: string;
+  layout?: "standard" | "wide";
+  icon?: string;
+}
+type Feature = "generative" | "search" | "automation" | "tools";
+
+export interface ViewSpec extends Presentation {
   id: string;
   title: string;
   mount(target: Element): void | (() => void);
 }
 
-export interface SettingsSectionSpec {
+export interface SettingsSectionSpec extends Presentation {
   id: string;
   title: string;
   mount(target: Element): void | (() => void);
@@ -54,7 +64,7 @@ export interface WizardStepSpec {
  * `actions` are interactive: the user started this. They are revoked when the unmount function the host returns from
  * `mount` runs (a view stays live while mounted; it must not use them after it has been unmounted).
  */
-export interface ViewContribution {
+export interface ViewContribution extends Presentation {
   id: string;
   title: string;
   mount(target: Element, actions: GuardedActions): void | (() => void);
@@ -101,6 +111,7 @@ export interface WorkflowSpec extends WorkflowInfo {
 export interface ModuleRegistration {
   /** Matches the module directory `src/reference/<id>/`. */
   id: string;
+  features?: readonly Feature[];
   views?: ViewContribution[];
   tools?: ToolContribution[];
   handlers?: EventHandlerSpec[];
@@ -128,6 +139,7 @@ export interface ModuleRegistration {
 /** A registered module as the shell sees it: frozen, with the host's authority already bound into every entry point. */
 export interface RegisteredModule {
   id: string;
+  features?: readonly Feature[];
   views?: readonly ViewSpec[];
   tools?: readonly ToolSpec[];
   handlers?: readonly EventHandlerSpec[];
@@ -247,13 +259,17 @@ type WorkflowRun = (actions: GuardedActions, input?: unknown) => void | Promise<
  * property (`id`, `allowedActions`, `run`) is read exactly once: the run map and the frozen record carry the same values.
  */
 function snapshotRegistration(registration: ModuleRegistration, interactive: () => ActionsScope, delegate: (actions: GuardedActions) => ActionsScope): { module: RegisteredModule; runs: ReadonlyMap<string, WorkflowRun>; background: BackgroundContributions } {
-  const { id, views, tools, handlers, menus, settingsSections, wizardSteps, workflows, messageViews } = registration;
+  const { id, features, views, tools, handlers, menus, settingsSections, wizardSteps, workflows, messageViews } = registration;
   const background = snapshotBackground(registration);
   const defined = <T>(key: string, value: T | undefined): Record<string, T> => (value === undefined ? {} : { [key]: value });
-  const mountable = (v: ViewContribution): ViewSpec => ({ id: v.id, title: v.title, mount: bindMount(v.mount, v, interactive) as unknown as ViewSpec["mount"] });
+  const mountable = (v: ViewContribution): ViewSpec => ({
+    id: v.id, title: v.title, navigationLabel: v.navigationLabel, description: v.description,
+    order: v.order, category: v.category, layout: v.layout, icon: v.icon,
+    mount: bindMount(v.mount, v, interactive) as unknown as ViewSpec["mount"] });
   const runs = new Map<string, WorkflowRun>();
   const module = Object.freeze({
     id,
+    ...defined("features", features && Object.freeze([...features])),
     ...defined("views", frozenList(views, mountable)),
     ...defined(
       "tools",
@@ -497,8 +513,13 @@ export class ModuleHost {
     return [...this.#modules.values()];
   }
 
+  /** UI requirements only. This never grants access to a service. */
+  features(): readonly Feature[] {
+    return [...new Set(this.modules().flatMap(m => m.features ?? []))];
+  }
+
   views(): ViewSpec[] {
-    return this.modules().flatMap((m) => m.views ?? []);
+    return this.modules().flatMap((m) => m.views ?? []).sort((a, b) => (a.order ?? 100) - (b.order ?? 100));
   }
 
   menus(): MenuSpec[] {
@@ -520,7 +541,7 @@ export class ModuleHost {
   }
 
   settingsSections(): SettingsSectionSpec[] {
-    return this.modules().flatMap((m) => m.settingsSections ?? []);
+    return this.modules().flatMap((m) => m.settingsSections ?? []).sort((a, b) => (a.order ?? 100) - (b.order ?? 100));
   }
 
   wizardSteps(): WizardStepSpec[] {

@@ -23,7 +23,8 @@ export function briefingModule(context: ModuleContext): ModuleRegistration {
   const perMessage = messageRequests({ mail, logger, summaries, prompts: promptExecutor, background });
   return {
     id: "briefing",
-    views: [{ id: "briefing", title: "Inbox briefing", mount: (target, actions) => renderBriefingView(target, { background, requestReadAccess: context.requestReadAccess, logger }, actions) }],
+    features: ["generative"],
+    views: [{ navigationLabel: "Briefing", description: "Catch up on your inbox with links to the original messages.", id: "briefing", title: "Inbox briefing", mount: (target, actions) => renderBriefingView(target, { background, requestReadAccess: context.requestReadAccess, logger }, actions) }],
     requests: { handle: (request, ctx) => (MESSAGE_REQUEST_TYPES.has(request.type) ? perMessage.handle(request, ctx) : briefing.handle(request, ctx)) },
     // The analysis popup: the displayed message's summary from the same cache, or one message summarized for a click (`message-*`).
     messageViews: [{ id: "briefing-message", title: MESSAGE_VIEW_TITLE, mount: (target, displayed) => renderBriefingMessageView(target, { background }, displayed) }],

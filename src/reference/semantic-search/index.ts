@@ -13,6 +13,7 @@ export function semanticSearchModule(context: ModuleContext): ModuleRegistration
   const { search, logger } = context;
   return {
     id: "semantic-search",
-    views: [{ id: "semantic-search", title: "Semantic search", mount: (target, actions) => renderSearchView(target, { search, logger }, actions) }],
+    features: ["search"],
+    views: [{ navigationLabel: "Search", description: "Find indexed messages by meaning.", id: "semantic-search", title: "Semantic search", mount: (target, actions) => renderSearchView(target, { search, logger }, actions) }],
   };
 }

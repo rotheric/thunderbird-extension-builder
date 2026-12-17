@@ -15,7 +15,7 @@ Show the user the options in `docs/ui-catalog.md` first. Each surface is a field
 | A section of the settings page | `settingsSections` | Mounted after the built-in sections. |
 | A message-list menu entry | `menus` | Runs in the background with every selected message; `opensView` opens one of your views. |
 
-1. Render with plain DOM and the helpers in `src/ui/dom.ts`; use native controls, labels and the styles in `src/ui/pages/pages.css`
+1. Render with plain DOM and the helpers in `src/presentation/dom.ts`; use native controls, labels and the styles in `src/ui/pages/pages.css`
    (dark mode and focus are covered). Insert mail text as text, never as HTML.
 2. A view runs in a page, which may not write records, call a model or touch an endpoint. Send a module request instead
    (`background.request(type, payload, { signal })` in the view, `requests.handle` in the module), and give long requests a

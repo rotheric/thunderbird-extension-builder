@@ -21,7 +21,8 @@ export function chatModule(context: ModuleContext): ModuleRegistration {
   const { agent, mail, selection, requestReadAccess, logger, background } = context;
   return {
     id: "chat",
-    views: [{ id: "chat", title: "Agent chat", mount: (target, actions) => renderChatView(target, { background, requestReadAccess, logger }, actions) }],
+    features: ["generative", "tools"],
+    views: [{ navigationLabel: "Chat", description: "Ask questions about your mail.", id: "chat", title: "Agent chat", mount: (target, actions) => renderChatView(target, { background, requestReadAccess, logger }, actions) }],
     tools: chatTools({ mail, selection }),
     requests: chatRequests({ agent, background, logger }),
   };

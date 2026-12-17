@@ -47,7 +47,7 @@ const REPO_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 export const ADAPTER_IMPORT_EXEMPT = new Map([["feasibility", "the S2 smoke-only probe; check:bundle fails the production bundle if it appears (FEASIBILITY_IN_PRODUCTION)"]]);
 
 /** The closed set of top-level areas under src/ (a file's area is its first path segment, extension removed). */
-export const KNOWN_AREAS = new Set(["domain", "application", "adapters", "ui", "background", "reference", "feasibility", "composition"]);
+export const KNOWN_AREAS = new Set(["domain", "application", "adapters", "presentation", "ui", "background", "reference", "feasibility", "composition"]);
 
 const FORBIDDEN_PACKAGES = [/^@earendil-works\//, /^@mariozechner\//, /^@modelcontextprotocol\//, /^idb(\/|$)/, /^(@sinclair\/)?typebox(\/|$)/];
 /** The composition root: the one file allowed to import concrete adapters (a directory of that name is not it). */
@@ -391,6 +391,12 @@ export function checkDeps(root = REPO_ROOT) {
       .map((i) => ({ ...i, rel: posix.normalize(posix.join(posix.dirname(rel), i.spec.split("\\").join("/"))) }))
       .map((i) => ({ ...i, area: areaOf(i.rel), layer: areaOf(i.rel).split("/")[0] }));
 
+    if (layer === "presentation") {
+      for (const imp of imports) if (!imp.spec.startsWith(".") || !targets.some(t => t.spec === imp.spec && t.layer === "presentation"))
+        add("PRESENTATION_IMPORT", shown, imp.line, "Shared DOM helpers must be dependency-free");
+      if (/\b(?:browser|messenger|fetch)\b/.test(blank)) add("PRESENTATION_HOST", shown, 0, "Shared DOM helpers cannot access the host or network");
+    }
+
     if (layer === "domain" || layer === "application") {
       // Allow-list, not a deny-list: an unknown area is never importable from the inner layers.
       for (const t of targets) if (t.layer !== "domain" && t.layer !== "application") add("FORBIDDEN_LAYER_IMPORT", shown, t.line, `${layer} imports ${t.rel} (${t.layer}); it may import only the domain${layer === "application" ? " and itself" : ""} (AC-ARCH-1)`);
@@ -417,7 +423,7 @@ export function checkDeps(root = REPO_ROOT) {
       // A module is a leaf: it must not reach the root that assembles it, the event page, the shell, the S2 probe, or the
       // privileged factories (the application internals that mint or host guarded actions). It takes GuardedActions as an
       // argument and the domain's ports, nothing that could build either.
-      for (const t of targets) if (REFERENCE_FORBIDDEN_LAYERS.has(t.layer)) add("REFERENCE_FORBIDDEN_IMPORT", shown, t.line, `${area} imports ${t.rel} (${t.layer}); reference modules may import only the domain and the application's public surface, never the ${t.layer} layer`);
+      for (const t of targets) if (REFERENCE_FORBIDDEN_LAYERS.has(t.layer)) add("REFERENCE_FORBIDDEN_IMPORT", shown, t.line, `${area} imports ${t.rel} (${t.layer}); reference modules may import only presentation helpers, the domain and the application's public surface, never the ${t.layer} layer`);
       for (const t of targets) if (PRIVILEGED_APPLICATION_FILE.test(t.rel)) add("REFERENCE_FORBIDDEN_IMPORT", shown, t.line, `${area} imports ${t.rel}; the guarded-actions and module-registration internals are privileged (import types from the application index)`);
       for (const m of blank.matchAll(PRIVILEGED_FACTORY)) add("REFERENCE_FORBIDDEN_IMPORT", shown, lineOf(blank, m.index), `reference modules never name the privileged ${m[0]}: they receive GuardedActions, they cannot create or host them`);
       for (const t of targets) if (t.layer === "reference" && t.area !== area) add("REFERENCE_CROSS_IMPORT", shown, t.line, `${area} imports ${t.area}; reference modules never import each other (go through application services or tools)`);

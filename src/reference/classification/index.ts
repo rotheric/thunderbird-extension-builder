@@ -28,6 +28,7 @@ export function classificationModule(context: ModuleContext): ModuleRegistration
   const perMessage = messageRequests({ mail, records, clock, logger, background, prompts: context.promptExecutor });
   return {
     id: "classification",
+    features: ["generative", "automation"],
     workflows: [{
       id: CLASSIFIER_WORKFLOW_ID,
       allowedActions: [...CLASSIFIER_ALLOWED_ACTIONS],
@@ -51,6 +52,6 @@ export function classificationModule(context: ModuleContext): ModuleRegistration
       // AC-SEC-5: the tags it applied are removed with "Clear all local data", from its own tag ledger.
       clearMailEffects: (actions, options) => clearClassifierTags(deps, actions, options),
     },
-    settingsSections: [{ id: "classification", title: "Automatic classification", mount: (target) => renderClassifierSettings(target, { background, projection, requestReadAccess: context.requestReadAccess }) }],
+    settingsSections: [{ category: "automation", id: "classification", title: "Automatic classification", mount: (target) => renderClassifierSettings(target, { background, projection, requestReadAccess: context.requestReadAccess }) }],
   };
 }

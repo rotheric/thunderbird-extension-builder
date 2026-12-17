@@ -287,7 +287,7 @@ describe("the filter never starts a model call by itself (S12 owns background ga
     const c = compose({ alarms, clock, indexedDB: new IDBFactory(), mailApi: mailbox, permissions: new FakePermissions(true).grantAll(), origins: allowAllOrigins, fetch: async (url) => (requests.push(String(url)), new Response("{}")), logger: { debug() {}, info() {}, warn() {}, error() {} } });
     const filter = c.modules.modules().find((m) => m.id === "filter")!;
     // A view and a message-list menu: the menu only hands the selection to the view, whose Run click asks the model.
-    expect(Object.keys(filter).sort()).toEqual(["id", "menus", "views"]);
+    expect(Object.keys(filter).sort()).toEqual(["features", "id", "menus", "views"]);
     expect(c.modules.handlers("new-mail")).toEqual([]);
     clock.advanceMinutes(24 * 60);
     await c.scheduler.idle();

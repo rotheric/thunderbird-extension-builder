@@ -1,0 +1,6 @@
+{
+  "description": "shared markup cannot import privileged code or talk to the host",
+  "files": { "src/presentation/widget.ts": "import { x } from '../ui/page'; browser.runtime.sendMessage(x);" },
+  "expect": "PRESENTATION_IMPORT",
+  "also": ["PRESENTATION_HOST"]
+}
