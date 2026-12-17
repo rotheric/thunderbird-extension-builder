@@ -59,6 +59,11 @@ describe("the chat view", () => {
     expect($(target, "#chat-log").getAttribute("role")).toBe("log");
     expect($(target, "#chat-stop").hasAttribute("disabled")).toBe(true);
     expect(status(target).textContent).toBe("Ready.");
+    expect(target.textContent).toContain("all folders");
+    const example = all(target, "button").find((b) => b.textContent === "Find outstanding invoices")!;
+    example.click();
+    expect($<HTMLTextAreaElement>(target, "#chat-input").value).toBe(example.textContent);
+    expect(w.net.requests).toHaveLength(0);
   });
 
   it("AC-CHAT-1: shows the question, the streamed answer, the tool call with its result, and the final answer", async () => {
@@ -70,6 +75,8 @@ describe("the chat view", () => {
     const [tool] = entries(target, "tool");
     expect(tool!.getAttribute("data-state")).toBe("ok");
     expect(tool!.textContent).toContain("mail_search");
+    expect($(tool!, ".chat-source").textContent).toContain("Hello");
+    expect($<HTMLDetailsElement>(tool!, "details").open).toBe(false);
     expect($(tool!, ".chat-args").textContent).toContain('"query":"Hello"');
     expect($(tool!, ".chat-result").textContent).toContain('"subject":"Hello"');
     expect(status(target).getAttribute("data-status")).toBe("done");

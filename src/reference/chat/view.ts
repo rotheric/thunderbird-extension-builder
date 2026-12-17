@@ -4,6 +4,8 @@
 // (`remoteAgent`), which runs every tool call under that request's own interactive actions and streams the run back. The model the turn may use is
 // the one the view shows (`status`): the turn carries the signature the view has drawn (never one a refresh still reads, AC-HARD-1), and the
 // background refuses it when another one is configured by then, or is saved before any of its model requests.
+import { listedSources } from "./tools";
+import { actionBar, button, disclosure, field, h, settingsLink } from "../../presentation/dom";
 import type { BackgroundAccess, GuardedActions, ModelSignature } from "../../application";
 import type { JsonValue, Logger } from "../../domain";
 import type { ErrorView } from "./errors";
@@ -55,36 +57,48 @@ export function renderChatView(target: Element, deps: ChatViewDeps, actions: Gua
   /** Reads the destination again (at mount, after every turn, and when the message box is focused while none is drawn, so the user can recover). */
   const refreshDestination = (): void => {
     const mine = ++generation;
-    const draw = (line: string, signature: ModelSignature | null): void => {
+    const draw = (line: string, signature: ModelSignature | null, permitted = false): void => {
       if (mine !== generation || lifetime.signal.aborted) return;
       destinationLine.textContent = line;
+      if (!signature || !permitted) destinationLine.append(" ", settingsLink(doc, "models", "Configure model"));
       rendered = signature;
       setControls();
     };
     void deps.background.request("status", {}, { signal: lifetime.signal }).then(
       (answer) => {
         const d = destinationOf(answer);
-        draw(d === null ? "No model is configured. Open the model settings to choose one." : `Model: ${d.text}${d.permitted ? "" : " (the extension may not contact its endpoint yet)"}`, d?.signature ?? null);
+        draw(d === null ? "No model is configured. Open the model settings to choose one." : `Model: ${d.text}${d.permitted ? "" : " (the extension may not contact its endpoint yet)"}`, d?.signature ?? null, d?.permitted);
       },
       () => draw("The model settings could not be read.", null),
     );
   };
   const session = new ChatSession({ agent: remoteAgent(deps.background, async () => rendered), actions, ...(deps.logger ? { logger: deps.logger } : {}) });
 
-  const root = el(doc, "section", { "aria-labelledby": "chat-title" });
+  const root = h(doc, "div", { class: "chat-task" });
   const status = el(doc, "p", { id: "chat-status", role: "status", "aria-live": "polite", "data-status": "idle" }, "Ready.");
   const log = el(doc, "div", { id: "chat-log", role: "log", "aria-label": "Conversation" });
-  const input = el(doc, "textarea", { id: "chat-input", rows: "3", cols: "60" });
+  const input = el(doc, "textarea", { id: "chat-input", rows: "3", "data-draft": "", placeholder: "Ask a question about your email" });
   const send = el(doc, "button", { id: "chat-send", type: "button", disabled: "" }, "Send");
   const stop = el(doc, "button", { id: "chat-stop", type: "button" }, "Stop");
   stop.setAttribute("disabled", "");
   const fresh = el(doc, "button", { id: "chat-new", type: "button" }, "New chat");
   const allowRead = el(doc, "button", { id: "chat-allow-read", type: "button" }, "Allow reading mail");
   const readStatus = el(doc, "p", { id: "chat-read-status", role: "status", "aria-live": "polite" });
-  const inputField = el(doc, "div");
-  inputField.append(el(doc, "label", { for: "chat-input" }, "Message (Ctrl+Enter sends)"), doc.createTextNode(" "), input);
-
-  root.append(el(doc, "h2", { id: "chat-title" }, "Agent chat"), destinationLine, status, log, inputField, send, doc.createTextNode(" "), stop, doc.createTextNode(" "), fresh, doc.createTextNode(" "), allowRead, readStatus);
+  const examples = actionBar(doc, ...["Summarize selected messages", "Find outstanding invoices", "What needs my attention today?"].map((question) =>
+    button(doc, question, () => {
+      if (!input.value) input.value = question;
+      input.focus();
+    })));
+  const syncExamples = () => { examples.hidden = !!input.value || !!log.childElementCount; };
+  input.addEventListener("input", syncExamples);
+  send.className = "primary";
+  root.append(
+    actionBar(doc, destinationLine, fresh),
+    h(doc, "p", { class: "hint", text: "With mail access, the assistant can search all folders and send unselected messages to this model during your turn. Switching views ends this conversation." }),
+    examples, log,
+    h(doc, "div", { class: "chat-composer" }, status, field(doc, "Message (Ctrl+Enter sends)", input),
+      actionBar(doc, send, stop, allowRead), readStatus),
+  );
   target.replaceChildren(root);
 
   let alive = true;
@@ -133,11 +147,14 @@ export function renderChatView(target: Element, deps: ChatViewDeps, actions: Gua
       stop.setAttribute("disabled", "");
       fresh.removeAttribute("disabled");
     }
+    root.setAttribute("aria-busy", String(busy));
     log.setAttribute("aria-busy", String(busy));
+    syncExamples();
   }
 
   const apply = (update: ChatUpdate): void => {
     if (!alive) return;
+    const atEnd = log.scrollHeight - log.clientHeight - log.scrollTop < 32;
     switch (update.type) {
       case "status":
         status.setAttribute("data-status", update.status);
@@ -171,7 +188,7 @@ export function renderChatView(target: Element, deps: ChatViewDeps, actions: Gua
         const { node, body } = entry("tool", `Tool ${update.name}`, "running");
         const args = el(doc, "div", { class: "chat-args" }, `Arguments: ${shown(JSON.stringify(update.args))}`);
         const result = el(doc, "div", { class: "chat-result" }, "Running...");
-        body.append(args, result);
+        body.append(disclosure(doc, "Tool details", args, result));
         tools.set(update.id, { entry: node, result });
         break;
       }
@@ -180,6 +197,21 @@ export function renderChatView(target: Element, deps: ChatViewDeps, actions: Gua
         if (open) {
           open.entry.setAttribute("data-state", update.ok ? "ok" : "error");
           open.result.textContent = `${update.ok ? "Result" : "Failed"}: ${shown(update.text)}`;
+          if (update.ok) {
+            const tool = open.entry;
+            for (const source of listedSources(update.name, update.text)) {
+              const outcome = h(doc, "span", { attrs: { role: "status" } });
+              const open = button(doc, `${source.subject || "(no subject)"} · ${source.from}`, async () => {
+                open.disabled = true;
+                const answer = await actions.mail.open(source.ref, { signal: lifetime.signal }).catch(() => undefined);
+                if (!alive || !root.contains(open)) return;
+                open.disabled = false;
+                outcome.textContent = answer?.status === "ok" ? "Opened." : "Could not open this message. Try searching again.";
+              });
+              open.className = "chat-source";
+              tool.append(open, outcome);
+            }
+          }
           tools.delete(update.id);
         }
         // A failed tool says which tool, why and what to do, like a failed model call.
@@ -196,6 +228,7 @@ export function renderChatView(target: Element, deps: ChatViewDeps, actions: Gua
         break;
     }
     setControls();
+    if (atEnd || update.type === "user") log.scrollTop = log.scrollHeight;
   };
   const unsubscribe = session.subscribe(apply);
   refreshDestination();

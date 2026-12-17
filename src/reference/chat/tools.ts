@@ -126,3 +126,27 @@ export function chatTools(deps: { mail: ModuleMail; selection: MailSelection }):
     },
   ];
 }
+
+/** Only the two listing tools provide source rows. Their JSON is one line, independent of subject and sender content.
+ * Ignore partial or unrecognised events. Never interpret assistant prose, read bodies or external tools as links. */
+export function listedSources(name: string, text: string): Array<{ ref: MailRef; subject: string; from: string }> {
+  if ((name !== MAIL_SEARCH && name !== MAIL_SELECTED) || !text.startsWith(DATA_NOTE + "\n[")) return [];
+  let rows: unknown;
+  try {
+    rows = JSON.parse(text.split("\n", 2)[1]!);
+  } catch {
+    return [];
+  }
+  if (!Array.isArray(rows) || rows.length > MAX_LISTED) return [];
+  const sources = [];
+  for (const row of rows) {
+    const ref = row?.ref;
+    if (typeof row?.subject !== "string" || typeof row.from !== "string" ||
+      typeof ref?.accountId !== "string" || typeof ref.folderPath !== "string" ||
+      typeof ref.fingerprint !== "string" || !Number.isSafeInteger(ref.lastNumericId) ||
+      (ref.messageId !== undefined && typeof ref.messageId !== "string") ||
+      (ref.copies !== undefined && (!Number.isSafeInteger(ref.copies) || ref.copies < 0))) return [];
+    sources.push({ ref: ref as MailRef, subject: row.subject as string, from: row.from as string });
+  }
+  return sources;
+}
