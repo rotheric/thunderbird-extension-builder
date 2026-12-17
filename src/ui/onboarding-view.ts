@@ -1,7 +1,8 @@
-import type { ConfirmOutcome, MailLoad, ModelSectionModel, ModelForm, OnboardingFlow, ReviewModel, ReviewSnapshot, SaveOutcome, TestOutcome, WizardStep } from "../application";
-import { PROVIDER_LABELS, WIZARD_STEPS, providersFor } from "../application";
+import type { ConfirmOutcome, MailLoad, SettingsModel, ModelSectionModel, ModelForm, OnboardingFlow, ReviewModel, ReviewSnapshot, SaveOutcome, TestOutcome, WizardStep } from "../application";
+import { PROVIDER_LABELS, providersFor } from "../application";
 import type { ModelCapabilities, ModelRole, ProviderKind } from "../domain";
 import { add, button, field, h, input, select, status, uid } from "./dom";
+import { settingsLink } from "../presentation/dom";
 import { outcomeLine, readModelForm } from "./settings-view";
 
 export interface WizardActions {
@@ -63,6 +64,8 @@ interface ModelDraft {
   model: string;
   dimensions?: string;
   baseUrl?: string;
+  reenterUrl?: true;
+  reenterKey?: true;
 }
 
 function modelStep(doc: Document, role: ModelRole, actions: WizardActions, kit: StepKit, drafts: Map<ModelRole, ModelDraft>, saved?: ModelSectionModel): HTMLElement {
@@ -96,9 +99,17 @@ function modelStep(doc: Document, role: ModelRole, actions: WizardActions, kit: 
       const parsed = new URL(url.value);
       if (!parsed.username && !parsed.password && !parsed.search && !parsed.hash) d.baseUrl = url.value;
     }
+    if (url.value && !d.baseUrl) d.reenterUrl = true;
+    if (key.value) d.reenterKey = true;
     drafts.set(role, d);
   };
   const submit = (save: boolean) => {
+    if (draft?.reenterUrl && provider.value === draft.provider && !url.value) {
+      advanced.open = true;
+      ui.show("Re-enter the connection URL before using this draft.", "error");
+      url.focus();
+      return;
+    }
     const data = readModelForm(form);
     const work = save ? actions.saveModel(role, data) : actions.testModel(role, data);
     ui.show(save ? "Saving…" : "Testing…");
@@ -122,6 +133,7 @@ function modelStep(doc: Document, role: ModelRole, actions: WizardActions, kit: 
     field(doc, "Provider", provider),
     field(doc, "Model name", model),
     advanced,
+    draft?.reenterKey || draft?.reenterUrl ? h(doc, "p", { class: "warn", text: "Re-enter any credentials or private URL you typed. They were cleared when you left this step." }) : null,
     h(doc, "p", { class: "hint", text: role === "embedding"
       ? "Changing the search model can switch off automatic indexing immediately."
       : "Changing the model can switch off approved automations immediately." }),
@@ -166,7 +178,7 @@ function mailStep(doc: Document, flow: OnboardingFlow, actions: WizardActions, l
   return root;
 }
 
-function indexingStep(doc: Document, flow: OnboardingFlow, rerender: () => void, kit: StepKit): HTMLElement {
+function indexingStep(doc: Document, flow: OnboardingFlow, kit: StepKit): HTMLElement {
   const ui = status(doc);
   const name = "initial";
   const radios = (["none", "recent", "all"] as const).map((kind) => {
@@ -198,12 +210,63 @@ function indexingStep(doc: Document, flow: OnboardingFlow, rerender: () => void,
     h(doc, "fieldset", {}, h(doc, "legend", { text: "Existing mail" }), ...radios.map((item) => item.row), count),
     h(doc, "div", { class: "field check" }, future, h(doc, "label", { text: "Also index new mail that arrives in the chosen folders", attrs: { for: "future" } })),
     ui.el,
-    h(doc, "div", { class: "row" }, kit.nav("Back", () => { flow.back(); rerender(); }), kit.nav("Continue", () => { if (sync() === undefined) { flow.next(); rerender(); } }, { kind: "primary" })),
+    h(doc, "div", { class: "row" }, kit.nav("Back", () => { kit.move(-1); }), kit.nav("Continue", () => { if (sync() === undefined) { kit.move(1); } }, { kind: "primary" })),
   );
 }
 
+type ExtraStep = { title: string; mount(target: Element): void | (() => void) };
+
+interface WizardOptions {
+  features: readonly ("generative" | "search" | "automation" | "tools")[];
+  steps: readonly ExtraStep[];
+  searchOnly: boolean;
+  settings(): Promise<SettingsModel>;
+  finishWithoutIndexing(): Promise<ConfirmOutcome>;
+}
+
+function planWizard(doc: Document, options?: WizardOptions) {
+  const available = options?.features ?? ["generative", "search"];
+  const dedicated = options?.searchOnly && available.includes("search");
+  const chosen = new Set<string>();
+  const choices = h(doc, "fieldset", {}, h(doc, "legend", { text: "What would you like to set up?" }));
+  const choose = (key: string, label: string, checked: boolean) => {
+    const box = h(doc, "input", { attrs: { type: "checkbox", name: "feature", value: key } });
+    box.checked = checked;
+    if (checked) chosen.add(key);
+    box.addEventListener("change", () => box.checked ? chosen.add(key) : chosen.delete(key));
+    choices.append(h(doc, "div", { class: "field check" }, h(doc, "label", {}, box, " ", label)));
+  };
+  if (!dedicated && available.includes("generative")) choose("generative", "Connect a model for answers and summaries", true);
+  if (available.includes("search")) choose("search", "Set up search by meaning and review indexing", !options || Boolean(dedicated) || !available.includes("generative"));
+  if (!dedicated && available.includes("automation")) choose("automation", "Prepare automatic classification for separate approval in Settings", false);
+  const extra = dedicated ? [] : options?.steps ?? [];
+  extra.forEach((s, i) => choose(String(i), s.title, true));
+  const path = () => {
+    const steps: (WizardStep | ExtraStep)[] = ["welcome"];
+    if (chosen.has("generative") || chosen.has("automation")) steps.push("generative");
+    if (chosen.has("search")) steps.push("embedding", "mail", "indexing");
+    steps.push(...extra.filter((_, i) => chosen.has(String(i))), "review");
+    return steps;
+  };
+  return { choices, chosen, path };
+}
+
 /** Mounts the wizard into `container` and re-renders it on every step change. Returns the container. */
-export function mountWizard(doc: Document, container: HTMLElement, flow: OnboardingFlow, actions: WizardActions): HTMLElement {
+export function mountWizard(doc: Document, container: HTMLElement, flow: OnboardingFlow, actions: WizardActions, options?: WizardOptions): HTMLElement {
+  const plan = planWizard(doc, options);
+  let current: WizardStep | ExtraStep = flow.step;
+  let unmount: void | (() => void);
+  const leave = () => {
+    const off = unmount;
+    unmount = undefined;
+    try { off?.(); } catch { /* The host revokes the step even when its cleanup fails. */ }
+  };
+  if (options?.steps.length) {
+    doc.defaultView?.addEventListener("pagehide", leave);
+    doc.defaultView?.addEventListener("pageshow", (e) => {
+      if (e.persisted && typeof current !== "string") rerender();
+    });
+  }
   /** The listing the "Allow reading mail" click just made, used once by the draw it asks for; every other entry of the folder step lists again (see `draw`). */
   let allowed: MailLoad | undefined;
   /** A line the next review should open with (the review the user confirmed was out of date). */
@@ -223,7 +286,15 @@ export function mountWizard(doc: Document, container: HTMLElement, flow: Onboard
   };
   const drafts = new Map<ModelRole, ModelDraft>();
   const kit: StepKit = {
-    move: (direction) => { if (direction === 1) flow.next(); else flow.back(); rerender(); },
+    move: (direction) => {
+      const steps = plan.path();
+      const next = steps[steps.indexOf(current) + direction];
+      if (!next || flow.confirming) return;
+      leave();
+      current = next;
+      if (typeof next === "string") flow.goto(next);
+      rerender();
+    },
     track: (work) => {
       pending++;
       syncNav();
@@ -250,28 +321,52 @@ export function mountWizard(doc: Document, container: HTMLElement, flow: Onboard
     void draw().catch(() => {
       if (mine !== generation) return;
       drawing = false;
-      for (const b of Array.from(container.querySelectorAll("button"))) b.disabled = false;
-      syncNav();
+      container.replaceChildren(h(doc, "p", { attrs: { role: "alert" }, text: "Could not load this step." }), button(doc, "Try again", rerender), button(doc, "Back", () => kit.move(-1)));
     });
   };
   const draw = async (): Promise<void> => {
     const mine = ++generation;
-    const step = flow.step;
-    const index = WIZARD_STEPS.indexOf(step);
+    const step = current;
+    const steps = plan.path();
+    const index = steps.indexOf(step);
     const body = h(doc, "div", { class: "step" });
-    const heading = h(doc, "h2", { text: TITLES[step], attrs: { tabindex: "-1" } });
-    add(body, h(doc, "p", { class: "progress", text: `Step ${index + 1} of ${WIZARD_STEPS.length}` }), heading);
-    const nav = (next: boolean, nextLabel = "Continue") => h(doc, "div", { class: "row" }, index > 0 ? kit.nav("Back", () => { flow.back(); rerender(); }) : null, next ? kit.nav(nextLabel, () => { flow.next(); rerender(); }, { kind: "primary" }) : null);
-    switch (step) {
-      case "welcome":
-        // True of every step: the content of messages waits for the confirmation, the setup actions do not (a save stores and asks for the host
-        // permission, a test sends a request, the mail step asks for the permission and lists folder names). Folder and indexing choices are kept in the wizard.
-        add(body, h(doc, "p", { id: "welcome-text", text: WELCOME_TEXT }), nav(true, "Get started"));
+    const heading = h(doc, "h2", { text: typeof step === "string" ? TITLES[step] : step.title, attrs: { tabindex: "-1" } });
+    add(body, h(doc, "p", { class: "progress", text: `Step ${index + 1} of ${steps.length}` }), heading);
+    const nav = (next: boolean, nextLabel = "Continue") => h(doc, "div", { class: "row" }, index > 0 ? kit.nav("Back", () => { kit.move(-1); }) : null, next ? kit.nav(nextLabel, () => { kit.move(1); }, { kind: "primary" }) : null);
+    if (typeof step !== "string") {
+      const target = h(doc, "div");
+      body.append(target, nav(true));
+      try {
+        unmount = step.mount(target);
+      } catch {
+        target.textContent = "This setup step could not load. Go back to retry or continue without it.";
+      }
+    } else switch (step) {
+      case "welcome": {
+        const progress = body.querySelector(".progress")!;
+        plan.choices.onchange = () => { progress.textContent = `Step 1 of ${plan.path().length}`; };
+        const controls = nav(true, "Get started");
+        if (options) controls.append(kit.nav("Set up later", () => {
+          plan.chosen.clear();
+          for (const box of plan.choices.querySelectorAll("input")) box.checked = false;
+          kit.move(1);
+        }));
+        add(body,
+          options && plan.choices.querySelector("input") ? plan.choices : null,
+          h(doc, "p", { id: "welcome-text", class: "hint", text: options && !options.features.includes("search")
+            ? options.features.includes("generative") ? "Save and continue stores a model immediately. Test connection sends a test request. Features you use can send mail to a configured model with the required permissions." : "Choose the setup steps to visit. You can change these choices later."
+            : WELCOME_TEXT }),
+          controls,
+        );
         break;
+      }
       case "generative":
-      case "embedding":
-        add(body, modelStep(doc, step, actions, kit, drafts));
+      case "embedding": {
+        const settings = await options?.settings().catch(() => undefined);
+        if (mine !== generation) return;
+        add(body, modelStep(doc, step, actions, kit, drafts, settings?.[step]));
         break;
+      }
       case "mail": {
         // Listing needs no gesture and asks for nothing: without the permission it says so, and the button asks. Every entry lists again, so a permission revoked
         // after an earlier listing brings the button back (a cached listing would hide it); only the Allow click's own listing is used as it is.
@@ -282,10 +377,11 @@ export function mountWizard(doc: Document, container: HTMLElement, flow: Onboard
         break;
       }
       case "indexing":
-        add(body, indexingStep(doc, flow, rerender, kit));
+        add(body, indexingStep(doc, flow, kit));
         break;
       case "review": {
-        const review = await flow.review();
+        const review = plan.chosen.has("search") ? await flow.review() : undefined;
+        const settings = await options?.settings().catch(() => undefined);
         if (mine !== generation) return;
         const ui = status(doc);
         if (notice !== undefined) {
@@ -293,13 +389,14 @@ export function mountWizard(doc: Document, container: HTMLElement, flow: Onboard
           notice = undefined;
         }
         // Back is off while a confirmation is pending (and the flow refuses every edit and step move meanwhile): what is confirmed is what is on screen.
-        const back = button(doc, "Back", () => { flow.back(); rerender(); });
+        const back = button(doc, "Back", () => { kit.move(-1); });
         const confirm = button(doc, "Confirm and finish", () => {
           confirm.disabled = true;
           back.disabled = true;
           ui.show("Working...", "info");
           // What is confirmed is what is on screen: the immutable snapshot of THIS review goes along (E2, E2').
-          void actions.confirm(review.snapshot).then((o) => {
+          const work = review ? actions.confirm(review.snapshot) : options!.finishWithoutIndexing();
+          void work.then((o) => {
             if (o.status === "review_changed") {
               notice = o.message;
               rerender();
@@ -307,11 +404,28 @@ export function mountWizard(doc: Document, container: HTMLElement, flow: Onboard
             }
             ui.show(o.message, o.status === "completed" ? "ok" : "error");
             confirm.disabled = o.status === "completed";
+            if (o.status === "completed" && plan.chosen.has("automation")) {
+              body.append(settingsLink(doc, "automation", "Review folders and approve classification"));
+            }
             back.disabled = false;
           }, () => { ui.show("That did not work. Try again.", "error"); confirm.disabled = false; back.disabled = false; });
         }, { kind: "primary" });
-        confirm.disabled = review.problems.length > 0;
-        add(body, renderReview(doc, review), h(doc, "div", { class: "row" }, back, confirm), ui.el);
+        confirm.disabled = Boolean(review?.problems.length);
+        if (plan.chosen.has("generative") || plan.chosen.has("automation")) {
+          const saved = settings?.generative;
+          if (options) body.append(h(doc, "p", { text: saved?.config
+            ? `Saved model · ${PROVIDER_LABELS[saved.config.provider]} · ${saved.config.model} · ${saved.address ?? "Check endpoint in Settings"}`
+            : saved ? "No model saved. Connect one in Settings later." : "Model status unavailable. Check Settings." }));
+        }
+        if (plan.chosen.has("automation")) body.append(h(doc, "p", { text: "This confirmation does not enable automatic classification. Choose folders and approve it in Settings after setup." }));
+        if (review && settings) {
+          const jobs = settings.indexing.jobs.filter((job) => ["queued", "running", "paused"].includes(job.status));
+          body.append(h(doc, "h3", { text: "Current indexing" }),
+            h(doc, "p", { text: settings.indexing.futureLabel }),
+            h(doc, "p", { class: "warn", text: settings.indexing.jobsUnavailable ? "Job status unavailable. Confirmation may stop existing work." : `Running or waiting jobs · ${jobs.length}` }),
+            h(doc, "h3", { text: "After confirmation" }));
+        }
+        add(body, review ? renderReview(doc, review) : h(doc, "p", { text: "Finish setup without changing current indexing or starting new work. Settings you saved already apply." }), h(doc, "div", { class: "row" }, back, confirm), ui.el);
         break;
       }
     }
