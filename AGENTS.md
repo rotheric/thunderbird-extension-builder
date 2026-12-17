@@ -47,6 +47,7 @@ and [skills/build-and-verify/SKILL.md](skills/build-and-verify/SKILL.md).
 - `src/application/`: services (prompt execution, jobs, indexing, search, guarded actions, module host, workflow grants).
 - `src/adapters/`: the concrete implementations (Thunderbird APIs, Pi, embeddings, IndexedDB, MCP, model settings).
 - `src/reference/`: the five removable reference modules.
+- `src/presentation/`: dependency-free DOM helpers shared by modules and shells.
 - `src/ui/`: page shells (Space, toolbar popup, settings, onboarding), the inline message panel and styles.
 - `src/background/index.ts`: the event page and its listeners; `src/composition.ts`: the composition root, the only file
   that imports adapters.

@@ -31,6 +31,9 @@ configure it to send.
   or switched on (the host limits a module's background work to the folders you granted it): indexing and classification read the folders you chose; a briefing reads your inboxes; the toolbar button reads
   the one displayed message; the inline panel identifies the displayed message to look up cached results; the prompt filter and the agent chat can reach further, as the next two sections say.
 
+- The Space keeps unsent input in the open tab when switching views, including chat drafts, filter conditions and search queries. Closing or reloading the tab drops these drafts. Switching away ends the conversation and cancels interactive work. Returning does not resend a query. Settings and setup may retain unsaved form edits in their own tabs. Close open tabs to discard in-memory drafts when clearing stored data.
+- Saving a model takes effect immediately, even during setup. Skipping search setup leaves indexing choices alone. A change to a saved destination can still invalidate consent. The review describes the effects of confirming explicit indexing choices. Classification requires separate approval under Automation.
+
 ## Agent chat
 
 A chat turn runs only when you send a message, but the model then decides which mail to look at. Its `mail_search` tool searches
@@ -45,7 +48,7 @@ chat calls is confirmed by you each time, and what the model puts in its argumen
 
 ## Prompt filter
 
-The prompt filter sends each message in the scope you pick to the generative model, one question per message, after you click Run:
+The prompt filter sends each message in the scope you pick to the generative model, one question per message, after you click **Preview matches**. **Check selection** reads selection information locally without contacting the model. The scopes are
 the selected messages, the displayed folder, the messages handed over from the context menu, or all unread messages or the last N
 days, which cover all folders of all accounts. A run takes at most 200 messages (the newest) and sends up to 8000 characters of
 each message's text with its subject, sender and date; the view shows its progress, and Cancel stops it. So that Tag matches still works

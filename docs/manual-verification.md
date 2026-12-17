@@ -114,7 +114,7 @@ The Space, the message toolbar action, the context menu, the inline panel, setti
 3. Select messages in the message list, open the context menu and check the extension's entry opens the filter with them.
 4. Display a message and check the inline panel appears in the message pane as described.
 5. Open the settings (Add-ons and Themes, the extension's options) and the onboarding page; check that each opens in a tab.
-6. Operate each surface by keyboard only (Tab, Shift+Tab, Enter, Space, Escape): every control is reachable and has a visible focus.
+6. Operate each surface by keyboard only (Tab, Shift+Tab, Enter, Space, Escape). Check visible focus. Switch between views with a draft and use Back and Forward. Verify that cancelling a switch during a run keeps the current task. Follow a missing-model link and return to the original draft. Test at increased text size and with a narrow window.
 7. Switch between the light and the dark theme and check every surface stays readable.
 8. Take screenshots of each surface for `docs/ui-catalog.md` and note the file names.
 

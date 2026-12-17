@@ -267,6 +267,8 @@ needs WASM opts in by (1) adding `'wasm-unsafe-eval'` to `script-src` in the man
 
 ## Automated smoke
 
+On 2026-12-17 the UI preview passed all 11 automated probes on the installed Thunderbird 153.9.0 ESR snap with `--variant scripting --default-signing` in a disposable profile. The production XPI SHA-256 was `770b752585504b50c810366240f3127984fa9cb33dff2a8958caff5994216fc0`. The instrumented copy had SHA-256 `93d91aa8c6432bbd4d7479139dbb44dfe2d13157b8d8cf9613280bbc89d15e60`. These probes cover host capabilities. The [browser checks](../scripts/ui-preview/README.md) cover extension-owned layouts with synthetic data. Native appearance and real-account journeys remain manual checks.
+
 What `npm run smoke` (`scripts/smoke/run-smoke.mjs`) observed on 2026-12-14. It is **not** the
 manual checklist and not a manual-validation result (Decision 21): a script ran Thunderbird and
 recorded what the event page reported. Command and environment:

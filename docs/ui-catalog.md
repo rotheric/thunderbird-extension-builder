@@ -36,7 +36,7 @@ Decision it supports: a dedicated workspace versus working inside the native mai
 - **Permissions:** `menus` (required, no prompt); reading the displayed or selected messages needs `messagesRead` and `accountsRead`,
   asked from a click; a model call needs the endpoint's host permission.
 - **Limitations:** the popup closes when it loses focus; it works on one message and only computes a result when the user clicks.
-  The menu hands the selection to the filter view, which still asks the model only on Run.
+  The menu hands the selection to the filter view, which waits for Preview matches before contacting the model.
 - **Changes mail metadata:** no
 
 Decision it supports: manual entry points per message or per selection.
@@ -96,7 +96,7 @@ Decision it supports: a metadata-free display that keeps relevance ranking.
 
 ## Onboarding and settings
 
-- **Location:** an onboarding tab opens once after installation; the settings page opens from the Add-ons Manager (Options).
+- **Location:** an onboarding tab opens once after installation; settings open from the Space or Add-ons Manager (Options). See [guided setup](setup.md) and [preferences](preferences.md).
 - **Rendering:** extension-owned pages (`ui/pages/onboarding.html`, `ui/pages/settings.html`) in a tab.
 - **Permissions:** each saved or tested endpoint asks for its host permission; mail reading is asked when indexing or classification
   is set up; nothing is asked at install time beyond the required permissions.
@@ -104,7 +104,7 @@ Decision it supports: a metadata-free display that keeps relevance ranking.
   The wizard's own indexing waits for the last step: its initial index job is stored held until the user confirms that step, and
   new mail is not indexed before it. That is not a global gate: once a model is saved and mail reading is granted, the agent chat,
   the prompt filter and the inbox briefing can send mail to a model, and the classifier after its own approval, whether or not the
-  wizard was finished. The setup buttons act at once (Save stores an endpoint, Test connection sends a test request to it, Allow
+  wizard was finished. The setup buttons act at once (Save and continue stores an endpoint, Test connection sends a test request to it, Allow
   reading mail lists account and folder names).
 - **Changes mail metadata:** no
 
@@ -116,7 +116,7 @@ Decision it supports: runtime configurability versus behaviour fixed in the sour
 
 ![The settings page](assets/screenshot-settings.png)
 
-*Screenshot: the top of the settings page, generative model section (rendered in Chromium with stubbed browser APIs).*
+*Screenshot: the Models category, with both editors collapsed (rendered in Chromium with stubbed browser APIs).*
 
 ## Illustrative docked sidebar and native custom column
 

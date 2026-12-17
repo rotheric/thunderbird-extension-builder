@@ -237,10 +237,10 @@ Rules that hold for every server:
 The prompt filter (`src/reference/filter/`) asks the configured generative model one yes/no question per message and lists the
 matches; tagging them natively is a second, explicit step.
 
-- **Runs only when the user clicks.** The filter registers no workflow, event handler, menu or tool, so nothing starts a model call in
-  the background. Model egress is not gated by `GuardedActions` (see `architecture.md`, Residual risks); it is safe here because only
+- **Runs only when the user clicks.** The message-list menu passes the selection to the Space. Only Preview matches starts model work.
+  Checking the selection reads local mail metadata. Model egress is not gated by `GuardedActions` (see `architecture.md`, Residual risks); it is safe here because only
   the user's click starts a run. S12 owns background gating.
-- **Dry run.** "Run filter" never touches `GuardedActions`: it reads mail through the read-only `MailAccess` and lists matches, errors
+- **Dry run.** "Preview matches" never touches `GuardedActions`: it reads mail through the read-only `MailAccess` and lists matches, errors
   (apart from the matches) and counts. Messages come from the scope the user picks: selected messages, the current folder, unread, or
   the last N days (newest first, at most 200 per run).
 - **Projection.** "Tag matches and show the tag folder" (after the permission request, and after the IMAP tag-sync notice has been

@@ -81,3 +81,48 @@ the same guards and tests as any other mail change, or leave the leftovers and t
 Write another implementation of the port (`src/domain/`) and wire it in `src/composition.ts`, the only file that imports adapters.
 For example, a different vector store implements `VectorStore` (`src/domain/search.ts`) in place of
 `src/adapters/indexeddb/vector-store.ts`. Port types never mention SDK types, so the application does not change.
+
+## Shape the user interface
+
+Start with the [example configurations](../examples/README.md#choose-a-starting-point). Use `manifest.json` for the displayed name. Vite escapes it for the page titles and headers. The Space title and default OAuth client name follow the same setting. Choose defaults in `src/ui/appearance.ts`. Adjust `--accent`, `--accent-fg`, surface colors, spacing, radii and widths in both themes in `src/ui/pages/pages.css`.
+
+| Default | Effect |
+|---|---|
+| `navigation` | `auto` removes the switcher for one view, uses a row through four and groups five or more vertically. Choose `horizontal` or `vertical` to override. Narrow windows use a scrollable row. |
+| `defaultView` | Optional registered view ID. A URL fragment takes priority. An absent ID falls back to the first view. |
+| `density` | `comfortable` or `compact` across the built pages. |
+| `showSpace` | Controls the native Space button. A build with zero views omits it automatically. Menu entries targeting a view can still open that page. |
+| `showSettings` | Controls the Space header shortcut. Contextual links and the Add-ons Manager options entry remain available. |
+| `showOnboarding` | Controls the first-run tab and general setup shortcut. Explicit search setup stays reachable for index management. |
+
+The registration declares presentation requirements. They confer no permissions. Use `features` for the built-in settings and [guided setup](setup.md), `settingsSections` for [category-specific preferences](preferences.md) and `wizardSteps` for optional module setup. Declare `generative` for answers, `search` for embedding and index management, `tools` for MCP configuration and `automation` for the classification setup choice. Existing stored connections remain manageable even after removing a consumer.
+
+A typical contribution inside a factory can use the following shape.
+
+```ts
+views: [{
+  id: "reader",
+  title: "Read a selection",
+  navigationLabel: "Reader",
+  description: "Choose messages in Thunderbird before opening this view.",
+  category: "Mail",
+  order: 20,
+  layout: "standard",
+  mount(target, actions) {
+    // Render task controls. The shell already provides the page heading.
+    return () => target.replaceChildren();
+  },
+}],
+```
+
+Choose unique IDs for views and settings sections. Lower order numbers come first. The default order is 100 and ties retain registration order. A vertical switcher groups views by category. `icon` is optional decorative text. Use `wide` for a layout that needs the full workspace.
+
+### Shared controls and state
+
+The shell and modules can import `src/presentation/dom.ts`. Keep that layer free of SDKs, host access and network requests. Use `h`, `field`, `button`, `actionBar`, `section`, `disclosure` and `status` for labelled controls and progress. Pair a destination line with a `settingsLink` using `destinationNotice`. Use `mailRow` inside a list wrapped in `.mail-results`. Pass a button wired to a guarded open, or plain text when opening is unavailable. The shared stylesheet includes optional reference styles in `src/ui/pages/modules.css`. A fork can remove unused selectors there.
+
+Use `bindReadPermission` with the module context for an explicit permission request. The optional `hasReadAccess` function checks only read permissions. It cannot grant access. Dispose the binding on unmount. An empty view should explain the next action. During work set `data-running="true"` on a descendant of the mount, expose progress through a live status and offer cancellation. Reset the attribute on every exit. Switching views prompts before interrupting marked work. Unmount still needs to cancel operations and release listeners.
+
+For non-secret, unsent input, give the control a stable ID and a `data-draft` attribute. The Space remembers textareas, selects and explicit text, search and number inputs within that tab. A restored field receives a non-bubbling `draftrestore` event so it can update dependent controls. Do not trigger work on restoration. Never opt credentials, saved grants, results, selection tokens or message bodies into drafts. A fresh mount receives fresh authority and must check its destination again. The word-count example demonstrates the pattern.
+
+Run the [browser checks](../scripts/ui-preview/README.md) and [manual Thunderbird checks](manual-verification.md#mv-3-placement-keyboard-and-themes) after changing the shell.
