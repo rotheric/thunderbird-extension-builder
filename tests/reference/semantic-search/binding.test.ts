@@ -69,7 +69,7 @@ describe("search destination binding: an endpoint change in another tab", () => 
     const sent = fetchDouble.requests.slice(before);
     expect(sent).toHaveLength(1);
     expect(new URL(sent[0]!.url).origin).toBe("https://b.example.test");
-    expect(target.querySelector("#search-status")!.textContent).toMatch(/result\(s\)/);
+    expect(target.querySelector("#search-status")!.textContent).toBe("2 results.");
     unmount();
   });
 });
