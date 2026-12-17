@@ -82,7 +82,7 @@ describe("AC-UI-1: the production background registers the UI integrations again
 
   it("creates a Space whose tab is the Space page", async () => {
     const { of } = await startProductionBackground();
-    expect(of("spaces.create")).toEqual([["tbas", `${BASE}${SPACE_PAGE}`, { title: "Agent" }]]);
+    expect(of("spaces.create")).toEqual([["tbas", `${BASE}${SPACE_PAGE}`, { title: JSON.parse(readRepo("manifest.json")).name }]]);
     expect(SPACE_PAGE).toBe("ui/pages/space.html");
   });
 
@@ -150,4 +150,16 @@ describe("AC-UI-1: the Space page hosts the registered module views", () => {
     }
     shell.unmount();
   });
+});
+
+it("a fork without Space views or setup requirements keeps the native mail UI clear", async () => {
+  const w = world();
+  const ensureSpace = vi.fn(async () => {});
+  const app = w.startBackground({ modules: [() => ({ id: "simple" })], uiHost: {
+    ensureSpace, setMenus: async () => {}, registerDisplayScript: async () => {},
+    clickOf: () => undefined, clickedMessages: async () => [], displayedIn: async () => [], openPage: async () => {},
+  } });
+  expect(await app.handleInstalled({ reason: "install" })).toBe("ignored");
+  expect(w.opener.tabs).toEqual([]);
+  expect(ensureSpace).not.toHaveBeenCalled();
 });

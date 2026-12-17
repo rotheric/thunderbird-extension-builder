@@ -128,3 +128,6 @@ textarea { display: block; width: 100%; resize: vertical; font: inherit; color: 
 .popup p:empty, .popup [data-needs-model], .popup .model-offer { display: none; }
 .popup #popup:has([data-needs-model]) .model-offer { display: block; border-inline-start: .22rem solid var(--accent); padding-inline-start: .75rem; }
 .popup .message-summary { white-space: pre-wrap; }
+body[data-density=compact] { --space-large: 1rem; --space-medium: .65rem; --space-small: .35rem; font-size: .875rem; }
+body[data-density=compact] .card { padding: .8rem; }
+body[data-density=compact] button { padding-block: .3rem; }

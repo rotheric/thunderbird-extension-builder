@@ -34,7 +34,7 @@ interface Options {
   mail?: Pick<MailAccess, "read">;
   latch?: ClearGate;
   logger: Pick<Logger, "info" | "warn">;
-  space?: { name: string; title: string };
+  space?: { name: string; title: string } | false;
 }
 
 const errorName = (error: unknown) => (error instanceof Error ? error.name : "error");
@@ -56,7 +56,7 @@ export class UiIntegrations {
     const { host, logger } = this.#o;
     const space = this.#o.space ?? { name: "tbas", title: "Agent" };
     const steps: Array<[string, () => Promise<void>]> = [
-      ["the Space could not be created", () => host.ensureSpace({ name: space.name, title: space.title, page: SPACE_PAGE })],
+      ["the Space could not be created", () => space === false ? Promise.resolve() : host.ensureSpace({ name: space.name, title: space.title, page: SPACE_PAGE })],
       ["the menu entries could not be created", () => host.setMenus(this.#o.menus().map(({ moduleId, menu }) => ({ id: menuEntryId(moduleId, menu.id), title: menu.title, contexts: menu.contexts })))],
     ];
     for (const [what, step] of steps) await step().catch((error: unknown) => logger.warn(what, { errorName: errorName(error) }));

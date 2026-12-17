@@ -7,6 +7,9 @@ import { bundleModulesPlugin } from "./scripts/lib/bundle-modules.mjs";
 import { chunkMapPlugin } from "./scripts/lib/chunk-map.mjs";
 import { noticesPlugin } from "./scripts/lib/notices.mjs";
 
+import { appearance } from "./src/ui/appearance.ts";
+import manifest from "./manifest.json" with { type: "json" };
+
 const root = import.meta.dirname;
 
 // Where the build writes its non-XPI side outputs. Tests point these at a temp dir so they
@@ -18,6 +21,10 @@ const metaDir = buildMetaDir(root);
 function copyRootFiles(files: string[]): Plugin {
   return {
     name: "tbas-copy-root-files",
+    transformIndexHtml(html) {
+      const text = manifest.name.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;");
+      return html.replaceAll("{{product}}", () => text).replace("<body", `<body data-density="${appearance.density}"`);
+    },
     generateBundle() {
       for (const fileName of files) {
         this.emitFile({ type: "asset", fileName, source: readFileSync(resolve(root, fileName)) });

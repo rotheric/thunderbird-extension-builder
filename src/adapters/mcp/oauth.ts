@@ -7,6 +7,7 @@
 //  - persistence: client information and tokens go to the credential store, each stamped with the authorization server's
 //    `issuer`, read back only for the same issuer;
 //  - no token or secret in a message: errors it raises carry none.
+import manifest from "../../../manifest.json";
 import { McpError, untilAborted, type McpCredentialStore, type McpServerConfig, type WebAuthFlow } from "../../domain";
 import type { JsonValue } from "../../domain";
 import type { OAuthClientProvider, StoredOAuthClientInformation, StoredOAuthTokens } from "./client";
@@ -75,7 +76,7 @@ export class TbasOAuthProvider implements OAuthClientProvider {
 
   get clientMetadata() {
     return {
-      client_name: this.#o.clientName ?? "Thunderbird Agent Skeleton",
+      client_name: this.#o.clientName ?? manifest.name,
       redirect_uris: [this.#o.redirectUrl],
       grant_types: ["authorization_code", "refresh_token"],
       response_types: ["code"],

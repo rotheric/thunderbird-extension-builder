@@ -167,6 +167,9 @@ import {
 } from "./application";
 import { ModelError, ModelNotConfiguredError, isInboxFolder, type FingerprintKey, isLoopbackUrl, originPattern, type AgentRuntime, type AlarmsPort, type Clock, type EmbeddingProvider, type ExecutionLog, type JobHold, type MailSelection, type JobRecord, type JobStore, type Logger, type MailAccess, type McpClient, type ModelCapabilities, type ModelClient, type ModelConfig, type ModelResolver, type ModelRole, type NewMailSource, type OriginPermissions, type PageOpener, type PermissionEvents, type PermissionGate, type ProviderKind, type RecordStore, type WebAuthFlow, type SettingsStorage, type ToolRegistry, type UiHost, type UserConfirmation, type VectorStore } from "./domain";
 
+import { appearance } from "./ui/appearance";
+import manifest from "../manifest.json";
+
 const moduleFactories: ModuleFactory[] = [];
 
 // <module:chat>
@@ -670,7 +673,7 @@ export function compose(overrides: CompositionOverrides = {}): Composition | Pag
   // S2: the background search host. Each request mints its own interactive scope (revoked when it ends); a page builds none.
   const searchHost =
     role === "background"
-      ? new SearchHost({ search, vectors, jobs: () => jobStore.list(), plannedSpace: () => plannedSpace(), mail: context.mail, resolver, permissions, authority: () => guarded.interactiveScope(), latch, openSetup: () => pageOpener.openTab(ONBOARDING_PAGE), logger })
+      ? new SearchHost({ search, vectors, jobs: () => jobStore.list(), plannedSpace: () => plannedSpace(), mail: context.mail, resolver, permissions, authority: () => guarded.interactiveScope(), latch, openSetup: () => pageOpener.openTab(ONBOARDING_PAGE + "#search"), logger })
       : undefined;
   const searchRequests = searchHost ? new SearchRequests(searchHost) : undefined;
   const handleSearchMessage = (message: unknown, trusted: boolean): Promise<SearchResponse | undefined> =>
@@ -922,7 +925,9 @@ export function compose(overrides: CompositionOverrides = {}): Composition | Pag
   });
   // S14: the Space, the module menus, the display script and the inline panel (background only: a page registers nothing).
   // `mail`: an insight reads exactly the displayed message through the host's mail (a module's own mail is scoped to its grants, AC-HARD-2).
-  const ui = new UiIntegrations({ host: overrides.uiHost ?? createUiHost(mailApi), menus: () => modules.moduleMenus(), insights: () => modules.insights(), permissions, mail: context.mail, latch, logger });
+  const ui = new UiIntegrations({
+    space: appearance.showSpace && modules.views().length ? { name: "tbas", title: manifest.name } : false,
+    host: overrides.uiHost ?? createUiHost(mailApi), menus: () => modules.moduleMenus(), insights: () => modules.insights(), permissions, mail: context.mail, latch, logger });
   if (role === "background") {
     void ui.start();
     // A permission removed while the background was not running raised no event: each module re-checks its approval now (AC-PERM-2).
@@ -982,6 +987,7 @@ export function compose(overrides: CompositionOverrides = {}): Composition | Pag
     if (details?.reason === "update" && ops) void ops.sweepOrphanOrigins().catch((error: unknown) => logger.warn("origin sweep after an update failed", { errorName: error instanceof Error ? error.name : "error" }));
     // An install or an update starts without the registrations of an earlier run: the display script is registered again when it is permitted.
     if (role === "background" && (details?.reason === "install" || details?.reason === "update")) void ui.permissionsChanged().catch((error: unknown) => logger.warn("the message display script could not be registered", { errorName: error instanceof Error ? error.name : "error" }));
+    if (!appearance.showOnboarding || (!modules.features().some(f => f !== "tools") && !modules.wizardSteps().length)) return "ignored" as const;
     return launcher.handleInstalled(details);
   };
   const loadSettings = () => loadSettingsModel({ models: settings, capabilitiesOf: (provider) => resolveCapabilities({ provider }), mcp, snapshot: (id) => setup.mcpSnapshot(id), origins, permissions, store: onboarding, link, destination: embeddingDestinationKey });
