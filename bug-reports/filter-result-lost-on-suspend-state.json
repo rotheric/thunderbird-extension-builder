@@ -1,0 +1,67 @@
+{
+  "bug_name": "filter-result-lost-on-suspend",
+  "bug_report_file": "bug-reports/filter-result-lost-on-suspend-report.md",
+  "created_at": "2026-12-17T14:22:31Z",
+  "updated_at": "2026-12-17T15:40:00Z",
+  "phase": "ACCEPTED",
+  "pre_existing_dirty_files": [
+    ".clauded.yaml",
+    "references.md",
+    "specs/spec.md"
+  ],
+  "plugin_sha": "unknown",
+  "consumer_sha": "5694648708dfdd392e0c7a92dfce4bc69601420d",
+  "models": {
+    "lead": "opus",
+    "implementer": "opus"
+  },
+  "baseline": null,
+  "fix": null,
+  "review_rounds": [
+    {
+      "round": 0,
+      "verdict": "REJECTED",
+      "blocking": [
+        "briefing plan resurrection via synthesize get-then-put; accept not atomic",
+        "privacy doc states unenforced 10/15 min retention"
+      ]
+    },
+    {
+      "round": 1,
+      "verdict": "ACCEPTED"
+    }
+  ],
+  "remediation_round": 1,
+  "phase_history": [
+    {
+      "phase": "INITIALIZED",
+      "timestamp": "2026-12-17T14:22:31Z",
+      "trigger": "workflow_start"
+    },
+    {
+      "phase": "FIX_READY",
+      "timestamp": "2026-12-17T14:45:00Z",
+      "trigger": "fixer_done"
+    },
+    {
+      "phase": "REMEDIATING",
+      "timestamp": "2026-12-17T15:05:00Z",
+      "trigger": "reviewer_rejected"
+    },
+    {
+      "phase": "ACCEPTED",
+      "timestamp": "2026-12-17T15:40:00Z",
+      "trigger": "reviewer_accepted"
+    }
+  ],
+  "final_tests": {
+    "passed": 4810,
+    "skipped": 16,
+    "files_passed": 260
+  },
+  "baseline_tests": {
+    "passed": 4791,
+    "skipped": 16
+  },
+  "e2e_gate": "skipped (smoke is a platform-API probe, not a module e2e suite; would rebuild build/ in the shared checkout)"
+}

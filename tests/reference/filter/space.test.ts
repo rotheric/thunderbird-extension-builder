@@ -236,6 +236,35 @@ describe("the filter in a page composition: every model call, read and tag happe
     expect(await c.handleModuleMessage({ type: "tbas.module.filter.project", id: "p-1", resultId: "not-a-result" }, true)).toEqual({ ok: false, error: "result_expired" });
     expect(w.mailbox.effectCount).toBe(0);
   });
+
+  // Thunderbird suspends an idle event page (about 30 s) while the Space stays open; the next request wakes a new background.
+  it("Tag matches after the event page was suspended and restarted (no time passing): the result is still tagged", async () => {
+    const { w, uids, asked } = filterWorld();
+    w.startBackground();
+    const { target } = await mountIn(w.startPage());
+    runWith(target, "invoice", "unread");
+    await until(finished(target));
+    const sent = asked.length;
+    w.startBackground();
+    $(target, "#filter-project").click();
+    await until(() => !$(target, "#filter-notice").hasAttribute("hidden"));
+    $(target, "#filter-notice-ack").click();
+    await until(() => /Tagged|no longer available|failed/.test(text(target, "#filter-projection-status")));
+    expect(text(target, "#filter-projection-status")).toMatch(/Tagged/);
+    expect(w.mailbox.tagFolderMembers("tbas_result").sort()).toEqual([uids[0], uids[2]].sort());
+    expect(asked).toHaveLength(sent);
+  });
+
+  it("a result from before Clear all local data is `result_expired` after it, on a restarted background too, and nothing is tagged", async () => {
+    const { w } = filterWorld();
+    const c = w.startBackground();
+    const run = { type: "tbas.module.filter.run", id: "r-1", condition: "invoice", scope: { kind: "unread" }, destination: modelSignature(w.defaultGenerative) as unknown as Record<string, unknown> };
+    const { resultId } = (await c.handleModuleMessage(run, true)) as { resultId: string };
+    expect(resultId).toEqual(expect.any(String));
+    expect(await w.startPage().link.clearAll({ confirmed: true, force: true })).toMatchObject({ status: "cleared" });
+    for (const b of [c, w.startBackground()]) expect(await b.handleModuleMessage({ type: "tbas.module.filter.project", id: "p-1", resultId }, true)).toEqual({ ok: false, error: "result_expired" });
+    expect(w.mailbox.effectCount).toBe(0);
+  });
 });
 
 describe("AC-UI-2: the message-list menu hands the selected messages to the filter view", () => {

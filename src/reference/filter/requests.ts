@@ -3,11 +3,13 @@
 // reads and the projection all run here. A run carries the destination the page showed and is refused (`changed`, nothing sent) when another model
 // is configured when it starts (as the briefing's `bound`), or is saved before a send: the executor compares it before every fetch (AC-HARD-1),
 // and a run any of whose sends was refused so is `changed` as a whole (nothing of it is kept; `sent` counts the messages that may have reached
-// the model before the change, one refused at a re-ask or a retry after its first send included, when there are any). Its result stays in the
-// background under an id:
-// Tag matches tags the background's own matches of that result, never refs a page names (an unknown or expired id, or one made before a Clear
-// all, is `result_expired`).
-// The context menu (AC-UI-2) leaves a handoff here: the refs the shell collected, in memory only, the latest click only, for a few minutes. A run
+// the model before the change, one refused at a re-ask or a retry after its first send included, when there are any). Its result is kept in the
+// module's records under an id (message refs only, never mail text), so it outlives the event page: Thunderbird suspends an idle event page after
+// about 30 s even while the Space is open, and the next request wakes a new background over the same records. Tag matches tags the background's
+// own matches of that result, never refs a page names (an unknown id, one a newer run pushed out of the newest `MAX_RESULTS`, or one made before
+// a Clear all, is `result_expired`). A result does not expire by age: mail content does not change, a moved message is reconciled when it is
+// tagged, and tagging asks no model.
+// The context menu (AC-UI-2) leaves a handoff here: the refs the shell collected, kept in the records (the latest click only, for a few minutes). A run
 // over it checks each ref's location (a message found elsewhere is `moved`, never sent); a completed run uses it up. Each handoff has an opaque id that
 // `status` reports and a run must name: a run naming another handoff than the live one (a newer click replaced it) is `selection_changed`, nothing
 // sent, never run over the newer selection; with no live handoff (expired, cleared, used up) it is `handoff_expired`.
@@ -20,13 +22,16 @@ type Refusal = "invalid_request" | "not_configured" | "changed" | "endpoint_perm
 /** How long a context-menu handoff waits for its run, and how many messages one carries at most (the rest of a larger selection is left out). */
 const HANDOFF_LIFETIME_MS = 10 * 60 * 1000;
 export const MAX_HANDOFF_REFS = 1000;
-/** How long a run's result can be tagged, and how many are kept at once (the oldest is dropped first). */
-const RESULT_LIFETIME_MS = 30 * 60 * 1000;
+/** How many runs' results are kept at once (the oldest is dropped first). */
 const MAX_RESULTS = 4;
 const MAX_CONDITION_CHARS = 10_000;
-/** The records the handoffs and results are bound to: Clear all removes them, so nothing held before a clear is used after it. */
+/** The records the handoff and results are bound to: Clear all removes them, so nothing held before a clear is used after it. */
 const STATE_COLLECTION = "filter-state";
 const EPOCH_KEY = "epoch";
+/** In `STATE_COLLECTION`: the live handoff (one record). */
+const HANDOFF_KEY = "handoff";
+/** The kept results, by id: `StoredResult`. */
+const RESULTS_COLLECTION = "filter-results";
 
 const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 const short = (v: unknown, max: number): v is string => typeof v === "string" && v.length <= max;
@@ -72,6 +77,16 @@ interface Handoff {
   epoch: string;
 }
 
+/** A kept result: the refs of its matches, the Clear all epoch it was made in, and when (the oldest is dropped first). */
+interface StoredResult {
+  refs: MailRef[];
+  epoch: string;
+  at: number;
+}
+
+const isHandoff = (v: unknown): v is Handoff => isRecord(v) && typeof v.id === "string" && Array.isArray(v.refs) && typeof v.capped === "boolean" && typeof v.at === "number" && typeof v.epoch === "string";
+const isStoredResult = (v: unknown): v is StoredResult => isRecord(v) && Array.isArray(v.refs) && typeof v.epoch === "string" && typeof v.at === "number";
+
 interface FilterBackgroundDeps {
   mail: ModuleMail;
   selection: MailSelection;
@@ -83,20 +98,23 @@ interface FilterBackgroundDeps {
   background: Pick<BackgroundAccess, "modelDestination">;
 }
 
-/** The filter's background: its request handler and its context-menu click, over one in-memory handoff and the kept results. */
+/** The filter's background: its request handler and its context-menu click, over the handoff and the kept results in the module's records. */
 export function filterBackground(deps: FilterBackgroundDeps): { requests: RequestContribution; menuClick: (click: MenuClick) => Promise<void> } {
-  let handoff: Handoff | undefined;
-  const results = new Map<string, { refs: MailRef[]; expires: number; epoch: string }>();
   const epoch = async (): Promise<string> => {
     const fresh = crypto.randomUUID();
     const held = await deps.records.update(STATE_COLLECTION, EPOCH_KEY, (current: JsonValue | undefined) => (isRecord(current) && typeof current.epoch === "string" ? current : { epoch: fresh }));
     return (held as { epoch: string }).epoch;
   };
-  /** The handoff while it lives (not expired, not from before a Clear all). */
+  /** The handoff while it lives (not expired, not from before a Clear all); a dead one is removed (unless a newer click replaced it meanwhile). */
   const liveHandoff = async (): Promise<Handoff | undefined> => {
-    if (handoff !== undefined && (handoff.at + HANDOFF_LIFETIME_MS < deps.clock.now() || handoff.epoch !== (await epoch()))) handoff = undefined;
-    return handoff;
+    const held = await deps.records.get(STATE_COLLECTION, HANDOFF_KEY);
+    if (held === undefined) return undefined;
+    if (isHandoff(held) && held.at + HANDOFF_LIFETIME_MS >= deps.clock.now() && held.epoch === (await epoch())) return held;
+    await dropHandoff(isHandoff(held) ? held.id : undefined);
+    return undefined;
   };
+  /** Removes the handoff `id` (any unreadable one for `undefined`), never a newer click's. */
+  const dropHandoff = (id: string | undefined) => deps.records.deleteIf(STATE_COLLECTION, HANDOFF_KEY, (current) => isHandoff(current) && current.id !== id);
   const bound = async (shown: ModelSignature): Promise<Refusal | undefined> => {
     const now = await deps.background.modelDestination();
     if (now === undefined) return "not_configured";
@@ -108,10 +126,20 @@ export function filterBackground(deps: FilterBackgroundDeps): { requests: Reques
     const seen = new Set<string>();
     const refs = click.refs.filter((r) => !seen.has(refKey(r)) && (seen.add(refKey(r)), true));
     // The latest click replaces any earlier handoff, an empty one included (nothing is then offered).
-    handoff = undefined;
-    if (refs.length === 0) return;
+    if (refs.length === 0) return void (await deps.records.delete(STATE_COLLECTION, HANDOFF_KEY));
     const folder = short(click.folder, 500) && click.folder !== "" ? click.folder : undefined;
-    handoff = { id: crypto.randomUUID(), refs: refs.slice(0, MAX_HANDOFF_REFS), ...(folder === undefined ? {} : { folder }), capped: refs.length > MAX_HANDOFF_REFS, at: deps.clock.now(), epoch: await epoch() };
+    const handoff: Handoff = { id: crypto.randomUUID(), refs: refs.slice(0, MAX_HANDOFF_REFS), ...(folder === undefined ? {} : { folder }), capped: refs.length > MAX_HANDOFF_REFS, at: deps.clock.now(), epoch: await epoch() };
+    await deps.records.put(STATE_COLLECTION, HANDOFF_KEY, asJson(handoff));
+  };
+  /** Keeps a run's matches under a fresh id, then drops the oldest results beyond `MAX_RESULTS` (never the one just kept). */
+  const keepResult = async (refs: MailRef[], bornIn: string): Promise<string> => {
+    const id = crypto.randomUUID();
+    const stored: StoredResult = { refs, epoch: bornIn, at: deps.clock.now() };
+    await deps.records.put(RESULTS_COLLECTION, id, asJson(stored));
+    const others = (await deps.records.list(RESULTS_COLLECTION)).filter((e) => e.key !== id);
+    others.sort((a, b) => (isStoredResult(a.value) ? a.value.at : 0) - (isStoredResult(b.value) ? b.value.at : 0));
+    for (const old of others.slice(0, Math.max(0, others.length - (MAX_RESULTS - 1)))) await deps.records.delete(RESULTS_COLLECTION, old.key);
+    return id;
   };
 
   const status = async () => {
@@ -151,22 +179,19 @@ export function filterBackground(deps: FilterBackgroundDeps): { requests: Reques
       const sent = sentOf(result);
       return sent === 0 ? { ok: false, error: "changed" } : { ok: false, error: "changed", sent };
     }
-    let resultId: string | null = null;
-    if (result.matches.length > 0) {
-      resultId = crypto.randomUUID();
-      results.set(resultId, { refs: result.matches.map((m) => m.ref), expires: deps.clock.now() + RESULT_LIFETIME_MS, epoch: bornIn });
-      for (const old of results.keys()) if (results.size > MAX_RESULTS) results.delete(old);
-    }
-    if (used !== undefined && result.status === "completed" && handoff === used) handoff = undefined;
+    const resultId = result.matches.length > 0 ? await keepResult(result.matches.map((m) => m.ref), bornIn) : null;
+    // A completed run uses its handoff up, unless a newer click replaced it meanwhile.
+    if (used !== undefined && result.status === "completed") await dropHandoff(used.id);
     return { ok: true, resultId, result: publicResult(result), source: source === undefined ? null : { active: source.active, folder: source.folder ?? null } };
   };
 
-  /** The refs of the result the page names, while it lives: `undefined` for a malformed id, `null` for an unknown or expired one, or one from before a clear. */
+  /** The refs of the result the page names, while it is kept: `undefined` for a malformed id, `null` for an unknown or dropped one, or one from before a clear. */
   const resultOf = async (id: unknown) => {
     if (!short(id, 100)) return undefined;
-    const held = results.get(id);
-    if (held !== undefined && held.expires >= deps.clock.now() && held.epoch === (await epoch())) return held;
-    results.delete(id);
+    if (id === "") return null;
+    const held = await deps.records.get(RESULTS_COLLECTION, id);
+    if (isStoredResult(held) && held.epoch === (await epoch())) return held;
+    if (held !== undefined) await deps.records.delete(RESULTS_COLLECTION, id);
     return null;
   };
   const project = async (request: Record<string, unknown>, context: ModuleRequestContext) => {

@@ -1,6 +1,8 @@
 // What a plan is bound to (AC-BRF-1, AC-BRF-2): the watermark moves only for a briefing the page accepted, copies the background cannot tell apart
 // are failed rather than breaking the map step, the window is measured against the plan's own `asOf`, and a plan does not outlive Clear all.
 import { describe, expect, it } from "vitest";
+import { SUMMARIZE_CHUNK } from "../../../src/reference/briefing/briefing";
+import { PLAN_LIFETIME_MS } from "../../../src/reference/briefing/requests";
 import { GEN_ORIGIN, DAY, NOW, ask, brief, briefingWorld, destination } from "./rig";
 
 describe("the watermark moves only for an accepted briefing", () => {
@@ -113,5 +115,51 @@ describe("a plan does not outlive Clear all local data", () => {
     const { plan: fresh } = await ask(c, "plan", { scope: { kind: "unread" } });
     expect(await ask(c, "synthesize", { planId: old.id, destination: destination(w) })).toEqual({ ok: false, error: "plan_expired" });
     expect(await ask(c, "synthesize", { planId: fresh.id, destination: destination(w) })).toMatchObject({ ok: true });
+  });
+});
+
+// Thunderbird suspends an idle event page (about 30 s) even while the Space is open: the next request starts a new background over the same
+// stored records. A plan handed to the page by one background must be served by the next, as long as it lives (its lifetime, the Clear all epoch).
+describe("a plan survives an event-page suspension", () => {
+  it("planned on one background; summarized, synthesized and accepted on later ones: the briefing completes and the watermark moves", async () => {
+    const w = briefingWorld();
+    for (let i = 1; i <= 12; i++) w.add({ subject: `m ${i}`, date: NOW - DAY / 2 - i * 60_000 });
+    const { plan } = await ask(w.startBackground(), "plan", { scope: { kind: "since_last" } });
+    expect(plan).toMatchObject({ mode: "summaries" });
+    const refs = plan.messages.map((m: { ref: unknown }) => m.ref);
+    expect(await ask(w.startBackground(), "summarize", { planId: plan.id, refs: refs.slice(0, SUMMARIZE_CHUNK), destination: destination(w) })).toMatchObject({ ok: true });
+    // A ref the plan did not hand out is still refused by the next background.
+    expect(await ask(w.startBackground(), "summarize", { planId: plan.id, refs: [{ ...refs[0], fingerprint: "other" }], destination: destination(w) })).toEqual({ ok: false, error: "invalid_request" });
+    expect(await ask(w.startBackground(), "accept", { planId: plan.id })).toEqual({ ok: false, error: "invalid_request" });
+    expect(await ask(w.startBackground(), "synthesize", { planId: plan.id, destination: destination(w) })).toMatchObject({ ok: true });
+    expect(await ask(w.startBackground(), "accept", { planId: plan.id })).toEqual({ ok: true });
+    expect((await ask(w.startBackground(), "status")).watermark).toBe(NOW);
+    expect(await ask(w.startBackground(), "accept", { planId: plan.id })).toEqual({ ok: false, error: "plan_expired" });
+  });
+
+  it("keeps the newest eight plans across backgrounds: the oldest of nine is plan_expired, the second oldest is not", async () => {
+    const w = briefingWorld();
+    w.add({ subject: "m", date: NOW - 60_000 });
+    const ids: string[] = [];
+    for (let i = 0; i < 9; i++) {
+      ids.push((await ask(w.startBackground(), "plan", { scope: { kind: "unread" } })).plan.id);
+      w.clock.time += 1_000;
+    }
+    expect(await ask(w.startBackground(), "synthesize", { planId: ids[0], destination: destination(w) })).toEqual({ ok: false, error: "plan_expired" });
+    expect(await ask(w.startBackground(), "synthesize", { planId: ids[1], destination: destination(w) })).toMatchObject({ ok: true });
+  });
+
+  it("keeps its lifetime and the Clear all binding on the next background", async () => {
+    const w = briefingWorld();
+    w.add({ subject: "m", date: NOW - 60_000 });
+    const { plan: cleared } = await ask(w.startBackground(), "plan", { scope: { kind: "unread" } });
+    expect(await w.startPage().link.clearAll({ confirmed: true, force: true })).toMatchObject({ status: "cleared" });
+    w.configure(w.defaultGenerative);
+    w.origins.granted.add(`${GEN_ORIGIN}/*`);
+    expect(await ask(w.startBackground(), "synthesize", { planId: cleared.id, destination: destination(w) })).toEqual({ ok: false, error: "plan_expired" });
+    const { plan: fresh } = await ask(w.startBackground(), "plan", { scope: { kind: "unread" } });
+    w.clock.time = NOW + PLAN_LIFETIME_MS + 1;
+    expect(await ask(w.startBackground(), "synthesize", { planId: fresh.id, destination: destination(w) })).toEqual({ ok: false, error: "plan_expired" });
+    expect(w.fetchDouble.count(GEN_ORIGIN)).toBe(0);
   });
 });

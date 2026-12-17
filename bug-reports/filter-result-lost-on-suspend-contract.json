@@ -1,0 +1,31 @@
+{
+  "bug_name": "filter-result-lost-on-suspend",
+  "scope": "Cross-request state of the prompt filter (run results, context-menu handoff) and of the inbox briefing (plans) must survive an MV3 event-page suspension: it is persisted in the module's records instead of event-page closure memory.",
+  "files": [
+    "src/reference/filter/requests.ts",
+    "src/reference/filter/view.ts",
+    "src/reference/briefing/requests.ts",
+    "docs/privacy-and-safety.md",
+    "tests/reference/filter/suspend.test.ts",
+    "tests/reference/filter/space.test.ts",
+    "tests/reference/briefing/plan-integrity.test.ts"
+  ],
+  "constraints": [
+    "Tag matches tags only the background's own stored refs of the named result id, never page-supplied refs.",
+    "Filter results: no wall-clock expiry (RESULT_LIFETIME_MS removed); at most MAX_RESULTS=4 kept, the oldest by `at` evicted on write, never the one just written.",
+    "Filter result validity = same Clear-all epoch; moved messages stay the projection's reconciliation at tag time; model changes do not invalidate a result.",
+    "Handoff: latest click only (one record), HANDOFF_LIFETIME_MS 10 min, epoch binding, used up by a completed run (only if still the same id), selection_changed / handoff_expired semantics unchanged.",
+    "Briefing plans: PLAN_LIFETIME_MS 15 min, MAX_PLANS 8, epoch binding (stale id invalidates only obsolete-epoch plans, AC-HARD-5), synthesized/accept semantics; a plan is accepted at most once (atomic deleteIf).",
+    "Persisted state holds message references, counts and times only, never mail text (no subjects, senders, bodies).",
+    "Writes go through the module's latched, host-owned records; a write during Clear all may throw and is mapped by the existing handle() catch.",
+    "New collections ('filter-results', 'briefing-plans') do not collide with HOST_COLLECTIONS; Clear all's records.clear() removes them.",
+    "Projection enable, the IMAP tag-sync notice and the confirm dialog unchanged; error codes unchanged.",
+    "Files stay under 600 lines (check:deps)."
+  ],
+  "non_goals": [
+    "No change to semantic search, chat or classification (scope check: semantic search has no background request state, the chat page holds its history and sends it with each turn, the classifier's background state is in records or per-run).",
+    "No change to the briefing view's plan_expired wording (plan lifetime is kept, so the age wording still applies).",
+    "No new ProjectionService behaviour; no change to GuardedActions reconciliation.",
+    "No migration of previously held in-memory state (none survives a restart by definition)."
+  ]
+}

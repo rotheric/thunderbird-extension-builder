@@ -48,7 +48,11 @@ chat calls is confirmed by you each time, and what the model puts in its argumen
 The prompt filter sends each message in the scope you pick to the generative model, one question per message, after you click Run:
 the selected messages, the displayed folder, the messages handed over from the context menu, or all unread messages or the last N
 days, which cover all folders of all accounts. A run takes at most 200 messages (the newest) and sends up to 8000 characters of
-each message's text with its subject, sender and date; the view shows its progress, and Cancel stops it.
+each message's text with its subject, sender and date; the view shows its progress, and Cancel stops it. So that Tag matches still works
+after Thunderbird pauses the extension's background, the filter keeps in IndexedDB the message references (account, folder, message id,
+never text) of the matches of its newest 4 results and of the selection last handed over from the context menu. A handed-over selection
+can be run for 10 minutes, but its references, like those of the results, can stay stored until newer ones replace them (at most one
+selection and 4 results) or "Clear all local data" deletes them.
 
 ## The message toolbar button and the inline panel
 
@@ -82,7 +86,9 @@ The briefing runs only when you click Generate. It reads the newest messages of 
 and sends them to the generative model you configured, which the view names before you click. It never changes a message: nothing is
 marked read, tagged or moved. To avoid sending the same message twice it keeps the model's short summary of each message (model-written
 text about the message, not the message itself) for 30 days, the time of your last "since last briefing" (moved on only for a briefing the
-view showed you, not for one you cancelled), and a random id its pending briefings are bound to. "Clear all local data" deletes all three,
+view showed you, not for one you cancelled), a random id its pending briefings are bound to, and its pending briefings themselves (the
+message references, counts and times of each, never text). A pending briefing can be finished for 15 minutes, but it can stay stored until
+newer ones replace it (at most 8 are kept). "Clear all local data" deletes all of these,
 and a briefing planned before the clear cannot be finished after it.
 
 ## Clear all local data

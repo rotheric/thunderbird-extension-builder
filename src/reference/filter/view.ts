@@ -349,7 +349,7 @@ export function renderFilterView(target: Element, deps: FilterViewDeps): () => v
     }
     pending = undefined;
     if (answer.error === "projection_disabled") return say(projectionStatus, "Enable tag projection first: the tag permissions are not granted.");
-    if (answer.error === "result_expired") return say(projectionStatus, "This result is too old to tag. Run the filter again.");
+    if (answer.error === "result_expired") return say(projectionStatus, "This result is no longer available (a newer run replaced it, or local data was cleared). Run the filter again.");
     say(projectionStatus, answer.error === "clearing" ? "Local data is being cleared, so nothing was tagged." : "Tagging failed.");
   };
 

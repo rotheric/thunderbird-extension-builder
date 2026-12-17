@@ -1,0 +1,114 @@
+{
+  "bug_name": "filter-result-lost-on-suspend",
+  "status": "done",
+  "root_cause": "src/reference/filter/requests.ts kept the run results (`results` Map) and the context-menu handoff (`let handoff`) and src/reference/briefing/requests.ts kept the briefing plans (`plans` Map) only in the event page's closure memory. Thunderbird suspends an idle MV3 event page after about 30 s (docs/compatibility.md) even while the Space is open; the next request wakes a new background whose maps are empty, so `resultOf` / `liveHandoff` / `planOf` found nothing and answered result_expired / handoff_expired (status offered no handoff) / plan_expired. The view then blamed age ('too old to tag').",
+  "fix": {
+    "summary": "Persist the cross-request state in the module's (latched, host-owned) records so any background instance over the same IndexedDB serves it.",
+    "filter_results": "New collection 'filter-results', one record per result id: {refs, epoch, at}. No wall-clock expiry (RESULT_LIFETIME_MS removed). After each write the oldest by `at` beyond MAX_RESULTS=4 are deleted, never the one just written (ties in `at` are safe). Validity = the stored epoch equals the current Clear-all epoch; a stale or unreadable record is deleted on lookup. Tagging still uses only the stored refs of the named id. An empty id is answered result_expired (as before) instead of reaching the store.",
+    "handoff": "Persisted as one record 'filter-state'/'handoff' (the latest click; an empty click deletes it). Lifetime 10 min and epoch binding unchanged. A dead handoff and the 'used up by a completed run' removal go through deleteIf keyed on the handoff id, so a newer click written meanwhile is never removed. selection_changed / handoff_expired semantics unchanged.",
+    "briefing_plans": "New collection 'briefing-plans', one record per plan id: {scope, asOf, total, ambiguous, refs, expires, epoch, synthesized} (no subjects/senders: only what summarize/synthesize/accept use). PLAN_LIFETIME_MS and MAX_PLANS kept (oldest by `expires` evicted on write). A stale-epoch lookup removes only obsolete-epoch plans (AC-HARD-5). synthesize re-reads the record and writes `synthesized` only if the plan still exists (never resurrects an accepted/evicted/cleared plan). accept consumes the plan with an atomic deleteIf, so a plan is accepted at most once.",
+    "view": "Filter view result_expired message now: 'This result is no longer available (a newer run replaced it, or local data was cleared). Run the filter again.' Error code unchanged.",
+    "docs": "docs/privacy-and-safety.md: Prompt filter section states the refs of the newest 4 results and the last context-menu selection (10 min) are kept in IndexedDB and removed by Clear all; Inbox briefing section adds the pending briefings (newest 8, 15 min, refs/counts/times, never text).",
+    "decisions": [
+      "Handoff stored in the existing 'filter-state' collection under key 'handoff' (one record) rather than its own collection; results and plans get their own collections so eviction can list them.",
+      "Briefing plan_expired wording left as is: the plan lifetime is kept, so 'took too long' remains accurate.",
+      "build and check:bundle were run with `vite build --outDir <scratch>` and TBAS_BUILD_META_DIR/TBAS_NOTICES_FILE redirected to the scratchpad so the user's build/, build-meta/ and THIRD-PARTY-NOTICES.txt were not touched."
+    ]
+  },
+  "files_changed": [
+    "src/reference/filter/requests.ts",
+    "src/reference/filter/view.ts",
+    "src/reference/briefing/requests.ts",
+    "docs/privacy-and-safety.md",
+    "tests/reference/filter/space.test.ts",
+    "tests/reference/briefing/plan-integrity.test.ts",
+    "tests/reference/filter/suspend.test.ts (new)",
+    "tests/reference/briefing/plan-races.test.ts (new, remediation round 1)"
+  ],
+  "tests_added": [
+    "tests/reference/filter/suspend.test.ts: result tagged on a second background (no model asked); not expiring by age (6 h); newest-4 eviction across backgrounds; pre-Clear-all result refused; stored records carry no mail text; handoff offered/run/used up across backgrounds; newer click -> selection_changed; 10-min lifetime kept; Clear all; empty click withdraws",
+    "tests/reference/filter/space.test.ts: full-stack Tag matches after w.startBackground() restart; result from before real Clear all is result_expired on the old and a restarted background, nothing tagged",
+    "tests/reference/briefing/plan-integrity.test.ts: plan/summarize/synthesize/accept across restarted backgrounds (foreign ref still refused, accept before synthesis refused, accepted once); newest-8 eviction across backgrounds; lifetime and Clear-all binding across backgrounds"
+  ],
+  "reproduction": "Before the fix 7 of the 10 new filter tests (the other 3 guard Clear all, no-text storage and an empty click) and the briefing cross-background test failed for the reported reason (result_expired, no handoff offered, plan_expired); the full-stack space test failed because Tag matches answered result_expired.",
+  "baseline": {
+    "tests_passed": 4791,
+    "tests_skipped": 16,
+    "test_files": "258 passed | 2 skipped",
+    "typecheck": "OK",
+    "check_deps": "OK",
+    "check_exports": "OK",
+    "check_docs": "OK"
+  },
+  "final": {
+    "tests_passed": 4806,
+    "tests_skipped": 16,
+    "test_files": "259 passed | 2 skipped",
+    "typecheck": "OK",
+    "check_deps": "OK",
+    "check_exports": "OK",
+    "check_docs": "OK",
+    "build": "OK (scratch outDir)",
+    "check_bundle": "OK"
+  },
+  "environment_note": "node_modules is installed for darwin-arm64 (shared checkout); this run was on linux-arm64. Instead of reinstalling node_modules, the linux native packages (@rolldown/binding-linux-arm64-gnu@1.4.0, lightningcss-linux-arm64-gnu@1.33.0, @typescript/typescript-linux-arm64@7.0.2) were installed into the session scratchpad and reached via NODE_PATH; typecheck ran the scratch tsc binary directly (TypeScript 7's launcher resolves via import.meta.resolve, which ignores NODE_PATH). node_modules was not modified.",
+  "retrospective": {
+    "skipped": false,
+    "scope": "meta",
+    "harder_than_needed": "The checkout is shared with a Mac and node_modules carries darwin-arm64 native binaries, so every npm script failed on the Linux VM; the sanctioned fix (Makefile `npm ci`) would break the Mac side, so a NODE_PATH overlay of linux bindings in the scratchpad was needed, plus calling the TypeScript 7 native tsc directly because its launcher ignores NODE_PATH. The spawn prompt did not mention the platform mismatch.",
+    "surprised_by": "The lead's brief said tests pinned the 30-min result expiry (space.test.ts); none did, so no existing test needed changing.",
+    "outcome": "merged",
+    "absorbed_from": [],
+    "lead_clarifications": []
+  },
+  "remediation": [
+    {
+      "round": 1,
+      "issues": [
+        {
+          "issue": "Briefing plan resurrection / double accept: synthesize did get then put, so an accept landing between them was undone and a second accept succeeded; accept checked `synthesized` on an earlier read and then deleted unconditionally.",
+          "fix": "synthesize records its outcome with one atomic records.update: a live plan gets `synthesized` set; an absent or non-plan record becomes the marker {gone:true} (update writes even for an absent key), which planOf answers plan_expired for and removes, so a used-up plan is never live again. accept removes the plan with deleteIf only while it is still a StoredPlan of the same epoch with synthesized=true; when nothing was removed it answers invalid_request if the plan is still there (a later cut synthesis reset it) and plan_expired otherwise."
+        },
+        {
+          "issue": "docs/privacy-and-safety.md claimed 10/15-minute retention that is not enforced.",
+          "fix": "Reworded: the 10-minute (handoff) and 15-minute (plan) lifetimes limit their use; the references can stay stored until newer ones replace them (at most one selection, 4 results, 8 plans) or Clear all deletes them."
+        },
+        {
+          "issue": "(adjacent) summarize checked page refs by refKey (which ignores copies and lastNumericId) but then read mail by the page's refs.",
+          "fix": "planOf now returns a refKey -> stored ref map; summarize maps each requested ref to the plan's stored ref (invalid_request if any is not the plan's) and passes those to summarizeMessages."
+        }
+      ],
+      "tests_added": [
+        "tests/reference/briefing/plan-races.test.ts: accept landing just before a synthesis records its outcome -> plan stays used up, second accept and synthesize are plan_expired, no plan record left, watermark moved once",
+        "a cut synthesis landing between accept's read and its removal -> accept refused (invalid_request), watermark unchanged, plan still acceptable after a whole synthesis",
+        "two interleaved accepts -> only one succeeds (regression guard; passed before too)",
+        "summarize with a page ref whose copies/lastNumericId were altered or copies dropped -> mail is read by the plan's stored refs"
+      ],
+      "repro_confirmed": "With the round-0 behaviour temporarily restored in a working copy, 3 of the 4 new tests failed (resurrection, non-atomic accept, page refs); the file was restored from a scratch copy afterwards.",
+      "out_of_scope": "Pre-existing menu-click vs Clear-all race (src/application/ui-integrations.ts:80-83) left as the recorded follow-up.",
+      "final": {
+        "tests_passed": 4810,
+        "tests_skipped": 16,
+        "test_files": "260 passed | 2 skipped",
+        "typecheck": "OK",
+        "check_deps": "OK",
+        "check_exports": "OK",
+        "check_docs": "OK",
+        "build": "OK (scratch outDir)",
+        "check_bundle": "OK"
+      }
+    }
+  ],
+  "remediation_adjacent_fixes": [
+    {
+      "what": "briefing summarize reads mail by the plan's stored refs instead of the page-supplied refs",
+      "why": "refKey ignores copies/lastNumericId, so page-altered refs passed the membership check and were read as sent",
+      "files": [
+        "src/reference/briefing/requests.ts"
+      ],
+      "test": "tests/reference/briefing/plan-races.test.ts"
+    }
+  ],
+  "story_id": "S1",
+  "remediation_rounds": 1
+}
