@@ -60,7 +60,7 @@ export function renderModelSection(doc: Document, model: ModelSectionModel, acti
   // The handlers read the form and call the action in their first statements: no await, so the gesture is live for the permission request.
   add(form,
     h(doc, "div", { class: "row" },
-      button(doc, "Save", () => run(ui, "Saving...", actions.saveModel(role, submitForm(form, readModelForm)), (o) => { if (o.status === "saved") actions.refresh(affectedByModel(role)); return outcomeLine(o); }), { kind: "primary" }),
+      button(doc, "Save", () => run(ui, "Saving...", actions.saveModel(role, submitForm(form, readModelForm)), (o) => { const line = outcomeLine(o); if (o.status === "saved") actions.refresh(affectedByModel(role), { ...line, section: SECTION_IDS[role] }); return line; }), { kind: "primary" }),
       // A model test persists nothing, so it reads the form without marking it submitted (`submitForm` is for the actions that store it): a save's
       // later redraw must keep what was typed after the save, tested or not.
       button(doc, "Test connection", () => run(ui, "Testing...", actions.testModel(role, readModelForm(form)), outcomeLine)),

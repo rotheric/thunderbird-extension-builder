@@ -1,6 +1,6 @@
 import type { IndexingSectionModel, JobControlOutcome, JobView, SettingsModel } from "../application";
 import { button, h, status } from "./dom";
-import { SECTION_IDS, onceButton, run, section, syncPending, type SettingsActions, type StatusUi } from "./settings-shared";
+import { SECTION_IDS, onceButton, run, section, syncPending, type RefreshNotice, type SettingsActions, type StatusUi } from "./settings-shared";
 
 /** The status line each rendered indexing section owns: a poll draws the section again around the SAME line (its pending or failure text, and the action still writing to it). */
 export const indexingStatus = new WeakMap<Element, StatusUi>();
@@ -35,6 +35,10 @@ export function renderIndexingSection(doc: Document, model: IndexingSectionModel
   // `keep`: the status line of the section this one replaces in a poll. The line is the node an action in flight writes to and the place its failure is shown,
   // so the refreshed section is drawn around it instead of getting an empty one (a redraw for the user's own action does not pass it: that outcome is shown by the new content).
   const ui = keep ?? status(doc);
+  const refresh = (line: RefreshNotice) => {
+    actions.refresh([SECTION_IDS.indexing], { ...line, section: SECTION_IDS.indexing });
+    return line;
+  };
   const jobs = model.jobsUnavailable === true
     ? [h(doc, "div", { class: "job-unavailable" }, h(doc, "p", { class: "hint warn", text: "Indexing status is unavailable: the background did not answer. What is running is not shown." }), button(doc, "Retry", () => actions.refresh([SECTION_IDS.indexing])))]
     : model.jobs.length === 0
@@ -44,7 +48,7 @@ export function renderIndexingSection(doc: Document, model: IndexingSectionModel
         const act = (verb: string) => {
           const once = `${job.id}:${verb}`;
           // Every outcome refreshes the section (a stale or gone job is shown as it is now); only `applied` says "Done.".
-          return onceButton(once, button(doc, verb[0]!.toUpperCase() + verb.slice(1), () => run(ui, "Working...", (verb === "pause" ? actions.pauseJob : verb === "resume" ? actions.resumeJob : verb === "cancel" ? actions.cancelJob : actions.rebuildJob)(job.id, job.status).then((outcome) => (actions.refresh([SECTION_IDS.indexing]), outcome)), jobOutcomeLine, { once })));
+          return onceButton(once, button(doc, verb[0]!.toUpperCase() + verb.slice(1), () => run(ui, "Working...", (verb === "pause" ? actions.pauseJob : verb === "resume" ? actions.resumeJob : verb === "cancel" ? actions.cancelJob : actions.rebuildJob)(job.id, job.status), (outcome) => refresh(jobOutcomeLine(outcome)), { once })));
         };
         return h(doc, "div", { class: "job", attrs: { "data-job": job.id } },
           h(doc, "p", { class: "job-origin", text: describeJob(job) }),
@@ -62,12 +66,12 @@ export function renderIndexingSection(doc: Document, model: IndexingSectionModel
     (model.otherSpaceVectors ?? 0) > 0
       ? h(doc, "div", { class: "row old-index" },
           h(doc, "p", { class: "hint", text: oldIndexText(model.otherSpaceVectors!) }),
-          model.oldIndexActive === undefined ? null : onceButton("old-index", button(doc, "Remove old index", () => run(ui, "Removing...", actions.removeOldIndex(model.oldIndexActive!).then((n) => (actions.refresh([SECTION_IDS.indexing]), n)), (n) => (n === "stale" ? { text: OLD_INDEX_STALE_TEXT, kind: "error" as const } : { text: `${n} vector${n === 1 ? "" : "s"} of a previous model removed.`, kind: "ok" as const }), { once: "old-index" }))),
+          model.oldIndexActive === undefined ? null : onceButton("old-index", button(doc, "Remove old index", () => run(ui, "Removing...", actions.removeOldIndex(model.oldIndexActive!), (n) => refresh(n === "stale" ? { text: OLD_INDEX_STALE_TEXT, kind: "error" as const } : { text: `${n} vector${n === 1 ? "" : "s"} of a previous model removed.`, kind: "ok" as const }), { once: "old-index" }))),
         )
       : null,
     h(doc, "div", { class: "row" },
-      !model.mailGranted ? onceButton("allow", button(doc, "Allow reading mail", () => run(ui, "Asking...", actions.allowMail().then((r) => { if (r.granted) actions.refresh([SECTION_IDS.indexing]); return r; }), (r) => ({ text: r.message, kind: r.granted ? "ok" as const : "error" as const }), { once: "allow" }))) : null,
-      onceButton("clear", button(doc, "Clear index", () => run(ui, "Clearing...", actions.clearIndex().then(() => actions.refresh([SECTION_IDS.indexing])), () => ({ text: "The index was cleared.", kind: "ok" as const }), { once: "clear" }), { kind: "danger" })),
+      !model.mailGranted ? onceButton("allow", button(doc, "Allow reading mail", () => run(ui, "Asking...", actions.allowMail(), (r) => r.granted ? refresh({ text: r.message, kind: "ok" }) : { text: r.message, kind: "error" as const }, { once: "allow" }))) : null,
+      onceButton("clear", button(doc, "Clear index", () => run(ui, "Clearing...", actions.clearIndex(), () => refresh({ text: "The index was cleared.", kind: "ok" }), { once: "clear" }), { kind: "danger" })),
     ),
     ui.el,
   );

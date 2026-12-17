@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import { expect, it } from "vitest";
+import { appearance } from "../../src/ui/appearance";
 import { world } from "../application/onboarding-rig";
 import { organizeSettings } from "../../src/ui/settings-navigation";
 import { captureFormState, markBaseline, restoreFormState } from "../../src/ui/settings-shared";
@@ -98,4 +99,17 @@ it.each(["openai", "anthropic"] as const)("shows a saved custom %s address in th
   const control = section.querySelector<HTMLInputElement>('[name="baseUrl"]')!;
   expect(control.value).toBe(address);
   expect(control.closest("details")).toBe(section.querySelector(".editor"));
+});
+
+it("keeps explicit search setup available when the welcome wizard is disabled", async () => {
+  const original = appearance.showOnboarding;
+  try {
+    appearance.showOnboarding = false;
+    const { page, show } = await setup(["search"]);
+    show("#search");
+    expect(page.querySelector("#section-onboarding")).toBeNull();
+    expect(page.querySelector('.preferences-group:not([hidden]) a[href="./onboarding.html#search"]')).toBeTruthy();
+  } finally {
+    appearance.showOnboarding = original;
+  }
 });

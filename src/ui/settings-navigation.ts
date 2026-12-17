@@ -51,7 +51,7 @@ export function organizeSettings(
     h(doc, "p", { text: `Tag messages · ${model.tags.granted ? "Allowed" : "Not granted"}` }),
     h(doc, "p", { class: "hint", text: "To review or revoke access, open the extension’s Permissions tab in Add-ons Manager." }),
   ));
-  if (features.includes("search") && sections.has("section-onboarding")) {
+  if (features.includes("search")) {
     panels.get("search")!.panel.prepend(h(doc, "a", { attrs: { href: "./onboarding.html#search" }, text: "Change indexed folders in setup" }));
   }
   page.classList.add("preferences");

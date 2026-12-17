@@ -27,7 +27,7 @@ settingsSections: [{
 }],
 ```
 
-The host groups sections from all installed modules. Missing or unknown categories go to General. A category without sections disappears. Declare the module's `features` to include relevant built-in settings. Existing model, server or job data keeps its management controls available when a module is removed. Turning off onboarding in the appearance settings hides the built-in setup links.
+The host groups sections from all installed modules. Missing or unknown categories go to General. A category without sections disappears. Declare the module's `features` to include relevant built-in settings. Existing model, server or job data keeps its management controls available when a module is removed. Turning off onboarding in the appearance settings hides the general setup entry. Search still offers explicit folder setup for configuring indexing.
 
 A mounted section receives interactive authority until unmount. Full refreshes after saved changes can remount all contributed sections. Clean up requests and listeners on unmount. Background requests should validate the displayed version before writing. Built-in forms preserve unrelated edits, including newer edits after submission, across ordinary refreshes. Clearing extension data resets drafts. Job polling replaces only the indexing section.
 

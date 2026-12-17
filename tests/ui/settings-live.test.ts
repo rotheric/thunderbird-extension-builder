@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { type SettingsModel, type JobView } from "../../src/application";
-import { createIndexingPoller, refreshSections, renderIndexingSection, renderMcpSection, renderSettings, type SettingsActions, createSettingsRenderer, mcpServerToken, redrawSettings, type RefreshNotice } from "../../src/ui/settings-view";
+import { JOB_GONE_TEXT, JOB_STALE_TEXT, OLD_INDEX_STALE_TEXT, createIndexingPoller, refreshSections, renderIndexingSection, renderMcpSection, renderSettings, type SettingsActions, createSettingsRenderer, mcpServerToken, redrawSettings, type RefreshNotice } from "../../src/ui/settings-view";
 import { world } from "../application/onboarding-rig";
 import { buttonByText, click, flush, setValue } from "./ui-rig";
 
@@ -51,6 +51,32 @@ describe("Live job and tool state", () => {
     onboarding: { completed: true },
     tags: { granted: true },
     watched: [],
+  });
+
+  it.each([
+    ["indexing", "Pause", JOB_STALE_TEXT],
+    ["indexing", "Cancel", JOB_GONE_TEXT],
+    ["indexing", "Remove old index", OLD_INDEX_STALE_TEXT],
+    ["indexing", "Clear index", "The index was cleared."],
+    ["indexing", "Allow reading mail", "ok"],
+    ["generative", "Save", "Saved."],
+    ["mcp", "Save", "Saved."],
+  ])("retains the %s outcome after %s redraws the page", async (section, verb, message) => {
+    const container = document.createElement("div");
+    const m = model([job("running")], { mailGranted: false, otherSpaceVectors: 1, oldIndexActive: "key" });
+    const actions: SettingsActions = actionsWith({
+      pauseJob: async () => "stale",
+      cancelJob: async () => "gone",
+      removeOldIndex: async () => "stale",
+      refresh: (affected, notice) => { redrawSettings(document, container, m, actions, affected, notice); },
+    });
+    const previous = redrawSettings(document, container, m, actions);
+    click(buttonByText(previous.querySelector<HTMLElement>(`#section-${section}`)!, verb));
+    await flush();
+    expect(container.firstElementChild).not.toBe(previous);
+    expect(container.querySelector(`#section-${section} .status`)?.textContent).toBe(message);
+    refreshSections(document, container, m, actions, ["section-indexing"]);
+    expect(container.querySelector(`#section-${section} .status`)?.textContent).toBe(message);
   });
 
   describe("an unreadable job list is unavailable, with a retry (never 'No indexing jobs')", () => {

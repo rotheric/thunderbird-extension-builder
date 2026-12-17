@@ -148,7 +148,8 @@ export function redrawSettings(doc: Document, container: HTMLElement, model: Set
     const id = n.section ?? (affected?.[0] === undefined ? undefined : sectionOf(affected[0]));
     const target = id === undefined ? null : page.querySelector(`#${id}`);
     if (!target) continue;
-    const line = status(doc);
+    // A job poll keeps this status node and subsequent actions replace its message.
+    const line = indexingStatus.get(target) ?? status(doc);
     line.show(n.text, n.kind, n.hint);
     (target.querySelector("h2") ?? target.firstChild)?.after(line.el);
   }

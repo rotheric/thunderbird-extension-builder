@@ -279,7 +279,7 @@ function renderMcpServer(doc: Document, server: McpServerModel, actions: Setting
       button(doc, "Save", () => {
         const f = form();
         const affected = mcpAffected(f.id);
-        run(ui, "Saving...", actions.saveMcp(f), (o) => { if (o.status === "saved") actions.refresh(affected); return outcomeLine(o); });
+        run(ui, "Saving...", actions.saveMcp(f), (o) => { const line = outcomeLine(o); if (o.status === "saved") actions.refresh(affected, { ...line, section: SECTION_IDS.mcp }); return line; });
       }, { kind: "primary" }),
       // Test, discovery and sign-in SAVE the submitted server first: whenever that save committed (`saved`), the stored state changed whatever the
       // network step did afterwards, so the section is redrawn from storage and the outcome (with its sentence that the save committed) is carried over.
