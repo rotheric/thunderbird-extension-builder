@@ -100,7 +100,7 @@ export function renderFilterView(target: Element, deps: FilterViewDeps): () => v
   const destination = el(doc, "p", { id: "filter-destination" });
   const source = el(doc, "p", { id: "filter-source" });
   const condition = el(doc, "textarea", { id: "filter-condition", rows: "3", "data-draft": "", placeholder: "Ask me to pay, sign or reply by Friday" });
-  const scope = el(doc, "select", { id: "filter-scope" });
+  const scope = el(doc, "select", { id: "filter-scope", "data-draft": "" });
   for (const [value, label] of [["selected", "Selected messages"], ["folder", "Current folder"], ["unread", "Unread messages"], ["lastDays", "Last N days"]] as const) {
     scope.append(el(doc, "option", { value }, label));
   }
@@ -246,9 +246,11 @@ export function renderFilterView(target: Element, deps: FilterViewDeps): () => v
     if (existing === null) scope.prepend(option);
     scope.value = "handoff";
   };
+  let revision = 0;
   const refresh = async (): Promise<void> => {
+    const mine = ++revision;
     const answer = await ask("status");
-    if (!alive) return;
+    if (!alive || mine !== revision) return;
     shown = undefined;
     configure.hidden = false;
     run.disabled = true;
@@ -262,7 +264,7 @@ export function renderFilterView(target: Element, deps: FilterViewDeps): () => v
   };
   let ready = refresh();
   const onFocus = () => {
-    if (alive && !controller && !projecting && !shown) ready = refresh();
+    if (alive && !controller && !projecting && !shown?.permitted) ready = refresh();
   };
   doc.defaultView?.addEventListener("focus", onFocus);
 

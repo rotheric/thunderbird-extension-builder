@@ -248,9 +248,11 @@ export function renderChatView(target: Element, deps: ChatViewDeps, actions: Gua
     setControls();
   };
   send.addEventListener("click", submit);
-  input.addEventListener("focus", () => {
-    if (alive && rendered === null && !session.busy) refreshDestination();
-  });
+  const onFocus = () => {
+    if (alive && !session.busy && (rendered === null || destinationLine.querySelector("a"))) refreshDestination();
+  };
+  doc.defaultView?.addEventListener("focus", onFocus);
+  input.addEventListener("focus", onFocus);
   input.addEventListener("keydown", (e) => {
     const k = e as KeyboardEvent;
     if (k.key === "Enter" && (k.ctrlKey || k.metaKey)) {
@@ -284,6 +286,7 @@ export function renderChatView(target: Element, deps: ChatViewDeps, actions: Gua
 
   return () => {
     alive = false;
+    doc.defaultView?.removeEventListener("focus", onFocus);
     lifetime.abort();
     unsubscribe();
     session.stop();

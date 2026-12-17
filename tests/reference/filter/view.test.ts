@@ -76,6 +76,19 @@ function mount(w: ReturnType<typeof world>, options: MountOptions = {}, actions 
 }
 
 describe("AC-FILT-3: labelled controls whose values reach the PromptExecutor request", () => {
+  it("checks selection on demand without sending or tagging mail", async () => {
+    const w = world();
+    w.mailbox.selected = [w.mailbox.numericId(w.uids[1]!)];
+    const { target, unmount } = mount(w);
+    const check = [...target.querySelectorAll("button")].find(b => b.textContent === "Check selection")!;
+    check.click();
+    await settle();
+    expect(target.textContent).toContain("1 selected in /Inbox");
+    expect(w.model.requests).toEqual([]);
+    expect(w.mailbox.effectCount).toBe(0);
+    unmount();
+  });
+
   it("renders labelled controls for the predicate prompt, the scope and the model", () => {
     const w = world();
     const { target } = mount(w);
