@@ -1,5 +1,6 @@
 import type { SettingsModel } from "../application";
 import { h } from "./dom";
+import { appearance } from "./appearance";
 
 const groups = new Map([
   ["general", "General"], ["models", "Models"], ["search", "Search & indexing"],
@@ -19,7 +20,7 @@ export function organizeSettings(
   const index = model.indexing;
   const search = features.includes("search") || !!model.embedding.config || !!index.jobs.length || index.future.enabled || !!index.otherSpaceVectors;
   const sections = new Map<string, string>([["section-clear-all", "privacy"]]);
-  if (features.some(f => f !== "tools") || hasWizardSteps) sections.set("section-onboarding", "general");
+  if (appearance.showOnboarding && (features.some(f => f !== "tools") || hasWizardSteps)) sections.set("section-onboarding", "general");
   if (features.includes("generative") || !!model.generative.config) sections.set("section-generative", "models");
   if (search) {
     sections.set("section-embedding", "models");
@@ -43,8 +44,15 @@ export function organizeSettings(
     if (group) panels.get(group)!.panel.append(child);
     else child.remove();
   }
-  if (search && sections.has("section-onboarding")) {
-    panels.get("search")!.panel.prepend(h(doc, "a", { attrs: { href: "#general" }, text: "Change indexed folders in setup" }));
+  const privacy = panels.get("privacy")!.panel;
+  privacy.prepend(h(doc, "div", { class: "card" },
+    h(doc, "h2", { text: "Permissions at last refresh" }),
+    h(doc, "p", { text: `Read mail · ${index.mailGranted ? "Allowed" : "Not granted"}` }),
+    h(doc, "p", { text: `Tag messages · ${model.tags.granted ? "Allowed" : "Not granted"}` }),
+    h(doc, "p", { class: "hint", text: "To review or revoke access, open the extension’s Permissions tab in Add-ons Manager." }),
+  ));
+  if (features.includes("search") && sections.has("section-onboarding")) {
+    panels.get("search")!.panel.prepend(h(doc, "a", { attrs: { href: "./onboarding.html#search" }, text: "Change indexed folders in setup" }));
   }
   page.classList.add("preferences");
   if (panels.size > 1) page.append(nav);

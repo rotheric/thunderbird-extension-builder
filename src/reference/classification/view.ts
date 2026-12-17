@@ -7,6 +7,7 @@ import type { ClassifierAnswer, ClassifierStatus } from "./requests";
 import { CLASSIFIER_MAX_FOLDERS } from "./settings";
 
 interface ClassifierViewDeps {
+  openTagged?: () => Promise<boolean>;
   background: Pick<BackgroundAccess, "request">;
   projection: Pick<ProjectionService, "enable">;
   /** Requests the mail-read permissions (`ModuleContext.requestReadAccess`): synchronously, inside the click. */
@@ -67,7 +68,16 @@ export function renderClassifierSettings(target: Element, deps: ClassifierViewDe
   disableButton.type = "button";
   const notice = el("p");
   notice.setAttribute("role", "alert");
-  root.append(intro, tagSync, state, destination, fieldset, enableButton, disableButton, notice);
+  const modelLink = el("a", "Configure a model");
+  modelLink.href = "#models";
+  modelLink.hidden = true;
+  const actions = el("div");
+  actions.className = "row";
+  enableButton.className = "primary";
+  state.className = "classification-state";
+  tagSync.className = "hint warn";
+  actions.append(enableButton, disableButton);
+  root.append(state, intro, destination, modelLink, fieldset, tagSync, actions, notice);
   target.append(root);
 
   let shown: ClassifierStatus | undefined;
@@ -76,17 +86,35 @@ export function renderClassifierSettings(target: Element, deps: ClassifierViewDe
   let unmounted = false;
   const boxes = new Map<string, { box: HTMLInputElement; folder: MailFolderRef }>();
 
+  const open = deps.openTagged;
+  if (open) {
+    const review = el("button", "View tagged messages");
+    review.type = "button";
+    review.addEventListener("click", async () => {
+      if (unmounted) return;
+      review.disabled = true;
+      const opened = await open().catch(() => false);
+      if (unmounted) return;
+      review.disabled = false;
+      notice.textContent = opened ? "" : "The tag folder could not be opened. Check whether any messages have been tagged.";
+    });
+    actions.append(review);
+  }
   const controls = () => {
     const on = shown?.settings.enabled === true;
     enableButton.disabled = busy || shown === undefined || shown.destination === null;
     enableButton.textContent = on ? "Save folders" : "Enable classification";
     disableButton.disabled = busy || !on;
+    disableButton.hidden = !on;
+    modelLink.hidden = shown?.destination !== null;
+    for (const { box } of boxes.values()) box.disabled = busy;
     allowButton.hidden = shown === undefined || shown.folders.length > 0;
     allowButton.disabled = busy;
   };
   const draw = (status: ClassifierStatus) => {
     shown = status;
     const s = status.settings;
+    state.classList.toggle("ok", s.enabled);
     state.textContent = s.enabled ? `Automatic classification is on for ${s.folders.length} folder${s.folders.length === 1 ? "" : "s"}.` : `Automatic classification is off.${s.disabledReason ? ` ${REASON_TEXT[s.disabledReason] ?? ""}` : ""}`;
     destination.textContent = status.destination === null ? "No model is configured, so classification cannot be enabled." : `New mail in the chosen folders is sent to: ${status.destination.text}.`;
     for (const { box } of boxes.values()) box.parentElement?.remove();

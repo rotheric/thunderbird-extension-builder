@@ -159,3 +159,20 @@ describe("a status read that fails after an action leaves the controls usable", 
     unmount();
   });
 });
+
+it("offers model setup and a recoverable tag-folder action without enabling automation", async () => {
+  const { renderClassifierSettings } = await import("../../../src/reference/classification/view");
+  const target = document.createElement("div");
+  const unmount = renderClassifierSettings(target, {
+    background: { request: async () => ({ ok: true, settings: { enabled: false, folders: [] }, folders: [], destination: null }) } as never,
+    requestReadAccess: async () => ({ granted: false, message: "" }),
+    projection: { enable: async () => { throw new Error("unexpected"); } },
+    openTagged: async () => false,
+  });
+  await until(() => target.querySelector<HTMLAnchorElement>('[href="#models"]')?.hidden === false);
+  const review = [...target.querySelectorAll("button")].find(b => b.textContent === "View tagged messages")!;
+  review.click();
+  await until(() => target.querySelector("[role=alert]")!.textContent!.includes("could not be opened"));
+  expect(review.disabled).toBe(false);
+  unmount();
+});

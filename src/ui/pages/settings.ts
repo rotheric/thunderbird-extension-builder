@@ -6,6 +6,7 @@ import { createSettingsActions } from "../page-actions";
 import { createIndexingPoller, createSettingsRenderer, mountModuleSections, foldNotices, redrawSettings, refreshSections, type RefreshNotices } from "../settings-view";
 
 const app = compose({ role: "page", confirmation: createDialogConfirmation(document) });
+browser.runtime.onMessage.addListener((message: unknown) => app.answerConfirmation(message));
 const root = document.getElementById("settings")!;
 
 let navigate: ((hash: string) => void) | undefined;
@@ -14,6 +15,7 @@ window.addEventListener("hashchange", () => {
   window.scrollTo(0, 0);
 });
 window.addEventListener("pagehide", () => unmountModules?.());
+window.addEventListener("pageshow", event => { if (event.persisted) void draw([]); });
 let unmountModules: (() => void) | undefined;
 /** Moves with every full redraw: a poll that was reading while one happened is dropped. */
 let drawEpoch = 0;

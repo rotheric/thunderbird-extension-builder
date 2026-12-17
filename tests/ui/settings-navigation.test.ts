@@ -35,6 +35,7 @@ it("omits unused setup, models, indexing and tools for a custom module", async (
   show("#privacy");
   expect([...page.querySelectorAll("nav a")].map(link => link.textContent)).toEqual(["Automation", "Privacy & data"]);
   expect(page.querySelector(".preferences-group:not([hidden]) #section-clear-all")).toBeTruthy();
+  expect(page.querySelector(".preferences-group:not([hidden])")!.textContent).toContain("Read mail");
 });
 
 it("summarizes saved models and discloses optional fields for local connections", async () => {
