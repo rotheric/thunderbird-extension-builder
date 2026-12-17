@@ -2,6 +2,7 @@
 // The wizard in a DOM: AC-ONB-2 (configure, test, skip), AC-ONB-3 (an invalid N blocks), AC-ONB-5 (review before any job), AC-ONB-7, AC-PERM-1.
 import { describe, expect, it } from "vitest";
 import { mountWizard } from "../../src/ui/onboarding-view";
+import { RECHECK_FAILED_NOTE } from "../../src/application/endpoint-ops";
 import { EMB_KEY, EMB_URL, settle, world } from "../application/onboarding-rig";
 import { buttonByText, click, createWizardActions, flush, gestureAtMailRequest, setValue, trackGesture } from "./ui-rig";
 
@@ -48,6 +49,30 @@ describe("the wizard", () => {
     expect(w.origins.requests).toHaveLength(2);
     expect(JSON.stringify([...w.storage.data])).toContain("emb-1");
     expect(container.outerHTML).not.toContain(EMB_KEY);
+  });
+
+  it("a successful save that carries a warning shows it on the step the wizard moves to", async () => {
+    const w = world();
+    trackGesture(document, w);
+    w.startBackground();
+    const page = w.startPage();
+    const flow = page.createOnboarding();
+    const container = document.createElement("div");
+    document.body.replaceChildren(container);
+    const message = `Saved. Access to https://emb.example.test is allowed.${RECHECK_FAILED_NOTE}`;
+    mountWizard(document, container, flow, { ...createWizardActions(page, flow), saveModel: async () => ({ status: "saved", origin: "https://emb.example.test", message }) });
+    await flush();
+    await next(container, "Get started");
+    await next(container, "Skip for now");
+    setValue(container, "provider", "openai-compatible");
+    setValue(container, "model", "emb-1");
+    setValue(container, "baseUrl", EMB_URL);
+    await next(container, "Save and continue");
+    expect(title(container)).toBe("Mail access");
+    expect(container.querySelector(".status")!.textContent).toContain(RECHECK_FAILED_NOTE.trim());
+    await next(container, "Back");
+    expect(title(container)).toBe("Embedding model");
+    expect(container.textContent).not.toContain(RECHECK_FAILED_NOTE.trim()); // shown once, on the step the save moved to
   });
 
   it("an Ollama failure shows the OLLAMA_ORIGINS hint", async () => {

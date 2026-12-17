@@ -54,9 +54,16 @@ export function renderReview(doc: Document, review: ReviewModel): HTMLElement {
  * disabled and its click does nothing, so the outcome of the action is shown on the step it was started on, never on a step the user moved to meanwhile.
  */
 interface StepKit {
-  move(direction: 1 | -1): void;
+  /** `carry`: a line the next step opens with (a save's outcome, which can carry a warning the user must see after the step is gone). */
+  move(direction: 1 | -1, carry?: CarriedLine): void;
   track<T>(work: Promise<T>): Promise<T>;
   nav(label: string, onClick: () => void, options?: { kind?: "primary" | "danger" }): HTMLButtonElement;
+}
+
+interface CarriedLine {
+  text: string;
+  kind: "ok" | "error";
+  hint?: string;
 }
 
 interface ModelDraft {
@@ -119,7 +126,7 @@ function modelStep(doc: Document, role: ModelRole, actions: WizardActions, kit: 
       if (save && outcome.status === "saved") {
         drafts.delete(role);
         key.value = "";
-        kit.move(1);
+        kit.move(1, outcomeLine(outcome));
         return;
       }
       const line = outcomeLine(outcome);
@@ -271,6 +278,8 @@ export function mountWizard(doc: Document, container: HTMLElement, flow: Onboard
   let allowed: MailLoad | undefined;
   /** A line the next review should open with (the review the user confirmed was out of date). */
   let notice: string | undefined;
+  /** The line the step that `kit.move` went to opens with; any later move replaces or clears it. */
+  let carried: CarriedLine | undefined;
   /**
    * The newest render. A render awaits (the mail listing, the review) before it replaces the content, so two can be in flight; only the newest
    * may touch the container, and one that finds a newer one started discards what it built (a stale render never overwrites a newer state).
@@ -286,12 +295,13 @@ export function mountWizard(doc: Document, container: HTMLElement, flow: Onboard
   };
   const drafts = new Map<ModelRole, ModelDraft>();
   const kit: StepKit = {
-    move: (direction) => {
+    move: (direction, carry) => {
       const steps = plan.path();
       const next = steps[steps.indexOf(current) + direction];
       if (!next || flow.confirming) return;
       leave();
       current = next;
+      carried = carry;
       if (typeof next === "string") flow.goto(next);
       rerender();
     },
@@ -332,6 +342,11 @@ export function mountWizard(doc: Document, container: HTMLElement, flow: Onboard
     const body = h(doc, "div", { class: "step" });
     const heading = h(doc, "h2", { text: typeof step === "string" ? TITLES[step] : step.title, attrs: { tabindex: "-1" } });
     add(body, h(doc, "p", { class: "progress", text: `Step ${index + 1} of ${steps.length}` }), heading);
+    if (carried) {
+      const line = status(doc);
+      line.show(carried.text, carried.kind, carried.hint);
+      body.append(line.el);
+    }
     const nav = (next: boolean, nextLabel = "Continue") => h(doc, "div", { class: "row" }, index > 0 ? kit.nav("Back", () => { kit.move(-1); }) : null, next ? kit.nav(nextLabel, () => { kit.move(1); }, { kind: "primary" }) : null);
     if (typeof step !== "string") {
       const target = h(doc, "div");
