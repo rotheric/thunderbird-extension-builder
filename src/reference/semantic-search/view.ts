@@ -156,7 +156,7 @@ export function renderSearchView(target: Element, deps: SearchViewDeps, actions:
   };
   const idle = (): void => {
     controller = undefined;
-    root.setAttribute("aria-busy", "false");
+    root.setAttribute("data-running", "false");
     cancel.setAttribute("disabled", "");
     if (coverageFailed) run.setAttribute("disabled", "");
     else run.removeAttribute("disabled");
@@ -242,7 +242,7 @@ export function renderSearchView(target: Element, deps: SearchViewDeps, actions:
     controller?.abort();
     const mine = new AbortController();
     controller = mine;
-    root.setAttribute("aria-busy", "true");
+    root.setAttribute("data-running", "true");
     cancel.removeAttribute("disabled");
     results.replaceChildren();
     const space = shownSpace;

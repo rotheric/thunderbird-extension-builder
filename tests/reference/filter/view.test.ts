@@ -62,6 +62,11 @@ const $ = <T extends Element>(root: ParentNode, selector: string): T => {
 const labelFor = (root: ParentNode, id: string): string => $(root, `label[for="${id}"]`).textContent!;
 const settle = (ms = 20) => new Promise((r) => setTimeout(r, ms));
 const click = (root: ParentNode, id: string) => $<HTMLElement>(root, `#${id}`).dispatchEvent(new Event("click", { bubbles: true }));
+/** Normal user path. Stale and premature click tests dispatch directly. */
+async function preview(target: Element) {
+  if (!$(target, "#filter-destination").textContent) await settle(0);
+  click(target, "filter-run");
+}
 const setValue = (root: ParentNode, id: string, value: string) => {
   const e = $<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>(root, `#${id}`);
   e.value = value;
@@ -124,7 +129,7 @@ describe("AC-FILT-3: labelled controls whose values reach the PromptExecutor req
     setValue(target, "filter-scope", "lastDays");
     setValue(target, "filter-days", "3");
     setValue(target, "filter-model", "my-model-7");
-    click(target, "filter-run");
+    await preview(target);
     await settle();
     expect(seen).toHaveLength(1);
     const request = seen[0]!;
@@ -137,7 +142,7 @@ describe("AC-FILT-3: labelled controls whose values reach the PromptExecutor req
     // And the same scope "unread" reaches the executor with the unread messages (a different control value, a different request).
     setValue(target, "filter-scope", "unread");
     setValue(target, "filter-model", "");
-    click(target, "filter-run");
+    await preview(target);
     await settle();
     expect(seen).toHaveLength(2);
     expect(seen[1]!.items).toHaveLength(4);
@@ -150,12 +155,12 @@ describe("AC-FILT-3: labelled controls whose values reach the PromptExecutor req
     w.mailbox.selected = [w.mailbox.numericId(w.uids[1]!)];
     setValue(target, "filter-condition", "invoice");
     setValue(target, "filter-scope", "selected");
-    click(target, "filter-run");
+    await preview(target);
     await settle();
     expect($(target, "#filter-matches-title + ul").children).toHaveLength(1);
     expect($(target, "#filter-status").textContent).toMatch(/1 match/);
     setValue(target, "filter-scope", "folder");
-    click(target, "filter-run");
+    await preview(target);
     await settle();
     expect($(target, "#filter-status").textContent).toMatch(/No folder is displayed/);
   });
@@ -163,7 +168,7 @@ describe("AC-FILT-3: labelled controls whose values reach the PromptExecutor req
   it("an empty condition says so and asks the model nothing", async () => {
     const w = world();
     const { target } = mount(w);
-    click(target, "filter-run");
+    await preview(target);
     await settle();
     expect($(target, "#filter-status").textContent).toMatch(/Write the condition/);
     expect(w.model.requests).toEqual([]);
@@ -178,7 +183,7 @@ describe("AC-FILT-2: a dry run makes zero GuardedActions calls", () => {
     setValue(target, "filter-condition", "invoice");
     setValue(target, "filter-scope", "lastDays");
     setValue(target, "filter-days", "30");
-    click(target, "filter-run");
+    await preview(target);
     await settle();
     expect($(target, "#filter-matches-title + ul").children).toHaveLength(3);
     expect($(target, "#filter-status").textContent).toMatch(/Nothing was tagged/);
@@ -193,7 +198,7 @@ describe("AC-FILT-2: a dry run makes zero GuardedActions calls", () => {
     setValue(target, "filter-condition", "invoice");
     setValue(target, "filter-scope", "lastDays");
     setValue(target, "filter-days", "30");
-    click(target, "filter-run");
+    await preview(target);
     await settle();
     // Message 1 matches and its subject is markup: it is in the list as literal text, and no element was created from it.
     expect(target.querySelector("img")).toBeNull();
@@ -207,7 +212,7 @@ describe("AC-FILT-2: a dry run makes zero GuardedActions calls", () => {
     setValue(target, "filter-condition", "invoice");
     setValue(target, "filter-scope", "lastDays");
     setValue(target, "filter-days", "30");
-    click(target, "filter-run");
+    await preview(target);
     await settle();
     expect($(target, "#filter-matches-title + ul").children).toHaveLength(2);
     expect($(target, "#filter-errors-title + ul").textContent).toMatch(/Subject 3: provider_error/);
@@ -220,7 +225,7 @@ describe("AC-FILT-2: a dry run makes zero GuardedActions calls", () => {
     setValue(target, "filter-condition", "invoice");
     setValue(target, "filter-scope", "lastDays");
     setValue(target, "filter-days", "30");
-    click(target, "filter-run");
+    await preview(target);
     await settle(30);
     expect($(target, "#filter-cancel").hasAttribute("disabled")).toBe(false);
     click(target, "filter-cancel");
@@ -236,7 +241,7 @@ describe("AC-FILT-2: a dry run makes zero GuardedActions calls", () => {
     setValue(target, "filter-condition", "invoice");
     setValue(target, "filter-scope", "lastDays");
     setValue(target, "filter-days", "30");
-    click(target, "filter-run");
+    await preview(target);
     await settle(30);
     unmount();
     expect(target.childElementCount).toBe(0);
@@ -260,7 +265,7 @@ describe("AC-PERM-3 through the view", () => {
     setValue(target, "filter-condition", "invoice");
     setValue(target, "filter-scope", "lastDays");
     setValue(target, "filter-days", "30");
-    click(target, "filter-run");
+    await preview(target);
     await settle();
     click(target, "filter-project");
     await settle();
@@ -331,7 +336,7 @@ describe("a missing mail API shows the permission hint, not an empty selection",
     const { target } = mount(w, { selection: createMailSelection(createBrowserMailApi()) });
     setValue(target, "filter-condition", "invoice");
     setValue(target, "filter-scope", "selected");
-    click(target, "filter-run");
+    await preview(target);
     await settle();
     expect($(target, "#filter-status").textContent).toMatch(/Allow reading mail/);
     expect($(target, "#filter-status").textContent).not.toMatch(/No message is selected/);
@@ -344,7 +349,7 @@ describe("AC-TAG-2 and AC-TAG-5 through the view", () => {
     setValue(target, "filter-condition", "invoice");
     setValue(target, "filter-scope", "lastDays");
     setValue(target, "filter-days", "30");
-    click(target, "filter-run");
+    await preview(target);
     await settle();
   }
 
@@ -452,7 +457,7 @@ describe("AC-TAG-2 and AC-TAG-5 through the view", () => {
     const { target } = mount(w);
     setValue(target, "filter-condition", "invoice");
     setValue(target, "filter-scope", "selected");
-    click(target, "filter-run");
+    await preview(target);
     await settle();
     expect($(target, "#filter-project").hasAttribute("disabled")).toBe(true);
   });
@@ -476,7 +481,7 @@ describe("overlapping projections through the view", () => {
     setValue(target, "filter-condition", "invoice");
     setValue(target, "filter-scope", "lastDays");
     setValue(target, "filter-days", "30");
-    click(target, "filter-run");
+    await preview(target);
     await settle();
   }
   const held = () => {
@@ -587,7 +592,7 @@ describe("the projection is bound to the result shown when Tag matches was click
     setValue(target, "filter-condition", "invoice");
     setValue(target, "filter-scope", "lastDays");
     setValue(target, "filter-days", "30");
-    click(target, "filter-run");
+    await preview(target);
     await settle();
   }
   const disabled = (target: Element, id: string) => $(target, `#${id}`).hasAttribute("disabled");
@@ -604,7 +609,7 @@ describe("the projection is bound to the result shown when Tag matches was click
     // The user runs the filter again (a narrower scope, one match) while the notice is up.
     w.mailbox.selected = [w.mailbox.numericId(w.uids[3]!)];
     setValue(target, "filter-scope", "selected");
-    click(target, "filter-run");
+    await preview(target);
     await settle(40);
     expect($(target, "#filter-status").textContent).toMatch(/1 match/);
     expect(notice.hasAttribute("hidden")).toBe(true); // the notice belonged to the old result
@@ -640,7 +645,7 @@ describe("the projection is bound to the result shown when Tag matches was click
     click(target, "filter-notice-ack"); // saving the acknowledgement is slow
     await settle(20);
     expect(disabled(target, "filter-run")).toBe(true); // Run stays off for the whole projection flow
-    click(target, "filter-run"); // a click that reaches the handler anyway starts nothing
+    await preview(target); // a click that reaches the handler anyway starts nothing
     await settle(40);
     expect(w.model.requests.length).toBeGreaterThan(0);
     const asked = w.model.requests.length;
@@ -664,7 +669,7 @@ describe("the projection is bound to the result shown when Tag matches was click
     expect(disabled(target, "filter-run")).toBe(true);
     w.mailbox.selected = [w.mailbox.numericId(w.uids[3]!)];
     setValue(target, "filter-scope", "selected");
-    click(target, "filter-run");
+    await preview(target);
     await settle(40);
     expect(w.model.requests.length).toBe(asked);
     release();
@@ -762,7 +767,7 @@ describe("partly evaluated messages are shown as such", () => {
     setValue(target, "filter-condition", "invoice");
     setValue(target, "filter-scope", "lastDays");
     setValue(target, "filter-days", "30");
-    click(target, "filter-run");
+    await preview(target);
     await settle();
     expect($(target, "#filter-status").textContent).toMatch(/1 message\(s\) were only partly evaluated \(too long\)/);
     const items = [...$(target, "#filter-matches-title + ul").children].map((li) => li.textContent!);
@@ -812,5 +817,90 @@ describe("every background request carries an abort signal, and unmounting abort
     expect(inFlight!.signal!.aborted).toBe(false);
     unmount();
     expect(inFlight!.signal!.aborted).toBe(true);
+  });
+});
+
+describe("preview readiness and independent cleanup", () => {
+  it("binds a preview to the displayed inputs and ignores clicks during initial, focus and handoff refreshes", async () => {
+    const target = document.createElement("div");
+    const statuses: Array<(answer: JsonValue) => void> = [];
+    const runs: unknown[] = [];
+    const signature = { provider: "ollama", model: "m", endpoint: null };
+    const current = { ok: true, destination: { signature, text: "current", permitted: true }, handoff: { id: "h", count: 2 } };
+    const unmount = renderFilterView(target, { ...world().deps(), background: {
+      request(type, payload) {
+        if (type === "status") return new Promise<JsonValue>(resolve => statuses.push(resolve));
+        runs.push(payload);
+        return Promise.resolve({ ok: true, result: { status: "completed", matches: [], nonMatches: 2, errors: [], partlyEvaluated: 0 } });
+      },
+    } });
+    try {
+      const preview = $<HTMLButtonElement>(target, "#filter-run");
+      expect(preview.disabled).toBe(true);
+      click(target, "filter-run");
+      window.dispatchEvent(new Event("focus"));
+      click(target, "filter-run");
+      statuses[1]!({ ok: true, destination: { signature, text: "denied", permitted: false } });
+      await settle(0);
+      statuses[0]!(current);
+      await settle(0);
+      expect(preview.disabled).toBe(true);
+      expect(target.textContent).toContain("denied");
+      click(target, "filter-run");
+      window.dispatchEvent(new Event("focus"));
+      statuses[2]!(current);
+      await settle(0);
+      expect(preview.disabled).toBe(false);
+      expect(runs).toEqual([]);
+      const model = $<HTMLInputElement>(target, "#filter-model");
+      model.value = "override";
+      model.dispatchEvent(new Event("draftrestore"));
+      expect(model.closest("details")?.open).toBe(true);
+      setValue(target, "filter-condition", "invoice");
+      preview.click();
+      model.value = "changed";
+      setValue(target, "filter-condition", "new");
+      setValue(target, "filter-scope", "unread");
+      expect(runs).toEqual([{ condition: "invoice", scope: { kind: "handoff", id: "h" }, model: "override", destination: signature }]);
+      await settle(0);
+      expect(preview.disabled).toBe(true);
+      click(target, "filter-run");
+      statuses[3]!({ ...current, handoff: null });
+      await settle(0);
+      expect(preview.disabled).toBe(false);
+      expect(runs).toHaveLength(1);
+    } finally { unmount(); }
+  });
+
+  it("allows retrying tag permissions without a model and serializes cleanup against other actions", async () => {
+    const target = document.createElement("div");
+    let finish!: (answer: JsonValue) => void;
+    const calls: string[] = [];
+    const enableProjection = vi.fn(async () => ({ enabled: true, message: "enabled" }));
+    const unmount = renderFilterView(target, { ...world().deps(), enableProjection, background: {
+      request(type) {
+        calls.push(type);
+        if (type === "status") return Promise.resolve({ ok: true, destination: null });
+        return new Promise<JsonValue>(resolve => { finish = resolve; });
+      },
+    } });
+    await settle(0);
+    expect($(target, "#filter-retry-tags").closest("[hidden]")).toBeNull();
+    click(target, "filter-retry-tags");
+    expect(enableProjection).toHaveBeenCalledOnce();
+    await settle(0);
+    click(target, "filter-cleanup");
+    expect($(target, ".filter-task").getAttribute("data-running")).toBe("true");
+    for (const id of ["filter-cleanup", "filter-retry-tags", "filter-project", "filter-run"]) {
+      expect($<HTMLButtonElement>(target, "#" + id).disabled).toBe(true);
+      click(target, id);
+    }
+    expect(calls).toEqual(["status", "cleanup"]);
+    expect(enableProjection).toHaveBeenCalledOnce();
+    finish({ ok: true, report: { removed: 1, missing: 0, remaining: 0 } });
+    await settle(0);
+    expect($<HTMLButtonElement>(target, "#filter-cleanup").disabled).toBe(false);
+    expect($<HTMLButtonElement>(target, "#filter-run").disabled).toBe(true);
+    unmount();
   });
 });

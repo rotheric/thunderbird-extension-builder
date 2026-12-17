@@ -61,7 +61,7 @@ export function renderChatView(target: Element, deps: ChatViewDeps, actions: Gua
       if (mine !== generation || lifetime.signal.aborted) return;
       destinationLine.textContent = line;
       if (!signature || !permitted) destinationLine.append(" ", settingsLink(doc, "models", "Configure model"));
-      rendered = signature;
+      rendered = permitted ? signature : null;
       setControls();
     };
     void deps.background.request("status", {}, { signal: lifetime.signal }).then(
@@ -75,7 +75,7 @@ export function renderChatView(target: Element, deps: ChatViewDeps, actions: Gua
   const session = new ChatSession({ agent: remoteAgent(deps.background, async () => rendered), actions, ...(deps.logger ? { logger: deps.logger } : {}) });
 
   const root = h(doc, "div", { class: "chat-task" });
-  const status = el(doc, "p", { id: "chat-status", role: "status", "aria-live": "polite", "data-status": "idle" }, "Ready.");
+  const status = el(doc, "p", { id: "chat-status", role: "status", "aria-live": "polite", "data-status": "idle" });
   const log = el(doc, "div", { id: "chat-log", role: "log", "aria-label": "Conversation" });
   const input = el(doc, "textarea", { id: "chat-input", rows: "3", "data-draft": "", placeholder: "Ask a question about your email" });
   const send = el(doc, "button", { id: "chat-send", type: "button", disabled: "" }, "Send");
@@ -91,6 +91,7 @@ export function renderChatView(target: Element, deps: ChatViewDeps, actions: Gua
     })));
   const syncExamples = () => { examples.hidden = !!input.value || !!log.childElementCount; };
   input.addEventListener("input", syncExamples);
+  input.addEventListener("draftrestore", syncExamples);
   send.className = "primary";
   root.append(
     actionBar(doc, destinationLine, fresh),
@@ -147,8 +148,8 @@ export function renderChatView(target: Element, deps: ChatViewDeps, actions: Gua
       stop.setAttribute("disabled", "");
       fresh.removeAttribute("disabled");
     }
-    root.setAttribute("aria-busy", String(busy));
-    log.setAttribute("aria-busy", String(busy));
+    root.setAttribute("data-running", String(busy));
+    if (status.dataset.status === "idle") status.textContent = rendered ? "Ready." : "";
     syncExamples();
   }
 

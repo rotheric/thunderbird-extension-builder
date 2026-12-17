@@ -105,7 +105,7 @@ export function renderFilterView(target: Element, deps: FilterViewDeps): () => v
     scope.append(el(doc, "option", { value }, label));
   }
   const days = el(doc, "input", { id: "filter-days", "data-draft": "", type: "number", min: "1", value: "7" });
-  const model = el(doc, "input", { id: "filter-model", type: "text", autocomplete: "off" });
+  const model = el(doc, "input", { id: "filter-model", "data-draft": "", type: "text", autocomplete: "off" });
   const run = el(doc, "button", { id: "filter-run", type: "button" }, "Preview matches");
   const cancel = el(doc, "button", { id: "filter-cancel", type: "button" }, "Cancel");
   cancel.setAttribute("disabled", "");
@@ -118,6 +118,7 @@ export function renderFilterView(target: Element, deps: FilterViewDeps): () => v
   const enable = el(doc, "button", { id: "filter-enable", type: "button" }, "Allow tagging messages");
   const project = el(doc, "button", { id: "filter-project", type: "button" }, "Tag matches and show the tag folder");
   project.setAttribute("disabled", "");
+  const retryTags = el(doc, "button", { id: "filter-retry-tags", type: "button" }, "Allow tag removal");
   const cleanup = el(doc, "button", { id: "filter-cleanup", type: "button" }, "Remove result tags");
   const projectionStatus = el(doc, "p", { id: "filter-projection-status", role: "status", "aria-live": "polite" });
 
@@ -148,6 +149,7 @@ export function renderFilterView(target: Element, deps: FilterViewDeps): () => v
   };
   scope.addEventListener("input", updateScope);
   scope.addEventListener("change", updateScope);
+  scope.addEventListener("draftrestore", updateScope);
   updateScope();
   const configure = settingsLink(doc, "models", "Choose model");
   configure.hidden = true;
@@ -157,14 +159,20 @@ export function renderFilterView(target: Element, deps: FilterViewDeps): () => v
   tagActions.hidden = true;
   run.className = "primary";
   const override = h(doc, "p", { class: "hint" });
-  model.addEventListener("input", () => { override.textContent = model.value.trim() ? `Using model ${model.value.trim()} at the same endpoint for this preview.` : ""; });
+  const modelOptions = disclosure(doc, "Use a different model", field(doc, "Model name", model, "Leave blank to use the configured model."));
+  const updateModel = () => { override.textContent = model.value.trim() ? `Using model ${model.value.trim()} at the same endpoint for this preview.` : ""; };
+  model.addEventListener("input", updateModel);
+  model.addEventListener("draftrestore", () => {
+    modelOptions.open = !!model.value.trim();
+    updateModel();
+  });
   root.append(
     destination, configure,
     field(doc, "Messages to check", scope), scopeHint, actionBar(doc, inspect, allowRead), dayField,
     field(doc, "Condition (what a matching email must satisfy)", condition),
-    disclosure(doc, "Use a different model", field(doc, "Model name", model, "Leave blank to use the configured model.")),
+    modelOptions,
     override, actionBar(doc, run, cancel), status, source, results, tagActions, notice,
-    disclosure(doc, "Manage previous result tags", cleanup), projectionStatus,
+    disclosure(doc, "Manage previous result tags", actionBar(doc, retryTags, cleanup)), projectionStatus,
   );
   target.replaceChildren(root);
 
@@ -187,22 +195,18 @@ export function renderFilterView(target: Element, deps: FilterViewDeps): () => v
   /** One place decides which of the projection controls are usable, from the state they depend on. */
   const syncProjectionControls = (): void => {
     if (!alive) return;
-    root.setAttribute("aria-busy", String(projecting || controller !== undefined));
+    const busy = projecting || controller !== undefined;
+    root.dataset.running = String(busy);
     tagActions.hidden = !last?.matches || !last.resultId;
-    const canProject = !projecting && controller === undefined && last !== undefined && last.matches > 0 && last.resultId !== null;
-    if (canProject) project.removeAttribute("disabled");
-    else project.setAttribute("disabled", "");
-    if (projecting) ack.setAttribute("disabled", "");
-    else ack.removeAttribute("disabled");
-    // Run stays off for the whole projection flow too (a rerun would replace the result being tagged).
-    if (controller === undefined) {
-      if (projecting || !shown) run.setAttribute("disabled", "");
-      else run.removeAttribute("disabled");
-    }
+    project.disabled = busy || tagActions.hidden;
+    ack.disabled = busy;
+    cleanup.disabled = busy;
+    enable.disabled = retryTags.disabled = busy;
+    run.disabled = busy || !shown?.permitted;
   };
   /** Runs `job` as the one pending projection step; a second start while it runs is ignored. Always restores the controls. */
   const exclusively = async (job: () => Promise<void>): Promise<void> => {
-    if (projecting) return;
+    if (!alive || projecting || controller) return;
     projecting = true;
     syncProjectionControls();
     try {
@@ -249,22 +253,23 @@ export function renderFilterView(target: Element, deps: FilterViewDeps): () => v
   let revision = 0;
   const refresh = async (): Promise<void> => {
     const mine = ++revision;
+    shown = undefined;
+    syncProjectionControls();
     const answer = await ask("status");
     if (!alive || mine !== revision) return;
-    shown = undefined;
     configure.hidden = false;
-    run.disabled = true;
     if (answer.ok !== true) return say(destination, "Where mail would be sent can't be read right now.");
     shown = isRecord(answer.destination) ? (answer.destination as unknown as Destination) : undefined;
     say(destination, shown === undefined ? "No generative model is configured. Configure one in the settings." : `The messages checked are sent to ${shown.text}.`);
     configure.hidden = shown?.permitted === true;
-    run.disabled = !shown || !!controller || projecting;
+    if (shown && !shown.permitted) destination.append(" Endpoint access is required.");
+    syncProjectionControls();
     offerHandoff(answer.handoff);
     updateScope();
   };
-  let ready = refresh();
+  void refresh();
   const onFocus = () => {
-    if (alive && !controller && !projecting && !shown?.permitted) ready = refresh();
+    if (alive && !controller && !projecting && !shown?.permitted) void refresh();
   };
   doc.defaultView?.addEventListener("focus", onFocus);
 
@@ -308,7 +313,10 @@ export function renderFilterView(target: Element, deps: FilterViewDeps): () => v
   };
 
   const onRun = async (): Promise<void> => {
-    if (controller !== undefined || projecting) return;
+    if (!alive || controller || projecting || !shown?.permitted) return;
+    const chosen = scopeChoice();
+    const typed = model.value.trim();
+    const payload = { condition: condition.value, scope: chosen, ...(typed ? { model: typed } : {}), destination: shown.signature };
     // A new run invalidates a pending projection: its permission step, its notice and its acknowledgement.
     pending = undefined;
     notice.setAttribute("hidden", "");
@@ -326,12 +334,7 @@ export function renderFilterView(target: Element, deps: FilterViewDeps): () => v
     say(source, "");
     say(status, "Reading messages...");
     try {
-      await ready;
-      if (!alive || mine.signal.aborted) return say(status, refusalText("cancelled"));
-      if (shown === undefined) return say(status, refusalText("not_configured"));
-      const chosen = scopeChoice();
-      const typed = model.value.trim();
-      const answer = await ask("run", { condition: condition.value, scope: chosen, ...(typed ? { model: typed } : {}), destination: shown.signature }, {
+      const answer = await ask("run", payload, {
         signal: mine.signal,
         onProgress: (p) => {
           if (isRecord(p) && typeof p.done === "number" && typeof p.total === "number") say(status, `Asked about ${p.done} of ${p.total} messages...`);
@@ -340,7 +343,7 @@ export function renderFilterView(target: Element, deps: FilterViewDeps): () => v
       if (!alive) return;
       if (answer.ok !== true || !isRecord(answer.result)) {
         const error = typeof answer.error === "string" ? answer.error : "failed";
-        if (error === "changed" || error === "not_configured" || error === "endpoint_permission_denied" || error === "handoff_expired" || error === "selection_changed") await (ready = refresh());
+        if (error === "changed" || error === "not_configured" || error === "endpoint_permission_denied" || error === "handoff_expired" || error === "selection_changed") await refresh();
         return say(status, refusalText(error, typeof answer.sent === "number" ? answer.sent : 0));
       }
       const result = answer.result as unknown as ShownResult;
@@ -349,11 +352,10 @@ export function renderFilterView(target: Element, deps: FilterViewDeps): () => v
       if (chosen.kind === "selected") showSource(answer);
       say(status, summary(result));
       // A completed run over the handed-over messages used them up: the scope no longer offers them.
-      if (chosen.kind === "handoff" && result.status === "completed") void (ready = refresh());
+      if (chosen.kind === "handoff" && result.status === "completed") void refresh();
     } finally {
       if (controller === mine) controller = undefined;
       if (alive) {
-        run.removeAttribute("disabled");
         cancel.setAttribute("disabled", "");
         syncProjectionControls();
       }
@@ -383,15 +385,15 @@ export function renderFilterView(target: Element, deps: FilterViewDeps): () => v
   cancel.addEventListener("click", () => controller?.abort());
   // The permission request is the first thing the click handler does: it needs the user gesture (AC-PERM-3).
   // `asked` is evaluated first and synchronously; an unavailable permissions API is a denial the user is told about, never a throw out of the click.
-  enable.addEventListener("click", () => {
-    let asked: Promise<{ message: string }>;
+  const requestTags = () => void exclusively(async () => {
     try {
-      asked = deps.enableProjection();
+      say(projectionStatus, (await deps.enableProjection()).message);
     } catch {
-      asked = Promise.resolve({ message: "The tag permissions could not be requested here, so tagging stays off." });
+      say(projectionStatus, "The tag permissions could not be requested here, so tagging stays off.");
     }
-    void asked.then((r) => say(projectionStatus, r.message), () => say(projectionStatus, "The tag permissions could not be requested here, so tagging stays off."));
   });
+  enable.addEventListener("click", requestTags);
+  retryTags.addEventListener("click", requestTags);
   allowRead.addEventListener("click", () => {
     let asked: Promise<{ message: string }>;
     try {
@@ -429,7 +431,9 @@ export function renderFilterView(target: Element, deps: FilterViewDeps): () => v
     project.focus();
   });
   cleanup.addEventListener("click", () => {
-    void (async () => {
+    void exclusively(async () => {
+      pending = undefined;
+      notice.hidden = true;
       say(projectionStatus, "Removing result tags...");
       const answer = await ask("cleanup");
       if (answer.ok !== true || !isRecord(answer.report)) return say(projectionStatus, "Cleanup failed.");
@@ -438,7 +442,7 @@ export function renderFilterView(target: Element, deps: FilterViewDeps): () => v
         projectionStatus,
         r.permissionDenied === true ? "The tag permissions are not granted, so nothing could be removed." : `Removed the result tag from ${r.removed} message(s); ${r.missing} no longer exist${r.remaining > 0 ? `; ${r.remaining} could not be cleaned yet` : ""}.`,
       );
-    })();
+    });
   });
 
   return () => {

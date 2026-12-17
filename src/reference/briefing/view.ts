@@ -82,6 +82,7 @@ export function renderBriefingView(target: Element, deps: BriefingViewDeps, acti
   const dayField = field(doc, "Days", days);
   const updateScope = () => { dayField.hidden = scope.value !== "recent"; };
   scope.addEventListener("change", updateScope);
+  scope.addEventListener("draftrestore", updateScope);
   updateScope();
   const configure = settingsLink(doc, "models", "Configure model");
   configure.hidden = true;
@@ -115,7 +116,7 @@ export function renderBriefingView(target: Element, deps: BriefingViewDeps, acti
     const since = watermark === null ? "no briefing yet" : `last briefing ${new Date(watermark).toLocaleString()}`;
     say(destination, shown === undefined ? "No generative model is configured. Configure one in the settings." : `Mail in the briefing's scope is sent to ${shown.text} (${since}).`);
     configure.hidden = shown?.permitted === true;
-    if (shown === undefined) generate.setAttribute("disabled", "");
+    if (!shown?.permitted) generate.setAttribute("disabled", "");
     else generate.removeAttribute("disabled");
   };
   let revision = 0;
@@ -174,7 +175,7 @@ export function renderBriefingView(target: Element, deps: BriefingViewDeps, acti
     const access = deps.requestReadAccess();
     running?.abort();
     cancel.disabled = true;
-    root.setAttribute("aria-busy", "false");
+    root.setAttribute("data-running", "false");
     const controller = new AbortController();
     running = controller;
     const { signal } = controller;
@@ -189,8 +190,8 @@ export function renderBriefingView(target: Element, deps: BriefingViewDeps, acti
     previous.hidden = !coverage.textContent;
     if (!(await access.catch(() => ({ granted: false }))).granted) return void (current() && say(status, "Reading mail is not allowed. Allow it and generate again."));
     if (!current()) return;
-    if (chosen === undefined || target === undefined) return void (current() && say(status, "Choose a scope (1 to 90 days for recent messages)."));
-    root.setAttribute("aria-busy", "true");
+    if (chosen === undefined || !target?.permitted) return void (current() && say(status, "Choose a scope (1 to 90 days for recent messages)."));
+    root.setAttribute("data-running", "true");
     cancel.removeAttribute("disabled");
     try {
       say(status, "Finding messages…");
@@ -221,14 +222,14 @@ export function renderBriefingView(target: Element, deps: BriefingViewDeps, acti
       if (briefing.truncated !== true) await ask("accept", { planId: plan.id }, signal);
       await refresh(signal);
     } finally {
-      if (current()) { cancel.disabled = true; root.setAttribute("aria-busy", "false"); }
+      if (current()) { cancel.disabled = true; root.setAttribute("data-running", "false"); }
     }
   };
 
   generate.addEventListener("click", () => void run());
   cancel.addEventListener("click", () => {
     running?.abort();
-    root.setAttribute("aria-busy", "false");
+    root.setAttribute("data-running", "false");
     cancel.setAttribute("disabled", "");
     say(status, refusalText("cancelled"));
   });
