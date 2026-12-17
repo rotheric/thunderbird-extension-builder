@@ -43,6 +43,23 @@ describe("setup follows capabilities and the user's goals", () => {
     expect(w.mailPermissions.requests).toEqual([]);
   });
 
+  it("keeps a private endpoint editable and requires re-entry across repeated Back navigation", async () => {
+    const { root, next } = await wizard(["search"]);
+    await next("Get started");
+    setValue(root, "provider", "openai");
+    setValue(root, "baseUrl", "https://example.org/v1?private=1");
+    setValue(root, "model", "embed");
+    for (let i = 0; i < 2; i++) {
+      await next("Back");
+      await next("Get started");
+      const field = root.querySelector<HTMLInputElement>("[name=baseUrl]")!;
+      expect(field.closest("[hidden]")).toBeNull();
+      expect(field.value).toBe("");
+      expect(await next("Save and continue")).toBe("Embedding model");
+      expect(root.textContent).toContain("Re-enter the connection URL");
+    }
+  });
+
   it("opens a search-only path from a search setup link", async () => {
     const { root, next } = await wizard(["generative", "search"], true);
     expect(root.querySelectorAll("input")).toHaveLength(1);

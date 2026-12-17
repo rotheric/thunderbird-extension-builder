@@ -82,8 +82,8 @@ function modelStep(doc: Document, role: ModelRole, actions: WizardActions, kit: 
   const keyField = field(doc, "API key", key, config?.hasApiKey ? "A key is stored. Leave blank to keep it for the same endpoint." : undefined);
   const advanced = h(doc, "details", {}, h(doc, "summary", { text: "Connection options" }), urlField, keyField, role === "embedding" ? field(doc, "Dimensions (optional)", dimensions) : null);
   const sync = () => {
-    urlField.hidden = provider.value === "openai" || provider.value === "anthropic";
-    advanced.open = provider.value !== "ollama" || Boolean(url.value || dimensions.value);
+    // Stored custom endpoints remain visible and editable for every provider.
+    advanced.open = provider.value !== "ollama" || Boolean(url.value || dimensions.value || draft?.reenterUrl || draft?.reenterKey);
   };
   sync();
   provider.addEventListener("change", () => {
@@ -99,7 +99,7 @@ function modelStep(doc: Document, role: ModelRole, actions: WizardActions, kit: 
       const parsed = new URL(url.value);
       if (!parsed.username && !parsed.password && !parsed.search && !parsed.hash) d.baseUrl = url.value;
     }
-    if (url.value && !d.baseUrl) d.reenterUrl = true;
+    if (!d.baseUrl && (url.value || (draft?.reenterUrl && draft.provider === provider.value))) d.reenterUrl = true;
     if (key.value) d.reenterKey = true;
     drafts.set(role, d);
   };
