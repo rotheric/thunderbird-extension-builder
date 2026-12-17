@@ -1,0 +1,29 @@
+main:has(#settings) { max-width: 64rem; }
+.preferences:has(> nav) {
+  display: grid;
+  grid-template-columns: minmax(11rem, 1fr) minmax(0, 3.5fr);
+  align-items: start;
+  gap: 1.5rem;
+}
+.preferences > nav { display: grid; gap: .25rem; position: sticky; top: 1rem; }
+.preferences > nav a {
+  text-decoration: none;
+  padding: .6rem .8rem;
+  color: inherit;
+  border-radius: .45rem;
+}
+.preferences > nav a:hover { background: var(--card); }
+.preferences > nav [aria-current] {
+  background: color-mix(in srgb, var(--accent) 12%, var(--bg));
+  color: var(--accent);
+  font-weight: 650;
+}
+.preferences-group { min-width: 0; overflow-wrap: anywhere; }
+.preferences-group > .card:first-child { margin-top: 0; }
+.preferences-group > a { color: var(--accent); }
+.preferences-group [hidden], .preferences-group[hidden] { display: none; }
+@media (max-width: 46rem) {
+  .preferences:has(> nav) { grid-template-columns: minmax(0, 1fr); gap: 1rem; }
+  .preferences > nav { display: flex; flex-wrap: wrap; position: static; }
+  .preferences > nav a { padding: .4rem .55rem; }
+}

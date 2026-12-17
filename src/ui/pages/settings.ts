@@ -1,3 +1,4 @@
+import { organizeSettings } from "../settings-navigation";
 // The settings page (`options_ui`, opened in a tab). A page composition, like the onboarding tab.
 import { compose } from "../../composition";
 import { createDialogConfirmation } from "../confirm-dialog";
@@ -7,6 +8,12 @@ import { createIndexingPoller, createSettingsRenderer, mountModuleSections, fold
 const app = compose({ role: "page", confirmation: createDialogConfirmation(document) });
 const root = document.getElementById("settings")!;
 
+let navigate: ((hash: string) => void) | undefined;
+window.addEventListener("hashchange", () => {
+  navigate?.(location.hash);
+  window.scrollTo(0, 0);
+});
+window.addEventListener("pagehide", () => unmountModules?.());
 let unmountModules: (() => void) | undefined;
 /** Moves with every full redraw: a poll that was reading while one happened is dropped. */
 let drawEpoch = 0;
@@ -22,7 +29,10 @@ const draw = createSettingsRenderer(
     unmountModules?.();
     const page = redrawSettings(document, root, model, actions, affected, notice);
     // Sections that modules contribute come last; each is mounted with interactive authority that lives until the next redraw.
-    unmountModules = mountModuleSections(document, page, app.modules.settingsSections());
+    const specs = app.modules.settingsSections();
+    unmountModules = mountModuleSections(document, page, specs);
+    navigate = organizeSettings(page, model, app.modules.features(), specs, app.modules.wizardSteps().length > 0);
+    navigate(location.hash);
     poller.update(model);
   },
 );
