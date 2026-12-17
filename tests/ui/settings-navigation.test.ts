@@ -2,6 +2,7 @@
 import { expect, it } from "vitest";
 import { world } from "../application/onboarding-rig";
 import { organizeSettings } from "../../src/ui/settings-navigation";
+import { captureFormState, markBaseline, restoreFormState } from "../../src/ui/settings-shared";
 import { createSettingsActions } from "../../src/ui/page-actions";
 import { mountModuleSections, renderSettings } from "../../src/ui/settings-view";
 
@@ -68,8 +69,33 @@ it("only shows credentials for the selected authentication method", async () => 
   for (const kind of ["none", "header", "oauth", "bearer"]) {
     auth.value = kind;
     auth.dispatchEvent(new Event("change"));
+    expect([...server.querySelectorAll("button")].find(b => b.textContent === "Sign in")!.hidden).toBe(kind !== "oauth");
     expect(visible("headerValue")).toBe(kind === "header");
     expect(visible("clientId")).toBe(kind === "oauth");
     expect(visible("bearer")).toBe(kind === "bearer");
   }
+});
+
+it("restores OAuth sign-in affordances from the Add server draft", async () => {
+  const { page } = await setup(["tools"]);
+  markBaseline(page);
+  page.querySelector<HTMLSelectElement>('[name="auth"]')!.value = "oauth";
+  const { page: restored } = await setup(["tools"]);
+  restoreFormState(restored, captureFormState(page), new Set(["section-generative"]));
+  const editor = restored.querySelector<HTMLDetailsElement>(".mcp-server")!;
+  expect(editor.open).toBe(true);
+  expect([...editor.querySelectorAll("button")].find(b => b.textContent === "Sign in")!.hidden).toBe(false);
+});
+
+it.each(["openai", "anthropic"] as const)("shows a saved custom %s address in the editor and summary", async provider => {
+  const app = world().startPage();
+  const model = await app.loadSettings();
+  const address = "https://custom.example.test/v1";
+  model.generative = { ...model.generative, address, origin: "https://custom.example.test/*", config: { provider, model: "test", baseUrl: address, hasApiKey: false } };
+  const page = renderSettings(document, model, createSettingsActions(app, { openOnboarding: async () => {}, refresh: () => {} }));
+  const section = page.querySelector("#section-generative")!;
+  expect(section.textContent).toContain(address);
+  const control = section.querySelector<HTMLInputElement>('[name="baseUrl"]')!;
+  expect(control.value).toBe(address);
+  expect(control.closest("details")).toBe(section.querySelector(".editor"));
 });

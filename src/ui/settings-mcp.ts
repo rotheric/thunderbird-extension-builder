@@ -269,6 +269,7 @@ function renderMcpServer(doc: Document, server: McpServerModel, actions: Setting
     return false;
   };
   const authorization = authorizationBlock(doc, need?.origin, (pattern) => submit("Signing in...", (f) => actions.authorizeMcp(f, { authorizationServer: pattern }), sameAsPrompt));
+  const signIn = button(doc, "Sign in", submit("Signing in...", (f) => actions.authorizeMcp(f), (f) => f.auth === "oauth"));
   add(root,
     h(doc, "summary", { text: server.id ? `${server.name} · ${server.address ?? server.origin ?? server.id} · ${server.tools.length} tools` : "Add server" }),
     h(doc, "p", { class: "hint", text: "Testing, discovering tools or signing in saves your changes first. Tool selections save immediately." }),
@@ -284,7 +285,7 @@ function renderMcpServer(doc: Document, server: McpServerModel, actions: Setting
       // network step did afterwards, so the section is redrawn from storage and the outcome (with its sentence that the save committed) is carried over.
       button(doc, "Test connection", submit("Testing...", (f) => actions.testMcp(f))),
       button(doc, "Discover tools", submit("Discovering...", (f) => actions.discoverMcp(f))),
-      server.auth.kind === "oauth" ? button(doc, "Sign in", submit("Signing in...", (f) => actions.authorizeMcp(f))) : null,
+      signIn,
       server.id !== "" ? keep(destructive, button(doc, "Disconnect", bound("Disconnecting...", (revision) => actions.disconnectMcp(server.id, revision)))) : null,
       server.id !== "" ? keep(destructive, button(doc, "Remove server", bound("Removing...", (revision) => actions.removeMcp(server.id, revision)), { kind: "danger" })) : null,
     ),
@@ -295,6 +296,8 @@ function renderMcpServer(doc: Document, server: McpServerModel, actions: Setting
   );
   const auth = fields.querySelector<HTMLSelectElement>('[name="auth"]')!;
   const syncAuth = () => {
+    signIn.hidden = auth.value !== "oauth";
+    if (authorization) authorization.hidden = signIn.hidden;
     for (const [name, kind] of Object.entries({ headerName: "header", headerValue: "header", bearer: "bearer", clientId: "oauth", scope: "oauth" })) {
       fields.querySelector(`[name="${name}"]`)!.closest<HTMLElement>(".field")!.hidden = auth.value !== kind;
     }
