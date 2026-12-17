@@ -161,6 +161,22 @@ describe("the briefing view's steps", () => {
     expect(pending[0]!.payload).toEqual({ planId: "p-1", destination: DESTINATION.signature });
   });
 
+  it("a Generate that finds no permitted destination says what is missing, not that the scope is wrong", async () => {
+    const held = heldBackground();
+    const target = document.createElement("div");
+    renderBriefingView(target, { background: held.background, requestReadAccess: async () => ({ granted: true, message: "" }) }, { mail: { open: vi.fn() } } as unknown as GuardedActions);
+    await until(() => held.pending.length === 1);
+    held.pending.shift()!.answer({ ok: true, destination: { ...DESTINATION, permitted: false }, watermark: null });
+    const generate = target.querySelector<HTMLButtonElement>("#briefing-generate")!;
+    await until(() => text(target, "#briefing-destination").includes("gen-1"));
+    expect(generate.hasAttribute("disabled")).toBe(true);
+    generate.removeAttribute("disabled"); // a click that a stale enabled state let through
+    generate.click();
+    await until(() => text(target, "#briefing-status") !== "");
+    expect(text(target, "#briefing-status")).toContain("permission denied");
+    expect(held.request.mock.calls.map(([type]) => type)).toEqual(["status"]);
+  });
+
   it("a refusal of the destination stops the briefing with its reason, and nothing more is asked", async () => {
     const { target, pending, request } = await mounted();
     target.querySelector<HTMLButtonElement>("#briefing-generate")!.click();

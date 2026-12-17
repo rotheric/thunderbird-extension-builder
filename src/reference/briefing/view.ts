@@ -190,7 +190,9 @@ export function renderBriefingView(target: Element, deps: BriefingViewDeps, acti
     previous.hidden = !coverage.textContent;
     if (!(await access.catch(() => ({ granted: false }))).granted) return void (current() && say(status, "Reading mail is not allowed. Allow it and generate again."));
     if (!current()) return;
-    if (chosen === undefined || !target?.permitted) return void (current() && say(status, "Choose a scope (1 to 90 days for recent messages)."));
+    if (target === undefined) return void (current() && say(status, refusalText("not_configured")));
+    if (!target.permitted) return void (current() && say(status, refusalText("endpoint_permission_denied")));
+    if (chosen === undefined) return void (current() && say(status, "Choose a scope (1 to 90 days for recent messages)."));
     root.setAttribute("data-running", "true");
     cancel.removeAttribute("disabled");
     try {
