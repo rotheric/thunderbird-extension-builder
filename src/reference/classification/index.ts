@@ -52,6 +52,6 @@ export function classificationModule(context: ModuleContext): ModuleRegistration
       // AC-SEC-5: the tags it applied are removed with "Clear all local data", from its own tag ledger.
       clearMailEffects: (actions, options) => clearClassifierTags(deps, actions, options),
     },
-    settingsSections: [{ category: "automation", id: "classification", title: "Automatic classification", mount: (target) => renderClassifierSettings(target, { background, projection, requestReadAccess: context.requestReadAccess }) }],
+    settingsSections: [{ category: "automation", id: "classification", title: "Automatic classification", mount: (target, actions) => renderClassifierSettings(target, { background, projection, requestReadAccess: context.requestReadAccess, openTagged: async () => (await actions.mail.showTagFolder(CLASSIFIER_TAG_KEY)).status === "ok" }) }],
   };
 }
