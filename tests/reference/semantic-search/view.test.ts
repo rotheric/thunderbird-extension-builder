@@ -105,6 +105,9 @@ describe("AC-SRCH-1: ranked results that open by their ref", () => {
     await search(target);
     const lis = items(target);
     expect(lis).toHaveLength(3);
+    expect(lis[0]!.querySelector("details")?.open).toBe(false);
+    expect(text(target, "index-count")).toBe("10 messages indexed");
+    expect($(target, "#search-query").hasAttribute("data-draft")).toBe(true);
     expect(lis[0]!.textContent).toContain("Subject 2");
     expect(lis[0]!.textContent).toContain("sender2@example.test");
     expect(lis[0]!.textContent).toContain("2026-01-02");

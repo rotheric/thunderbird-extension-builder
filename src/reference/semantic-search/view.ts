@@ -4,6 +4,7 @@
 // `messageDisplay.open`). Invariant S3: each query takes a new generation and aborts the one before; an answer, or an open outcome, of
 // an older generation is dropped, so a slow answer never replaces a newer one. A query carries the key of the space whose destination and
 // coverage the view shows (`space`); an answer of `changed` (another space now, nothing sent) makes the view show the current ones.
+import { actionBar, disclosure, h, settingsLink } from "../../presentation/dom";
 import type { CoverageOutcome, GuardedActions, IndexCoverage, SearchAccess, SearchResultItem, SearchViewOutcome } from "../../application";
 import type { Logger } from "../../domain";
 
@@ -101,9 +102,9 @@ function el<K extends keyof HTMLElementTagNameMap>(doc: Document, tag: K, attrs:
 
 export function renderSearchView(target: Element, deps: SearchViewDeps, actions: GuardedActions): () => void {
   const doc = target.ownerDocument;
-  const root = el(doc, "section", { "aria-labelledby": "search-title" });
+  const root = h(doc, "div", { class: "search-task" });
   const destination = el(doc, "p", { id: "search-destination" });
-  const query = el(doc, "input", { id: "search-query", type: "search", autocomplete: "off" });
+  const query = el(doc, "input", { id: "search-query", "data-draft": "", placeholder: "e.g. bills I still need to pay", type: "search", autocomplete: "off" });
   const run = el(doc, "button", { id: "search-run", type: "button" }, "Search");
   const cancel = el(doc, "button", { id: "search-cancel", type: "button" }, "Cancel");
   cancel.setAttribute("disabled", "");
@@ -116,7 +117,11 @@ export function renderSearchView(target: Element, deps: SearchViewDeps, actions:
   const resultsTitle = el(doc, "h3", { id: "search-results-title" }, "Results");
   const results = el(doc, "ol", { id: "search-results", "aria-labelledby": "search-results-title" });
   const label = el(doc, "label", { for: "search-query" }, "Search your mail by meaning");
-  root.append(el(doc, "h2", { id: "search-title" }, "Semantic search"), destination, label, doc.createTextNode(" "), query, doc.createTextNode(" "), run, doc.createTextNode(" "), cancel, status, retry, coverageLine, setup, resultsTitle, results);
+  const indexCount = h(doc, "span", { class: "hint", id: "index-count" });
+  run.className = "primary";
+  root.append(label, actionBar(doc, query, run, cancel), destination, status, retry,
+    coverageLine, actionBar(doc, setup, indexCount, settingsLink(doc, "search", "Index settings")),
+    h(doc, "div", { class: "mail-results" }, resultsTitle, results));
   target.replaceChildren(root);
 
   let alive = true;
@@ -136,6 +141,7 @@ export function renderSearchView(target: Element, deps: SearchViewDeps, actions:
     say(destination, text === undefined ? "" : `Your query is sent to ${text}. No mail text is sent with it.`);
   };
   const showCoverage = (coverage: IndexCoverage | undefined): void => {
+    say(indexCount, coverage?.state === "complete" ? `${coverage.inIndex} messages indexed` : "");
     say(coverageLine, coverage === undefined ? "" : (coverageNotice(coverage) ?? ""));
     say(setup, setupLabel(coverage));
     if (coverage !== undefined && offersSetup(coverage)) setup.removeAttribute("hidden");
@@ -150,6 +156,7 @@ export function renderSearchView(target: Element, deps: SearchViewDeps, actions:
   };
   const idle = (): void => {
     controller = undefined;
+    root.setAttribute("aria-busy", "false");
     cancel.setAttribute("disabled", "");
     if (coverageFailed) run.setAttribute("disabled", "");
     else run.removeAttribute("disabled");
@@ -172,9 +179,10 @@ export function renderSearchView(target: Element, deps: SearchViewDeps, actions:
   const resultItem = (item: SearchResultItem, at: number): HTMLLIElement => {
     const li = el(doc, "li");
     const score = `similarity ${item.score.toFixed(3)}`;
+    const relevance = disclosure(doc, "Relevance", h(doc, "span", { text: score }));
     if (item.status !== "resolved") {
       // AC-SRCH-3: the reason, and nothing to open (the item carries no ref).
-      li.append(el(doc, "span", { class: "search-unresolved" }, UNRESOLVED_RESULT_TEXT[item.status]), doc.createTextNode(` (${[item.date, score].filter(Boolean).join(", ")})`));
+      li.append(el(doc, "span", { class: "search-unresolved" }, UNRESOLVED_RESULT_TEXT[item.status]), doc.createTextNode(` ${item.date ?? ""}`), relevance);
       return li;
     }
     const outcome = el(doc, "span", { role: "status" });
@@ -196,7 +204,7 @@ export function renderSearchView(target: Element, deps: SearchViewDeps, actions:
         }
       })();
     });
-    li.append(open, doc.createTextNode(` from ${item.from}, ${item.date}, ${score}`), outcome);
+    li.append(open, h(doc, "span", { class: "hint", text: `${item.from} · ${item.date} · ${item.ref.folderPath}` }), outcome, relevance);
     return li;
   };
 
@@ -234,6 +242,7 @@ export function renderSearchView(target: Element, deps: SearchViewDeps, actions:
     controller?.abort();
     const mine = new AbortController();
     controller = mine;
+    root.setAttribute("aria-busy", "true");
     cancel.removeAttribute("disabled");
     results.replaceChildren();
     const space = shownSpace;
@@ -316,9 +325,14 @@ export function renderSearchView(target: Element, deps: SearchViewDeps, actions:
         showCoverageFailed();
       });
   }
+  const onFocus = () => {
+    if (!controller && !results.childElementCount && !coverageFailed && !setup.hidden) refresh(++generation, true);
+  };
+  doc.defaultView?.addEventListener("focus", onFocus);
   refresh(generation, true);
 
   return () => {
+    doc.defaultView?.removeEventListener("focus", onFocus);
     alive = false;
     generation++;
     controller?.abort();

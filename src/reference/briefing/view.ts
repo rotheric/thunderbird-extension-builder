@@ -6,6 +6,7 @@
 // reconciles the ref through the resolver first). A newer Generate, Cancel or the unmount abandons the run: its requests carry the run's abort
 // signal, so the one in flight is cancelled in the background too; its later answers are not drawn, and a result not drawn is never accepted
 // (`accept`), so it does not move "since last briefing" on.
+import { actionBar, field, h, settingsLink } from "../../presentation/dom";
 import type { BackgroundAccess, GuardedActions } from "../../application";
 import type { JsonValue, Logger } from "../../domain";
 import { SUMMARIZE_CHUNK, type Briefing, type BriefingPlan, type BriefingScope } from "./briefing";
@@ -66,10 +67,10 @@ const isRecord = (v: unknown): v is Record<string, unknown> => typeof v === "obj
 
 export function renderBriefingView(target: Element, deps: BriefingViewDeps, actions: GuardedActions): () => void {
   const doc = target.ownerDocument;
-  const root = el(doc, "section", { "aria-labelledby": "briefing-title" });
-  const scope = el(doc, "select", { id: "briefing-scope" });
+  const root = h(doc, "div", { class: "briefing-task" });
+  const scope = el(doc, "select", { id: "briefing-scope", "data-draft": "" });
   for (const [value, label] of [["unread", "Unread messages"], ["recent", "Recent messages (last days)"], ["since_last", "Since the last briefing"]] as const) scope.append(el(doc, "option", { value }, label));
-  const days = el(doc, "input", { id: "briefing-days", type: "number", min: "1", max: "90", value: "1" });
+  const days = el(doc, "input", { id: "briefing-days", "data-draft": "", type: "number", min: "1", max: "90", value: "1" });
   const destination = el(doc, "p", { id: "briefing-destination" });
   const generate = el(doc, "button", { id: "briefing-generate", type: "button" }, "Generate briefing");
   const cancel = el(doc, "button", { id: "briefing-cancel", type: "button" }, "Cancel");
@@ -78,7 +79,17 @@ export function renderBriefingView(target: Element, deps: BriefingViewDeps, acti
   const status = el(doc, "p", { id: "briefing-status", role: "status", "aria-live": "polite" });
   const coverage = el(doc, "p", { id: "briefing-coverage" });
   const result = el(doc, "div", { id: "briefing-result" });
-  root.append(el(doc, "h2", { id: "briefing-title" }, "Inbox briefing"), el(doc, "label", { for: "briefing-scope" }, "Scope "), scope, doc.createTextNode(" "), el(doc, "label", { for: "briefing-days" }, "Days "), days, destination, generate, doc.createTextNode(" "), cancel, status, coverage, result);
+  const dayField = field(doc, "Days", days);
+  const updateScope = () => { dayField.hidden = scope.value !== "recent"; };
+  scope.addEventListener("change", updateScope);
+  updateScope();
+  const configure = settingsLink(doc, "models", "Configure model");
+  configure.hidden = true;
+  const previous = h(doc, "p", { class: "hint", text: "Showing the previous briefing." });
+  previous.hidden = true;
+  generate.className = "primary";
+  root.append(h(doc, "div", { class: "row" }, field(doc, "Scope", scope), dayField),
+    destination, configure, actionBar(doc, generate, cancel), status, previous, coverage, result);
   target.replaceChildren(root);
 
   let alive = true;
@@ -103,13 +114,21 @@ export function renderBriefingView(target: Element, deps: BriefingViewDeps, acti
   const showDestination = (): void => {
     const since = watermark === null ? "no briefing yet" : `last briefing ${new Date(watermark).toLocaleString()}`;
     say(destination, shown === undefined ? "No generative model is configured. Configure one in the settings." : `Mail in the briefing's scope is sent to ${shown.text} (${since}).`);
+    configure.hidden = shown?.permitted === true;
     if (shown === undefined) generate.setAttribute("disabled", "");
     else generate.removeAttribute("disabled");
   };
+  let revision = 0;
   const refresh = async (signal: AbortSignal = mounted.signal): Promise<void> => {
+    const mine = ++revision;
     const answer = await ask("status", {}, signal);
-    if (!alive) return;
-    if (answer.ok !== true) return say(destination, "Where mail would be sent can't be read right now.");
+    if (!alive || signal.aborted || mine !== revision) return;
+    if (answer.ok !== true) {
+      shown = undefined;
+      generate.disabled = true;
+      configure.hidden = false;
+      return say(destination, "Where mail would be sent can't be read right now.");
+    }
     shown = isRecord(answer.destination) ? (answer.destination as unknown as Destination) : undefined;
     watermark = typeof answer.watermark === "number" ? answer.watermark : null;
     showDestination();
@@ -154,6 +173,8 @@ export function renderBriefingView(target: Element, deps: BriefingViewDeps, acti
     // The permission request is the first statement of the click, inside its user gesture.
     const access = deps.requestReadAccess();
     running?.abort();
+    cancel.disabled = true;
+    root.setAttribute("aria-busy", "false");
     const controller = new AbortController();
     running = controller;
     const { signal } = controller;
@@ -165,10 +186,11 @@ export function renderBriefingView(target: Element, deps: BriefingViewDeps, acti
     };
     const chosen = chosenScope();
     const target = shown;
-    result.replaceChildren();
-    say(coverage, "");
-    if (!(await access).granted) return void (current() && say(status, "Reading mail is not allowed. Allow it and generate again."));
+    previous.hidden = !coverage.textContent;
+    if (!(await access.catch(() => ({ granted: false }))).granted) return void (current() && say(status, "Reading mail is not allowed. Allow it and generate again."));
+    if (!current()) return;
     if (chosen === undefined || target === undefined) return void (current() && say(status, "Choose a scope (1 to 90 days for recent messages)."));
+    root.setAttribute("aria-busy", "true");
     cancel.removeAttribute("disabled");
     try {
       say(status, "Finding messages…");
@@ -193,23 +215,28 @@ export function renderBriefingView(target: Element, deps: BriefingViewDeps, acti
       if (answer.ok !== true || !isRecord(answer.briefing)) return await stop(String(answer.error));
       say(status, "");
       const briefing = answer.briefing as unknown as Briefing;
+      previous.hidden = true;
       renderBriefing(briefing);
       // Drawn, so accepted: only this moves "since last briefing" on (a result abandoned above, or one over a cut input, is never accepted).
       if (briefing.truncated !== true) await ask("accept", { planId: plan.id }, signal);
       await refresh(signal);
     } finally {
-      if (current()) cancel.setAttribute("disabled", "");
+      if (current()) { cancel.disabled = true; root.setAttribute("aria-busy", "false"); }
     }
   };
 
   generate.addEventListener("click", () => void run());
   cancel.addEventListener("click", () => {
     running?.abort();
+    root.setAttribute("aria-busy", "false");
     cancel.setAttribute("disabled", "");
     say(status, refusalText("cancelled"));
   });
+  const onFocus = () => { if (!shown?.permitted && cancel.disabled) void refresh(); };
+  doc.defaultView?.addEventListener("focus", onFocus);
   void refresh();
   return () => {
+    doc.defaultView?.removeEventListener("focus", onFocus);
     alive = false;
     running?.abort();
     mounted.abort();

@@ -42,6 +42,14 @@ describe("AC-BRF-6: the briefing grouped by development, with sources that open 
     const generate = target.querySelector<HTMLButtonElement>("#briefing-generate")!;
     await until(() => !generate.hasAttribute("disabled"));
     expect(text(target, "#briefing-destination")).toContain("gen.example.test");
+    const scope = target.querySelector<HTMLSelectElement>("#briefing-scope")!;
+    const dayField = target.querySelector("#briefing-days")!.parentElement!;
+    expect(dayField.hidden).toBe(true);
+    scope.value = "recent";
+    scope.dispatchEvent(new Event("change"));
+    expect(dayField.hidden).toBe(false);
+    scope.value = "unread";
+    scope.dispatchEvent(new Event("change"));
     // Nothing was sent before the click.
     expect(w.model.syntheses).toHaveLength(0);
     generate.click();

@@ -17,3 +17,12 @@
 .chat-source:hover, .briefing-source:hover, .search-open:hover { text-decoration: underline; }
 .chat-composer { margin-block-start: auto; }
 .chat-task { min-height: calc(100vh - 20rem); display: flex; flex-direction: column; }
+.search-task .actions { align-items: center; }
+#search-query { flex: 1 1 16rem; min-width: 0; font: inherit; color: inherit; background: var(--bg); padding: .6rem .75rem; border: 1px solid var(--border); }
+#search-results-title:has(+ ol:empty) { display: none; }
+#search-results details, .briefing-sources { color: var(--muted); font-size: .9em; margin-block: .4rem; }
+.search-open { font-weight: 600; }
+.briefing-sources { display: block; }
+.briefing-source { padding-block: .2rem; }
+.briefing-development { border-block-start: 1px solid var(--border); margin-block: 1.25rem; }
+#briefing-coverage:not(:empty) { padding: .8rem 1rem; background: var(--card); border-radius: .5rem; }
