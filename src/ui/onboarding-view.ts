@@ -105,15 +105,21 @@ function modelStep(doc: Document, role: ModelRole, actions: WizardActions, kit: 
     if (URL.canParse(url.value)) {
       const parsed = new URL(url.value);
       if (!parsed.username && !parsed.password && !parsed.search && !parsed.hash) d.baseUrl = url.value;
+    } else if (!/[@?#]/.test(url.value)) {
+      // Half-typed text that is not a URL yet (no scheme, a space) cannot hold credentials, a query or a fragment without one of these characters: keep it.
+      d.baseUrl = url.value;
     }
     if (!d.baseUrl && (url.value || (draft?.reenterUrl && draft.provider === provider.value))) d.reenterUrl = true;
     if (key.value) d.reenterKey = true;
     drafts.set(role, d);
   };
+  /** Whether this entry already asked to re-enter a dropped URL: asked once, a second Save or Test with the field empty means the provider's default is wanted. */
+  let reminded = false;
   const submit = (save: boolean) => {
-    if (draft?.reenterUrl && provider.value === draft.provider && !url.value) {
+    if (draft?.reenterUrl && provider.value === draft.provider && !url.value && !reminded) {
+      reminded = true;
       advanced.open = true;
-      ui.show("Re-enter the connection URL before using this draft.", "error");
+      ui.show("Re-enter the connection URL before using this draft, or leave it empty and click again to use the provider's default.", "error");
       url.focus();
       return;
     }

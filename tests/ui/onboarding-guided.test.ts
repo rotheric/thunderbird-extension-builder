@@ -60,6 +60,33 @@ describe("setup follows capabilities and the user's goals", () => {
     }
   });
 
+  it("a dropped URL is asked for once; a second click with the field empty uses the provider's default", async () => {
+    const { root, next } = await wizard(["search"]);
+    await next("Get started");
+    setValue(root, "provider", "openai");
+    setValue(root, "baseUrl", "https://user:secret@example.org/v1");
+    setValue(root, "model", "embed");
+    await next("Back");
+    await next("Get started");
+    expect(root.querySelector<HTMLInputElement>("[name=baseUrl]")!.value).toBe("");
+    expect(await next("Save and continue")).toBe("Embedding model");
+    expect(root.textContent).toContain("Re-enter the connection URL");
+    expect(await next("Save and continue")).toBe("Mail access");
+  });
+
+  it("keeps half-typed text that is not a URL yet across Back, without asking to re-enter it", async () => {
+    const { root, next } = await wizard(["search"]);
+    await next("Get started");
+    setValue(root, "provider", "openai-compatible");
+    setValue(root, "baseUrl", "http://local host");
+    await next("Back");
+    await next("Get started");
+    expect(root.querySelector<HTMLInputElement>("[name=baseUrl]")!.value).toBe("http://local host");
+    setValue(root, "baseUrl", "");
+    await next("Save and continue");
+    expect(root.textContent).not.toContain("Re-enter the connection URL");
+  });
+
   it("opens a search-only path from a search setup link", async () => {
     const { root, next } = await wizard(["generative", "search"], true);
     expect(root.querySelectorAll("input")).toHaveLength(1);
