@@ -37,3 +37,5 @@ A mounted section receives interactive authority until unmount. Full refreshes a
 2. Select each authentication type when adding a server. Verify that only fields for that method appear. Decline the site permission and check that retry remains available.
 3. Review automation with no model, follow the configuration link, then return after saving. Check that the selected destination and tag synchronization notice appear before approval.
 4. Remove a module in a temporary build. Verify that unrelated categories still work and the removed module's section is gone.
+
+Before an ordinary redraw the settings host dispatches `settingsrefresh` on each mounted target just before unmount. The classifier uses this to retain explicit checkbox edits in memory for the next mount. It fetches the latest approval, folders and model again, restores edits only for available folders, and labels them as unsaved. Clearing data and leaving the page unmount without this event. Never retain actions, grants, destination signatures or credentials in a module draft.

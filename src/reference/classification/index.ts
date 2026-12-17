@@ -24,6 +24,7 @@ export { PERMISSION_DENIED_TEXT } from "./view";
 export function classificationModule(context: ModuleContext): ModuleRegistration {
   const { mail, records, projection, background, logger, clock } = context;
   const deps = { inflight: classifierInflight(), mail, records, projection, background, logger, clock };
+  const folderDraft = new Map<string, boolean>();
   const settingsRequests = classificationRequests(deps);
   const perMessage = messageRequests({ mail, records, clock, logger, background, prompts: context.promptExecutor });
   return {
@@ -52,6 +53,6 @@ export function classificationModule(context: ModuleContext): ModuleRegistration
       // AC-SEC-5: the tags it applied are removed with "Clear all local data", from its own tag ledger.
       clearMailEffects: (actions, options) => clearClassifierTags(deps, actions, options),
     },
-    settingsSections: [{ category: "automation", id: "classification", title: "Automatic classification", mount: (target, actions) => renderClassifierSettings(target, { background, projection, requestReadAccess: context.requestReadAccess, openTagged: async () => (await actions.mail.showTagFolder(CLASSIFIER_TAG_KEY)).status === "ok" }) }],
+    settingsSections: [{ category: "automation", id: "classification", title: "Automatic classification", mount: (target, actions) => renderClassifierSettings(target, { folderDraft, background, projection, requestReadAccess: context.requestReadAccess, openTagged: async () => (await actions.mail.showTagFolder(CLASSIFIER_TAG_KEY)).status === "ok" }) }],
   };
 }

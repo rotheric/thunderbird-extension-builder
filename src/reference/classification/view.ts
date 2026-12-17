@@ -7,6 +7,7 @@ import type { ClassifierAnswer, ClassifierStatus } from "./requests";
 import { CLASSIFIER_MAX_FOLDERS } from "./settings";
 
 interface ClassifierViewDeps {
+  folderDraft?: Map<string, boolean>;
   openTagged?: () => Promise<boolean>;
   background: Pick<BackgroundAccess, "request">;
   projection: Pick<ProjectionService, "enable">;
@@ -76,8 +77,14 @@ export function renderClassifierSettings(target: Element, deps: ClassifierViewDe
   enableButton.className = "primary";
   state.className = "classification-state";
   tagSync.className = "hint warn";
+  const draftNotice = el("p", "Unsaved folder edits. Check the destination and selected folders before approving.");
+  draftNotice.hidden = true;
+  const draft = deps.folderDraft ?? new Map<string, boolean>();
+  let preserve = false;
+  const retain = () => { preserve = true; };
+  target.addEventListener("settingsrefresh", retain);
   actions.append(enableButton, disableButton);
-  root.append(state, intro, destination, modelLink, fieldset, tagSync, actions, notice);
+  root.append(state, intro, destination, modelLink, fieldset, draftNotice, tagSync, actions, notice);
   target.append(root);
 
   let shown: ClassifierStatus | undefined;
@@ -120,11 +127,23 @@ export function renderClassifierSettings(target: Element, deps: ClassifierViewDe
     for (const { box } of boxes.values()) box.parentElement?.remove();
     boxes.clear();
     const chosen = new Set(s.folders.map(folderKey));
+    // Restore only explicit edits to folders still offered. The grant, revision
+    // and destination always come from the newly fetched status.
+    const available = new Set(status.folders.map(folderKey));
+    for (const key of draft.keys()) if (!available.has(key) || draft.get(key) === chosen.has(key)) draft.delete(key);
+    draftNotice.hidden = !draft.size;
     for (const f of status.folders) {
       const label = el("label");
       const box = el("input");
       box.type = "checkbox";
-      box.checked = chosen.has(folderKey(f));
+      const key = folderKey(f);
+      box.checked = draft.get(key) ?? chosen.has(key);
+      box.addEventListener("change", () => {
+        if (unmounted || boxes.get(key)?.box !== box) return;
+        if (box.checked === chosen.has(key)) draft.delete(key);
+        else draft.set(key, box.checked);
+        draftNotice.hidden = !draft.size;
+      });
       label.append(box, doc.createTextNode(` ${f.accountName ?? f.accountId}: ${f.name} (${f.path})`));
       fieldset.append(label);
       boxes.set(folderKey(f), { box, folder: { accountId: f.accountId, path: f.path } });
@@ -148,6 +167,7 @@ export function renderClassifierSettings(target: Element, deps: ClassifierViewDe
     try {
       const answer = (await send()) as ClassifierAnswer;
       if (unmounted) return;
+      if (answer.ok) draft.clear();
       notice.textContent = answer.ok ? "Saved." : errorText(answer.error);
     } catch {
       if (!unmounted) notice.textContent = errorText("failed");
@@ -207,6 +227,8 @@ export function renderClassifierSettings(target: Element, deps: ClassifierViewDe
   void load();
   return () => {
     unmounted = true;
+    target.removeEventListener("settingsrefresh", retain);
+    if (!preserve) draft.clear();
     generation++;
   };
 }

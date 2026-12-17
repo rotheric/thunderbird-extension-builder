@@ -14,10 +14,10 @@ export { mcpServerToken, outcomeLine, type RefreshNotice, type SettingsActions }
 // reads a global, a storage or the network, so every section renders in a test with a plain model and recording actions.
 
 /** One notice, or several (a redraw that folds the outcomes of actions in different sections). */
-export type RefreshNotices = RefreshNotice | readonly RefreshNotice[];
+type RefreshNotices = RefreshNotice | readonly RefreshNotice[];
 const noticeList = (notices: RefreshNotices | undefined): RefreshNotice[] => (notices === undefined ? [] : Array.isArray(notices) ? [...(notices as readonly RefreshNotice[])] : [notices as RefreshNotice]);
 /** Folds `later` over `earlier`: one notice per section, the newest wins. */
-export function foldNotices(earlier: RefreshNotices | undefined, later: RefreshNotices | undefined): RefreshNotices | undefined {
+function foldNotices(earlier: RefreshNotices | undefined, later: RefreshNotices | undefined): RefreshNotices | undefined {
   const bySection = new Map<string, RefreshNotice>();
   for (const n of [...noticeList(earlier), ...noticeList(later)]) bySection.set(n.section ?? "", n);
   const all = [...bySection.values()];
@@ -205,22 +205,28 @@ export function refreshSections(doc: Document, container: HTMLElement, model: Se
  * `<section>`. A module whose `mount` throws gets an error line in its own section and the others still mount. Returns one
  * function that unmounts everything (it revokes the interactive authority the host handed each module).
  */
-export function mountModuleSections(doc: Document, parent: HTMLElement, specs: ReadonlyArray<{ id: string; title: string; mount(target: Element): void | (() => void) }>): () => void {
-  const unmounts: Array<() => void> = [];
+export function mountModuleSections(doc: Document, parent: HTMLElement, specs: ReadonlyArray<{ id: string; title: string; mount(target: Element): void | (() => void) }>): (preserveDrafts?: boolean) => void {
+  const unmounts: Array<(preserveDrafts: boolean) => void> = [];
   for (const spec of specs) {
     const body = h(doc, "div", { class: "module-section" });
     parent.append(section(doc, `section-module-${spec.id}`, spec.title, body));
     try {
       const unmount = spec.mount(body);
-      if (typeof unmount === "function") unmounts.push(unmount);
+      if (typeof unmount === "function") unmounts.push((preserveDrafts) => {
+        try {
+          if (preserveDrafts) body.dispatchEvent(new Event("settingsrefresh"));
+        } finally {
+          unmount();
+        }
+      });
     } catch {
       body.textContent = "This section could not be shown.";
     }
   }
-  return () => {
+  return (preserveDrafts = false) => {
     for (const unmount of unmounts.splice(0)) {
       try {
-        unmount();
+        unmount(preserveDrafts);
       } catch {
         /* the page is going away */
       }

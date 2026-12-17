@@ -176,3 +176,31 @@ it("offers model setup and a recoverable tag-folder action without enabling auto
   expect(review.disabled).toBe(false);
   unmount();
 });
+
+it("retains explicit edits across ordinary refreshes without restoring authority or keeping drafts on reset", async () => {
+  const { mountModuleSections } = await import("../../../src/ui/settings-view");
+  const w = classifierWorld();
+  const background = start(w);
+  const page = w.startPage();
+  const sections = page.modules.settingsSections().filter(s => s.id === "classification");
+  const mount = async () => {
+    const target = document.createElement("div");
+    document.body.append(target);
+    const off = mountModuleSections(document, target, sections);
+    await until(() => target.querySelector("input") !== null);
+    const box = [...target.querySelectorAll("label")].find(l => l.textContent?.includes("(/Archive)"))!.querySelector("input")!;
+    return { target, box, off };
+  };
+  const first = await mount();
+  first.box.click();
+  expect(first.box.checked).toBe(true);
+  first.off(true);
+  const second = await mount();
+  expect(second.box.checked).toBe(true);
+  expect([...second.target.querySelectorAll("p")].some(p => !p.hidden && p.textContent?.includes("Unsaved folder edits"))).toBe(true);
+  expect((await status(background)).settings.enabled).toBe(false);
+  second.off(false);
+  const third = await mount();
+  expect(third.box.checked).toBe(false);
+  third.off();
+});
