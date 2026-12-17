@@ -22,6 +22,13 @@ function fixture(manifest) {
     ref: { accountId: "work", folderPath: "/Inbox", fingerprint: "example", lastNumericId: i + 1 },
   }));
   window.browser = {
+    ...(location.search === "?message" ? {
+      tabs: { query: async () => [{ id: 1 }] },
+      messageDisplay: { getDisplayedMessages: async () => [{
+        id: 17, author: "A. Example", subject: "Invoice", date: new Date(2026, 11, 5),
+        folder: { accountId: "work", path: "/Inbox", name: "Inbox" }, size: 123,
+      }] },
+    } : {}),
     storage: { local: { get: async () => ({}) } },
     permissions: { contains: async () => false, getAll: async () => ({ permissions: [], origins: [] }) },
     runtime: {
@@ -91,6 +98,11 @@ async function check(browser, colorScheme, width) {
   await visit("popup.html");
   await page.locator("#popup button").first().waitFor();
   await audit("popup");
+  await visit("popup.html?message");
+  await page.locator("#popup .model-offer:visible").waitFor();
+  assert.equal(await page.locator('#popup a[href$="#models"]:visible').count(), 1);
+  assert.equal(await page.locator("#popup [data-needs-model]:visible").count(), 0);
+  await audit("popup without model");
   await visit("space.html#chat");
   await page.locator("#chat-input").fill("draft");
   await audit("chat");
@@ -98,10 +110,19 @@ async function check(browser, colorScheme, width) {
   await page.locator("#filter-condition").waitFor();
   assert.equal(await page.evaluate(() => document.activeElement.tagName), "H2");
   await audit("filter");
+  await page.locator("#filter-scope").selectOption("lastDays");
+  await page.locator("#filter-days").fill("14");
+  await page.locator("#filter-condition").fill("Has a deadline");
+  await page.locator("#filter-model").evaluate(input => { input.closest("details").open = true; });
+  await page.locator("#filter-model").fill("demo-override");
+  await audit("filter expanded");
   await page.goBack();
   assert.equal(await page.locator("#chat-input").inputValue(), "draft");
   await page.goForward();
   await page.locator("#filter-condition").waitFor();
+  assert.equal(await page.locator("#filter-model:visible").inputValue(), "demo-override");
+  assert.equal(await page.locator("#filter-days:visible").inputValue(), "14");
+  assert.equal(await page.locator("#filter-condition").inputValue(), "Has a deadline");
   await page.locator('[data-view="briefing"]').press("Enter");
   await audit("briefing");
   await page.locator('[data-view="semantic-search"]').press("Enter");
