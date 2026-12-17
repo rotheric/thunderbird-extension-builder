@@ -4,6 +4,7 @@
 // that destination, and the background refuses it (`changed`) when another model is configured by then. A run is a dry run
 // (AC-FILT-2): the background keeps its result, and only "Tag matches" (naming that result) tags anything, after the tag-sync
 // notice and the confirmation the background relays to this page. Cancel and the unmount abort the request: the background stops.
+import { actionBar, button, disclosure, field, h, settingsLink } from "../../presentation/dom";
 import type { BackgroundAccess, ProjectOutcome } from "../../application";
 import type { JsonValue, Logger } from "../../domain";
 
@@ -94,24 +95,18 @@ export const TAG_SYNC_NOTICE =
 
 export function renderFilterView(target: Element, deps: FilterViewDeps): () => void {
   const doc = target.ownerDocument;
-  const root = el(doc, "section", { "aria-labelledby": "filter-title" });
-  const field = (labelText: string, id: string, control: El): El => {
-    const wrap = el(doc, "div");
-    wrap.append(el(doc, "label", { for: id }, labelText), doc.createTextNode(" "), control);
-    return wrap;
-  };
-
+  const root = h(doc, "div", { class: "filter-task" });
   const status = el(doc, "p", { id: "filter-status", role: "status", "aria-live": "polite" });
   const destination = el(doc, "p", { id: "filter-destination" });
   const source = el(doc, "p", { id: "filter-source" });
-  const condition = el(doc, "textarea", { id: "filter-condition", rows: "3", cols: "60" });
+  const condition = el(doc, "textarea", { id: "filter-condition", rows: "3", "data-draft": "", placeholder: "Ask me to pay, sign or reply by Friday" });
   const scope = el(doc, "select", { id: "filter-scope" });
   for (const [value, label] of [["selected", "Selected messages"], ["folder", "Current folder"], ["unread", "Unread messages"], ["lastDays", "Last N days"]] as const) {
     scope.append(el(doc, "option", { value }, label));
   }
-  const days = el(doc, "input", { id: "filter-days", type: "number", min: "1", value: "7" });
+  const days = el(doc, "input", { id: "filter-days", "data-draft": "", type: "number", min: "1", value: "7" });
   const model = el(doc, "input", { id: "filter-model", type: "text", autocomplete: "off" });
-  const run = el(doc, "button", { id: "filter-run", type: "button" }, "Run filter (dry run)");
+  const run = el(doc, "button", { id: "filter-run", type: "button" }, "Preview matches");
   const cancel = el(doc, "button", { id: "filter-cancel", type: "button" }, "Cancel");
   cancel.setAttribute("disabled", "");
   const matchesTitle = el(doc, "h3", { id: "filter-matches-title" }, "Matches");
@@ -120,7 +115,7 @@ export function renderFilterView(target: Element, deps: FilterViewDeps): () => v
   const errorsList = el(doc, "ul", { "aria-labelledby": "filter-errors-title" });
 
   const allowRead = el(doc, "button", { id: "filter-allow-read", type: "button" }, "Allow reading mail");
-  const enable = el(doc, "button", { id: "filter-enable", type: "button" }, "Enable tag projection");
+  const enable = el(doc, "button", { id: "filter-enable", type: "button" }, "Allow tagging messages");
   const project = el(doc, "button", { id: "filter-project", type: "button" }, "Tag matches and show the tag folder");
   project.setAttribute("disabled", "");
   const cleanup = el(doc, "button", { id: "filter-cleanup", type: "button" }, "Remove result tags");
@@ -132,32 +127,44 @@ export function renderFilterView(target: Element, deps: FilterViewDeps): () => v
   const noticeCancel = el(doc, "button", { id: "filter-notice-cancel", type: "button" }, "Not now");
   notice.append(el(doc, "h3", { id: "filter-notice-title" }, "Tags are synced to IMAP servers"), el(doc, "p", {}, TAG_SYNC_NOTICE), ack, doc.createTextNode(" "), noticeCancel);
 
+  const dayField = field(doc, "Days", days);
+  const scopeHint = h(doc, "p", { class: "hint" });
+  const inspect = button(doc, "Check selection", async () => {
+    inspect.disabled = true;
+    const result = await ask("selection");
+    inspect.disabled = false;
+    if (alive && scope.value === "selected") {
+      const folder = typeof result.folder === "string" ? ` in ${result.folder}` : "";
+      scopeHint.textContent = typeof result.count === "number"
+        ? `${result.count} selected${folder} at last check. Preview uses the selection at run time.`
+        : "Could not check the selection. Allow reading mail and try again.";
+    }
+  });
+  const updateScope = () => {
+    dayField.hidden = scope.value !== "lastDays";
+    inspect.hidden = scope.value !== "selected";
+    scopeHint.textContent = scope.value === "selected" || scope.value === "folder" ? "Uses the most recently viewed mail tab."
+      : scope.value === "handoff" ? "Uses the selection from the context menu." : "Includes messages across accounts and folders.";
+  };
+  scope.addEventListener("input", updateScope);
+  scope.addEventListener("change", updateScope);
+  updateScope();
+  const configure = settingsLink(doc, "models", "Choose model");
+  configure.hidden = true;
+  const results = h(doc, "div", { class: "mail-results" }, matchesTitle, matchesList, errorsTitle, errorsList);
+  results.hidden = true;
+  const tagActions = actionBar(doc, enable, project);
+  tagActions.hidden = true;
+  run.className = "primary";
+  const override = h(doc, "p", { class: "hint" });
+  model.addEventListener("input", () => { override.textContent = model.value.trim() ? `Using model ${model.value.trim()} at the same endpoint for this preview.` : ""; });
   root.append(
-    el(doc, "h2", { id: "filter-title" }, "Prompt filter"),
-    status,
-    destination,
-    field("Condition (what a matching email must satisfy)", "filter-condition", condition),
-    field("Messages to check", "filter-scope", scope),
-    source,
-    field("Days (for \"Last N days\")", "filter-days", days),
-    field("Model (empty: the configured model)", "filter-model", model),
-    run,
-    doc.createTextNode(" "),
-    cancel,
-    matchesTitle,
-    matchesList,
-    errorsTitle,
-    errorsList,
-    el(doc, "h3", {}, "Tag folder"),
-    allowRead,
-    doc.createTextNode(" "),
-    enable,
-    doc.createTextNode(" "),
-    project,
-    doc.createTextNode(" "),
-    cleanup,
-    projectionStatus,
-    notice,
+    destination, configure,
+    field(doc, "Messages to check", scope), scopeHint, actionBar(doc, inspect, allowRead), dayField,
+    field(doc, "Condition (what a matching email must satisfy)", condition),
+    disclosure(doc, "Use a different model", field(doc, "Model name", model, "Leave blank to use the configured model.")),
+    override, actionBar(doc, run, cancel), status, source, results, tagActions, notice,
+    disclosure(doc, "Manage previous result tags", cleanup), projectionStatus,
   );
   target.replaceChildren(root);
 
@@ -180,6 +187,8 @@ export function renderFilterView(target: Element, deps: FilterViewDeps): () => v
   /** One place decides which of the projection controls are usable, from the state they depend on. */
   const syncProjectionControls = (): void => {
     if (!alive) return;
+    root.setAttribute("aria-busy", String(projecting || controller !== undefined));
+    tagActions.hidden = !last?.matches || !last.resultId;
     const canProject = !projecting && controller === undefined && last !== undefined && last.matches > 0 && last.resultId !== null;
     if (canProject) project.removeAttribute("disabled");
     else project.setAttribute("disabled", "");
@@ -187,7 +196,7 @@ export function renderFilterView(target: Element, deps: FilterViewDeps): () => v
     else ack.removeAttribute("disabled");
     // Run stays off for the whole projection flow too (a rerun would replace the result being tagged).
     if (controller === undefined) {
-      if (projecting) run.setAttribute("disabled", "");
+      if (projecting || !shown) run.setAttribute("disabled", "");
       else run.removeAttribute("disabled");
     }
   };
@@ -240,12 +249,22 @@ export function renderFilterView(target: Element, deps: FilterViewDeps): () => v
   const refresh = async (): Promise<void> => {
     const answer = await ask("status");
     if (!alive) return;
+    shown = undefined;
+    configure.hidden = false;
+    run.disabled = true;
     if (answer.ok !== true) return say(destination, "Where mail would be sent can't be read right now.");
     shown = isRecord(answer.destination) ? (answer.destination as unknown as Destination) : undefined;
     say(destination, shown === undefined ? "No generative model is configured. Configure one in the settings." : `The messages checked are sent to ${shown.text}.`);
+    configure.hidden = shown?.permitted === true;
+    run.disabled = !shown || !!controller || projecting;
     offerHandoff(answer.handoff);
+    updateScope();
   };
   let ready = refresh();
+  const onFocus = () => {
+    if (alive && !controller && !projecting && !shown) ready = refresh();
+  };
+  doc.defaultView?.addEventListener("focus", onFocus);
 
   const scopeChoice = (): Record<string, JsonValue> => {
     const kind = scope.value;
@@ -259,10 +278,13 @@ export function renderFilterView(target: Element, deps: FilterViewDeps): () => v
   };
 
   const renderResult = (result: ShownResult): void => {
+    results.hidden = !result.matches.length && !result.errors.length;
+    matchesTitle.hidden = !result.matches.length;
+    errorsTitle.hidden = !result.errors.length;
     matchesList.replaceChildren(
       ...result.matches.map((m) => {
         const li = el(doc, "li");
-        li.append(el(doc, "strong", {}, m.subject), doc.createTextNode(` (${m.from}): `), doc.createTextNode(m.reason));
+        li.append(el(doc, "strong", {}, m.subject), el(doc, "span", { class: "hint" }, m.from), doc.createTextNode(m.reason));
         if (m.partial) li.append(doc.createTextNode(" [only partly evaluated: the message was too long]"));
         return li;
       }),
@@ -295,6 +317,8 @@ export function renderFilterView(target: Element, deps: FilterViewDeps): () => v
     cancel.removeAttribute("disabled");
     last = undefined;
     syncProjectionControls();
+    results.hidden = true;
+    say(projectionStatus, "");
     matchesList.replaceChildren();
     errorsList.replaceChildren();
     say(source, "");
@@ -344,11 +368,11 @@ export function renderFilterView(target: Element, deps: FilterViewDeps): () => v
       return say(projectionStatus, describeProjection(answer.outcome as unknown as ProjectOutcome));
     }
     if (answer.error === "notice_required") {
-      if (alive) notice.removeAttribute("hidden"); // `pending` stays: the acknowledgement tags this very result
+      if (alive) { notice.removeAttribute("hidden"); noticeCancel.focus(); say(projectionStatus, "Review tag syncing before continuing."); } // `pending` stays: the acknowledgement tags this very result
       return;
     }
     pending = undefined;
-    if (answer.error === "projection_disabled") return say(projectionStatus, "Enable tag projection first: the tag permissions are not granted.");
+    if (answer.error === "projection_disabled") return say(projectionStatus, "Allow tagging messages first: the tag permissions are not granted.");
     if (answer.error === "result_expired") return say(projectionStatus, "This result is no longer available (a newer run replaced it, or local data was cleared). Run the filter again.");
     say(projectionStatus, answer.error === "clearing" ? "Local data is being cleared, so nothing was tagged." : "Tagging failed.");
   };
@@ -399,6 +423,8 @@ export function renderFilterView(target: Element, deps: FilterViewDeps): () => v
     // re-checks `pending` after the save and then tags nothing.
     pending = undefined;
     notice.setAttribute("hidden", "");
+    say(projectionStatus, "Nothing was tagged.");
+    project.focus();
   });
   cleanup.addEventListener("click", () => {
     void (async () => {
@@ -415,6 +441,7 @@ export function renderFilterView(target: Element, deps: FilterViewDeps): () => v
 
   return () => {
     alive = false;
+    doc.defaultView?.removeEventListener("focus", onFocus);
     unmounted.abort();
     target.replaceChildren();
   };

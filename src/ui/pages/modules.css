@@ -1,0 +1,6 @@
+.view [role="status"]:empty, .view p:empty, .view ul:empty,
+#filter-cancel:disabled, #briefing-cancel:disabled, #chat-stop:disabled, #search-cancel:disabled { display: none; }
+.mail-results ul, .mail-results ol { margin: 0; padding: 0; list-style: none; }
+.mail-results li { border-block-start: 1px solid var(--border); padding-block: .85rem; overflow-wrap: anywhere; }
+.mail-results li strong, .mail-results li span.hint { display: block; }
+#filter-notice { padding: 1rem; border-inline-start: .25rem solid var(--warn); background: var(--card); }

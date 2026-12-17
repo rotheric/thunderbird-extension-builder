@@ -79,6 +79,11 @@ describe("AC-FILT-3: labelled controls whose values reach the PromptExecutor req
   it("renders labelled controls for the predicate prompt, the scope and the model", () => {
     const w = world();
     const { target } = mount(w);
+    expect($(target, "#filter-days").parentElement?.hidden).toBe(true);
+    setValue(target, "filter-scope", "lastDays");
+    expect($(target, "#filter-days").parentElement?.hidden).toBe(false);
+    expect($(target, "#filter-project").parentElement?.hidden).toBe(true);
+    expect($(target, "#filter-condition").hasAttribute("data-draft")).toBe(true);
     expect(labelFor(target, "filter-condition")).toMatch(/Condition/);
     expect(labelFor(target, "filter-scope")).toMatch(/Messages to check/);
     expect(labelFor(target, "filter-model")).toMatch(/Model/);
@@ -229,7 +234,7 @@ describe("AC-FILT-2: a dry run makes zero GuardedActions calls", () => {
 });
 
 describe("AC-PERM-3 through the view", () => {
-  it("Enable tag projection asks the permissions double for the tag permissions inside the click, and reports a denial", async () => {
+  it("Allow tagging messages asks the permissions double for the tag permissions inside the click, and reports a denial", async () => {
     const permissions = new FakePermissions(false);
     const w = world({ permissions });
     const { target } = mount(w);
@@ -246,7 +251,7 @@ describe("AC-PERM-3 through the view", () => {
     await settle();
     click(target, "filter-project");
     await settle();
-    expect($(target, "#filter-projection-status").textContent).toMatch(/Enable tag projection first/);
+    expect($(target, "#filter-projection-status").textContent).toMatch(/Allow tagging messages first/);
     expect(w.mailbox.effectCount).toBe(0);
     expect(w.confirmation.requests).toEqual([]);
   });
@@ -273,7 +278,7 @@ describe("AC-PERM-3 through the view", () => {
 describe("AC-PERM-3 through the view with the real browser PermissionGate", () => {
   afterEach(() => vi.unstubAllGlobals());
 
-  it("clicking Enable tag projection calls browser.permissions.request before the click handler returns, with exactly TAG_PERMISSIONS", () => {
+  it("clicking Allow tagging messages calls browser.permissions.request before the click handler returns, with exactly TAG_PERMISSIONS", () => {
     const requested: string[][] = [];
     // `request` records synchronously and settles later, like the host: the test reads `requested` right after the click.
     (globalThis as unknown as { browser: unknown }).browser = {
@@ -689,7 +694,7 @@ describe("the projection is bound to the result shown when Tag matches was click
 describe("the browser.permissions namespace is absent", () => {
   afterEach(() => vi.unstubAllGlobals());
 
-  it("Enable tag projection and Allow reading mail show the denial message and nothing throws out of the click handler", async () => {
+  it("Allow tagging messages and Allow reading mail show the denial message and nothing throws out of the click handler", async () => {
     (globalThis as unknown as { browser: unknown }).browser = {};
     const w = world();
     const gate = createBrowserPermissionGate();

@@ -213,6 +213,11 @@ export function filterBackground(deps: FilterBackgroundDeps): { requests: Reques
       async handle(request, context) {
         try {
           switch (request.type) {
+            case "selection": {
+              const refs = await deps.selection.selectedRefs({ signal: context.signal });
+              const folders = new Set(refs.map((ref) => ref.folderPath));
+              return asJson({ count: refs.length, folder: folders.size === 1 ? refs[0]?.folderPath ?? null : null });
+            }
             case "status":
               return asJson(await status());
             case "run":
