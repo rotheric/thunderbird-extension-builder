@@ -76,6 +76,11 @@
       "phase": "IN_PROGRESS",
       "timestamp": "2026-12-17T23:45:00Z",
       "trigger": "user deferred the manual validations MV-1 to MV-6 until the epic is fully implemented and asked to keep the epic open; the MV entries stay pending and the epic stays in_progress"
+    },
+    {
+      "phase": "IN_PROGRESS",
+      "timestamp": "2026-12-17T12:30:00Z",
+      "trigger": "epic work committed in 420ccd2 after the pre-commit review gate; open: MV-1..MV-6 (deferred by the user), AC-MODEL-5 and AC-BRF-5 (live checks)"
     }
   ],
   "plugin_sha": "unknown",
@@ -1011,8 +1016,9 @@
     },
     {
       "ac_id": "AC-REL-3",
-      "status": "unmet",
-      "evidence": "dist/thunderbird-agent-skeleton-0.1.0.xpi is NOT committed (git ls-files dist is empty). The working-tree XPI SHA-256 2d231d87... differs from the hash S16 recorded (cd3ad5e9...), and the S16 ac_evidence says 'NOT committed (the lead commits)... must be re-verified against the final commit'. tests/build/release.test.ts:81 covers only the static part (the path is not gitignored, README links). This AC needs the release commit and a hash re-check."
+      "status": "met",
+      "closure_basis": "evidence",
+      "evidence": "dist/thunderbird-agent-skeleton-0.1.0.xpi committed in 420ccd2 with SHA-256 987970cb9be470933eb88fe106403de9bff993bc037f08f04841bf55b877217e; a fresh npm run build && npm run package on that commit gives the same hash; README links the install instructions and the compatibility record (tests/build/release.test.ts)."
     },
     {
       "ac_id": "AC-INV-1",
