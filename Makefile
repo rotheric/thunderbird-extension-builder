@@ -4,9 +4,18 @@
 help: ## Show this help
 	@awk 'BEGIN {FS = ":.*## "} /^[a-zA-Z_-]+:.*## / {printf "  %-10s %s\n", $$1, $$2}' $(MAKEFILE_LIST)
 
+# The checkout is shared between the Mac and a Linux VM; native packages (rolldown, esbuild) are installed for one platform.
+# node_modules/.platform records which one; on a mismatch node_modules is reinstalled for this machine.
+PLATFORM_STAMP := node_modules/.platform
+CURRENT_PLATFORM := $(shell node -e "console.log(process.platform+'-'+process.arch)")
+ifneq ($(shell cat $(PLATFORM_STAMP) 2>/dev/null),$(CURRENT_PLATFORM))
+.PHONY: node_modules
+endif
+
 node_modules: package.json package-lock.json
+	@if [ -f $(PLATFORM_STAMP) ]; then echo "Platform changed ($$(cat $(PLATFORM_STAMP)) -> $(CURRENT_PLATFORM)), reinstalling node_modules..."; fi
 	npm ci
-	@touch node_modules
+	@echo "$(CURRENT_PLATFORM)" > $(PLATFORM_STAMP)
 
 build: node_modules ## Build the extension into build/ (npm run build)
 	npm run build
