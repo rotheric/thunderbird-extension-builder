@@ -63,6 +63,7 @@ export function renderBriefingMessageView(target: Element, deps: { background: P
   };
   const offer = () => {
     say(status, "Not summarized yet.");
+    where.toggleAttribute("data-needs-model", shown === undefined);
     say(where, shown === undefined ? refusalText("not_configured") : `Summarizing sends this message to ${shown.text}.`);
     action.hidden = shown === undefined;
     action.disabled = false;

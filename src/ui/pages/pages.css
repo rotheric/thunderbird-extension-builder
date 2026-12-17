@@ -119,3 +119,12 @@ textarea { display: block; width: 100%; resize: vertical; font: inherit; color: 
 @media (forced-colors: active) {
   .views button[aria-current], .preferences a[aria-current] { outline: 2px solid Highlight; outline-offset: -3px; }
 }
+
+.popup main { width: min(23rem, 100vw); padding: .85rem; }
+.popup h1 { font-size: 1.15rem; margin-bottom: .85rem; }
+.popup h2 { font-size: 1rem; margin: 0; }
+.popup .card { margin: .6rem 0 0; padding: .85rem; }
+.popup p, .popup .row { margin: .4rem 0; }
+.popup p:empty, .popup [data-needs-model], .popup .model-offer { display: none; }
+.popup #popup:has([data-needs-model]) .model-offer { display: block; border-inline-start: .22rem solid var(--accent); padding-inline-start: .75rem; }
+.popup .message-summary { white-space: pre-wrap; }

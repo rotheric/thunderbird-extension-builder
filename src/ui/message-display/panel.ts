@@ -20,6 +20,7 @@
     ".panel { font: 13px/1.45 system-ui, sans-serif; color: #1b1b1f; background: #f4f4f8; border: 1px solid #c4c4cc; border-left: 4px solid #0b57d0; border-radius: 6px; padding: 8px 12px; }",
     ".label { margin: 0 0 6px; font-size: 12px; color: #55555f; }",
     ".title { margin: 6px 0 2px; font-weight: 600; }",
+    "summary { cursor: pointer; font-weight: 600; overflow-wrap: anywhere; }",
     ".text { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }",
     "button { font: inherit; background: transparent; color: inherit; border: 1px solid #c4c4cc; border-radius: 4px; padding: 2px 8px; cursor: pointer; }",
     ":focus-visible { outline: 3px solid #0b57d0; outline-offset: 2px; }",
@@ -52,7 +53,14 @@
       const text = document.createElement("p");
       text.className = "text";
       text.textContent = insight.text;
-      panel.append(title, text);
+      if (insight.text.length > 280) {
+        const details = document.createElement("details");
+        const summary = document.createElement("summary");
+        summary.className = "title";
+        summary.textContent = insight.title;
+        details.append(summary, text);
+        panel.append(details);
+      } else panel.append(title, text);
     }
     const hide = document.createElement("button");
     hide.type = "button";

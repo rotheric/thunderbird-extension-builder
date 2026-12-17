@@ -61,6 +61,7 @@ export function renderClassificationMessageView(target: Element, deps: { backgro
   };
   const offer = () => {
     say(status, "Not classified yet.");
+    where.toggleAttribute("data-needs-model", shown === undefined);
     say(where, shown === undefined ? refusalText("not_configured") : `Classifying sends this message to ${shown.text}. It is not tagged.`);
     classify.hidden = shown === undefined;
     classify.disabled = false;

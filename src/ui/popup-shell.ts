@@ -2,6 +2,7 @@
 // mounted with interactive authority that ends when the popup unmounts it. The shell knows no module and shows no mail text of its own.
 import type { MailRef } from "../domain";
 import type { MessageViewSpec } from "../application";
+import { settingsLink } from "../presentation/dom";
 import { button, h, status } from "./dom";
 
 export interface PopupDeps {
@@ -40,6 +41,11 @@ export function renderPopup(doc: Document, root: HTMLElement, deps: PopupDeps): 
     if (refs.length === 0) return line.show("No message is displayed in this tab.");
     if (refs.length > 1) return line.show(`${refs.length} messages are displayed. Open one message to analyze it.`);
     if (deps.views.length === 0) return line.show("No module contributes a view of a message.");
+    // A single prerequisite for all the model-backed views. Other contributions stay available.
+    root.append(h(doc, "div", { class: "model-offer" },
+      h(doc, "p", { text: "Connect a model to analyze messages." }),
+      settingsLink(doc, "models", "Configure model"),
+    ));
     const ref = refs[0]!;
     for (const view of deps.views) {
       const target = h(doc, "div");

@@ -38,6 +38,14 @@ describe("AC-UI-3: the inline panel", () => {
     delete (globalThis as { __tbasPwned?: boolean }).__tbasPwned;
   });
 
+  it("keeps long cached insights available behind a native disclosure", async () => {
+    const { roots } = await runPanel({ ok: true, insights: [{ title: "Summary", text: "long ".repeat(100) }] });
+    const details = roots[0]!.root.querySelector("details")!;
+    expect(details.open).toBe(false);
+    expect(details.querySelector("summary")!.textContent).toBe("Summary");
+    expect(details.querySelector(".text")!.textContent).toBe("long ".repeat(100));
+  });
+
   it("asks the background with the bare inline question (no ref, nothing from the message)", async () => {
     const { sent } = await runPanel({ ok: true, insights: [] });
     expect(sent).toEqual([{ type: INLINE_MESSAGE }]);
