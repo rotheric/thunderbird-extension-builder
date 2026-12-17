@@ -101,7 +101,11 @@ const app = startPage();
 let setupMounted = false;
 function mountSetup(searchOnly: boolean) {
   const flow = app.createOnboarding();
-  mountWizard(document, document.getElementById("wizard")!, flow, createWizardActions(app, flow), {
+  // Each setup gets its own container: an earlier wizard still drawing a step (awaiting the settings or the review) then replaces only its own
+  // detached element, never the wizard on screen.
+  const host = document.createElement("div");
+  document.getElementById("wizard")!.replaceChildren(host);
+  mountWizard(document, host, flow, createWizardActions(app, flow), {
     features: app.modules.features().filter(feature => feature !== "automation"),
     steps: [],
     settings: () => app.loadSettings(),
