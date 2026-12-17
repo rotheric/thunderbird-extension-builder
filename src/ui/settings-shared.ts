@@ -226,6 +226,8 @@ export function restoreFormState(page: ParentNode, state: FormState, affected: R
     if (kept === undefined) continue;
     if ((affected.has(section) || (section === SECTION_IDS.mcp && affected.has(mcpServerToken(server)))) && kept.editedSinceSubmit !== true) continue;
     el.value = kept.value;
+    for (let editor = el.closest("details"); editor; editor = editor.parentElement?.closest("details") ?? null) editor.open = true;
     if (el instanceof HTMLInputElement && (el.type === "checkbox" || el.type === "radio")) el.checked = kept.checked;
   }
+  for (const group of page.querySelectorAll("form, .mcp-server")) group.dispatchEvent(new Event("draftrestored"));
 }

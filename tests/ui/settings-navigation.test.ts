@@ -36,3 +36,39 @@ it("omits unused setup, models, indexing and tools for a custom module", async (
   expect([...page.querySelectorAll("nav a")].map(link => link.textContent)).toEqual(["Automation", "Privacy & data"]);
   expect(page.querySelector(".preferences-group:not([hidden]) #section-clear-all")).toBeTruthy();
 });
+
+it("summarizes saved models and discloses optional fields for local connections", async () => {
+  const app = world();
+  app.configure(app.defaultGenerative);
+  const pageApp = app.startPage();
+  const model = await pageApp.loadSettings();
+  const page = renderSettings(document, model, createSettingsActions(pageApp, { openOnboarding: async () => {}, refresh: () => {} }));
+  const section = page.querySelector("#section-generative")!;
+  expect(section.querySelector("strong")!.textContent).toContain(model.generative.config!.model);
+  expect(section.querySelector("details")!.open).toBe(false);
+  const provider = section.querySelector("select")!;
+  const base = section.querySelector("[name=baseUrl]")!;
+  provider.value = "openai-compatible";
+  provider.dispatchEvent(new Event("change"));
+  expect(base.closest("details")).toBe(section.querySelector(".editor"));
+  provider.value = "ollama";
+  (base as HTMLInputElement).value = "";
+  provider.dispatchEvent(new Event("change"));
+  expect(base.closest("details")).not.toBe(section.querySelector(".editor"));
+});
+
+it("only shows credentials for the selected authentication method", async () => {
+  const { page, show } = await setup(["tools"]);
+  show("#tools");
+  const server = page.querySelector<HTMLDetailsElement>(".mcp-server")!;
+  expect(server.open).toBe(false);
+  const auth = server.querySelector("select")!;
+  const visible = (name: string) => !server.querySelector(`[name=${name}]`)!.closest<HTMLElement>(".field")!.hidden;
+  for (const kind of ["none", "header", "oauth", "bearer"]) {
+    auth.value = kind;
+    auth.dispatchEvent(new Event("change"));
+    expect(visible("headerValue")).toBe(kind === "header");
+    expect(visible("clientId")).toBe(kind === "oauth");
+    expect(visible("bearer")).toBe(kind === "bearer");
+  }
+});

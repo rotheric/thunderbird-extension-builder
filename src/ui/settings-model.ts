@@ -38,6 +38,25 @@ export function renderModelSection(doc: Document, model: ModelSectionModel, acti
     field(doc, "API key", input(doc, { name: "apiKey", type: "password", autocomplete: "off" }), model.config?.hasApiKey ? "A key is stored. Leave this empty to keep it, or type a new one to replace it." : undefined),
     role === "embedding" ? field(doc, "Dimensions (optional)", input(doc, { name: "dimensions", type: "number", min: "1", ...(model.config?.dimensions ? { value: String(model.config.dimensions) } : {}) })) : null,
   );
+  const address = form.querySelector<HTMLElement>('[name="baseUrl"]')!.closest<HTMLElement>(".field")!;
+  const key = form.querySelector<HTMLElement>('[name="apiKey"]')!.closest<HTMLElement>(".field")!;
+  const advanced = h(doc, "details", {}, h(doc, "summary", { text: "Connection options" }));
+  form.append(advanced);
+  const updateProvider = () => {
+    const local = provider.value === "ollama";
+    const custom = provider.value === "openai-compatible";
+    // A user-specified destination and a typed credential must stay visible after switching provider.
+    const showAddress = custom || !!value(form, "baseUrl");
+    const showKey = !local || !!value(form, "apiKey") || !!model.config?.hasApiKey;
+    if (showAddress) advanced.before(address);
+    else advanced.append(address);
+    if (showKey) advanced.before(key);
+    else advanced.append(key);
+    advanced.hidden = showAddress && showKey;
+  };
+  provider.addEventListener("change", updateProvider);
+  form.addEventListener("draftrestored", updateProvider);
+  updateProvider();
   // The handlers read the form and call the action in their first statements: no await, so the gesture is live for the permission request.
   add(form,
     h(doc, "div", { class: "row" },
@@ -55,5 +74,9 @@ export function renderModelSection(doc: Document, model: ModelSectionModel, acti
   );
   const note = model.origin ? h(doc, "p", { class: model.disabled ? "hint warn" : "hint", text: model.disabled ?? `Requests go to ${model.address ?? model.origin}.` }) : null;
   const intro = role === "embedding" ? h(doc, "p", { class: "hint", text: "Used to index mail for search. Email subject and text are sent to this endpoint." }) : null;
-  return section(doc, `section-${role}`, title, intro, note, form);
+  const summary = model.config
+    ? `${PROVIDER_LABELS[model.config.provider]} · ${model.config.model}`
+    : "Not configured";
+  const editor = h(doc, "details", { class: "editor" }, h(doc, "summary", { text: model.config ? "Edit or test connection" : "Configure model" }), form);
+  return section(doc, `section-${role}`, title, h(doc, "strong", { text: summary }), intro, note, editor);
 }

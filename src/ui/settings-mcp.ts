@@ -61,7 +61,7 @@ export const MCP_SERVER_CHANGED_TEXT = "This server changed in another tab — r
 export const MCP_SERVER_UNCONFIRMED_TEXT = "This server's displayed state could not be confirmed — reload it.";
 
 function renderMcpServer(doc: Document, server: McpServerModel, actions: SettingsActions): HTMLElement {
-  const root = h(doc, "div", { class: "mcp-server", attrs: { "data-server": server.id } });
+  const root = h(doc, "details", { class: "mcp-server editor", attrs: { "data-server": server.id } });
   const ui = status(doc);
   /** What the form displays of the server, with the credentials counter it was read with (`McpServerModel.shown`). Fixed for the life of this drawing. */
   const displayed: McpShownState | undefined = server.shown;
@@ -270,7 +270,8 @@ function renderMcpServer(doc: Document, server: McpServerModel, actions: Setting
   };
   const authorization = authorizationBlock(doc, need?.origin, (pattern) => submit("Signing in...", (f) => actions.authorizeMcp(f, { authorizationServer: pattern }), sameAsPrompt));
   add(root,
-    h(doc, "h3", { text: server.name }),
+    h(doc, "summary", { text: server.id ? `${server.name} · ${server.address ?? server.origin ?? server.id} · ${server.tools.length} tools` : "Add server" }),
+    h(doc, "p", { class: "hint", text: "Testing, discovering tools or signing in saves your changes first. Tool selections save immediately." }),
     server.disabled ? h(doc, "p", { class: "hint warn", text: server.disabled }) : null,
     fields,
     h(doc, "div", { class: "row" },
@@ -292,6 +293,16 @@ function renderMcpServer(doc: Document, server: McpServerModel, actions: Setting
     ui.el,
     tools,
   );
+  const auth = fields.querySelector<HTMLSelectElement>('[name="auth"]')!;
+  const syncAuth = () => {
+    for (const [name, kind] of Object.entries({ headerName: "header", headerValue: "header", bearer: "bearer", clientId: "oauth", scope: "oauth" })) {
+      fields.querySelector(`[name="${name}"]`)!.closest<HTMLElement>(".field")!.hidden = auth.value !== kind;
+    }
+  };
+  auth.addEventListener("change", syncAuth);
+  root.addEventListener("draftrestored", syncAuth);
+  syncAuth();
+  if (authorization || server.disabled || server.toolsUnavailable) root.open = true;
   return root;
 }
 

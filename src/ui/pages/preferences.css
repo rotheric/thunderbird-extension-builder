@@ -27,3 +27,7 @@ main:has(#settings) { max-width: 64rem; }
   .preferences > nav { display: flex; flex-wrap: wrap; position: static; }
   .preferences > nav a { padding: .4rem .55rem; }
 }
+.preferences .editor { margin-top: .85rem; border-top: 1px solid var(--border); padding-top: .7rem; }
+.preferences summary { color: var(--accent); font-weight: 600; cursor: pointer; }
+.preferences .mcp-server .tool { margin-block: .4rem; }
+.preferences .fields, .preferences form { max-width: 38rem; }
