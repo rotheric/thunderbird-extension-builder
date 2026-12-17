@@ -10,8 +10,9 @@ import type { JsonValue, Logger } from "../../domain";
 
 export interface FilterViewDeps {
   background: Pick<BackgroundAccess, "request">;
-  /** Requests `READ_PERMISSIONS` (the filter's own read access, apart from the tag permissions). Called first in the click (AC-PERM-3). */
+  /** Whether `READ_PERMISSIONS` are already granted; asks for nothing. Optional: without it a page keeps its grant control visible. */
   hasReadAccess?: () => Promise<boolean>;
+  /** Requests `READ_PERMISSIONS` (the filter's own read access, apart from the tag permissions). Called first in the click (AC-PERM-3). */
   requestReadAccess: () => Promise<{ granted: boolean; message: string }>;
   /** Requests the tag permissions (`TAG_PERMISSIONS`): a page's `permissions.request` in the click, the one projection step a page does itself. */
   enableProjection: () => Promise<{ enabled: boolean; message: string }>;

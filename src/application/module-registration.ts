@@ -207,11 +207,12 @@ export interface ModuleContext {
    * `GuardedActions` of the caller's dispatch; the service itself holds no authority.
    */
   projection: ProjectionService;
+  /** Whether `READ_PERMISSIONS` are already granted; asks for nothing. Optional: without it a page keeps its grant control visible. */
+  hasReadAccess?: () => Promise<boolean>;
   /**
    * Asks the user for the permissions reading mail needs (`READ_PERMISSIONS` only: a module cannot request anything
    * else). Call it first in a click handler, before any `await`, so the user gesture is still live (AC-PERM-3).
    */
-  hasReadAccess?: () => Promise<boolean>;
   requestReadAccess: () => Promise<{ granted: boolean; message: string }>;
   /**
    * Semantic search over the active embedding space (seam S1, docs/architecture.md "Semantic search and the index scan"): answered by the

@@ -15,8 +15,9 @@ import { CUT_OFF_TEXT, ChatSession, type ChatUpdate } from "./session";
 export interface ChatViewDeps {
   /** The module's background: `status` (the destination) and `turn` (one agent turn) requests. */
   background: Pick<BackgroundAccess, "request">;
-  /** Requests `READ_PERMISSIONS` (the read tools need them; the user grants them with a click, so the gesture is live). */
+  /** Whether `READ_PERMISSIONS` are already granted; asks for nothing. Optional: without it a page keeps its grant control visible. */
   hasReadAccess?: () => Promise<boolean>;
+  /** Requests `READ_PERMISSIONS` (the read tools need them; the user grants them with a click, so the gesture is live). */
   requestReadAccess: () => Promise<{ granted: boolean; message: string }>;
   logger?: Logger;
 }
