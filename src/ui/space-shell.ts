@@ -21,6 +21,9 @@ export function renderSpace(doc: Document, root: HTMLElement, views: readonly Vi
   root.replaceChildren(...(views.length > 1 ? [nav, region] : [region]));
   const buttons = new Map<string, HTMLButtonElement>();
   const drafts = new Map<string, Map<string, string>>();
+  const history = root.id === "space" ? doc.defaultView?.history : undefined;
+  let position = Number.isSafeInteger(history?.state?.spaceIndex) ? Number(history?.state.spaceIndex) : 0;
+  history?.replaceState({ spaceIndex: position }, "");
   let shown: { id: string; unmount: () => void } | undefined;
 
   const release = (): void => {
@@ -40,15 +43,21 @@ export function renderSpace(doc: Document, root: HTMLElement, views: readonly Vi
       return;
     }
     const win = doc.defaultView;
+    const index = history?.state?.spaceIndex;
+    const destination = Number.isSafeInteger(index) ? Number(index) : position + 1;
     if (shown?.id === view.id) return;
     if (shown) {
-      if (region.querySelector('[aria-busy="true"]') && win && !win.confirm("Switch views and cancel the current operation?")) {
-        if (!clicked) win.history.replaceState(null, "", "#" + encodeURIComponent(shown.id));
+      if (region.querySelector('[data-running="true"]') && win && !win.confirm("Switch views and cancel the current operation?")) {
+        if (!clicked && history && position !== destination) history.go(position - destination);
         return;
       }
       drafts.set(shown.id, new Map(Array.from(draftFields(region), field => [field.id, field.value])));
     }
-    if (clicked && root.id === "space") win?.history.pushState(null, "", "#" + encodeURIComponent(view.id));
+    if (clicked) history?.pushState({ spaceIndex: ++position }, "", "#" + encodeURIComponent(view.id));
+    else if (shown && history) {
+      position = destination;
+      if (!Number.isSafeInteger(index)) history.replaceState({ spaceIndex: position }, "");
+    }
     const switching = !!shown;
     release();
     for (const [id, b] of buttons) {
@@ -70,7 +79,7 @@ export function renderSpace(doc: Document, root: HTMLElement, views: readonly Vi
         if (value === undefined || value === field.value) continue;
         if (field instanceof win.HTMLSelectElement && !Array.from(field.options).some(o => o.value === value)) continue;
         field.value = value;
-        for (const name of ["input", "change"]) field.dispatchEvent(new win.Event(name, { bubbles: true }));
+        field.dispatchEvent(new win.Event("draftrestore"));
       }
       drafts.delete(view.id);
     } catch {

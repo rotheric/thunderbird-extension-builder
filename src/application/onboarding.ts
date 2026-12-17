@@ -11,7 +11,7 @@ import { BackgroundLinkError, CompletionRolledBackError, ROLLBACK_INCOMPLETE, ty
 /** The page the install event opens (relative to the extension root). */
 export const ONBOARDING_PAGE = "ui/pages/onboarding.html";
 
-export const WIZARD_STEPS = ["welcome", "generative", "embedding", "mail", "indexing", "review"] as const;
+const WIZARD_STEPS = ["welcome", "generative", "embedding", "mail", "indexing", "review"] as const;
 export type WizardStep = (typeof WIZARD_STEPS)[number];
 
 /** The initial-indexing choice (AC-ONB-3). `n` of `recent` is what the user typed: it is validated, not trusted. */

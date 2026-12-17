@@ -1,7 +1,7 @@
 // @vitest-environment jsdom
 // The Space shell (one registered view at a time, authority ending when the shell unmounts it) and the message toolbar popup (AC-UI-2: the
 // per-message views for the one displayed message, the read-access offer when it cannot be read, and the offer of the inline panel).
-import { afterEach, describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import { createJsonSchemaValidator } from "../../src/adapters/pi";
 import { DefaultExecutionPolicy, ModuleHost, PROVIDER_WIRE_CONSTRAINTS, ToolRegistryImpl, type GuardedActions, type MessageViewSpec, type ModuleRegistration, type ViewSpec } from "../../src/application";
 import type { MailRef } from "../../src/domain";
@@ -240,6 +240,25 @@ describe("workspace navigation", () => {
     const el = root();
     renderSpace(document, el, [first]);
     expect(el.querySelector("nav")).toBeNull();
+  });
+
+  it("declining a Back while busy restores the current entry without overwriting history", () => {
+    const el = root();
+    el.id = "space";
+    const shell = renderSpace(document, el, recordingViews(["a", "b"]).views);
+    buttonByText(el, "View b").click();
+    el.querySelector("section")!.firstElementChild!.setAttribute("data-running", "true");
+    const confirm = vi.spyOn(window, "confirm").mockReturnValueOnce(false).mockReturnValueOnce(true);
+    const go = vi.spyOn(history, "go").mockImplementation(() => {});
+    history.replaceState({ spaceIndex: 0 }, "", "#a");
+    shell.show("a");
+    expect(go).toHaveBeenCalledWith(1);
+    expect(location.hash).toBe("#a");
+    expect(el.querySelector("h2")?.textContent).toBe("View b");
+    shell.show("a");
+    expect(el.querySelector("h2")?.textContent).toBe("View a");
+    go.mockRestore();
+    confirm.mockRestore();
   });
 
   it("restores opted-in text across mounts, excludes credentials and records navigation", () => {
