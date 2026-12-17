@@ -141,7 +141,7 @@ describe("AC-UI-1: the Space page hosts the registered module views", () => {
     const shell = renderSpace(document, root, views);
     await flush(10);
     const titles = [...root.querySelectorAll("nav button")].map((b) => b.textContent);
-    expect(titles).toEqual(views.map((v) => v.title));
+    expect(titles).toEqual(views.length === 1 ? [] : views.map((v) => v.navigationLabel ?? v.title));
     for (const view of views) {
       shell.show(view.id);
       await flush(5);

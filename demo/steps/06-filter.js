@@ -1,5 +1,5 @@
 await page.getByRole("button", { name: "Assistant" }).click(); await page.waitForTimeout(500);
-await page.getByRole("button", { name: "Prompt filter" }).click(); await page.waitForTimeout(1200);
+await page.getByRole("button", { name: "Filter" }).click(); await page.waitForTimeout(1200);
 const v = page.locator("section.view");
 await v.getByLabel("Condition (what a matching email must satisfy)").pressSequentially("asks me to pay, sign or reply by a deadline", { delay: 45 });
 await page.waitForTimeout(600);

@@ -221,3 +221,45 @@ describe("the message toolbar popup", () => {
     });
   });
 });
+
+describe("workspace navigation", () => {
+  afterEach(() => {
+    document.body.replaceChildren();
+    history.replaceState(null, "", location.pathname);
+  });
+
+  it("uses the registered order and snapshots metadata independently of mutable contributions", () => {
+    const features: ["generative"] = ["generative"];
+    const first = { id: "first", title: "First", navigationLabel: "Short", order: 2, mount() {} };
+    const host = modules([{ id: "a", features, views: [first, { ...first, order: 1, id: "other" }] }]);
+    first.navigationLabel = "Changed";
+    features.pop();
+    expect(host.features()).toEqual(["generative"]);
+    expect(host.views().map(v => v.id)).toEqual(["other", "first"]);
+    expect(host.views()[1]?.navigationLabel).toBe("Short");
+    const el = root();
+    renderSpace(document, el, [first]);
+    expect(el.querySelector("nav")).toBeNull();
+  });
+
+  it("restores opted-in text across mounts, excludes credentials and records navigation", () => {
+    const el = root();
+    el.id = "space";
+    const shell = renderSpace(document, el, [
+      { id: "write", title: "Write", mount(t) { t.innerHTML = '<textarea id="draft" data-draft></textarea><input type="password" id="key" data-draft>'; } },
+      { id: "look up", title: "Look up", mount() {} },
+    ]);
+    const input = () => el.querySelector("textarea")!;
+    input().value = "remember";
+    el.querySelector("input")!.value = "forget";
+    buttonByText(el, "Look up").click();
+    expect(location.hash).toBe("#look%20up");
+    shell.show("write");
+    expect(input().value).toBe("remember");
+    expect(el.querySelector("input")!.value).toBe("");
+    expect(document.activeElement).toBe(el.querySelector("h2"));
+    shell.unmount();
+    shell.show("write");
+    expect(input().value).toBe("");
+  });
+});
