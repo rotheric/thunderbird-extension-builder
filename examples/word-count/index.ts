@@ -1,7 +1,8 @@
-// A minimal module to copy: one view in the Space and one background request. Copy this directory to `src/reference/<id>/`, change the import
-// below to "../../application", add its block to `src/composition.ts` (docs/customization.md) and name it in AGENTS.md. It exports only its
+// A minimal module to copy: one view in the Space and one background request. Copy this directory to `src/reference/<id>/`, remove "src/"
+// from both imports below, add its block to `src/composition.ts` (docs/customization.md) and name it in AGENTS.md. It exports only its
 // factory, the one thing the composition block consumes, so the copy passes check:exports. It reads no mail and calls no model, so it needs no
 // permission, workflow or grant. tests/build/docs-example.test.ts keeps it compiling and runs the copy through check:exports and check:deps.
+import { field, h, actionBar } from "../../src/presentation/dom";
 import type { ModuleContext, ModuleRegistration } from "../../src/application";
 
 /** The longest text the module counts. The view refuses more before sending; the handler validates every page payload anyway. */
@@ -22,18 +23,13 @@ export function wordCountModule(context: ModuleContext): ModuleRegistration {
     views: [{
       id: "word-count",
       title: "Word count",
+      description: "Count words locally without accessing mail.",
       mount(target) {
         const doc = target.ownerDocument;
-        const label = doc.createElement("label");
-        label.textContent = "Text";
-        // No maxLength: the browser would cut pasted text to it silently; the explicit check below refuses it instead.
-        const input = doc.createElement("textarea");
-        label.append(input);
-        const button = doc.createElement("button");
-        button.type = "button";
-        button.textContent = "Count";
-        const output = doc.createElement("p");
-        output.setAttribute("role", "status");
+        // Validate pasted text explicitly, without the silent truncation of maxLength.
+        const input = h(doc, "textarea", { id: "word-count-text", attrs: { rows: "5", "data-draft": true } });
+        const button = h(doc, "button", { class: "primary", text: "Count", attrs: { type: "button" } });
+        const output = h(doc, "p", { attrs: { role: "status" } });
         const controller = new AbortController();
         // Every click starts a new generation; a reply from an older one is dropped, so a slow answer never overwrites a newer result.
         let generation = 0;
@@ -54,7 +50,7 @@ export function wordCountModule(context: ModuleContext): ModuleRegistration {
             () => show(mine, "The count failed."),
           );
         });
-        target.append(label, button, output);
+        target.append(field(doc, "Text", input), actionBar(doc, button), output);
         // The unmount function: cancel what is in flight and remove the view.
         return () => {
           controller.abort();

@@ -6,7 +6,7 @@
 // reconciles the ref through the resolver first). A newer Generate, Cancel or the unmount abandons the run: its requests carry the run's abort
 // signal, so the one in flight is cancelled in the background too; its later answers are not drawn, and a result not drawn is never accepted
 // (`accept`), so it does not move "since last briefing" on.
-import { actionBar, field, h, settingsLink } from "../../presentation/dom";
+import { destinationNotice, actionBar, field, h, settingsLink } from "../../presentation/dom";
 import type { BackgroundAccess, GuardedActions } from "../../application";
 import type { JsonValue, Logger } from "../../domain";
 import { SUMMARIZE_CHUNK, type Briefing, type BriefingPlan, type BriefingScope } from "./briefing";
@@ -90,7 +90,7 @@ export function renderBriefingView(target: Element, deps: BriefingViewDeps, acti
   previous.hidden = true;
   generate.className = "primary";
   root.append(h(doc, "div", { class: "row" }, field(doc, "Scope", scope), dayField),
-    destination, configure, actionBar(doc, generate, cancel), status, previous, coverage, result);
+    destinationNotice(doc, destination, configure), actionBar(doc, generate, cancel), status, previous, coverage, result);
   target.replaceChildren(root);
 
   let alive = true;

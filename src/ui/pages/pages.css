@@ -131,3 +131,14 @@ textarea { display: block; width: 100%; resize: vertical; font: inherit; color: 
 body[data-density=compact] { --space-large: 1rem; --space-medium: .65rem; --space-small: .35rem; font-size: .875rem; }
 body[data-density=compact] .card { padding: .8rem; }
 body[data-density=compact] button { padding-block: .3rem; }
+.destination-notice:has(.settings-link:not([hidden])), .chat-task > .actions:has(.settings-link) {
+  padding: .8rem 1rem;
+  background: var(--tint);
+  border-radius: var(--radius-control);
+}
+.destination-notice:has(.settings-link:not([hidden])) > p { margin: 0 0 .35rem; }
+#wizard .step > .row:last-child { margin-bottom: 0; }
+#wizard .folder, #wizard .radio { display: flex; align-items: baseline; gap: .4rem; margin-block: .4rem; }
+#wizard .review { border-top: 1px solid var(--border); margin-block: var(--space-medium); }
+#wizard .review h3 { margin-bottom: .35rem; }
+#wizard .review p { margin-block: .35rem; }

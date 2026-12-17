@@ -4,7 +4,7 @@
 // that destination, and the background refuses it (`changed`) when another model is configured by then. A run is a dry run
 // (AC-FILT-2): the background keeps its result, and only "Tag matches" (naming that result) tags anything, after the tag-sync
 // notice and the confirmation the background relays to this page. Cancel and the unmount abort the request: the background stops.
-import { bindReadPermission, actionBar, button, disclosure, field, h, settingsLink } from "../../presentation/dom";
+import { mailRow, destinationNotice, bindReadPermission, actionBar, button, disclosure, field, h, settingsLink } from "../../presentation/dom";
 import type { BackgroundAccess, ProjectOutcome } from "../../application";
 import type { JsonValue, Logger } from "../../domain";
 
@@ -168,7 +168,7 @@ export function renderFilterView(target: Element, deps: FilterViewDeps): () => v
     updateModel();
   });
   root.append(
-    destination, configure,
+    destinationNotice(doc, destination, configure),
     field(doc, "Messages to check", scope), scopeHint, actionBar(doc, inspect, allowRead), dayField,
     field(doc, "Condition (what a matching email must satisfy)", condition),
     modelOptions,
@@ -290,12 +290,8 @@ export function renderFilterView(target: Element, deps: FilterViewDeps): () => v
     matchesTitle.hidden = !result.matches.length;
     errorsTitle.hidden = !result.errors.length;
     matchesList.replaceChildren(
-      ...result.matches.map((m) => {
-        const li = el(doc, "li");
-        li.append(el(doc, "strong", {}, m.subject), el(doc, "span", { class: "hint" }, m.from), doc.createTextNode(m.reason));
-        if (m.partial) li.append(doc.createTextNode(" [only partly evaluated: the message was too long]"));
-        return li;
-      }),
+      ...result.matches.map(m => mailRow(doc, m.subject, m.from, m.reason,
+        m.partial ? " [only partly evaluated: the message was too long]" : null)),
     );
     errorsList.replaceChildren(...result.errors.map((e) => el(doc, "li", {}, `${e.subject}: ${e.kind}. ${e.message}`)));
   };

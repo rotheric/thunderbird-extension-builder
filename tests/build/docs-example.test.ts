@@ -37,7 +37,7 @@ function treeWithSrc(): string {
 /** Installs the example as module `id`: its directory under src/reference/ and its block after the last module block, as the docs describe. */
 function installAs(root: string, id: string): void {
   mkdirSync(join(root, "src/reference", id));
-  const example = readFileSync(join(REPO, "examples/word-count/index.ts"), "utf8").replace('from "../../src/application"', 'from "../../application"');
+  const example = readFileSync(join(REPO, "examples/word-count/index.ts"), "utf8").replaceAll('from "../../src/', 'from "../../');
   writeFileSync(join(root, "src/reference", id, "index.ts"), example);
   const composition = readFileSync(join(root, "src/composition.ts"), "utf8");
   const last = composition.lastIndexOf("// </module:");

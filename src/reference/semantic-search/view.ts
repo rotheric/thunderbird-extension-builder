@@ -4,7 +4,7 @@
 // `messageDisplay.open`). Invariant S3: each query takes a new generation and aborts the one before; an answer, or an open outcome, of
 // an older generation is dropped, so a slow answer never replaces a newer one. A query carries the key of the space whose destination and
 // coverage the view shows (`space`); an answer of `changed` (another space now, nothing sent) makes the view show the current ones.
-import { actionBar, disclosure, h, settingsLink } from "../../presentation/dom";
+import { mailRow, actionBar, disclosure, h, settingsLink } from "../../presentation/dom";
 import type { CoverageOutcome, GuardedActions, IndexCoverage, SearchAccess, SearchResultItem, SearchViewOutcome } from "../../application";
 import type { Logger } from "../../domain";
 
@@ -177,11 +177,12 @@ export function renderSearchView(target: Element, deps: SearchViewDeps, actions:
   };
 
   const resultItem = (item: SearchResultItem, at: number): HTMLLIElement => {
-    const li = el(doc, "li");
+
     const score = `similarity ${item.score.toFixed(3)}`;
     const relevance = disclosure(doc, "Relevance", h(doc, "span", { text: score }));
     if (item.status !== "resolved") {
       // AC-SRCH-3: the reason, and nothing to open (the item carries no ref).
+      const li = el(doc, "li");
       li.append(el(doc, "span", { class: "search-unresolved" }, UNRESOLVED_RESULT_TEXT[item.status]), doc.createTextNode(` ${item.date ?? ""}`), relevance);
       return li;
     }
@@ -204,15 +205,14 @@ export function renderSearchView(target: Element, deps: SearchViewDeps, actions:
         }
       })();
     });
-    li.append(open, h(doc, "span", { class: "hint", text: `${item.from} · ${item.date} · ${item.ref.folderPath}` }), outcome, relevance);
-    return li;
+    return mailRow(doc, open, `${item.from} · ${item.date} · ${item.ref.folderPath}`, outcome, relevance);
   };
 
   const draw = (outcome: SearchViewOutcome, at: number): void => {
     if (outcome.status === "ok") {
       showSpace(outcome);
       results.replaceChildren(...outcome.results.map((item) => resultItem(item, at)));
-      say(status, outcome.results.length === 0 ? "No matching messages." : `${outcome.results.length} result(s).`);
+      say(status, outcome.results.length === 0 ? "No matching messages." : `${outcome.results.length} ${outcome.results.length === 1 ? "result" : "results"}.`);
       return;
     }
     results.replaceChildren();

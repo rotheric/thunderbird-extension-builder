@@ -140,3 +140,20 @@ export function bindReadPermission(
     win?.removeEventListener("focus", refresh);
   };
 }
+
+export function section(doc: Document, id: string, title: string, ...children: Array<Node | null | undefined>): HTMLElement {
+  const headingId = `${id}-heading`;
+  return h(doc, "section", { id, class: "card", attrs: { "aria-labelledby": headingId } }, h(doc, "h2", { id: headingId, text: title }), ...children);
+}
+
+/** Pass an existing button for an openable result. Unresolved mail never needs a dummy link. */
+export function mailRow(doc: Document, title: string | HTMLButtonElement, metadata: string, ...content: Child[]) {
+  return h(doc, "li", {},
+    typeof title === "string" ? h(doc, "strong", { text: title || "(no subject)" }) : title,
+    h(doc, "span", { class: "hint", text: metadata }), ...content);
+}
+
+/** Keep the displayed destination and its recovery action together in every state. */
+export function destinationNotice(doc: Document, line: HTMLElement, setup: HTMLAnchorElement) {
+  return h(doc, "div", { class: "destination-notice" }, line, setup);
+}

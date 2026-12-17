@@ -1,6 +1,7 @@
 import type { ClearOutcome, JobControlOutcome, McpAuthorizeOptions, McpForm, McpSaveOutcome, McpTestOutcome, McpToolDelta, McpToolsOutcome, McpToolsView, ModelForm, ModelSignature, RemoveOutcome, SaveOutcome, TestOutcome } from "../application";
 import type { ModelRole } from "../domain";
-import { h, type status } from "./dom";
+import type { status } from "./dom";
+export { section } from "../presentation/dom";
 
 // The permission rule (AC-PERM-1): a click handler reads its form and calls the action as its first statements, with no `await`
 // before it. The action starts with `permissions.request` for the endpoint's origin, which the browser honours only while the
@@ -147,11 +148,6 @@ export function afterRemove(actions: SettingsActions, o: RemoveOutcome, affected
   if (o.status === "removed") actions.refresh(affected);
   else if (o.status === "stale") actions.refresh(affected, { ...removeLine(o), section: sectionId });
   return o;
-}
-
-export function section(doc: Document, id: string, title: string, ...children: Array<Node | null | undefined>): HTMLElement {
-  const headingId = `${id}-heading`;
-  return h(doc, "section", { id, class: "card", attrs: { "aria-labelledby": headingId } }, h(doc, "h2", { id: headingId, text: title }), ...children);
 }
 
 type FieldElement = HTMLInputElement | HTMLSelectElement;

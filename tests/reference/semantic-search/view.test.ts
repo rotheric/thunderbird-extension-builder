@@ -115,7 +115,7 @@ describe("AC-SRCH-1: ranked results that open by their ref", () => {
     expect(lis[1]!.textContent).toContain("Subject 1");
     expect(lis[1]!.textContent).toContain("similarity 0.500");
     expect(lis[2]!.querySelector("button")!.textContent).toBe("(no subject)");
-    expect(text(target, "search-status")).toBe("3 result(s).");
+    expect(text(target, "search-status")).toBe("3 results.");
   });
 
   it("clicking a result's button opens exactly that result's ref (copies included) and says Opened.", async () => {
@@ -168,7 +168,7 @@ describe("AC-SRCH-2: coverage and setup per index state", () => {
     expect(text(target, "search-coverage")).not.toContain(" of ");
     expect(isHidden(target, "search-setup")).toBe(false);
     expect(text(target, "search-setup")).toBe("Index existing mail");
-    expect(text(target, "search-status")).toBe("1 result(s).");
+    expect(text(target, "search-status")).toBe("1 result.");
     click($(target, "#search-setup"));
     await settle();
     expect(f.openSetup).toHaveBeenCalledTimes(1);
