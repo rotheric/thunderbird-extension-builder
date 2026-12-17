@@ -72,7 +72,7 @@ describe("read-only modules receive only MailAccess (AC-MAIL-1)", () => {
   it("the composition's MailAccess is the adapter's read-only one", () => {
     const c = build();
     expect(methodNames(c.context.mail)).toEqual(MAIL_ACCESS_METHODS);
-    expect(Object.keys(c.context).sort()).toEqual(["agent", "background", "clock", "logger", "mail", "projection", "promptExecutor", "records", "requestReadAccess", "resolver", "search", "selection"]);
+    expect(Object.keys(c.context).sort()).toEqual(["agent", "background", "clock", "hasReadAccess", "logger", "mail", "projection", "promptExecutor", "records", "requestReadAccess", "resolver", "search", "selection"]);
   });
 });
 

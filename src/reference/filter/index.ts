@@ -19,7 +19,7 @@ export function filterModule(context: ModuleContext): ModuleRegistration {
   return {
     id: "filter",
     features: ["generative"],
-    views: [{ navigationLabel: "Filter", description: "Check messages against a condition. Review matches before tagging.", id: "filter", title: "Prompt filter", mount: (target) => renderFilterView(target, { background, requestReadAccess: context.requestReadAccess, enableProjection: () => projection.enable(), logger }) }],
+    views: [{ navigationLabel: "Filter", description: "Check messages against a condition. Review matches before tagging.", id: "filter", title: "Prompt filter", mount: (target) => renderFilterView(target, { background, hasReadAccess: context.hasReadAccess, requestReadAccess: context.requestReadAccess, enableProjection: () => projection.enable(), logger }) }],
     requests: filter.requests,
     menus: [{ id: "analyze", title: "Run the prompt filter on these messages", contexts: ["message_list"], opensView: "filter", onClick: (click) => filter.menuClick(click) }],
   };

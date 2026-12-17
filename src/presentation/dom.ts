@@ -95,3 +95,45 @@ export function disclosure(doc: Document, label: string, ...children: Node[]): H
 export function actionBar(doc: Document, ...children: Node[]): HTMLDivElement {
   return h(doc, "div", { class: "row actions" }, ...children);
 }
+
+/** A permission indicator is only a hint. The host still checks every protected operation. */
+export function bindReadPermission(
+  control: HTMLButtonElement,
+  access: { hasReadAccess?: () => Promise<boolean>; requestReadAccess(): Promise<{ granted: boolean; message: string }> },
+  report: (message: string) => void,
+  failure: string,
+): () => void {
+  const win = control.ownerDocument.defaultView;
+  let revision = 0;
+  let pending = false;
+  const refresh = () => {
+    if (!access.hasReadAccess || pending) return;
+    const mine = ++revision;
+    void access.hasReadAccess().catch(() => false).then(granted => {
+      if (revision === mine) control.hidden = granted;
+    });
+  };
+  const ask = async () => {
+    if (pending) return;
+    const mine = ++revision;
+    pending = control.disabled = true;
+    try {
+      const result = await access.requestReadAccess();
+      if (mine !== revision) return;
+      control.hidden = result.granted;
+      report(result.message);
+    } catch {
+      if (mine === revision) report(failure);
+    } finally {
+      pending = control.disabled = false;
+    }
+  };
+  control.addEventListener("click", ask);
+  win?.addEventListener("focus", refresh);
+  refresh();
+  return () => {
+    revision++;
+    control.removeEventListener("click", ask);
+    win?.removeEventListener("focus", refresh);
+  };
+}

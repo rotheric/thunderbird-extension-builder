@@ -22,7 +22,7 @@ export function chatModule(context: ModuleContext): ModuleRegistration {
   return {
     id: "chat",
     features: ["generative", "tools"],
-    views: [{ navigationLabel: "Chat", description: "Ask questions about your mail.", id: "chat", title: "Agent chat", mount: (target, actions) => renderChatView(target, { background, requestReadAccess, logger }, actions) }],
+    views: [{ navigationLabel: "Chat", description: "Ask questions about your mail.", id: "chat", title: "Agent chat", mount: (target, actions) => renderChatView(target, { background, hasReadAccess: context.hasReadAccess, requestReadAccess, logger }, actions) }],
     tools: chatTools({ mail, selection }),
     requests: chatRequests({ agent, background, logger }),
   };

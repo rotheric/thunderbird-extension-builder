@@ -52,10 +52,10 @@ describe("composition root", () => {
     expect(rawMail).toBeUndefined();
     expect(rawMcp).toBeUndefined();
     expect(host).toBeUndefined();
-    expect(Object.keys(ctx!).sort()).toEqual(["agent", "background", "clock", "logger", "mail", "projection", "promptExecutor", "records", "requestReadAccess", "resolver", "search", "selection", "workflows"]);
+    expect(Object.keys(ctx!).sort()).toEqual(["agent", "background", "clock", "hasReadAccess", "logger", "mail", "projection", "promptExecutor", "records", "requestReadAccess", "resolver", "search", "selection", "workflows"]);
     expect(Object.keys(ctx!.workflows).sort()).toEqual(["cancel", "run", "schedule"]);
     // The services the composition root keeps for itself carry no runner either, and no raw scheduler.
-    expect(Object.keys(c.context).sort()).toEqual(["agent", "background", "clock", "logger", "mail", "projection", "promptExecutor", "records", "requestReadAccess", "resolver", "search", "selection"]);
+    expect(Object.keys(c.context).sort()).toEqual(["agent", "background", "clock", "hasReadAccess", "logger", "mail", "projection", "promptExecutor", "records", "requestReadAccess", "resolver", "search", "selection"]);
   });
 
   it("wires the mail adapters over the Thunderbird API and the real MCP client behind the policy (no server configured: connect_failed, nothing sent)", async () => {

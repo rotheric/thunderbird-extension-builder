@@ -4,13 +4,14 @@
 // that destination, and the background refuses it (`changed`) when another model is configured by then. A run is a dry run
 // (AC-FILT-2): the background keeps its result, and only "Tag matches" (naming that result) tags anything, after the tag-sync
 // notice and the confirmation the background relays to this page. Cancel and the unmount abort the request: the background stops.
-import { actionBar, button, disclosure, field, h, settingsLink } from "../../presentation/dom";
+import { bindReadPermission, actionBar, button, disclosure, field, h, settingsLink } from "../../presentation/dom";
 import type { BackgroundAccess, ProjectOutcome } from "../../application";
 import type { JsonValue, Logger } from "../../domain";
 
 export interface FilterViewDeps {
   background: Pick<BackgroundAccess, "request">;
   /** Requests `READ_PERMISSIONS` (the filter's own read access, apart from the tag permissions). Called first in the click (AC-PERM-3). */
+  hasReadAccess?: () => Promise<boolean>;
   requestReadAccess: () => Promise<{ granted: boolean; message: string }>;
   /** Requests the tag permissions (`TAG_PERMISSIONS`): a page's `permissions.request` in the click, the one projection step a page does itself. */
   enableProjection: () => Promise<{ enabled: boolean; message: string }>;
@@ -394,15 +395,7 @@ export function renderFilterView(target: Element, deps: FilterViewDeps): () => v
   });
   enable.addEventListener("click", requestTags);
   retryTags.addEventListener("click", requestTags);
-  allowRead.addEventListener("click", () => {
-    let asked: Promise<{ message: string }>;
-    try {
-      asked = deps.requestReadAccess();
-    } catch {
-      asked = Promise.resolve({ message: "Reading mail could not be requested here, so the filter cannot run." });
-    }
-    void asked.then((r) => say(status, r.message), () => say(status, "Reading mail could not be requested here, so the filter cannot run."));
-  });
+  const releaseRead = bindReadPermission(allowRead, deps, (text) => say(status, text), "Reading mail could not be requested here, so the filter cannot run.");
   project.addEventListener("click", () => {
     void exclusively(async () => {
       const result = last;
@@ -447,6 +440,7 @@ export function renderFilterView(target: Element, deps: FilterViewDeps): () => v
 
   return () => {
     alive = false;
+    releaseRead();
     doc.defaultView?.removeEventListener("focus", onFocus);
     unmounted.abort();
     target.replaceChildren();

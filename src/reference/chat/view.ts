@@ -5,7 +5,7 @@
 // the one the view shows (`status`): the turn carries the signature the view has drawn (never one a refresh still reads, AC-HARD-1), and the
 // background refuses it when another one is configured by then, or is saved before any of its model requests.
 import { listedSources } from "./tools";
-import { actionBar, button, disclosure, field, h, settingsLink } from "../../presentation/dom";
+import { bindReadPermission, actionBar, button, disclosure, field, h, settingsLink } from "../../presentation/dom";
 import type { BackgroundAccess, GuardedActions, ModelSignature } from "../../application";
 import type { JsonValue, Logger } from "../../domain";
 import type { ErrorView } from "./errors";
@@ -16,6 +16,7 @@ export interface ChatViewDeps {
   /** The module's background: `status` (the destination) and `turn` (one agent turn) requests. */
   background: Pick<BackgroundAccess, "request">;
   /** Requests `READ_PERMISSIONS` (the read tools need them; the user grants them with a click, so the gesture is live). */
+  hasReadAccess?: () => Promise<boolean>;
   requestReadAccess: () => Promise<{ granted: boolean; message: string }>;
   logger?: Logger;
 }
@@ -268,25 +269,11 @@ export function renderChatView(target: Element, deps: ChatViewDeps, actions: Gua
   fresh.addEventListener("click", () => session.reset());
   // The permission request is the first thing the click does: it needs the user gesture. An unavailable permissions API is
   // an answer the user is told about, never a throw out of the click.
-  allowRead.addEventListener("click", () => {
-    let asked: Promise<{ message: string }>;
-    try {
-      asked = deps.requestReadAccess();
-    } catch {
-      asked = Promise.resolve({ message: "Reading mail could not be requested here, so the mail tools cannot work." });
-    }
-    void asked.then(
-      (r) => {
-        if (alive) readStatus.textContent = r.message;
-      },
-      () => {
-        if (alive) readStatus.textContent = "Reading mail could not be requested here, so the mail tools cannot work.";
-      },
-    );
-  });
+  const releaseRead = bindReadPermission(allowRead, deps, (text) => { readStatus.textContent = text; }, "Reading mail could not be requested here, so the mail tools cannot work.");
 
   return () => {
     alive = false;
+    releaseRead();
     doc.defaultView?.removeEventListener("focus", onFocus);
     lifetime.abort();
     unsubscribe();

@@ -607,7 +607,7 @@ export function compose(overrides: CompositionOverrides = {}): Composition | Pag
     },
   };
   // A module's records never include a host collection (`hostOwnedRecords`: the grants, the projection ledger, the MCP dedup, the log, the index state, the embedding dimensions), and they create nothing once a Clear all began (`latchedRecords`).
-  const context: ModuleServices = { mail: createMailAccess(mailApi, { resolver, clock, logger }), resolver, records: hostOwnedRecords(latchedRecords(records, latch), [EMBEDDING_DIMENSIONS_COLLECTION]), clock, logger, promptExecutor, selection: createMailSelection(mailApi), agent, projection, requestReadAccess: () => requestReadAccess(permissions), search: remoteSearch ?? backgroundSearch, background: backgroundServices };
+  const context: ModuleServices = { mail: createMailAccess(mailApi, { resolver, clock, logger }), resolver, records: hostOwnedRecords(latchedRecords(records, latch), [EMBEDDING_DIMENSIONS_COLLECTION]), clock, logger, promptExecutor, selection: createMailSelection(mailApi), agent, projection, hasReadAccess: () => permissions.has([...READ_PERMISSIONS]), requestReadAccess: () => requestReadAccess(permissions), search: remoteSearch ?? backgroundSearch, background: backgroundServices };
   // The one new-mail listener (S18d): every subscriber is added before the background subscribes (indexing below, modules at instantiation).
   const newMailDispatcher = new NewMailDispatcher(logger);
   // AC-HARD-2: a server removed, disconnected, signed in again or given other credentials switches off the grants that name it (the background writes them).

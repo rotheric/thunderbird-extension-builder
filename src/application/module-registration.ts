@@ -211,6 +211,7 @@ export interface ModuleContext {
    * Asks the user for the permissions reading mail needs (`READ_PERMISSIONS` only: a module cannot request anything
    * else). Call it first in a click handler, before any `await`, so the user gesture is still live (AC-PERM-3).
    */
+  hasReadAccess?: () => Promise<boolean>;
   requestReadAccess: () => Promise<{ granted: boolean; message: string }>;
   /**
    * Semantic search over the active embedding space (seam S1, docs/architecture.md "Semantic search and the index scan"): answered by the
@@ -436,7 +437,7 @@ export class ModuleHost {
     }, (workflowId) => runs?.has(workflowId) === true);
     // AC-HARD-2: one mail view per module, scoped (background composition) to its own workflows' grants; known once it registered, none before.
     const mail = this.#scopeMail ? this.#scopeMail(services.mail, () => (runs === undefined ? [] : [...runs.keys()])) : unscopedModuleMail(services.mail);
-    const context: ModuleContext = Object.freeze({ mail, resolver: services.resolver, records: services.records, clock: services.clock, logger: services.logger, promptExecutor, selection: services.selection, agent: services.agent, projection: services.projection, requestReadAccess: services.requestReadAccess, search: services.search, background, workflows: runner });
+    const context: ModuleContext = Object.freeze({ mail, resolver: services.resolver, records: services.records, clock: services.clock, logger: services.logger, promptExecutor, selection: services.selection, agent: services.agent, projection: services.projection, ...(services.hasReadAccess ? { hasReadAccess: services.hasReadAccess } : {}), requestReadAccess: services.requestReadAccess, search: services.search, background, workflows: runner });
     const registration = factory(context);
     const registered = this.#register(registration);
     runs = registered.runs;
