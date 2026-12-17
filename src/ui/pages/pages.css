@@ -120,7 +120,8 @@ textarea { display: block; width: 100%; resize: vertical; font: inherit; color: 
   .views button[aria-current], .preferences a[aria-current] { outline: 2px solid Highlight; outline-offset: -3px; }
 }
 
-.popup main { width: min(23rem, 100vw); padding: .85rem; }
+/* Thunderbird sizes the popup from this width. Viewport units can collapse it on open. */
+.popup main { width: 22rem; padding: .85rem; }
 .popup h1 { font-size: 1.15rem; margin-bottom: .85rem; }
 .popup h2 { font-size: 1rem; margin: 0; }
 .popup .card { margin: .6rem 0 0; padding: .85rem; }

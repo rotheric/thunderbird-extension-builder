@@ -95,8 +95,13 @@ async function check(browser, colorScheme, width) {
     }
     await audit(hash);
   }
+  // Thunderbird sizes the popup from its content while the initial viewport is tiny.
+  await page.setViewportSize({ width: 30, height: 800 });
   await visit("popup.html");
   await page.locator("#popup button").first().waitFor();
+  const popupWidth = await page.locator(".popup main").evaluate(main => main.getBoundingClientRect().width);
+  assert.ok(popupWidth >= 320, `Popup collapsed to ${popupWidth}px during initial sizing`);
+  await page.setViewportSize({ width, height: 800 });
   await audit("popup");
   await visit("popup.html?message");
   await page.locator("#popup .model-offer:visible").waitFor();
