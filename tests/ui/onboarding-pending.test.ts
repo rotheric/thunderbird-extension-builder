@@ -29,7 +29,7 @@ async function mount(over: (real: WizardActions) => Partial<WizardActions>) {
   return { container, flow };
 }
 const title = (c: HTMLElement) => c.querySelector("h2")!.textContent;
-const navOf = (c: HTMLElement) => ["Back", "Continue", "Skip for now"].map((label) => buttonByText(c, label));
+const navOf = (c: HTMLElement) => ["Back", "Save and continue", "Skip for now"].map((label) => buttonByText(c, label));
 
 describe("a pending step action holds the wizard on its step", () => {
   it("Save pending: Continue, Skip and Back are disabled and do nothing; a failed save shows its error on the same step, and the step can be left again", async () => {
@@ -38,7 +38,7 @@ describe("a pending step action holds the wizard on its step", () => {
     click(buttonByText(container, "Get started"));
     await flush();
     expect(title(container)).toBe("Generative model");
-    click(buttonByText(container, "Save"));
+    click(buttonByText(container, "Save and continue"));
     expect(navOf(container).map((b) => b.disabled)).toEqual([true, true, true]);
     for (const b of navOf(container)) {
       b.disabled = false; // even a click the disabled state would not have stopped moves nothing
@@ -52,7 +52,7 @@ describe("a pending step action holds the wizard on its step", () => {
     expect(title(container)).toBe("Generative model");
     expect(container.querySelector(".status")!.textContent).toBe("The base URL is not valid.");
     expect(navOf(container).map((b) => b.disabled)).toEqual([false, false, false]);
-    click(buttonByText(container, "Continue"));
+    click(buttonByText(container, "Skip for now"));
     await flush();
     expect(title(container)).toBe("Embedding model");
   });
@@ -105,8 +105,8 @@ describe("the welcome text is true of the steps that follow", () => {
     const { container } = await mount(() => ({}));
     const text = container.querySelector("#welcome-text")!.textContent!;
     expect(text).toBe(WELCOME_TEXT);
-    expect(text).toContain("Nothing from your messages is read, indexed or sent until you confirm at the end.");
-    for (const action of ["Save stores an endpoint", "Test connection sends a test request", "Allow reading mail grants the permission"]) expect(text).toContain(action);
+    expect(text).toContain("This wizard starts indexing only after confirmation. Other features you use can already send mail");
+    for (const action of ["Save and continue stores a model immediately", "Test connection sends a test request", "Allow reading mail grants the permission"]) expect(text).toContain(action);
     // The old sentence promised that nothing at all is read or sent before the end, which a test connection or the folder listing contradicts.
     expect(text).not.toContain("Nothing is read, indexed or sent anywhere");
   });

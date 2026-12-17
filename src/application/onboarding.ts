@@ -349,7 +349,7 @@ export class OnboardingFlow {
     const emailLeavesComputer = indexing && config !== undefined && !local;
     const destinationLines = config === undefined ? [] : destination === undefined ? ["The embedding endpoint is not allowed, so nothing can be sent to it."] : describeDestination(destination.key, url);
     const egress = !indexing
-      ? "No email content is sent anywhere: nothing will be indexed."
+      ? "Under this indexing choice, nothing will be indexed. Other features keep their own permissions."
       : config === undefined
         ? "There is no embedding endpoint yet, so nothing can be sent."
         : local

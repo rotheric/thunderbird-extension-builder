@@ -42,8 +42,9 @@ describe("the wizard", () => {
     expect(w.origins.requests).toEqual([{ origin: "https://emb.example.test/*", inGesture: true }]);
     expect(w.fetchDouble.requests).toHaveLength(1); // one request, and none to the generative origin
     expect(JSON.stringify([...w.storage.data])).not.toContain("emb-1"); // a test stores nothing
-    click(buttonByText(container, "Save"));
+    click(buttonByText(container, "Save and continue"));
     await flush();
+    expect(title(container)).toBe("Mail access");
     expect(w.origins.requests).toHaveLength(2);
     expect(JSON.stringify([...w.storage.data])).toContain("emb-1");
     expect(container.outerHTML).not.toContain(EMB_KEY);
@@ -218,10 +219,10 @@ describe("renders that finish late never replace a newer state (E2' UI: stale as
     await next(container, "Get started");
     await next(container, "Skip for now");
     expect(title(container)).toBe("Embedding model");
-    const proceed = buttonByText(container, "Continue");
+    const proceed = buttonByText(container, "Skip for now");
     click(proceed);
     click(proceed); // the second click arrives while the mail step is still being built
-    click(buttonByText(container, "Continue")); // and a third, on whatever is on screen
+    click(buttonByText(container, "Skip for now")); // and a third, on whatever is on screen
     await flush();
     expect(flow.step).toBe("mail"); // moved once
     release();

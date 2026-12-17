@@ -1,4 +1,4 @@
-import type { ConfirmOutcome, MailLoad, ModelForm, OnboardingFlow, ReviewModel, ReviewSnapshot, SaveOutcome, TestOutcome, WizardStep } from "../application";
+import type { ConfirmOutcome, MailLoad, ModelSectionModel, ModelForm, OnboardingFlow, ReviewModel, ReviewSnapshot, SaveOutcome, TestOutcome, WizardStep } from "../application";
 import { PROVIDER_LABELS, WIZARD_STEPS, providersFor } from "../application";
 import type { ModelCapabilities, ModelRole, ProviderKind } from "../domain";
 import { add, button, field, h, input, select, status, uid } from "./dom";
@@ -18,9 +18,8 @@ export interface WizardActions {
 
 /** The welcome step's promise: what waits for the confirmation (anything from the messages) and what does not (the setup actions themselves). */
 export const WELCOME_TEXT =
-  "This sets up the models and decides what, if anything, is indexed. Nothing from your messages is read, indexed or sent until you confirm at the end. " +
-  "The setup actions you take along the way act at once: Save stores an endpoint, Test connection sends a test request to it, and Allow reading mail grants " +
-  "the permission and lists your account and folder names. The folders and indexing you choose are only used once you confirm.";
+  "You choose what to set up. Save and continue stores a model immediately. Test connection sends a test request. Allow reading mail grants the permission and lists account and folder names. " +
+  "This wizard starts indexing only after confirmation. Other features you use can already send mail to a configured model with the required permissions.";
 
 const TITLES: Record<WizardStep, string> = {
   welcome: "Welcome",
@@ -54,29 +53,87 @@ export function renderReview(doc: Document, review: ReviewModel): HTMLElement {
  * disabled and its click does nothing, so the outcome of the action is shown on the step it was started on, never on a step the user moved to meanwhile.
  */
 interface StepKit {
+  move(direction: 1 | -1): void;
   track<T>(work: Promise<T>): Promise<T>;
   nav(label: string, onClick: () => void, options?: { kind?: "primary" | "danger" }): HTMLButtonElement;
 }
 
-function modelStep(doc: Document, role: ModelRole, flow: OnboardingFlow, actions: WizardActions, rerender: () => void, kit: StepKit): HTMLElement {
+interface ModelDraft {
+  provider: ProviderKind;
+  model: string;
+  dimensions?: string;
+  baseUrl?: string;
+}
+
+function modelStep(doc: Document, role: ModelRole, actions: WizardActions, kit: StepKit, drafts: Map<ModelRole, ModelDraft>, saved?: ModelSectionModel): HTMLElement {
   const ui = status(doc);
   const form = h(doc, "form", { attrs: { novalidate: true }, on: { submit: (e) => e.preventDefault() } });
+  const draft = drafts.get(role);
+  const config = saved?.config;
+  const provider = select(doc, "provider", providersFor(role, actions.capabilitiesOf).map((p) => ({ value: p, label: PROVIDER_LABELS[p] })), draft?.provider ?? config?.provider);
+  const model = input(doc, { name: "model", value: draft?.model ?? config?.model ?? "" });
+  const url = input(doc, { name: "baseUrl", type: "url", placeholder: "http://localhost:11434/v1", value: draft ? draft.baseUrl ?? "" : config?.baseUrl ?? "" });
+  const key = input(doc, { name: "apiKey", type: "password" });
+  const dimensions = input(doc, { name: "dimensions", type: "number", min: "1", value: draft ? draft.dimensions ?? "" : String(config?.dimensions ?? "") });
+  const urlField = field(doc, "Base URL", url, "Use HTTPS or HTTP on this computer.");
+  const keyField = field(doc, "API key", key, config?.hasApiKey ? "A key is stored. Leave blank to keep it for the same endpoint." : undefined);
+  const advanced = h(doc, "details", {}, h(doc, "summary", { text: "Connection options" }), urlField, keyField, role === "embedding" ? field(doc, "Dimensions (optional)", dimensions) : null);
+  const sync = () => {
+    urlField.hidden = provider.value === "openai" || provider.value === "anthropic";
+    advanced.open = provider.value !== "ollama" || Boolean(url.value || dimensions.value);
+  };
+  sync();
+  provider.addEventListener("change", () => {
+    key.value = "";
+    url.value = "";
+    dimensions.value = "";
+    sync();
+  });
+  const remember = () => {
+    // In-memory only. Never copy a typed key, URL credentials, query or fragment into draft state.
+    const d: ModelDraft = { provider: provider.value as ProviderKind, model: model.value, dimensions: dimensions.value };
+    if (URL.canParse(url.value)) {
+      const parsed = new URL(url.value);
+      if (!parsed.username && !parsed.password && !parsed.search && !parsed.hash) d.baseUrl = url.value;
+    }
+    drafts.set(role, d);
+  };
+  const submit = (save: boolean) => {
+    const data = readModelForm(form);
+    const work = save ? actions.saveModel(role, data) : actions.testModel(role, data);
+    ui.show(save ? "Saving…" : "Testing…");
+    const fields = [provider, model, url, key, dimensions];
+    for (const control of fields) control.disabled = true;
+    void kit.track<SaveOutcome | TestOutcome>(work).then((outcome) => {
+      if (save && outcome.status === "saved") {
+        drafts.delete(role);
+        key.value = "";
+        kit.move(1);
+        return;
+      }
+      const line = outcomeLine(outcome);
+      ui.show(line.text, line.kind, line.hint);
+    }, () => ui.show("That did not work. Try again.", "error")).finally(() => {
+      for (const control of fields) control.disabled = false;
+    });
+  };
   add(form,
-    field(doc, "Provider", select(doc, "provider", providersFor(role, actions.capabilitiesOf).map((p) => ({ value: p, label: PROVIDER_LABELS[p] })))),
-    field(doc, "Model name", input(doc, { name: "model" })),
-    field(doc, "Base URL", input(doc, { name: "baseUrl", type: "url", placeholder: "http://localhost:11434/v1" }), "Leave empty for OpenAI and Anthropic. Only https, or http to this computer, is accepted."),
-    field(doc, "API key", input(doc, { name: "apiKey", type: "password" })),
-    role === "embedding" ? field(doc, "Dimensions (optional)", input(doc, { name: "dimensions", type: "number", min: "1" })) : null,
-    h(doc, "div", { class: "row" },
-      // Read the form and call the action first: the permission request needs the click's gesture, so nothing is awaited before it.
-      // `kit.track` takes the action's promise, so the action itself is still the first call of the handler.
-      button(doc, "Save", () => { ui.show("Saving...", "info"); void kit.track(actions.saveModel(role, readModelForm(form))).then((o) => { const l = outcomeLine(o); ui.show(l.text, l.kind, l.hint); }, () => ui.show("That did not work. Try again.", "error")); }, { kind: "primary" }),
-      button(doc, "Test connection", () => { ui.show("Testing...", "info"); void kit.track(actions.testModel(role, readModelForm(form))).then((o) => { const l = outcomeLine(o); ui.show(l.text, l.kind, l.hint); }, () => ui.show("That did not work. Try again.", "error")); }),
-      kit.nav("Skip for now", () => { flow.next(); rerender(); }),
-    ),
+    config ? h(doc, "p", { class: "hint", text: `Saved model · ${PROVIDER_LABELS[config.provider]} · ${config.model} · ${saved?.address ?? "Check endpoint in Settings"}` }) : null,
+    field(doc, "Provider", provider),
+    field(doc, "Model name", model),
+    advanced,
+    h(doc, "p", { class: "hint", text: role === "embedding"
+      ? "Changing the search model can switch off automatic indexing immediately."
+      : "Changing the model can switch off approved automations immediately." }),
     ui.el,
+    h(doc, "div", { class: "row" },
+      kit.nav("Back", () => { remember(); kit.move(-1); }),
+      kit.nav("Skip for now", () => { remember(); kit.move(1); }),
+      kit.nav("Test connection", () => submit(false)),
+      kit.nav("Save and continue", () => submit(true), { kind: "primary" }),
+    ),
   );
-  return h(doc, "div", {}, h(doc, "p", { text: role === "generative" ? "The model that answers prompts. You can skip this and set it up later in the settings." : "The model that turns mail into vectors for search. Email subject and text are sent to this endpoint when you index. You can skip this." }), form);
+  return h(doc, "div", {}, h(doc, "p", { text: role === "generative" ? "Choose the model that answers prompts. Skip to keep your current settings." : "Choose a search model. Indexing sends email subjects and text to this endpoint. Skip to keep your current settings." }), form);
 }
 
 function mailStep(doc: Document, flow: OnboardingFlow, actions: WizardActions, load: MailLoad | undefined, setLoad: (l: MailLoad) => void, rerender: () => void, kit: StepKit): HTMLElement {
@@ -84,7 +141,7 @@ function mailStep(doc: Document, flow: OnboardingFlow, actions: WizardActions, l
   const root = h(doc, "div", {});
   const allow = button(doc, "Allow reading mail", () => { ui.show("Asking...", "info"); void kit.track(actions.allowMail()).then((l) => { setLoad(l); rerender(); }, () => ui.show("That did not work. Try again.", "error")); }, { kind: "primary" });
   if (!load || load.status !== "ok") {
-    add(root, h(doc, "p", { text: "To choose what to index, the extension needs to read your account and folder names. Messages are read only for the folders you choose." }), load ? h(doc, "p", { class: "hint warn", text: load.message }) : null, allow, ui.el);
+    add(root, h(doc, "p", { text: "To choose what to index, the extension needs to read your account and folder names. Indexing reads messages in the folders you choose." }), load ? h(doc, "p", { class: "hint warn", text: load.message }) : null, allow, ui.el);
     return root;
   }
   const chosen = new Set(flow.folders.map((f) => JSON.stringify([f.accountId, f.path])));
@@ -121,10 +178,13 @@ function indexingStep(doc: Document, flow: OnboardingFlow, rerender: () => void,
   });
   const n = input(doc, { name: "recent", type: "text", value: flow.initial.kind === "recent" ? String(flow.initial.n) : "100" });
   n.setAttribute("inputmode", "numeric");
+  const count = field(doc, "How many (1 to 100000)", n);
+  count.hidden = flow.initial.kind !== "recent";
   const future = h(doc, "input", { id: "future", attrs: { type: "checkbox" } });
   future.checked = flow.future;
   const sync = () => {
     const kind = radios.find((item) => item.r.checked)?.kind ?? "none";
+    count.hidden = kind !== "recent";
     flow.setInitial(kind === "recent" ? { kind, n: n.value } : { kind });
     flow.setFuture(future.checked);
     const problem = flow.stepProblem("indexing");
@@ -135,7 +195,7 @@ function indexingStep(doc: Document, flow: OnboardingFlow, rerender: () => void,
   n.addEventListener("input", sync);
   future.addEventListener("change", sync);
   return h(doc, "div", {},
-    h(doc, "fieldset", {}, h(doc, "legend", { text: "Existing mail" }), ...radios.map((item) => item.row), field(doc, "How many (1 to 100000)", n)),
+    h(doc, "fieldset", {}, h(doc, "legend", { text: "Existing mail" }), ...radios.map((item) => item.row), count),
     h(doc, "div", { class: "field check" }, future, h(doc, "label", { text: "Also index new mail that arrives in the chosen folders", attrs: { for: "future" } })),
     ui.el,
     h(doc, "div", { class: "row" }, kit.nav("Back", () => { flow.back(); rerender(); }), kit.nav("Continue", () => { if (sync() === undefined) { flow.next(); rerender(); } }, { kind: "primary" })),
@@ -161,7 +221,9 @@ export function mountWizard(doc: Document, container: HTMLElement, flow: Onboard
     if (drawing) return;
     for (const b of Array.from(container.querySelectorAll<HTMLButtonElement>("button[data-nav]"))) b.disabled = pending > 0;
   };
+  const drafts = new Map<ModelRole, ModelDraft>();
   const kit: StepKit = {
+    move: (direction) => { if (direction === 1) flow.next(); else flow.back(); rerender(); },
     track: (work) => {
       pending++;
       syncNav();
@@ -208,7 +270,7 @@ export function mountWizard(doc: Document, container: HTMLElement, flow: Onboard
         break;
       case "generative":
       case "embedding":
-        add(body, modelStep(doc, step, flow, actions, rerender, kit), nav(true));
+        add(body, modelStep(doc, step, actions, kit, drafts));
         break;
       case "mail": {
         // Listing needs no gesture and asks for nothing: without the permission it says so, and the button asks. Every entry lists again, so a permission revoked
