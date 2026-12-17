@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { expect, it } from "vitest";
-import { actionBar, disclosure, settingsLink } from "../../src/presentation/dom";
+import { bindReadPermission, actionBar, disclosure, settingsLink } from "../../src/presentation/dom";
 
 it("keeps the task open and treats settings labels and extra options as plain text", () => {
   const link = settingsLink(document, "models", "<script>");
@@ -12,7 +12,6 @@ it("keeps the task open and treats settings labels and extra options as plain te
 });
 
 it("hides a granted read request and shows it again after withdrawal without asking on focus", async () => {
-  const { bindReadPermission } = await import("../../src/presentation/dom");
   const button = document.createElement("button");
   let allowed = true;
   let prompts = 0;
@@ -29,5 +28,16 @@ it("hides a granted read request and shows it again after withdrawal without ask
   expect(prompts).toBe(0);
   button.click();
   expect(prompts).toBe(1);
+  off();
+});
+
+it("keeps a permission request available when the host check throws synchronously", () => {
+  const button = document.createElement("button");
+  button.hidden = true;
+  const off = bindReadPermission(button, {
+    hasReadAccess() { throw new Error("unavailable"); },
+    requestReadAccess: async () => ({ granted: false, message: "Unavailable" }),
+  }, () => {}, "Unavailable");
+  expect(button.hidden).toBe(false);
   off();
 });

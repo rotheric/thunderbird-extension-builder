@@ -106,12 +106,15 @@ export function bindReadPermission(
   const win = control.ownerDocument.defaultView;
   let revision = 0;
   let pending = false;
-  const refresh = () => {
+  const refresh = async () => {
     if (!access.hasReadAccess || pending) return;
     const mine = ++revision;
-    void access.hasReadAccess().catch(() => false).then(granted => {
+    try {
+      const granted = await access.hasReadAccess();
       if (revision === mine) control.hidden = granted;
-    });
+    } catch {
+      if (revision === mine) control.hidden = false;
+    }
   };
   const ask = async () => {
     if (pending) return;
