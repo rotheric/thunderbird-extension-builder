@@ -55,6 +55,29 @@ async function start(options: { fail?: { fail: boolean }; ignoreAbort?: boolean 
 }
 
 describe("a wizard rerun that chooses no indexing stops the indexing that already exists", () => {
+  it("omitting search setup preserves the running job, its token and future consent", async () => {
+    const { slow, background, page, wizard } = await start();
+    const first = await wizard();
+    first.selectFolders([folder("acct", "/Inbox")]);
+    first.setInitial({ kind: "all" });
+    first.setFuture(true);
+    try {
+      expect(await first.confirm(page.guarded.interactive(), (await first.review()).snapshot)).toMatchObject({ status: "completed" });
+      await pause();
+      const before = await background.onboarding.state();
+      const consent = await background.onboarding.future();
+      expect(consent.enabled).toBe(true);
+      await expect(page.link.completeOnboarding({ keepIndexing: true, future: { folders: [] } })).rejects.toThrow();
+      expect(await page.link.completeOnboarding({ keepIndexing: true })).toEqual({ status: "completed" });
+      expect(await background.onboarding.state()).toEqual(before);
+      expect(await background.onboarding.future()).toEqual(consent);
+      expect(await background.jobStore.list()).toMatchObject([{ status: "running" }]);
+    } finally {
+      slow.open();
+      await settle(background);
+    }
+  });
+
   it("the review says so; after the commit the running initial job is cancelled and nothing more is embedded", async () => {
     const { w, slow, background, page, wizard } = await start();
     const first = await wizard();

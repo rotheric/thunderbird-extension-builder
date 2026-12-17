@@ -38,6 +38,8 @@ export type EndpointRequest =
  * opt-in to index new mail; on any refusal nothing was started or stored.
  */
 export interface OnboardingCompletion {
+  /** A setup without search changes only the completion flag. Never mint or replace an indexing hold token. */
+  keepIndexing?: true;
   /** The `consentKey` of the embedding configuration the review showed (`undefined`: it showed none). Checked against the configuration now, before anything else. */
   destination?: string;
   /** Index these folders now (the newest `limit` of them, or all): started by the background with the interactive authority of the confirming click. */
@@ -173,6 +175,10 @@ const parseFolders = (value: unknown): MailFolderRef[] | undefined => {
 
 /** The completion a page sent, or `undefined` when it is not what the wizard sends (only these fields, each of the right type). */
 function parseCompletion(request: Record<string, unknown>): OnboardingCompletion | undefined {
+  if ("keepIndexing" in request) {
+    return request.keepIndexing === true && Object.keys(request).every((key) => key === "type" || key === "keepIndexing")
+      ? { keepIndexing: true } : undefined;
+  }
   if (request.destination !== undefined && typeof request.destination !== "string") return undefined;
   const out: OnboardingCompletion = request.destination === undefined ? {} : { destination: request.destination };
   if (request.initial !== undefined) {

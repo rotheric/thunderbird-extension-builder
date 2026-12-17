@@ -791,6 +791,10 @@ export function compose(overrides: CompositionOverrides = {}): Composition | Pag
   };
   const completeOnboardingBody = async (completion: OnboardingCompletion, actions: GuardedActions): Promise<OnboardingCompletionOutcome> => {
     refuseWhileClearing(latch, "completing the setup");
+    if (completion.keepIndexing) {
+      await onboarding.finishWithoutIndexing();
+      return { status: "completed" };
+    }
     // observed from here: a "Clear index" that starts AND finishes during the checks and the start below (it deletes the held job) is noticed before the
     // commit, though the latch is free again by then; the completion then rolls back instead of recording a start whose job is gone.
     const cleared = observeClear(latch);

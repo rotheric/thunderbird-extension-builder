@@ -71,6 +71,16 @@ export const refInFuture = (future: Pick<FutureIndexing, "folders">, ref: Pick<M
  * the default (not onboarded, no future indexing): the default never starts anything.
  */
 export class OnboardingStore {
+  /** Finish unrelated setup without touching indexing consent or the token of a held indexing job. */
+  finishWithoutIndexing(): Promise<void> {
+    const under = this.#barrier;
+    return this.#serial(async () => {
+      const state = await this.state();
+      this.#current(under);
+      await this.#storage.set(ONBOARDING_KEY, { ...state, completed: true });
+    });
+  }
+
   readonly #storage: SettingsStorage;
   /** Called after the opt-in CHANGED or ended up off (the wizard completed without it, it was switched off, its folders or destination changed) with the epoch it SUPERSEDED: the new-mail jobs of that epoch or an older one are cancelled there, never a job of a newer epoch. A failure of it never fails the write. */
   readonly #onWithdrawn: ((supersededEpoch: number) => Promise<unknown>) | undefined;
