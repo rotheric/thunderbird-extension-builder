@@ -33,8 +33,8 @@ next step. The waits are what a rehearsal measured with qwen3 4B.
 | 1:20 | `next` | Slide 4 | Control: it runs locally, you choose the folders, it asks before acting, it never deletes, and one button clears everything. |
 | 1:50 | `next` | Slide 5 | "Let's try it. The mail is invented, the model is real and runs on this laptop." |
 | 2:00 | `01` | Inbox | Ten messages: a bill, a lease to sign, an invitation, newsletters. Unread ones are bold. |
-| 2:15 | `02` (about 25 s) | Setup | While it types, say: "First run: pick a model. Here it's a local one. Test it, choose the folder, decide what gets indexed." It stops on the review page. |
-| 2:40 | (pause) | Review | Point at "Where email content goes": it names the endpoint and says it is on this computer. Nothing happened yet. |
+| 2:15 | `02` (about 25 s) | Setup | While it types, say: "First run: choose answers and search, then pick a model. Here it's a local one. Test it, choose the folder, decide what gets indexed." It stops on the review page. |
+| 2:40 | (pause) | Review | Point at "Where email content goes": it names the endpoint and says it is on this computer. The models are saved. Indexing waits for confirmation. |
 | 2:50 | `03` | Review | Confirm. Indexing starts. |
 | 3:00 | `04` (about 10 s) | Briefing | "What happened in my inbox?" It groups the unread mail into topics, and every point links to its message. |
 | 3:30 | `05` (about 4 s) | Search | "bills I still have to pay": the electricity bill and the overdue invoice come first, and neither mentions those words. |
@@ -47,6 +47,8 @@ next step. The waits are what a rehearsal measured with qwen3 4B.
 and the index.
 
 ## Notes
+
+The presenter uses the guided setup path for answers and search. Settings shortcuts reopen setup in the same tab, preserving the synthetic mailbox. Automation approval and the complete preferences page are available in the extension. The [browser checks](../scripts/ui-preview/README.md) cover the extension pages independently of this presentation.
 
 - The model can word a briefing or a filter reason differently on each run. Rehearsals matched the same two messages each time
   (the lease and the overdue invoice).

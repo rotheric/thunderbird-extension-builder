@@ -29,7 +29,10 @@ class Permissions implements PermissionGate {
 }
 const permissionEvents: PermissionEvents = { onRemoved: (_l: (r: PermissionRemoval) => void) => {}, onAdded: (_l: (r: PermissionRemoval) => void) => {} };
 const newMail: NewMailSource = { update: () => false, subscribe: <A>(_l: (e: NewMailEvent, a: A) => void) => true };
-const opener: PageOpener = { openTab: async () => {}, openSettings: async () => {} };
+const opener: PageOpener = {
+  openTab: async path => { if (path.includes("onboarding.html")) show("setup", path.endsWith("#search")); },
+  openSettings: async () => show("setup", false),
+};
 const alarmStore = new Map<string, AlarmInfo>();
 const alarms: AlarmsPort = {
   get: async (name) => alarmStore.get(name),
@@ -95,8 +98,29 @@ const startPage = () => {
 };
 
 const app = startPage();
-const flow = app.createOnboarding();
-mountWizard(document, document.getElementById("wizard")!, flow, createWizardActions(app, flow));
+let setupMounted = false;
+function mountSetup(searchOnly: boolean) {
+  const flow = app.createOnboarding();
+  mountWizard(document, document.getElementById("wizard")!, flow, createWizardActions(app, flow), {
+    features: app.modules.features().filter(feature => feature !== "automation"),
+    steps: [],
+    settings: () => app.loadSettings(),
+    searchOnly,
+    finishWithoutIndexing: async () => {
+      const result = await app.link.completeOnboarding({ keepIndexing: true });
+      return result.status === "completed" ? { status: "completed", message: "Open Assistant to try it." }
+        : { status: "failed", message: "Setup failed. Try again." };
+    },
+  });
+  setupMounted = true;
+}
+// The presenter runs in a single tab. Keep synthetic mail and settings in this document.
+document.addEventListener("click", event => {
+  const link = event.target instanceof Element && event.target.closest("a.settings-link");
+  if (!(link instanceof HTMLAnchorElement)) return;
+  event.preventDefault();
+  show("setup", link.hash === "#search");
+});
 let space: { show(id?: string): void } | undefined;
 
 /** What Thunderbird's message list would show: the demo Inbox with the tags the assistant added. */
@@ -116,8 +140,9 @@ const drawInbox = () => {
 };
 
 /** The screens: the slides, the inbox, the first-run setup, the Space. */
-const show = (screen: string) => {
+const show = (screen: string, searchOnly?: boolean) => {
   if (screen === "inbox") drawInbox();
+  if (screen === "setup" && (!setupMounted || searchOnly !== undefined)) mountSetup(searchOnly ?? false);
   for (const el of document.querySelectorAll<HTMLElement>("[data-screen]")) el.hidden = el.dataset.screen !== screen;
   for (const b of document.querySelectorAll<HTMLButtonElement>("[data-go]")) b.toggleAttribute("aria-current", b.dataset.go === screen);
   if (screen === "space" && space === undefined) space = renderSpace(document, document.getElementById("space")!, app.modules.views());
