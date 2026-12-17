@@ -1,0 +1,20 @@
+/* Demo-only chrome: the screen switcher and the slides. The app screens use the extension's own pages.css. */
+.demo-bar { display: flex; align-items: center; gap: 1.5rem; padding: 0.6rem 1.2rem; border-bottom: 1px solid #ccc8; position: sticky; top: 0; background: Canvas; z-index: 5; }
+.demo-bar nav { display: flex; gap: 0.4rem; }
+.demo-bar [aria-current] { font-weight: 700; outline: 2px solid var(--accent); }
+.demo-note { margin-left: auto; opacity: 0.7; font-size: 0.9rem; }
+.slides { max-width: 1100px; margin: 0 auto; padding: 3rem 2rem 6rem; min-height: calc(100vh - 4rem); box-sizing: border-box; position: relative; }
+.slide h1 { font-size: 2.6rem; line-height: 1.15; margin: 0.2rem 0 1.4rem; }
+.slide .kicker { text-transform: uppercase; letter-spacing: 0.12em; color: var(--accent); font-weight: 700; margin: 3rem 0 0; }
+.slide .lead { font-size: 1.4rem; line-height: 1.5; max-width: 50rem; }
+.slide .big { font-size: 1.45rem; line-height: 1.6; }
+.slide .big li { margin-bottom: 0.6rem; }
+.cards { display: grid; grid-template-columns: repeat(2, 1fr); gap: 1.2rem; }
+.card { border: 1px solid var(--border); border-radius: 10px; padding: 1rem 1.4rem; }
+.card h2 { margin: 0.2rem 0 0.5rem; color: var(--accent); }
+.card p { font-size: 1.2rem; line-height: 1.45; margin: 0; }
+.slide-nav { position: absolute; bottom: 1.5rem; left: 2rem; right: 2rem; display: flex; justify-content: space-between; align-items: center; }
+#inbox { border-collapse: collapse; width: 100%; font-size: 1.05rem; }
+#inbox th, #inbox td { text-align: left; padding: 0.45rem 0.8rem; border-bottom: 1px solid #ccc6; }
+#inbox tr.unread td:first-child, #inbox tr.unread td:nth-child(2) { font-weight: 700; }
+.tag { background: #d8603a; color: #fff; border-radius: 4px; padding: 0.1rem 0.45rem; font-size: 0.85rem; white-space: nowrap; }

@@ -1,0 +1,108 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Mail assistant for Thunderbird: demo</title>
+    <script type="module" src="./main.ts"></script>
+  </head>
+  <body>
+    <header class="demo-bar">
+      <strong>Mail assistant for Thunderbird</strong>
+      <nav aria-label="Demo screens">
+        <button type="button" data-go="slides">Slides</button>
+        <button type="button" data-go="inbox">Inbox</button>
+        <button type="button" data-go="setup">First-run setup</button>
+        <button type="button" data-go="space">Assistant</button>
+      </nav>
+      <span class="demo-note">Demo mailbox · local model on this computer</span>
+    </header>
+
+    <main data-screen="slides" class="slides">
+      <section class="slide">
+        <p class="kicker">A five-minute tour</p>
+        <h1>A mail assistant that lives inside Thunderbird</h1>
+        <p class="lead">It reads your mail only where you allow it, explains what it found, and changes nothing without asking.</p>
+      </section>
+
+      <section class="slide">
+        <h1>The problem</h1>
+        <ul class="big">
+          <li>Dozens of messages a day: bills, deadlines, invitations, newsletters.</li>
+          <li>The important ones look exactly like the rest.</li>
+          <li>Searching only works if you remember the exact words.</li>
+          <li>Most AI mail tools send your whole mailbox to a cloud service.</li>
+        </ul>
+      </section>
+
+      <section class="slide">
+        <h1>What it does</h1>
+        <div class="cards">
+          <div class="card"><h2>Briefing</h2><p>"What happened in my inbox?" One short summary, with links to the messages it comes from.</p></div>
+          <div class="card"><h2>Search by meaning</h2><p>Ask for "bills I still have to pay" and find them, even if none of them says "bill".</p></div>
+          <div class="card"><h2>Ask a question</h2><p>"Which emails ask me to sign something?" Matches are explained, then tagged if you agree.</p></div>
+          <div class="card"><h2>Attention tag</h2><p>Optionally marks new mail that needs you, in the folders you pick.</p></div>
+        </div>
+      </section>
+
+      <section class="slide">
+        <h1>You stay in control</h1>
+        <ul class="big">
+          <li><strong>Runs on your computer.</strong> With a local model, no mail leaves the machine. A cloud model is your explicit choice.</li>
+          <li><strong>You choose the folders.</strong> Nothing outside them is read in the background.</li>
+          <li><strong>Asks before it acts.</strong> Tags, moves and anything sent elsewhere need your click.</li>
+          <li><strong>Never deletes mail.</strong> Tags are visible and easy to remove.</li>
+          <li><strong>One button clears everything</strong> it stored.</li>
+        </ul>
+      </section>
+
+      <section class="slide">
+        <p class="kicker">Demo</p>
+        <h1>Let's try it</h1>
+        <ol class="big">
+          <li>A typical inbox.</li>
+          <li>First-run setup: pick the model and the folders.</li>
+          <li>Briefing of the inbox.</li>
+          <li>Search by meaning.</li>
+          <li>Ask a question, then tag the matches.</li>
+        </ol>
+        <p class="lead">The mailbox is invented sample mail. The model is real and runs locally (Ollama).</p>
+      </section>
+
+      <section class="slide">
+        <h1>Summary</h1>
+        <ul class="big">
+          <li>Useful help with everyday mail: summaries, meaning-based search, plain-language questions.</li>
+          <li>Private by default: local model, folders you choose, nothing done without your click.</li>
+          <li>A ready-to-install Thunderbird add-on, and a starting point that can be adapted to a team's needs.</li>
+        </ul>
+        <p class="lead">Questions?</p>
+      </section>
+
+      <footer class="slide-nav">
+        <button type="button" id="prev">Back</button>
+        <span id="slide-no"></span>
+        <button type="button" id="next">Next</button>
+      </footer>
+    </main>
+
+    <main data-screen="inbox" class="wide" hidden>
+      <h1>Inbox</h1>
+      <p>The sample mailbox, as Thunderbird's message list would show it. Unread messages are bold.</p>
+      <table id="inbox">
+        <thead><tr><th>Subject</th><th>From</th><th>Tags</th><th>Date</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </main>
+
+    <main data-screen="setup" class="wide" hidden>
+      <h1>First-run setup</h1>
+      <div id="wizard"></div>
+    </main>
+
+    <main data-screen="space" class="wide" hidden>
+      <h1>Mail assistant</h1>
+      <div id="space"></div>
+    </main>
+  </body>
+</html>

@@ -1,0 +1,53 @@
+<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Live VM browser</title><style>
+*{box-sizing:border-box}body{margin:0;background:#15191e;color:#eef2f6;font:15px system-ui;height:100dvh;display:flex;flex-direction:column}header{padding:.65rem 1rem;display:flex;gap:1rem;align-items:center;flex-wrap:wrap}main{display:flex;min-height:0;flex:1}section{flex:1;min-width:0;overflow:auto;text-align:center;border:1px solid #404650}img{max-width:100%;max-height:calc(100% - 2rem);object-fit:contain}.actual img{max-width:none;max-height:none}p{margin:.25rem}
+</style><header><strong>VM browser</strong><select aria-label="Browser view"></select><button id="zoom">Actual size</button></header><main></main>
+<script>
+const labels=SESSION_LABELS, count=labels.length, main=document.querySelector('main'), mode=document.querySelector('select');
+if(count===4){
+  mode.add(new Option('Three mobiles','1,2,3'));
+  mode.add(new Option('Desktop + mobile 1','0,1'));
+  mode.add(new Option('Desktop + mobile 2','0,2'));
+}else if(count===2){
+  mode.add(new Option('Split screen','0,1'));
+}
+labels.forEach((label,index)=>mode.add(new Option(label,String(index))));
+mode.hidden=count===1;
+document.querySelector('#zoom').onclick=e=>{e.target.textContent=main.classList.toggle('actual')?'Fit to window':'Actual size'};
+for(let i=0;i<count;i++){
+  const pane=document.createElement('section'), status=document.createElement('p'), img=new Image();
+  const label=labels[i];
+  pane.style.flexGrow=count===4 && i===0 ? 1280 : 412;
+  img.alt=label;status.textContent=label+' · Connecting…';pane.append(status,img);main.append(pane);
+  async function frame(){
+    let delay=100;
+    if(!pane.hidden)try{
+      const res=await fetch(i?'frame'+(i+1):'frame');
+      if(!res.ok)throw Error();
+      const old=img.src;img.src=URL.createObjectURL(await res.blob());
+      try{await img.decode()}finally{if(old)URL.revokeObjectURL(old)}
+      status.textContent=label+' · Live';
+    }catch{status.textContent=label+' · Reconnecting…';delay=1000}
+    setTimeout(frame,delay);
+  }
+  setTimeout(frame,0);
+}
+mode.onchange=()=>Array.from(main.children).forEach((pane,i)=>pane.hidden=!mode.value.split(',').includes(String(i)));
+mode.onchange();
+let revision=-1;
+async function followPresenter(){
+  try{
+    const response=await fetch('layout');
+    if(response.ok){
+      const layout=await response.json();
+      if(layout.revision!==revision){
+        revision=layout.revision;
+        mode.value=layout.value;
+        mode.onchange();
+      }
+    }
+  }catch{/* Retry after the tunnel reconnects. */}
+  setTimeout(followPresenter,500);
+}
+followPresenter();
+</script></html>
