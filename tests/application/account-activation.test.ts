@@ -1,5 +1,7 @@
 import { IDBFactory } from "fake-indexeddb";
 import { describe, expect, it } from "vitest";
+import { AccountActivation } from "../../src/application/account-activation";
+import { ClearLatch } from "../../src/application/clear-latch";
 import { compose } from "../../src/composition";
 import { FakeAlarms } from "../doubles/ports";
 import { standardMailbox } from "../doubles/mailbox";
@@ -30,4 +32,53 @@ describe("account activation", () => {
     await page.setAccountActive("acct", true);
     expect(await background.context.mail.read(message!.ref)).toMatchObject({ subject: message!.subject });
   });
+});
+
+describe("account activation during a toggle", () => {
+  /** Reads and writes are held until released, so a read can be in flight while a write starts or finishes. */
+  class SlowStorage extends MemorySettingsStorage {
+    #held: (() => void)[] = [];
+    holdReads = false;
+    releaseWrite: () => void = () => undefined;
+    override async get(key: string) {
+      const value = await super.get(key);
+      if (this.holdReads) await new Promise<void>(resolve => this.#held.push(resolve));
+      return value;
+    }
+    releaseReads() {
+      this.holdReads = false;
+      for (const resolve of this.#held.splice(0)) resolve();
+    }
+    override async set(key: string, value: unknown) {
+      await new Promise<void>(resolve => { this.releaseWrite = resolve; });
+      return super.set(key, value);
+    }
+  }
+  const tick = () => new Promise(resolve => setTimeout(resolve, 0));
+
+  it.each([["switched on", "c", true, ["a", "b", "c"]], ["switched off", "b", false, ["a"]]] as const)(
+    "keeps other accounts active while one is %s", async (_label, id, active, after) => {
+      const storage = new SlowStorage(["a", "b"]);
+      const accounts = new AccountActivation(storage, async () => [{ id: "a", name: "A" }, { id: "b", name: "B" }, { id: "c", name: "C" }], new ClearLatch());
+
+      // Overlaps the generation bump at the start of the write.
+      storage.holdReads = true;
+      const across = accounts.isActive("a");
+      const toggle = accounts.set(id, active);
+      await tick();
+      storage.releaseReads();
+      await tick();
+      // Overlaps the bump at the end of the write.
+      storage.holdReads = true;
+      const atEnd = accounts.isActive("a");
+      await tick();
+      storage.releaseWrite();
+      await tick();
+      storage.releaseReads();
+      await toggle;
+
+      expect(await across).toBe(true);
+      expect(await atEnd).toBe(true);
+      expect((await accounts.activeIds()).sort()).toEqual(after);
+    });
 });

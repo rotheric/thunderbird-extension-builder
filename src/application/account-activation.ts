@@ -32,11 +32,18 @@ export class AccountActivation {
 
   constructor(private readonly storage: SettingsStorage, private readonly inventory: () => Promise<Account[]>, private readonly latch: ClearLatch) {}
 
+  /**
+   * A read that overlaps a `set` (the generation moved while it was in flight) may carry the list from before the write, so it is read
+   * again rather than trusted. It is never answered with an empty list: that would make every other account look inactive for the
+   * duration of an unrelated toggle and fail its jobs. An account being switched off is excluded through `#pending` meanwhile.
+   */
   async activeIds(): Promise<string[]> {
-    const generation = this.#generation;
-    const value = await this.storage.get(ACTIVE_ACCOUNTS_KEY);
-    if (generation !== this.#generation) return [];
-    return Array.isArray(value) ? value.filter((id): id is string => typeof id === "string" && !this.#pending.has(id)) : [];
+    for (;;) {
+      const generation = this.#generation;
+      const value = await this.storage.get(ACTIVE_ACCOUNTS_KEY);
+      if (generation !== this.#generation) continue;
+      return Array.isArray(value) ? value.filter((id): id is string => typeof id === "string" && !this.#pending.has(id)) : [];
+    }
   }
 
   async isActive(id: string): Promise<boolean> {
