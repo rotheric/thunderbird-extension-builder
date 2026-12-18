@@ -2,7 +2,8 @@ import { testAccounts } from "./rig";
 // AC-HARD-7: Enable and Disable bound their post-commit wait (the new-mail listener following the grant) by the time left on the request's deadline,
 // so a committed change never turns into a timed-out answer. The host tells a request handler its deadline (`ModuleRequestContext.deadline`).
 import { describe, expect, it } from "vitest";
-import { ModuleRequests, MODULE_REQUEST_DEFAULT_MS, modelSignature, type ModuleRequestContext } from "../../../src/application";
+import { ModuleRequests, MODULE_REQUEST_DEFAULT_MS, MODULE_REQUEST_MAX_MS, modelSignature, type ModuleRequestContext } from "../../../src/application";
+import { classificationModule } from "../../../src/reference/classification";
 import type { ModelConfig } from "../../../src/domain";
 import { classificationRequests } from "../../../src/reference/classification/requests";
 import { hostDeps } from "../../doubles/ports";
@@ -56,5 +57,14 @@ describe("AC-HARD-7: the post-commit wait is bounded by the request's deadline",
     expect(seen.short).toBeLessThanOrEqual(after + MODULE_REQUEST_DEFAULT_MS);
     expect(seen.long).toBeGreaterThanOrEqual(before + 120_000);
     expect(seen.long).toBeLessThanOrEqual(after + 120_000);
+  });
+});
+
+describe("the popup's Classify runs one model call per uncached rule", () => {
+  it("declares the longest request deadline for message-classify, so several rules do not time out at the 30 s default", () => {
+    const context = { mail: {}, records: {}, projection: {}, background: {}, logger: silent, clock: { now: () => 0 }, promptExecutor: {} } as never;
+    const deadlines = classificationModule(context).requests?.deadlines;
+    expect(deadlines?.["message-classify"]).toBe(MODULE_REQUEST_MAX_MS);
+    expect(deadlines?.["message-cached"]).toBeUndefined();
   });
 });

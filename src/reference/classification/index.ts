@@ -1,4 +1,4 @@
-import type { ModuleContext, ModuleRegistration } from "../../application";
+import { MODULE_REQUEST_MAX_MS, type ModuleContext, type ModuleRegistration } from "../../application";
 import { classificationArrivals } from "./arrivals";
 import { classificationJob, classifierInflight, clearClassifierTags } from "./classifier";
 import { pruneVerdictCache } from "./maintenance";
@@ -32,7 +32,8 @@ export function classificationModule(context: ModuleContext): ModuleRegistration
     jobs: [classificationJob(deps)],
     newMail: [classificationArrivals(deps)],
     // The settings section's requests, and the analysis popup's (`message-*`: one message, on the interactive path, never tagged).
-    requests: { handle: (request, ctx) => (MESSAGE_REQUEST_TYPES.has(request.type) ? perMessage.handle(request, ctx) : settingsRequests.handle(request, ctx)) },
+    // `message-classify` makes one model call per enabled rule that has no cached verdict, one after the other: several rules exceed the 30 s default.
+    requests: { handle: (request, ctx) => (MESSAGE_REQUEST_TYPES.has(request.type) ? perMessage.handle(request, ctx) : settingsRequests.handle(request, ctx)), deadlines: { "message-classify": MODULE_REQUEST_MAX_MS } },
     messageViews: [{ id: "classification-message", title: MESSAGE_VIEW_TITLE, mount: (target, displayed) => renderClassificationMessageView(target, { background }, displayed) }],
     // The inline panel: the cached verdict for the model configured now, never computed for it.
     insights: classificationInsights({ mail, records, clock, logger, background }),
