@@ -16,10 +16,16 @@
 // consent-bound identity of a new-mail job, which nothing could reconstruct, whereas a reset keeps all of that and only discards the
 // progress the cleared vectors invalidated. The selections ARE deleted (the `index-selection` collection of the records store is a
 // single key range, cheap to clear); the epoch bump stays as the second layer for a selection this upgrade did not see.
+//
+// Version 4 adds the `byAccountSpace` index of `vectors` over a derived top-level `accountId` (the account of `metadata.ref`), so the counts a
+// search scoped to the active accounts needs are index counts, never a scan that loads every vector. The upgrade fills `accountId` into the
+// vectors stored by version 3, once; a record without an account in its ref has none and is in no account's count, as before.
 export const DB_NAME = "tbas";
-export const DB_VERSION = 3;
+export const DB_VERSION = 4;
 /** The first version whose vector ids carry the space: vectors stored by an older version are cleared by the upgrade. */
 const SPACE_QUALIFIED_VECTOR_IDS_VERSION = 3;
+/** The first version whose vectors carry `accountId` and the `byAccountSpace` index. */
+const ACCOUNT_INDEXED_VECTORS_VERSION = 4;
 export const RECORDS_STORE = "records";
 export const JOBS_STORE = "jobs";
 export const VECTORS_STORE = "vectors";
@@ -30,6 +36,28 @@ const STORE_NAMES: readonly string[] = [RECORDS_STORE, JOBS_STORE, VECTORS_STORE
 /** `vectors` indexes: every record of a space, and one space's records by content hash. */
 export const VECTORS_BY_SPACE = "bySpace";
 export const VECTORS_BY_HASH = "byHash";
+/** `vectors` index: one account's records, by space (`[accountId, spaceKey]`). */
+export const VECTORS_BY_ACCOUNT_SPACE = "byAccountSpace";
+
+/** The account a vector belongs to: the `accountId` of its `metadata.ref`, when it has one. */
+export function vectorAccountId(metadata: unknown): string | undefined {
+  const ref = typeof metadata === "object" && metadata !== null ? (metadata as { ref?: unknown }).ref : undefined;
+  const id = typeof ref === "object" && ref !== null && !Array.isArray(ref) ? (ref as { accountId?: unknown }).accountId : undefined;
+  return typeof id === "string" ? id : undefined;
+}
+
+/** Fills the derived `accountId` into every vector stored before version 4 (see the header). */
+function addVectorAccounts(vectors: IDBObjectStore): void {
+  const cursor = vectors.openCursor();
+  cursor.onsuccess = () => {
+    const at = cursor.result;
+    if (at === null) return;
+    const row = at.value as Record<string, unknown> | null;
+    const accountId = row !== null && typeof row === "object" ? vectorAccountId(row.metadata) : undefined;
+    if (accountId !== undefined && row!.accountId !== accountId) at.update({ ...row, accountId });
+    at.continue();
+  };
+}
 /** `jobs` index: the jobs of one status. */
 export const JOBS_BY_STATUS = "byStatus";
 
@@ -70,7 +98,9 @@ export function openDatabase(factory: IDBFactory, name: string = DB_NAME, versio
       const vectors = tx.objectStore(VECTORS_STORE);
       if (!vectors.indexNames.contains(VECTORS_BY_SPACE)) vectors.createIndex(VECTORS_BY_SPACE, "spaceKey");
       if (!vectors.indexNames.contains(VECTORS_BY_HASH)) vectors.createIndex(VECTORS_BY_HASH, ["spaceKey", "contentHash"]);
+      if (!vectors.indexNames.contains(VECTORS_BY_ACCOUNT_SPACE)) vectors.createIndex(VECTORS_BY_ACCOUNT_SPACE, ["accountId", "spaceKey"]);
       if (vectorsExisted && event.oldVersion < SPACE_QUALIFIED_VECTOR_IDS_VERSION) vectors.clear();
+      else if (vectorsExisted && event.oldVersion < ACCOUNT_INDEXED_VECTORS_VERSION) addVectorAccounts(vectors);
       if (event.oldVersion < SPACE_QUALIFIED_VECTOR_IDS_VERSION) {
         if (jobsExisted) resetIndexJobs(tx.objectStore(JOBS_STORE));
         // Without a key-range implementation (neither injected nor global) the selections stay: their epoch is stale, which is enough.

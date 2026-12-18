@@ -1,12 +1,14 @@
 import type { EmbeddingSpace, JsonValue, MailScope, VectorChangeOutcome, VectorRecord, VectorStore } from "../../domain";
 import { abortError, untilAborted, assertJson, assertSearchRequest, assertVectorRecord, cloneJson, cosineScore, inScope, spaceKey, topK, vectorNorm, vectorVersion } from "../../domain";
 import { createConnection, runTransaction, type IndexedDbOptions } from "./connection";
-import { VECTORS_BY_HASH, VECTORS_BY_SPACE, VECTORS_STORE } from "./database";
+import { VECTORS_BY_ACCOUNT_SPACE, VECTORS_BY_HASH, VECTORS_BY_SPACE, VECTORS_STORE, vectorAccountId } from "./database";
 
-/** What one object of the `vectors` store holds. `spaceKey` and `norm` are derived; the rest is the `VectorRecord`. */
+/** What one object of the `vectors` store holds. `spaceKey`, `norm` and `accountId` are derived; the rest is the `VectorRecord`. */
 interface StoredVector {
   id: string;
   spaceKey: string;
+  /** The account of `metadata.ref`, absent when it names none: the key of the `byAccountSpace` index. */
+  accountId?: string;
   space: EmbeddingSpace;
   values: Float32Array;
   norm: number;
@@ -20,7 +22,8 @@ const toRecord = (s: StoredVector): VectorRecord => ({ id: s.id, space: { ...s.s
 const toStored = (r: VectorRecord): StoredVector => {
   assertVectorRecord(r);
   assertJson(r.metadata);
-  return { id: r.id, spaceKey: spaceKey(r.space), space: { ...r.space }, values: new Float32Array(r.values), norm: vectorNorm(r.values), contentHash: r.contentHash, metadata: cloneJson(r.metadata) };
+  const accountId = vectorAccountId(r.metadata);
+  return { id: r.id, spaceKey: spaceKey(r.space), ...(accountId === undefined ? {} : { accountId }), space: { ...r.space }, values: new Float32Array(r.values), norm: vectorNorm(r.values), contentHash: r.contentHash, metadata: cloneJson(r.metadata) };
 };
 
 /**
@@ -34,25 +37,44 @@ export function createIndexedDbVectorStore(options: IndexedDbOptions = {}): Vect
   const tx = <T>(mode: IDBTransactionMode, body: (store: IDBObjectStore, resolve: (value: T) => void, fail: (error: unknown) => void) => void) =>
     runTransaction<T>(connection, [VECTORS_STORE], mode, ([store], resolve, fail) => body(store!, resolve, fail));
 
+  // Counts over the accounts given, by the `byAccountSpace` index: keys only, no vector is loaded. `space` undefined: every space; with no
+  // dimensions: each distinct space key of the account is inspected once. `includeTotal`: `total` counts every space, `active` the one asked for.
   const scopedCounts = (accountIds: readonly string[], space?: { providerId: string; modelId: string; dimensions?: number; revision?: string }, includeTotal = false) =>
-    tx<{ total: number; active: number }>("readonly", (store, done) => {
+    tx<{ total: number; active: number }>("readonly", (store, done, fail) => {
       const counts = { total: 0, active: 0 };
       done(counts);
-      if (accountIds.length === 0) return;
-      const ids = new Set(accountIds);
-      const source = space?.dimensions !== undefined && !includeTotal ? store.index(VECTORS_BY_SPACE) : store;
-      const cursor = source.openCursor(space?.dimensions !== undefined && !includeTotal ? spaceKey({ ...space, dimensions: space.dimensions }) : undefined);
-      cursor.onsuccess = () => {
-        const at = cursor.result;
-        if (!at) return;
-        const row = at.value as StoredVector;
-        const ref = row.metadata.ref;
-        if (typeof ref === "object" && ref !== null && !Array.isArray(ref) && typeof ref.accountId === "string" && ids.has(ref.accountId)) {
-          counts.total++;
-          if (space !== undefined && row.spaceKey === spaceKey({ ...space, dimensions: space.dimensions ?? row.space.dimensions })) counts.active++;
-        }
-        at.continue();
+      const index = store.index(VECTORS_BY_ACCOUNT_SPACE);
+      const count = (key: IDBValidKey | IDBKeyRange, into: "total" | "active") => {
+        const request = index.count(key);
+        request.onsuccess = () => { counts[into] += request.result; };
       };
+      for (const id of new Set(accountIds)) {
+        // `[id]` sorts before every `[id, spaceKey]` and `[id, []]` after it (strings sort before arrays): the account's whole range.
+        const all = connection.keyRange().bound([id], [id, []]);
+        if (space === undefined) {
+          count(all, "total");
+          continue;
+        }
+        if (includeTotal) count(all, "total");
+        const into = includeTotal ? "active" : "total";
+        if (space.dimensions !== undefined) {
+          count([id, spaceKey({ ...space, dimensions: space.dimensions })], into);
+          continue;
+        }
+        const cursor = index.openKeyCursor(all, "nextunique");
+        cursor.onsuccess = () => {
+          const at = cursor.result;
+          if (!at) return;
+          try {
+            const key = (at.key as [string, string])[1];
+            const [, , dimensions] = JSON.parse(key) as [string, string, number, string];
+            if (key === spaceKey({ ...space, dimensions })) count(at.key, into);
+            at.continue();
+          } catch (error) {
+            fail(error);
+          }
+        };
+      }
     });
 
   return {

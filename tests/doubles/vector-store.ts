@@ -8,6 +8,12 @@ const copy = (r: VectorRecord): VectorRecord => ({ id: r.id, space: { ...r.space
 
 /** In-memory `VectorStore` double: a plain scan with the same math and ordering as the IndexedDB implementation. */
 export function createInMemoryVectorStore(backing: VectorBacking = new Map()): VectorStore {
+  /** A record counts for `accountIds` when its `metadata.ref` names one of them; with no list, every record counts. */
+  const inAccounts = (r: VectorRecord, accountIds?: readonly string[]) => {
+    if (accountIds === undefined) return true;
+    const ref = r.metadata.ref;
+    return typeof ref === "object" && ref !== null && !Array.isArray(ref) && typeof ref.accountId === "string" && accountIds.includes(ref.accountId);
+  };
   const inSpace = (space: EmbeddingSpace) => [...backing.values()].filter((r) => spaceKey(r.space) === spaceKey(space));
   return {
     async upsert(records) {
@@ -74,13 +80,16 @@ export function createInMemoryVectorStore(backing: VectorBacking = new Map()): V
         .map(copy);
     },
     idsInSpace: async (space) => new Set(inSpace(space).map((r) => r.id)),
-    count: async (space) => (space === undefined ? backing.size : inSpace(space).length),
-    async countSpaces(space) {
+    count: async (space, accountIds) => [...backing.values()].filter((r) => inAccounts(r, accountIds) && (space === undefined || spaceKey(r.space) === spaceKey(space))).length,
+    async countSpaces(space, accountIds) {
+      let total = 0;
       let active = 0;
       for (const record of backing.values()) {
+        if (!inAccounts(record, accountIds)) continue;
+        total++;
         if (spaceKey(record.space) === spaceKey({ ...space, dimensions: space.dimensions ?? record.space.dimensions })) active++;
       }
-      return { total: backing.size, active };
+      return { total, active };
     },
     clear: async () => void backing.clear(),
   };

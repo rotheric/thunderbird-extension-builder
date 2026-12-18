@@ -272,7 +272,7 @@ Check signal and clear observation before provider build and embed, after rankin
 Return `clearing` even after intervening release. Race uncooperative read-only waits. Settle owned work before answering.
 Stop database-open waits on abort. Abort the IndexedDB transaction and check each record in both stores. Reject with `AbortError` carrying the reason as cause.
 Stream one exact cosine pass over `vectors.bySpace` with stored norms and bounded top-k selection and ties by ID. Request at most 100 results from the store.
-Work scales with vector count times dimension, selection memory with limit. Filter by accounts, folders and refs. Reject unread and age filters. Apply those to hits.
+Work scales with vector count times dimension, selection memory with limit. Count active-account coverage with key-only counts on `vectors.byAccountSpace`; never load vectors to count. Filter by accounts, folders and refs. Reject unread and age filters. Apply those to hits.
 Target mailbox slices of tens of thousands. Treat kernel timings as lower bounds. Never quote simulated store latency as a Thunderbird prediction.
 Measured (`npm run bench:vectors`, 2026-12-14, Node 22.24, Linux arm64, 1 core): exact top-10 kernel over 10,000 vectors of dimension 768 takes 5.6 ms median; full table in `docs/architecture-history.md`.
 Use the scored record's own metadata. Resolve then read headers with at most four workers. On first failure abort siblings, stop dequeueing and settle all before reporting failure.

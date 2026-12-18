@@ -3,7 +3,7 @@
 // durability across instances is observed.
 import fc from "fast-check";
 import { describe, expect, it } from "vitest";
-import { vectorVersion, type EmbeddingSpace, type MailRef, type VectorRecord, type VectorStore } from "../../src/domain";
+import { vectorVersion, type EmbeddingSpace, type JsonValue, type MailRef, type VectorRecord, type VectorStore } from "../../src/domain";
 
 export interface VectorStoreFixture {
   open(): VectorStore;
@@ -107,6 +107,26 @@ export function vectorStoreContract(name: string, newFixture: () => VectorStoreF
       expect(await store.countSpaces(s2)).toEqual({ total: 6, active: 2 });
       expect(await store.countSpaces(model)).toEqual({ total: 6, active: 3 });
       expect(await store.countSpaces({ ...model, revision: "r2" })).toEqual({ total: 6, active: 1 });
+    });
+
+    it("counts only the records of the accounts asked for, by space, across lengths when dimensions are omitted", async () => {
+      const store = fresh();
+      const model = { providerId: s2.providerId, modelId: s2.modelId };
+      const of = (accountId: string, n: number) => ({ metadata: { ref: ref(accountId, "/Inbox", n) as unknown as JsonValue } });
+      await store.upsert([
+        record("a1", s2, [1, 0], of("a", 1)), record("a2", space(3), [1, 0, 0], of("a", 2)), record("a3", space(2, "p2"), [1, 0], of("a", 3)),
+        record("b1", s2, [0, 1], of("b", 4)), record("b2", s2, [0, 1], of("b", 5)), record("none", s2, [1, 1]),
+      ]);
+      expect(await store.count(s2, ["a"])).toBe(1);
+      expect(await store.count(s2, ["a", "b"])).toBe(3);
+      expect(await store.count(undefined, ["a"])).toBe(3);
+      expect(await store.count(s2, [])).toBe(0);
+      expect(await store.count(s2, ["c"])).toBe(0);
+      expect(await store.countSpaces(s2, ["a"])).toEqual({ total: 3, active: 1 });
+      expect(await store.countSpaces(model, ["a"])).toEqual({ total: 3, active: 2 });
+      expect(await store.countSpaces(model, ["a", "b"])).toEqual({ total: 5, active: 4 });
+      expect(await store.countSpaces(s2, [])).toEqual({ total: 0, active: 0 });
+      expect(await store.countSpaces(s2)).toEqual({ total: 6, active: 4 });
     });
 
     it("a concurrent clear cannot split the active and total counts across snapshots", async () => {
