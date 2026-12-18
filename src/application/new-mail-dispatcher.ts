@@ -28,7 +28,7 @@ export class NewMailDispatcher {
   /** Immediate retries left after a lost registration; reset once subscribed again. A later refresh (wake, permission grant, approval change) retries too. */
   #retries = LOST_RETRIES;
 
-  constructor(private readonly logger?: Logger, private readonly gateTimeoutMs = 10_000, private readonly activeIds?: () => Promise<string[]>, private readonly accountSignal?: () => AbortSignal) {}
+  constructor(private readonly logger?: Logger, private readonly gateTimeoutMs = 10_000, private readonly activeIds?: () => Promise<string[]>, private readonly accountSignal?: (ids: string[]) => AbortSignal) {}
 
   add<A>(subscriber: Subscriber<A>): void {
     if (this.#subscribed) throw new Error("new mail listener already registered");
@@ -108,11 +108,14 @@ export class NewMailDispatcher {
   }
 
   #register(source: NewMailSource): boolean {
-    type Arrival = { deliveries: Delivery[]; accounts?: Promise<string[]>; signal?: AbortSignal };
+    // Each account active at the arrival, with its own signal: switching one account off drops its in-flight arrivals, never another account's.
+    type Arrival = { deliveries: Delivery[]; accounts?: Promise<Map<string, AbortSignal | undefined>> };
     const eligible = async (folder: MailFolderRef, arrival: Arrival): Promise<boolean> => {
       if (!this.activeIds || !arrival.accounts) return true;
-      return (await arrival.accounts).includes(folder.accountId) && (await this.activeIds()).includes(folder.accountId) && !arrival.signal?.aborted;
+      const captured = await arrival.accounts;
+      return captured.has(folder.accountId) && (await this.activeIds()).includes(folder.accountId) && !captured.get(folder.accountId)?.aborted;
     };
+    const capture = (ids: string[]) => new Map(ids.map(id => [id, this.accountSignal?.([id])]));
     return source.subscribe<Arrival>((event, arrival) => {
       const pending = (async () => {
         if (!(await eligible(event.folder, arrival))) return;
@@ -123,7 +126,7 @@ export class NewMailDispatcher {
       void pending.then(() => this.#pending.delete(pending));
     }, {
       monitorAllFolders: this.#monitorAllFolders,
-      arrival: () => ({ deliveries: this.#captures.map(capture => capture()), ...(this.activeIds ? { accounts: this.activeIds().catch(() => []) } : {}), ...(this.accountSignal ? { signal: this.accountSignal() } : {}) }),
+      arrival: () => ({ deliveries: this.#captures.map(capture => capture()), ...(this.activeIds ? { accounts: this.activeIds().catch(() => []).then(capture) } : {}) }),
       beforePage: async (folder, arrival) => {
         if (!(await eligible(folder, arrival))) return false;
         // One current approval suffices. A slow sibling cannot hold it past revocation.

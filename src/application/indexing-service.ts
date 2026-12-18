@@ -29,6 +29,7 @@ import {
   type IndexingServiceOptions,
   type Gate,
   asParams,
+  scopeAccountIds,
 } from "./index-contracts";
 import { IndexRuntime } from "./index-runtime";
 import { firstIndexAtOrAfter, resumeIndex, type Checkpoint, IndexSelection } from "./index-selection";
@@ -75,6 +76,7 @@ export {
   parseScanCursor,
   type IndexingServiceOptions,
   scopeContainsLocation,
+  scopeAccountIds,
 } from "./index-contracts";
 export * from "./index-coverage";
 export { firstIndexAfter, resumeIndex } from "./index-selection";
@@ -133,7 +135,7 @@ export class IndexingService implements JobHandler {
   async #activeScope(scope: IndexJobParams["scope"]): Promise<boolean> {
     const active = this.#o.mail.isAccountActive;
     if (!active) return true;
-    const ids = new Set([...(scope.accountIds ?? []), ...(scope.folders ?? []).map(f => f.accountId), ...(scope.refs ?? []).map(ref => ref.accountId)]);
+    const ids = new Set(scopeAccountIds(scope));
     if (!ids.size) return (await this.#o.mail.listFolders()).some(folder => !scope.folderPaths || scope.folderPaths.includes(folder.path));
     return (await Promise.all([...ids].map(id => active(id)))).every(Boolean);
   }
@@ -235,6 +237,19 @@ export class IndexingService implements JobHandler {
   }
 
   /**
+   * An account was switched back on: the index jobs that ended `account_inactive` because it (or, for a scope that names no account, any account)
+   * was switched off are queued again from their checkpoint. A job the user cancelled, paused or rebuilt since, or one that failed for another
+   * reason, is left alone; a new-mail job still meets its consent epoch on resume.
+   */
+  resumeForAccount(accountId: string): Promise<number> {
+    return this.#o.jobs.resumeMatching((job) => {
+      if (job.kind !== INDEX_JOB_KIND || job.failure?.kind !== "account_inactive") return false;
+      const ids = scopeAccountIds(asParams(job.params).scope);
+      return ids.length === 0 || ids.includes(accountId);
+    });
+  }
+
+  /**
    * The user's opt-in to future indexing changed (it was switched off, or its folders or destination changed: a new consent epoch, E2'):
    * the new-mail jobs of the SUPERSEDED epoch (or an older one) that are queued, running or paused are cancelled. They keep their checkpoint
    * and refs for the record, but they were made for the old epoch, so none of them can run again (a resume ends `future_consent_changed`,
@@ -269,10 +284,25 @@ export class IndexingService implements JobHandler {
     return this.#o.keepAlive ? this.#o.keepAlive(batch) : batch();
   }
 
+  /**
+   * The account signal is not the runner's: an abort that comes from switching an account off (the runner's own signal still live) ends the
+   * job `account_inactive`, never `aborted`, so `resumeForAccount` can take it up again when the account is switched back on.
+   */
   async #runBatch(context: JobBatchContext, generation: number): Promise<JobBatchResult> {
+    const scope = asParams(context.job.params).scope;
+    const accounts = this.#o.accountSignal?.(scope);
+    const signal = accounts ? AbortSignal.any([accounts, context.signal]) : context.signal;
+    try {
+      return await this.#runBatchUnder(context, generation, signal);
+    } catch (error) {
+      if (accounts?.aborted && !context.signal.aborted && !(error instanceof JobFailureError)) throw new JobFailureError("account_inactive");
+      throw error;
+    }
+  }
+
+  async #runBatchUnder(context: JobBatchContext, generation: number, signal: AbortSignal): Promise<JobBatchResult> {
     const { job, actions } = context;
     let params = asParams(job.params);
-    const signal = this.#accountSignal(params.scope, context.signal) ?? context.signal;
     if (!(await this.#activeScope(params.scope))) throw new JobFailureError("account_inactive");
     signal.throwIfAborted();
     // E2': a new-mail job carries the consent epoch and destination it was made under (a record without an epoch is never current).

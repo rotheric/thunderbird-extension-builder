@@ -333,3 +333,38 @@ it("a widening the host refused (the old registration restored) is retried, a bo
   expect(update).toHaveBeenCalledTimes(4);
   expect(dispatcher.monitorsAllFolders).toBe(true);
 });
+
+describe("new mail and account activation", () => {
+  it("switching one account off drops only that account's arrivals in flight", async () => {
+    const { AccountActivation } = await import("../../src/application/account-activation");
+    const { ClearLatch } = await import("../../src/application/clear-latch");
+    const { MemorySettingsStorage } = await import("../doubles/settings-storage");
+    const accounts = new AccountActivation(new MemorySettingsStorage(["a", "b"]), async () => [{ id: "a", name: "A" }, { id: "b", name: "B" }], new ClearLatch());
+    // The arrival's own read of the active accounts answers at once; the eligibility check's read waits until the toggle is done.
+    let release!: () => void;
+    let toggled!: Promise<void>;
+    let reads = 0;
+    const activeIds = async () => {
+      if (reads++ === 1) await toggled;
+      return accounts.activeIds();
+    };
+    const run = async (off: string) => {
+      reads = 0;
+      toggled = new Promise<void>((resolve) => { release = resolve; });
+      const dispatcher = new NewMailDispatcher(undefined, undefined, activeIds, (ids) => accounts.signal(ids));
+      const h = host();
+      const c = consumer();
+      dispatcher.add(c);
+      dispatcher.subscribe(h.source);
+      h.fire(null);
+      await turn();
+      await accounts.set(off, false);
+      release();
+      for (let i = 0; i < 10; i++) await turn();
+      await accounts.set(off, true);
+      return c.handle.mock.calls.length;
+    };
+    expect(await run("b")).toBeGreaterThan(0);
+    expect(await run("a")).toBe(0);
+  });
+});

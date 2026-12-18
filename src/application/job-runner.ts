@@ -364,6 +364,15 @@ export class JobRunner {
     return cancelled;
   }
 
+  /** Queues again, from their checkpoint, the failed jobs `match` selects (each by compare-and-set on `failed`, so a job moved meanwhile is left alone). Returns how many it resumed. */
+  async resumeMatching(match: (job: JobRecord) => boolean): Promise<number> {
+    let resumed = 0;
+    for (const job of await this.#store.list("failed")) {
+      if (match(job) && (await this.#resume(job.id, { expect: "failed" })).applied) resumed++;
+    }
+    return resumed;
+  }
+
   /**
    * `cancelMatching` that can be taken back: records exactly what it cancelled (the record as it was IN the compare-and-set that cancelled it) and resolves
    * with `settled` (every cancelled run has ended, so nothing it started is still sending) and `restore`, which writes those records back, each by

@@ -80,6 +80,7 @@ import {
   INDEX_WORKFLOW_ACTIONS,
   INDEX_WORKFLOW_ID,
   INDEX_JOB_KIND,
+  scopeAccountIds,
   IndexScanSchedule,
   IndexingService,
   JobRunner,
@@ -617,7 +618,7 @@ export function compose(overrides: CompositionOverrides = {}): Composition | Pag
   // A module's records never include a host collection (`hostOwnedRecords`: the grants, the projection ledger, the MCP dedup, the log, the index state, the embedding dimensions), and they create nothing once a Clear all began (`latchedRecords`).
   const context: ModuleServices = { mail, resolver, records: hostOwnedRecords(latchedRecords(records, latch), [EMBEDDING_DIMENSIONS_COLLECTION]), clock, logger, promptExecutor, selection: activeSelection(createMailSelection(mailApi, id => accounts.isActive(id)), accounts), agent, projection, hasReadAccess: () => permissions.has([...READ_PERMISSIONS]), requestReadAccess: () => requestReadAccess(permissions), search: remoteSearch ?? backgroundSearch, background: backgroundServices };
   // The one new-mail listener (S18d): every subscriber is added before the background subscribes (indexing below, modules at instantiation).
-  const newMailDispatcher = new NewMailDispatcher(logger, undefined, () => accounts.activeIds(), () => accounts.signal());
+  const newMailDispatcher = new NewMailDispatcher(logger, undefined, () => accounts.activeIds(), (ids) => accounts.signal(ids));
   // AC-HARD-2: a server removed, disconnected, signed in again or given other credentials switches off the grants that name it (the background writes them).
   const mcp = new McpService({ servers: mcpServers, credentials: mcpCredentials, connector: mcpConnector, registry, storage: mcpStorage, logger, latch, clock, ...(role === "background" ? { bindingEnded: (server: string) => workflowGrants.revokeServer(server) } : {}) });
   const modules = new ModuleHost({ latch, registry, workflows: policy, guarded, scheduler, logger, executionLog, reservedJobKinds: [INDEX_JOB_KIND],
@@ -675,9 +676,10 @@ export function compose(overrides: CompositionOverrides = {}): Composition | Pag
   };
   // A module's job kind is the id of one of its own workflows (`ModuleHost.ownsJobKind`); each run gets a fresh scope of exactly that workflow (S18a).
   const jobs = new JobRunner({ store: jobStore, scheduler, clock, authority: (kind) => kind === INDEX_JOB_KIND ? guarded.workflowScope(INDEX_WORKFLOW_ID) : modules.ownsJobKind(kind) ? guarded.workflowScope(kind) : undefined, log: executionLog, logger, latch, indexClearAffects: (kind) => kind === INDEX_JOB_KIND, settleHold });
+  // A scope that names no account (folder paths only) gets no account signal: switching off an unrelated account must not stop it.
   const indexing = new IndexingService({ capacity, mail: context.mail, resolver, vectors, accountSignal: (scope) => {
-    const ids = [...(scope.accountIds ?? []), ...(scope.refs ?? []).map(ref => ref.accountId), ...(scope.folders ?? []).map(folder => folder.accountId)];
-    return accounts.signal(ids.length ? ids : undefined);
+    const ids = scopeAccountIds(scope);
+    return ids.length ? accounts.signal(ids) : undefined;
   }, provider: embeddingProvider, plannedSpace, futureConsent: () => onboarding.future(), permissions, jobs, records, clock, logger, latch, batchSize: indexBatchSize, keepAlive: (work) => keepAliveWhile(work), ...(overrides.sleep ? { sleep: (ms, signal) => overrides.sleep!(ms, signal) } : {}) });
   // `space`: the active space with no request, so a search that cannot find anything sends nothing (S2).
   const search = new SearchService({ vectors, provider: embeddingProvider, space: () => plannedSpace(), accountIds: () => accounts.activeIds() });
@@ -932,6 +934,8 @@ export function compose(overrides: CompositionOverrides = {}): Composition | Pag
       try {
         await accounts.set(message.id, message.active);
         void newMailDispatcher.refresh().catch(() => undefined);
+        // Reactivation restores access: index jobs that switching the account off stopped continue from their checkpoint.
+        if (message.active) void indexing.resumeForAccount(message.id).catch((error: unknown) => logger.warn("index jobs could not be resumed for a reactivated account", { errorName: error instanceof Error ? error.name : "error" }));
         return { ok: true };
       } catch {
         return { ok: false, error: "failed" };

@@ -5,7 +5,7 @@ configure it to send.
 
 ## Account activation
 
-Each account starts inactive. The extension limits mail reads and semantic results to activated accounts. Turning an account off stops new work and can interrupt an interactive request covering several accounts. It cannot recall requests already sent or undo tag writes already handed to Thunderbird. Previously stored indexes, approvals, rule text, tags and job records remain subject to normal retention. Reactivation restores access and any still-valid approvals. Thunderbird itself can still display tags, including in its native tag folders. Explicit **Clear all local data** also attempts to remove ledger tags from disabled accounts.
+Each account starts inactive. The extension limits mail reads and semantic results to activated accounts. Turning an account off stops new work and can interrupt an interactive request covering several accounts. Background indexing of other accounts continues; an indexing job the switch stopped resumes from where it was when the account is turned on again. It cannot recall requests already sent or undo tag writes already handed to Thunderbird. Previously stored indexes, approvals, rule text, tags and job records remain subject to normal retention. Reactivation restores access and any still-valid approvals. Thunderbird itself can still display tags, including in its native tag folders. Explicit **Clear all local data** also attempts to remove ledger tags from disabled accounts.
 
 ## What leaves this computer
 

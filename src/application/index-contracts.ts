@@ -304,7 +304,8 @@ export interface IndexingServiceOptions {
    * the destination is the same, and every message of the batch is in a chosen folder. Without it a future-sourced operation is refused.
    */
   futureConsent?: () => Promise<FutureConsent>;
-  accountSignal?: (scope: MailScope) => AbortSignal;
+  /** Aborted when an account the scope names is switched off; undefined for a scope that names none (each read and embed checks its own account). */
+  accountSignal?: (scope: MailScope) => AbortSignal | undefined;
   permissions: PermissionGate;
   jobs: JobRunner;
   /** Holds the persisted work set of a job with a `limit` (`INDEX_SELECTION_COLLECTION`). */
@@ -346,6 +347,9 @@ export interface Gate {
 }
 
 export const asParams = (value: JsonValue): IndexJobParams => value as unknown as IndexJobParams;
+
+/** The accounts an index scope names (its account ids, folders and refs); none for a scope of folder paths only, which spans every active account. */
+export const scopeAccountIds = (scope: IndexJobParams["scope"]): string[] => [...new Set([...(scope.accountIds ?? []), ...(scope.folders ?? []).map(folder => folder.accountId), ...(scope.refs ?? []).map(ref => ref.accountId)])];
 
 /**
  * Whether a message at `ref` (where it is NOW) lies inside the accounts, folders and folder pairs a scope names. A scope of message refs
