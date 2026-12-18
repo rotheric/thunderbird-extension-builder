@@ -1,3 +1,4 @@
+import { folderTree } from "../../presentation/folder-tree";
 import type { BackgroundAccess, ProjectionService } from "../../application";
 import type { ClassifierAnswer, ClassifierStatus, ScanProgress } from "./requests";
 import { CLASSIFIER_MAX_FOLDERS, type ClassifierAccount } from "./settings";
@@ -204,10 +205,14 @@ export function renderClassifierSettings(target: Element, deps: ClassifierViewDe
     folderFields.className = "classifier-folders";
     folderFields.append(el("legend", `Folders (at most ${CLASSIFIER_MAX_FOLDERS} across accounts)`));
     const unavailable = account.folders.filter(folder => !folders.some(candidate => candidate.path === folder.path));
-    for (const { accountId, path, name } of [...folders, ...unavailable.map(folder => ({ ...folder, name: "Unavailable folder" }))]) {
-      folderFields.append(checkbox(`${name} (${path})`, account.folders.some(folder => folder.path === path), checked => {
-        account.folders = account.folders.filter(folder => folder.path !== path);
-        if (checked) account.folders.push({ accountId, path });
+    folderFields.append(folderTree(doc, folders, account.folders, selected => {
+      account.folders = [...selected, ...account.folders.filter(f => unavailable.includes(f))];
+      edit(account);
+    }));
+    for (const folder of unavailable) {
+      folderFields.append(checkbox(`Unavailable folder (${folder.path})`, true, checked => {
+        if (checked) account.folders.push(folder);
+        else account.folders = account.folders.filter(f => f !== folder);
         edit(account);
       }));
     }

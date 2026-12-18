@@ -301,3 +301,49 @@ describe("renders that finish late never replace a newer state (E2' UI: stale as
     expect(container.querySelectorAll("h2")).toHaveLength(1);
   });
 });
+
+it("selects nested folders independently or together within one account", async () => {
+  const w = world();
+  w.mailPermissions.grantRead();
+  w.mailbox.addFolder("acct", "/Inbox/Team").addFolder("acct", "/Inbox/Team/A")
+    .addFolder("acct", "/Inbox-old").addFolder("other", "/Inbox/Team");
+  const { container, flow } = await mount(w);
+  await next(container, "Get started");
+  await next(container, "Skip for now");
+  await next(container, "Skip for now");
+  const box = (path: string, account = "acct") => [...container.querySelectorAll<HTMLInputElement>("input[name=folder]")]
+    .find(input => input.value === JSON.stringify([account, path]))!;
+  const inbox = box("/Inbox");
+  const team = box("/Inbox/Team");
+  const arrow = (input: HTMLInputElement, key: string) => input.dispatchEvent(new KeyboardEvent("keydown", { key }));
+  const toggle = container.querySelector<HTMLButtonElement>(".folder-toggle")!;
+  expect(toggle.getAttribute("aria-expanded")).toBe("false");
+  arrow(inbox, "ArrowRight");
+  arrow(inbox, "ArrowRight");
+  expect(document.activeElement).toBe(team);
+  team.click();
+  arrow(team, "ArrowLeft");
+  expect(document.activeElement).toBe(inbox);
+  arrow(inbox, "ArrowLeft");
+  expect(toggle.getAttribute("aria-expanded")).toBe("false");
+  arrow(inbox, "ArrowDown");
+  expect(document.activeElement).toBe(box("/Inbox-old"));
+  arrow(box("/Inbox-old"), "ArrowUp");
+  expect(document.activeElement).toBe(inbox);
+  expect(flow.folders).toEqual([{ accountId: "acct", path: "/Inbox/Team" }]);
+  box("/Inbox", "other").click();
+  const branch = container.querySelector<HTMLButtonElement>(".folder-branch")!;
+  branch.click();
+  expect(flow.folders).toHaveLength(4);
+  expect(box("/Inbox/Team/A").checked).toBe(true);
+  expect(box("/Inbox-old").checked).toBe(false);
+  expect(box("/Inbox/Team", "other").checked).toBe(false);
+  branch.click();
+  expect(flow.folders).toEqual([{ accountId: "other", path: "/Inbox" }]);
+  toggle.click();
+  team.click();
+  await next(container, "Refresh folders");
+  expect(box("/Inbox/Team").closest("ul")!.hidden).toBe(false);
+  expect(box("/Inbox/Team").checked).toBe(true);
+  expect(box("/Inbox").checked).toBe(false);
+});

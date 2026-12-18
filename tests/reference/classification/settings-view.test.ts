@@ -51,7 +51,7 @@ it("edits multiple rules and saves independent account configuration without sen
   expect(view.account("hidden")).toBeNull();
   expect(view.target.textContent).toContain("retain their saved folders and rules");
   const home = view.account("home");
-  view.box("Inbox (/Inbox)", home).click();
+  view.box("Inbox", home).click();
   view.button("Add rule", home).click();
   const edit = view.account("home");
   view.set(edit.querySelector("input[type=text]")!, "newsletter");
@@ -103,12 +103,12 @@ it("retains explicit edits on settings refresh and discards them when settings c
   const draft = new Map<string, ClassifierAccount>();
   const first = mount({ draft });
   await vi.waitFor(() => expect(first.account("work")).toBeTruthy());
-  first.box("Archive (/Archive)", first.account("work")).click();
+  first.box("Archive", first.account("work")).click();
   first.target.dispatchEvent(new Event("settingsrefresh"));
   first.unmount();
   const second = mount({ draft });
   await vi.waitFor(() => expect(second.account("work")).toBeTruthy());
-  expect(second.box("Archive (/Archive)", second.account("work")).checked).toBe(true);
+  expect(second.box("Archive", second.account("work")).checked).toBe(true);
   second.unmount();
   expect(draft.size).toBe(0);
 });
@@ -146,4 +146,23 @@ it("finds a paused scan after reopening settings and offers cancellation", async
   view.button("Cancel scan").click();
   expect(view.request).toHaveBeenCalledWith("cancel-scan", { jobId: job.id }, expect.anything());
   await vi.waitFor(() => expect(view.target.textContent).toContain("Rescan cancelled for Work."));
+});
+
+it("restores nested selections and keeps unavailable folders removable outside branch actions", async () => {
+  const child = { ...archive, path: "/Archive/Orders" };
+  const missing = { ...archive, path: "/Archive/Gone" };
+  const view = mount({
+    configs: [{ ...work, folders: [child, missing] }],
+    folders: [{ ...child, name: "Orders", accountName: "Work" }, { ...archive, name: "Archive", accountName: "Work" }],
+  });
+  await vi.waitFor(() => expect(view.account("work")).toBeTruthy());
+  expect(view.box("Orders").closest("ul")!.hidden).toBe(false);
+  expect(view.box("Archive").checked).toBe(false);
+  view.button("Select with subfolders").click();
+  expect(view.box("Unavailable folder (/Archive/Gone)").checked).toBe(true);
+  view.box("Unavailable folder (/Archive/Gone)").click();
+  view.box("Orders").click();
+  view.button("Save classification settings").click();
+  await vi.waitFor(() => expect(view.request).toHaveBeenCalledWith("enable",
+    expect.objectContaining({ accounts: [work] }), expect.anything()));
 });

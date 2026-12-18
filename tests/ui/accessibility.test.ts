@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { folderTree } from "../../src/presentation/folder-tree";
 // AC-UI-4: an axe-core scan (jsdom) of every rendered view reports zero critical violations (`color-contrast` is off in jsdom: MV-3 covers contrast),
 // and every page stylesheet (the pages' and the inline panel's) has a `prefers-color-scheme: dark` rule and a `:focus-visible` rule.
 // "Every view" is read from the registrations, so a module view added later is scanned without a change here: the Space's views, the popup's message
@@ -94,6 +95,12 @@ describe("AC-UI-4: every rendered view passes an axe scan with no critical viola
     await flush(20);
     expect(await critical(document.body)).toEqual([]);
     unmount();
+  });
+
+  it("the expanded folder tree", async () => {
+    const folders = ["/Inbox", "/Inbox/Team"].map(path => ({ accountId: "a", path, name: path.split("/").at(-1)! }));
+    page("Choose folders").append(folderTree(document, folders, [folders[1]!], () => {}));
+    expect(await critical(document.body)).toEqual([]);
   });
 
   it("the onboarding wizard", async () => {

@@ -139,7 +139,19 @@ body[data-density=compact] button { padding-block: .3rem; }
 }
 .destination-notice:has(.settings-link:not([hidden])) > p { margin: 0 0 .35rem; }
 #wizard .step > .row:last-child { margin-bottom: 0; }
-#wizard .folder, #wizard .radio { display: flex; align-items: baseline; gap: .4rem; margin-block: .4rem; }
+#wizard .radio { display: flex; align-items: baseline; gap: .4rem; margin-block: .4rem; }
 #wizard .review { border-top: 1px solid var(--border); margin-block: var(--space-medium); }
 #wizard .review h3 { margin-bottom: .35rem; }
 #wizard .review p { margin-block: .35rem; }
+
+.folder-tree, .folder-tree ul { list-style: none; padding: 0; margin: 0; }
+.folder-tree { max-height: 22rem; overflow: auto; padding: .35rem; }
+.folder-tree ul { margin-inline-start: .9rem; padding-inline-start: .65rem; border-inline-start: 1px solid var(--border); }
+.folder-tree .folder { display: flex; flex-wrap: wrap; align-items: center; gap: .35rem; padding-block: .12rem; }
+.folder-tree .folder:hover { background: var(--tint); }
+.folder-tree label { display: flex; align-items: center; gap: .4rem; flex: 1 1 8rem; overflow-wrap: anywhere; cursor: pointer; min-height: 1.8rem; }
+.folder-tree label:first-child { margin-inline-start: 2.15rem; }
+.folder-tree .folder-toggle { flex: 0 0 1.8rem; height: 1.8rem; padding: 0; background: transparent; border-color: transparent; }
+.folder-toggle::before { content: ""; display: inline-block; width: .45rem; height: .45rem; border: solid currentColor; border-width: 0 2px 2px 0; transform: rotate(-45deg); }
+.folder-toggle[aria-expanded=true]::before { transform: translateY(-.1rem) rotate(45deg); }
+.folder-tree .folder-branch { font-size: .85rem; padding: .2rem .5rem; color: var(--accent); }

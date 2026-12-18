@@ -1,3 +1,4 @@
+import { folderTree } from "../presentation/folder-tree";
 import type { ConfirmOutcome, MailLoad, SettingsModel, ModelSectionModel, ModelForm, OnboardingFlow, ReviewModel, ReviewSnapshot, SaveOutcome, TestOutcome, WizardStep } from "../application";
 import { PROVIDER_LABELS, providersFor } from "../application";
 import type { ModelCapabilities, ModelRole, ProviderKind } from "../domain";
@@ -169,23 +170,12 @@ function mailStep(doc: Document, flow: OnboardingFlow, actions: WizardActions, l
     add(root, h(doc, "p", { text: "To choose what to index, the extension needs to read your account and folder names. Indexing reads messages in the folders you choose." }), load ? h(doc, "p", { class: "hint warn", text: load.message }) : null, allow, ui.el);
     return root;
   }
-  const chosen = new Set(flow.folders.map((f) => JSON.stringify([f.accountId, f.path])));
   for (const account of load.accounts) {
-    const legend = h(doc, "legend", { text: account.name });
-    const set = h(doc, "fieldset", { class: "folders" }, legend);
-    for (const folder of account.folders) {
-      const id = uid("folder");
-      const key = JSON.stringify([folder.accountId, folder.path]);
-      const box = h(doc, "input", { id, attrs: { type: "checkbox", name: "folder", value: key } });
-      box.checked = chosen.has(key);
-      box.addEventListener("change", () => {
-        if (box.checked) chosen.add(key);
-        else chosen.delete(key);
-        flow.selectFolders([...chosen].map((k) => { const [accountId, path] = JSON.parse(k) as [string, string]; return { accountId, path }; }));
-      });
-      add(set, h(doc, "div", { class: "folder" }, box, h(doc, "label", { text: folder.path, attrs: { for: id } })));
-    }
-    add(root, set);
+    const selected = flow.folders.filter(f => f.accountId === account.accountId);
+    const tree = folderTree(doc, account.folders, selected, folders => {
+      flow.selectFolders([...flow.folders.filter(f => f.accountId !== account.accountId), ...folders]);
+    });
+    add(root, h(doc, "fieldset", { class: "folders" }, h(doc, "legend", { text: account.name }), tree));
   }
   if (load.accounts.length === 0) add(root, h(doc, "p", { text: "Enable a mail account in Settings, then refresh this list." }));
   add(root, h(doc, "div", { class: "row" },

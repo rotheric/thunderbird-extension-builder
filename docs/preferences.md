@@ -11,10 +11,14 @@ Open Settings from the Space or Thunderbird's Add-ons Manager. A hash in `ui/pag
 | `#tools` | Expand an MCP server or add one. Test, discovery and sign-in save the submitted configuration first. Tool selection saves immediately. |
 | `#privacy` | Check the last observed mail and tag permissions and manage local data. Review current permissions in Add-ons Manager. |
 
+## Choose folders
+
+In indexing setup and Automation, expand a folder with its arrow. Each checkbox selects only that folder. **Select with subfolders** includes the folder and all its currently listed descendants, even when collapsed. Uncheck any exceptions or use **Clear with subfolders** to clear a fully selected branch. New subfolders require a new selection. With a checkbox focused, use Up and Down to move between visible folders, Left and Right to navigate the hierarchy, and Space to toggle the folder.
+
 ## Activate accounts and classify mail
 
 1. Under **General → Mail accounts**, grant mail access and select the accounts this extension may use. All accounts start off, including accounts added later. This switch also controls chat mail tools, briefing, prompt filtering, indexing, search and message analysis. Indexing and automatic classification have separate approvals.
-2. Save a generative model under **Models**. Under **Automation**, choose an account, check **Classify new mail**, then select its folders. Subfolders need their own selection. Up to 50 folders can be approved in total.
+2. Save a generative model under **Models**. Under **Automation**, choose an account, check **Classify new mail**, then select its folders. Up to 50 folders can be approved in total.
 3. Choose **Add rule**. Enter a short tag key such as `invoice` and your own matching instructions, for example “Match invoices requesting payment. Exclude payment confirmations.” The resulting Thunderbird tag is `tbas_class_invoice`. Up to 20 rules per account can run independently. A message matching several receives every matching tag.
 4. Review the model destination and choose **Save classification settings**. Grant the tag permissions when prompted. New deliveries are now eligible. The message popup can preview the account’s rules without applying tags.
 5. For existing mail, choose **Rescan existing messages** on that account. Review the folders and destination, then **Confirm rescan**. You can monitor progress or **Cancel scan** in Automation. Cancellation leaves tags already applied. Scans reuse current cached decisions and evaluate changed prompts again. Removing a rule or changing a match never strips earlier tags.
