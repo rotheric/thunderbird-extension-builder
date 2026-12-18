@@ -40,6 +40,8 @@ Each account starts inactive. The extension limits mail reads and semantic resul
 
 ## Agent chat
 
+Assistant replies use Markdown formatting. Raw HTML appears as text and images show only their descriptions. The chat does not load remote images. Only HTTP and HTTPS links without embedded credentials are clickable. Check the destination before following a model-generated link. Opening a link shares its URL, including any query parameters, with the destination. Your messages and tool output remain plain text.
+
 A chat turn runs only when you send a message, but the model then decides which mail to look at. Its `mail_search` tool searches
 every folder of every active account (real folders, not saved searches or tag folders), not only the selected messages, by words in the
 subject or sender, optionally only unread or recent mail. Each search returns up to 10 messages (at most 25) with subject, sender,

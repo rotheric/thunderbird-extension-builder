@@ -26,3 +26,23 @@
 .briefing-source { padding-block: .2rem; }
 .briefing-development { border-block-start: 1px solid var(--border); margin-block: 1.25rem; }
 #briefing-coverage:not(:empty) { padding: .8rem 1rem; background: var(--card); border-radius: .5rem; }
+
+.chat-markdown { white-space: normal; line-height: 1.55; }
+.chat-markdown :is(p, ul, ol, blockquote, pre, .chat-table) { margin-block: .6em; }
+.chat-markdown :is(h1, h2, h3, h4, h5, h6) { font-size: 1.05em; line-height: 1.3; margin-block: 1em .4em; }
+.chat-markdown h1 { font-size: 1.32em; }
+.chat-markdown h2 { font-size: 1.18em; }
+.chat-markdown :is(ul, ol) { padding-inline-start: 1.6em; }
+.chat-markdown li + li { margin-block-start: .2em; }
+.chat-markdown blockquote { margin-inline: 0; padding-inline-start: 1em; border-inline-start: 3px solid var(--border); color: var(--muted); }
+.chat-markdown code, .chat-markdown pre { background: var(--card); border-radius: .3rem; }
+.chat-markdown code { font: .92em ui-monospace, monospace; padding: .1em .25em; }
+.chat-markdown pre, .chat-table { overflow-x: auto; }
+.chat-markdown pre { padding: .85rem; border: 1px solid var(--border); }
+.chat-markdown pre code { padding: 0; }
+.chat-markdown table { border-collapse: collapse; }
+.chat-markdown :is(td, th) { padding: .35em .65em; border: 1px solid var(--border); text-align: start; overflow-wrap: normal; }
+.chat-markdown th { background: var(--card); }
+.chat-markdown a { color: var(--accent); text-decoration: underline; }
+.chat-markdown > :first-child { margin-block-start: .25em; }
+.chat-markdown > :last-child { margin-block-end: 0; }

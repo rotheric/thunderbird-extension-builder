@@ -1,7 +1,6 @@
 // @vitest-environment jsdom
 // The chat view in a DOM, mounted as the Space mounts it (S14): in a page composition, whose turns the background runs and streams back (the
-// onboarding rig carries the page's requests and the background's progress). AC-CHAT-1/2/4 as the user sees them, and the rule that model output
-// and mail text are only ever text.
+// onboarding rig carries the page's requests and the background's progress). AC-CHAT-1/2/4 as the user sees them, including Markdown and literal HTML.
 import { afterEach, describe, expect, it, vi } from "vitest";
 import type { BackgroundAccess, GuardedActions } from "../../../src/application";
 import { OLLAMA_ORIGINS_HINT } from "../../../src/adapters/models";
@@ -178,7 +177,7 @@ describe("the chat view", () => {
 describe("model output and mail text are only ever text", () => {
   const HOSTILE = '<img src=x onerror="window.__pwned=1"><script>window.__pwned=1</script> **bold** [link](javascript:alert(1)) &amp;';
 
-  it("a reply, a tool argument and a tool result that look like markup stay characters: no element is created from them", async () => {
+  it("formats Markdown while keeping HTML and unsafe links literal in replies and tool data", async () => {
     const hostileSubject = '<svg onload="window.__pwned=1">';
     const world = chatPageWorld({ responses: [toolTurn("mail_search", { query: hostileSubject }, [HOSTILE]), textTurn([HOSTILE])] });
     world.w.mailbox.add("acct", "/Inbox", { headerMessageId: "evil@example.test", date: Date.UTC(2026, 11, 3), author: "Mallory <m@example.test>", subject: hostileSubject, size: 10, text: HOSTILE });
@@ -186,7 +185,11 @@ describe("model output and mail text are only ever text", () => {
     document.body.append(target);
     world.mount(target);
     await send(target, `ask ${HOSTILE}`);
-    expect(entries(target, "assistant").map((e) => $(e, ".chat-text").textContent)).toEqual([HOSTILE, HOSTILE]);
+    expect(entries(target, "assistant")).toHaveLength(2);
+    for (const reply of entries(target, "assistant")) {
+      expect($(reply, ".chat-text").textContent).toBe(HOSTILE.replace("**bold**", "bold"));
+      expect($(reply, ".chat-text strong").textContent).toBe("bold");
+    }
     expect(entries(target, "user")[0]!.textContent).toContain(HOSTILE);
     expect($(entries(target, "tool")[0]!, ".chat-result").textContent).toContain("<svg onload=");
     // Nothing in the log is anything but the view's own elements, and no handler ran.
@@ -378,5 +381,53 @@ describe("Send waits for the destination the user sees", () => {
     expect($(target, "#chat-send").hasAttribute("disabled")).toBe(true);
     turns[0]!.answer({ ok: true, status: "completed", text: "a" });
     await until(() => !$(target, "#chat-send").hasAttribute("disabled"));
+  });
+});
+
+describe("assistant Markdown", () => {
+  it("formats streamed fragments and preserves code, tables, lists and literal user input", async () => {
+    let release!: () => void;
+    const gate = new Promise<void>(resolve => { release = resolve; });
+    const tail = [
+      "", "3. *Open* `invoice`", "   - ~~paid~~", "", "> Check totals", "",
+      "| Invoice | Amount |", "| --- | ---: |", "| A | 12 |", "",
+      "```html", "<b>**literal**</b>", "```",
+    ].join("\n");
+    const responder: Responder = () => streamResponse([sse.role(), sse.text("## Mail\n\n**To"), sse.text("day**\n")], {
+      gate, afterGate: [sse.text(tail), sse.finish("stop"), sse.done()],
+    });
+    const { target } = await mountChat({ responses: [responder] });
+    type(target, "**Question**");
+    click(target, "chat-send");
+    await until(() => target.querySelector(".chat-markdown strong")?.textContent === "Today");
+    expect($(target, ".chat-user .chat-text").textContent).toBe("**Question**");
+    expect($(target, ".chat-markdown h2").textContent).toBe("Mail");
+    release();
+    await until(() => status(target).getAttribute("data-status") === "done");
+    const reply = $(target, ".chat-markdown");
+    expect($(reply, "ol[start='3'] li em").textContent).toBe("Open");
+    expect($(reply, "li code").textContent).toBe("invoice");
+    expect($(reply, "ol ul del").textContent).toBe("paid");
+    expect($(reply, "blockquote").textContent).toBe("Check totals");
+    expect($(reply, "thead th").textContent).toBe("Invoice");
+    expect($(reply, "tbody td:last-child").textContent).toBe("12");
+    expect($(reply, "pre code").textContent).toBe("<b>**literal**</b>");
+    expect(reply.querySelector("b")).toBeNull();
+  });
+
+  it("only makes absolute web links without credentials clickable and never loads images", async () => {
+    const { target } = await mountChat({ responses: [textTurn([
+      "[docs](https://example.test/mail) ![receipt](https://example.test/pixel) ",
+      "[file](file:///a) [relative](/settings) [data](data:text/html,test) [credentials](https://a:b@example.test/)",
+    ])] });
+    await send(target, "links");
+    const reply = $(target, ".chat-markdown");
+    expect(all(reply, "a")).toHaveLength(1);
+    const link = $(reply, "a");
+    expect(link.getAttribute("href")).toBe("https://example.test/mail");
+    expect(link.getAttribute("rel")).toBe("noopener noreferrer");
+    expect(link.getAttribute("target")).toBe("_blank");
+    expect(reply.querySelector("[src]")).toBeNull();
+    expect(reply.textContent).toContain("receipt");
   });
 });

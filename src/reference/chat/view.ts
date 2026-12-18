@@ -1,9 +1,9 @@
-// The chat view: vanilla DOM, no framework. Every piece of model output and mail text is shown with `textContent` (or a text
-// node), never as markup: there is no innerHTML and no markdown-to-HTML step, so a reply that contains `<img onerror=...>`
-// is displayed as those characters. A page holds no agent (E3'): each turn, started by the user's Send, is the background's `turn` request
+// Only assistant replies use Markdown. Tool output and user input remain plain text.
+// A page holds no agent (E3'): each turn, started by the user's Send, is the background's `turn` request
 // (`remoteAgent`), which runs every tool call under that request's own interactive actions and streams the run back. The model the turn may use is
 // the one the view shows (`status`): the turn carries the signature the view has drawn (never one a refresh still reads, AC-HARD-1), and the
 // background refuses it when another one is configured by then, or is saved before any of its model requests.
+import { renderReply } from "./markdown";
 import { listedSources } from "./tools";
 import { bindReadPermission, actionBar, button, disclosure, field, h, settingsLink } from "../../presentation/dom";
 import type { BackgroundAccess, GuardedActions, ModelSignature } from "../../application";
@@ -105,8 +105,13 @@ export function renderChatView(target: Element, deps: ChatViewDeps, actions: Gua
   target.replaceChildren(root);
 
   let alive = true;
-  /** The text node of each streaming assistant message, so a delta is appended in place. */
-  const streaming = new Map<number, { entry: El; text: Text }>();
+  // Batch deltas so split Markdown constructs can be reparsed without rebuilding on every token.
+  const streaming = new Map<number, { entry: El; body: El; text: string; timer?: ReturnType<typeof setTimeout> }>();
+  function clearStreams() {
+    for (const open of streaming.values()) clearTimeout(open.timer);
+    streaming.clear();
+  }
+  const nearEnd = () => log.scrollHeight - log.clientHeight - log.scrollTop < 32;
   /** The tool entries still waiting for a result, by the session's entry id (which the session derives from the model's tool call id). */
   const tools = new Map<number, { entry: El; result: El }>();
 
@@ -157,7 +162,7 @@ export function renderChatView(target: Element, deps: ChatViewDeps, actions: Gua
 
   const apply = (update: ChatUpdate): void => {
     if (!alive) return;
-    const atEnd = log.scrollHeight - log.clientHeight - log.scrollTop < 32;
+    const atEnd = nearEnd();
     switch (update.type) {
       case "status":
         status.setAttribute("data-status", update.status);
@@ -169,18 +174,26 @@ export function renderChatView(target: Element, deps: ChatViewDeps, actions: Gua
         break;
       case "assistant_start": {
         const { node, body } = entry("assistant", "Assistant", "streaming");
-        const text = doc.createTextNode("");
-        body.append(text);
-        streaming.set(update.id, { entry: node, text });
+        streaming.set(update.id, { entry: node, body, text: "" });
         break;
       }
-      case "assistant_delta":
-        streaming.get(update.id)?.text.appendData(update.text);
+      case "assistant_delta": {
+        const open = streaming.get(update.id);
+        if (!open) break;
+        open.text += update.text;
+        open.timer ??= setTimeout(() => {
+          delete open.timer;
+          const follow = nearEnd();
+          renderReply(open.body, open.text);
+          if (follow) log.scrollTop = log.scrollHeight;
+        }, 60);
         break;
+      }
       case "assistant_end": {
         const open = streaming.get(update.id);
         if (open) {
-          if (open.text.data !== update.text) open.text.data = update.text;
+          clearTimeout(open.timer);
+          renderReply(open.body, update.text);
           open.entry.setAttribute("data-state", update.outcome);
           if (update.outcome === "incomplete") open.entry.append(el(doc, "div", { class: "chat-note" }, CUT_OFF_TEXT));
           streaming.delete(update.id);
@@ -226,7 +239,7 @@ export function renderChatView(target: Element, deps: ChatViewDeps, actions: Gua
         break;
       case "reset":
         log.replaceChildren();
-        streaming.clear();
+        clearStreams();
         tools.clear();
         break;
     }
@@ -274,6 +287,7 @@ export function renderChatView(target: Element, deps: ChatViewDeps, actions: Gua
 
   return () => {
     alive = false;
+    clearStreams();
     releaseRead();
     doc.defaultView?.removeEventListener("focus", onFocus);
     lifetime.abort();
