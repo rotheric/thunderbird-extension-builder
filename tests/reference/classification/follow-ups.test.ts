@@ -153,7 +153,7 @@ describe("Enable answers from the grant's outcome (S26 carry-over)", () => {
     const { handler, context, calls } = stalled();
     const started = Date.now();
     const answer = await handler.handle({ type: "enable", accounts: testAccounts([ARCHIVE]), destination, revision: 0 }, context);
-    expect(answer).toEqual({ ok: true, changed: true, settings: { accounts: [], enabled: true, revision: 1, folders: [ARCHIVE], tagKey: CLASSIFIER_TAG_KEY } });
+    expect(answer).toEqual({ ok: true, changed: true, settings: { approvalId: grant.approvalId, accounts: [], enabled: true, revision: 1, folders: [ARCHIVE], tagKey: CLASSIFIER_TAG_KEY } });
     expect(Date.now() - started).toBeLessThan(FOLLOW_NEW_MAIL_WAIT_MS + 1_000);
     // The refresh was asked for (and goes on by itself); no read of the grant after the commit decided the answer.
     expect(calls).toEqual({ newMailChanged: 1, status: 0 });

@@ -19,6 +19,7 @@ const CLASSIFY_BATCH = 8;
 /** A job is bound to the grant it was made under (AC-CONS-13): the host-minted identity, which never repeats, also across Clear all. */
 interface JobParams {
   scanAccount?: string;
+  ruleTag?: string;
   listed?: boolean;
   approvalId: string;
   refs: MailRef[];
@@ -83,9 +84,10 @@ export async function jobIdOf(approvalId: string, refs: readonly MailRef[]): Pro
 
 function parseParams(params: JsonValue): JobParams | undefined {
   if (typeof params !== "object" || params === null || Array.isArray(params)) return undefined;
-  const { approvalId, refs, scanAccount, listed } = params as Record<string, unknown>;
+  const { approvalId, refs, scanAccount, ruleTag, listed } = params as Record<string, unknown>;
   if (typeof approvalId !== "string" || approvalId === "" || !Array.isArray(refs)) return undefined;
-  return { approvalId, refs: refs as unknown as MailRef[], ...(typeof scanAccount === "string" ? { scanAccount, listed: listed === true } : {}) };
+  if (ruleTag !== undefined && (typeof ruleTag !== "string" || !ruleTag || typeof scanAccount !== "string" || !scanAccount)) return undefined;
+  return { approvalId, ...(ruleTag ? { ruleTag } : {}), refs: refs as unknown as MailRef[], ...(typeof scanAccount === "string" ? { scanAccount, listed: listed === true } : {}) };
 }
 
 /**
@@ -116,9 +118,9 @@ interface Deps {
  * Classifies one message of an approved delivery. Never throws for a per-message reason (it cannot be read, a store fails, the workflow
  * authorization refuses it): that message is `skipped`, logged, and the others of the batch go on. Only a cancellation propagates.
  */
-async function classifyOne(deps: Deps, approvalId: string, ref: MailRef, signal: AbortSignal): Promise<Classified> {
+async function classifyOne(deps: Deps, params: JobParams, ref: MailRef, signal: AbortSignal): Promise<Classified> {
   try {
-    return await classifyOrThrow(deps, approvalId, ref, signal);
+    return await classifyOrThrow(deps, params, ref, signal);
   } catch (error) {
     if (signal.aborted) throw error;
     // Refused by the workflow authorization (approval, location, permission or model changed) or failed: nothing more is sent for this message.
@@ -127,21 +129,23 @@ async function classifyOne(deps: Deps, approvalId: string, ref: MailRef, signal:
   }
 }
 
-async function classifyOrThrow(deps: Deps, approvalId: string, ref: MailRef, signal: AbortSignal): Promise<Classified> {
+async function classifyOrThrow(deps: Deps, params: JobParams, ref: MailRef, signal: AbortSignal): Promise<Classified> {
   const { mail, background } = deps;
+  const { approvalId, scanAccount, ruleTag } = params;
+  if (scanAccount && ref.accountId !== scanAccount) return "skipped";
   const approved = activeGrant(await readGrant(background));
   // Bound to the grant the delivery was accepted under: switched off, re-scoped or granted again since then (also after Clear all) means nothing is sent.
   if (approved === undefined || approved.approvalId !== approvalId || !inScope(approved, ref)) return "skipped";
+  const account = parseAccounts(approved.configuration)?.find(a => a.enabled && a.accountId === ref.accountId);
+  const rules = account?.rules.filter(rule => rule.enabled && (!ruleTag || rule.tagKey === ruleTag));
+  if (!rules?.length) return "skipped";
   signal.throwIfAborted();
   const message = await mail.read(ref, { countCopies: false, signal });
   if (message === null) return "skipped";
   const input = renderClassifierInput(message);
-  const account = parseAccounts(approved.configuration)?.find(a => a.enabled && a.accountId === ref.accountId);
-  if (!account) return "skipped";
   const hash = await sha256Hex(input);
   let outcome: Classified = "cached";
-  for (const rule of account.rules) {
-    if (!rule.enabled) continue;
+  for (const rule of rules) {
     signal.throwIfAborted();
     const key = await cacheKey(hash, approved.destination, rule.prompt);
     const result = await classifyRule(deps, approvalId, ref, signal, rule, input, key).catch(error => {
@@ -331,7 +335,7 @@ export function classificationJob(deps: Deps): JobContribution {
       // same job and resumes it.
       identity: (params) => {
         const parsed = parseParams(params);
-        if (parsed?.scanAccount) return { approvalId: parsed.approvalId, scanAccount: parsed.scanAccount };
+        if (parsed?.scanAccount) return { approvalId: parsed.approvalId, scanAccount: parsed.scanAccount, ...(parsed.ruleTag ? { ruleTag: parsed.ruleTag } : {}) };
         return parsed === undefined ? params : { approvalId: parsed.approvalId, refs: [...new Set(parsed.refs.map(refKey))].sort() };
       },
       describe: (params) => ({ source: parseParams(params)?.scanAccount ? "initial" : "new_mail", messageCount: parseParams(params)?.refs.length ?? 0 }),
@@ -358,11 +362,11 @@ export function classificationJob(deps: Deps): JobContribution {
         }
         // Bound the number of model calls between checkpoints for accounts with many rules.
         const rules = parseAccounts(grant.configuration)?.find(a => a.accountId === params.refs[start]?.accountId)?.rules;
-        const enabled = rules?.filter(rule => rule.enabled).length || 1;
+        const enabled = params.ruleTag ? 1 : rules?.filter(rule => rule.enabled).length || 1;
         const batch = params.refs.slice(start, start + Math.max(1, Math.floor(CLASSIFY_BATCH / enabled)));
         // Every member settles before the batch ends, also when one is cancelled: a sibling's tag write that is already at the mail API lands before a
         // cancel, a pause or Clear all goes on.
-        const settled = await Promise.allSettled(batch.map((ref) => classifyOne(deps, params.approvalId, ref, context.signal)));
+        const settled = await Promise.allSettled(batch.map((ref) => classifyOne(deps, params, ref, context.signal)));
         context.signal.throwIfAborted();
         const failed = settled.find((o): o is PromiseRejectedResult => o.status === "rejected");
         if (failed !== undefined) throw failed.reason;

@@ -153,3 +153,41 @@ describe("user rules and manual classification", () => {
     expect((await save()).ok).toBe(false);
   });
 });
+
+it("runs only the confirmed rule on existing messages and leaves new-mail rules intact", async () => {
+  const { w, c, account, request, save } = setup();
+  const uid = w.uids.archive[0]!;
+  w.mailbox.setText(uid, "URGENT invoice");
+  const { settings } = await save();
+  const scope = { accountId: account.accountId, revision: settings.revision, approvalId: settings.approvalId };
+  const ruleTag = account.rules[1]!.tagKey;
+  for (const invalid of [{}, { ruleTag: null }, { ruleTag: "missing" }, { ruleTag: account.rules[2]!.tagKey },
+    { ruleTag, approvalId: "old" }, { ruleTag, revision: settings.revision - 1 }, { ruleTag, accountId: "other" }]) {
+    expect(await request("run-rule", { ...scope, ...invalid })).toMatchObject({ ok: false });
+  }
+  expect(w.model.state.calls).toBe(0);
+  const { job } = await request("run-rule", { ...scope, ruleTag });
+  expect(job).toMatchObject({ ruleTag, accountId: account.accountId });
+  await quiesce(c);
+  expect(await request("scan-status", { jobId: job.id })).toMatchObject({ job: {
+    state: "completed", ruleTag, processed: w.uids.archive.length, skipped: 0,
+  } });
+  expect(w.model.state.calls).toBe(w.uids.archive.length);
+  expect(tagsOf(w, uid)).toEqual([ruleTag]);
+  await deliver(w, [uid]);
+  await quiesce(c);
+  expect(tagsOf(w, uid).sort()).toEqual(["tbas_class_invoice", "tbas_class_urgent"]);
+});
+
+it("keeps a running single-rule scan distinct from other scopes and supports cancellation", async () => {
+  const { c, account, save, request, scan } = setup(500);
+  const { settings } = await save();
+  const scope = { accountId: account.accountId, revision: settings.revision, approvalId: settings.approvalId };
+  const run = (ruleTag: string) => request("run-rule", { ...scope, ruleTag });
+  const { job } = await run("tbas_class_invoice");
+  expect(await run("tbas_class_invoice")).toMatchObject({ job: { id: job.id } });
+  expect(await run("tbas_class_urgent")).toEqual({ ok: false, error: "busy" });
+  expect(await scan(settings.revision)).toEqual({ ok: false, error: "busy" });
+  expect(await request("cancel-scan", { jobId: job.id })).toMatchObject({ job: { state: "cancelled" } });
+  await quiesce(c);
+});

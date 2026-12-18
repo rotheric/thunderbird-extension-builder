@@ -74,10 +74,12 @@ export function renderClassifierSettings(target: Element, deps: ClassifierViewDe
   const scanStatus = el("p");
   scanStatus.setAttribute("aria-live", "polite");
   const review = el("div");
+  review.className = "scan-review";
   review.hidden = true;
   const reviewText = el("p");
   const notice = el("p");
   notice.setAttribute("role", "alert");
+  notice.tabIndex = -1;
   const draftNotice = el("p", "Unsaved classification settings.");
   const drafts = deps.accountDraft ?? new Map<string, ClassifierAccount>();
   const visible = new Map<string, ClassifierAccount>();
@@ -87,7 +89,8 @@ export function renderClassifierSettings(target: Element, deps: ClassifierViewDe
   let hasReadAccess = false;
   let unmounted = false;
   let scan: ScanProgress | undefined;
-  let pendingScan: string | undefined;
+  type RuleRun = { accountId: string; ruleTag: string };
+  let pendingScan: { accountId: string; ruleTag?: string; trigger: HTMLButtonElement } | undefined;
   let scanRequest = 0;
   let timer: ReturnType<typeof setTimeout> | undefined;
   const retain = () => { preserve = true; };
@@ -106,7 +109,8 @@ export function renderClassifierSettings(target: Element, deps: ClassifierViewDe
   });
   const activate = el("a", "Manage active accounts in General");
   activate.href = "#general";
-  const save = button("Save classification settings", () => {
+  const save = button("Save classification settings", () => saveSettings());
+  function saveSettings(run?: RuleRun) {
     const status = shown;
     if (busy || !status) return;
     const edits = [...visible.values()];
@@ -119,20 +123,39 @@ export function renderClassifierSettings(target: Element, deps: ClassifierViewDe
       notice.textContent = ERROR_TEXT.not_configured!;
       return;
     }
+    const accounts = edits.map(account => ({
+      ...account, folders: account.folders.map(folder => ({ ...folder })), rules: account.rules.map(rule => ({ ...rule })),
+    }));
     // Thunderbird requires requesting the optional tag permissions in the click.
     const permission = edits.some(a => a.enabled) ? deps.projection.enable() : undefined;
     const signature = status.destination.signature;
     void act(async () => {
       if (permission && !(await permission).enabled) return PERMISSION_DENIED_TEXT;
-      const answer = (await request("enable", { accounts: edits.map(account => ({ ...account, folders: account.folders.map(folder => ({ ...folder })), rules: account.rules.map(rule => ({ ...rule })) })), revision: status.settings.revision, destination: signature })) as unknown as ClassifierAnswer;
+      const answer = (await request("enable", { accounts, revision: status.settings.revision, destination: signature })) as unknown as ClassifierAnswer;
       if (!answer.ok) {
         if (answer.error === "stale") for (const account of edits) drafts.delete(account.accountId);
         return failure(answer.error);
       }
       for (const account of edits) drafts.delete(account.accountId);
-      return "Classification settings saved.";
+      const saved = "Classification settings saved.";
+      if (!run || unmounted) return saved;
+      if (!("settings" in answer)) return saved + " Scan not started.";
+      const outcome = await runRule(run, answer.settings);
+      return outcome ? saved + " " + outcome : saved;
     });
-  });
+  }
+
+  async function runRule(run: RuleRun, settings: ClassifierStatus["settings"]): Promise<string> {
+    if (!settings.enabled || !settings.approvalId) return "Scan not started. Check the classification settings.";
+    try {
+      const answer = await request("run-rule", { ...run, revision: settings.revision, approvalId: settings.approvalId }) as unknown as ClassifierAnswer;
+      if (!answer.ok) return "Scan not started. " + failure(answer.error);
+      if ("job" in answer && !unmounted) showScan(answer.job);
+      return "";
+    } catch {
+      return "Could not verify whether the scan started. Check scan progress before trying again.";
+    }
+  }
   save.className = "primary";
   const off = button("Turn off automatic classification", () => {
     if (busy || !shown) return;
@@ -146,12 +169,22 @@ export function renderClassifierSettings(target: Element, deps: ClassifierViewDe
     if (scan && scanActive(scan)) void askScan("cancel-scan", { jobId: scan.id });
   });
   const confirm = button("Confirm rescan", () => {
-    if (!pendingScan || !shown || busy || hasVisibleDrafts() || (scan && scanActive(scan))) return;
-    const accountId = pendingScan;
+    if (!pendingScan || !shown || busy || (scan && scanActive(scan))) return;
+    const { accountId, ruleTag } = pendingScan;
+    const settings = shown.settings;
     closeReview();
-    void askScan("rescan", { accountId, revision: shown.settings.revision });
+    if (ruleTag) {
+      const run = { accountId, ruleTag };
+      if (hasVisibleDrafts() || !settings.enabled) saveSettings(run);
+      else void act(() => runRule(run, settings));
+    } else if (!hasVisibleDrafts()) {
+      void askScan("rescan", { accountId, revision: settings.revision });
+    }
   });
-  review.append(reviewText, confirm, button("Back", () => closeReview()));
+  const reviewActions = el("div");
+  reviewActions.className = "row";
+  reviewActions.append(confirm, button("Back", () => { pendingScan?.trigger.focus(); closeReview(); }));
+  review.append(reviewText, reviewActions);
   root.append(state, destination, modelLink, sync, allow, activate, accounts, hiddenAccounts, draftNotice, save, off, scanStatus, cancel, review, notice);
   target.append(root);
 
@@ -182,6 +215,7 @@ export function renderClassifierSettings(target: Element, deps: ClassifierViewDe
     cancel.hidden = !scanning;
     cancel.disabled = busy;
     for (const field of accounts.querySelectorAll("fieldset")) field.disabled = busy;
+    for (const run of accounts.querySelectorAll<HTMLButtonElement>(".run-rule")) run.disabled = busy || scanning;
     for (const rescan of accounts.querySelectorAll<HTMLButtonElement>("[data-rescan]")) {
       rescan.disabled = busy || scanning || hasVisibleDrafts();
     }
@@ -252,6 +286,29 @@ export function renderClassifierSettings(target: Element, deps: ClassifierViewDe
         edit(account);
         renderAccounts();
       }));
+      const run = button("Run now", () => {
+        if (!shown || busy || (scan && scanActive(scan))) return;
+        closeReview();
+        const error = !account.enabled ? "Check Classify new mail for this account first."
+          : !rule.enabled ? "Activate this rule first."
+          : !shown.destination ? ERROR_TEXT.not_configured : validateAccounts([...visible.values()]);
+        if (error || !shown.destination) {
+          notice.textContent = error ?? ERROR_TEXT.not_configured!;
+          notice.focus();
+          return;
+        }
+        notice.textContent = "";
+        const saving = hasVisibleDrafts() || !shown.settings.enabled;
+        pendingScan = { accountId: account.accountId, ruleTag: rule.tagKey, trigger: run };
+        const paths = account.folders.map(folder => folder.path).join(", ");
+        reviewText.textContent = (saving ? "This saves all classification settings and enables active rules for new mail. " : "") +
+          `Send existing messages in ${accountName} from ${paths} to ${shown.destination.text} for this rule only? Matching messages get the tag ${rule.tagKey}.`;
+        confirm.textContent = saving ? "Save and run" : "Confirm run";
+        review.hidden = false;
+        confirm.focus();
+      });
+      run.className = "run-rule";
+      row.append(run);
       if (deps.openTagged) row.append(button("View tagged messages", () => {
         void deps.openTagged!(rule.tagKey).then(opened => {
           if (!unmounted) notice.textContent = opened ? "" : "The tag folder could not be opened.";
@@ -275,7 +332,8 @@ export function renderClassifierSettings(target: Element, deps: ClassifierViewDe
     const saved = shown?.settings.accounts.find(config => config.accountId === account.accountId);
     if (shown?.settings.enabled && shown.destination && saved?.enabled && saved.folders.length) {
       const rescan = button("Rescan existing messages", () => {
-        pendingScan = account.accountId;
+        pendingScan = { accountId: account.accountId, trigger: rescan };
+        confirm.textContent = "Confirm rescan";
         reviewText.textContent = `Send existing messages in ${accountName} from ${saved.folders.map(folder => folder.path).join(", ")} to ${shown?.destination?.text} and apply every matching tag?`;
         review.hidden = false;
         confirm.focus();
@@ -347,7 +405,8 @@ export function renderClassifierSettings(target: Element, deps: ClassifierViewDe
   function showScan(job: ScanProgress): void {
     scan = job;
     const name = shown?.folders.find(folder => folder.accountId === job.accountId)?.accountName ?? job.accountId;
-    scanStatus.textContent = `Rescan ${job.state} for ${name}. ${job.processed} of ${job.total} messages processed, ${job.skipped} skipped.`;
+    const scope = job.ruleTag ? name + " (" + job.ruleTag + ")" : name;
+    scanStatus.textContent = `Rescan ${job.state} for ${scope}. ${job.processed} of ${job.total} messages processed, ${job.skipped} skipped.`;
     clearTimeout(timer);
     if (scanActive(job)) timer = setTimeout(() => void askScan("scan-status", { jobId: job.id }), 1000);
     controls();

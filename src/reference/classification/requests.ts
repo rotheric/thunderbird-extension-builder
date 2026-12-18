@@ -14,7 +14,7 @@ type DisabledReason = "permission_removed" | "model_changed";
 export interface ClassifierStatus {
   ok: true;
   scans?: ScanProgress[];
-  settings: { accounts: ClassifierAccount[]; enabled: boolean; revision: number; folders: MailFolderRef[]; tagKey: string; disabledReason?: DisabledReason };
+  settings: { approvalId?: string; accounts: ClassifierAccount[]; enabled: boolean; revision: number; folders: MailFolderRef[]; tagKey: string; disabledReason?: DisabledReason };
   folders: MailFolderInfo[];
   /** The generative model mail would be sent to: its signature (sent back with Enable) and one display line. `null`: none is configured. */
   destination: { signature: { provider: string; model: string; endpoint: string | null }; text: string } | null;
@@ -41,7 +41,7 @@ interface Deps {
  */
 const shown = (status: GrantStatus): ClassifierStatus["settings"] => {
   const reason: DisabledReason | undefined = status.active || status.reason === undefined ? undefined : status.reason === "model_changed" ? "model_changed" : "permission_removed";
-  return { accounts: parseAccounts(status.grant?.configuration) ?? [], enabled: status.active, revision: status.revision, folders: (status.grant?.folders ?? []).map((f) => ({ ...f })), tagKey: CLASSIFIER_TAG_KEY, ...(reason ? { disabledReason: reason } : {}) };
+  return { ...(status.active && status.grant ? { approvalId: status.grant.approvalId } : {}), accounts: parseAccounts(status.grant?.configuration) ?? [], enabled: status.active, revision: status.revision, folders: (status.grant?.folders ?? []).map((f) => ({ ...f })), tagKey: CLASSIFIER_TAG_KEY, ...(reason ? { disabledReason: reason } : {}) };
 };
 const asJson = (answer: ClassifierAnswer): JsonValue => JSON.parse(JSON.stringify(answer)) as JsonValue;
 
@@ -69,6 +69,7 @@ async function followNewMail(deps: Pick<Deps, "background" | "logger">, deadline
 export interface ScanProgress {
   id: string;
   accountId: string;
+  ruleTag?: string;
   state: string;
   processed: number;
   total: number;
@@ -78,7 +79,10 @@ export interface ScanProgress {
 const scanPrefix = CLASSIFIER_WORKFLOW_ID + ":scan:";
 function progress(job: JobView): ScanProgress {
   const { processed, total, skipped } = job.counts;
-  return { id: job.id, accountId: job.id.slice(job.id.indexOf(":", scanPrefix.length) + 1), state: job.status === "done" ? "completed" : job.status, processed, total, skipped };
+  // Rule scans put the validated tag between the approval and random job ID.
+  const scope = job.id.slice(scanPrefix.length, job.id.indexOf(":", scanPrefix.length)).split("/");
+  const ruleTag = scope.length === 3 ? scope[1] : undefined;
+  return { id: job.id, ...(ruleTag ? { ruleTag } : {}), accountId: job.id.slice(job.id.indexOf(":", scanPrefix.length) + 1), state: job.status === "done" ? "completed" : job.status, processed, total, skipped };
 }
 
 export function classificationRequests(deps: Deps): RequestContribution {
@@ -88,19 +92,32 @@ export function classificationRequests(deps: Deps): RequestContribution {
   const scan = async (request: Record<string, unknown>, context: ModuleRequestContext): Promise<ClassifierAnswer> => {
     const { accountId, revision } = request;
     if (typeof accountId !== "string" || !Number.isSafeInteger(revision)) return { ok: false, error: "invalid_request" };
+    const ruleTag = request.type === "run-rule" ? request.ruleTag : undefined;
+    if (request.type === "run-rule" && (typeof ruleTag !== "string" || typeof request.approvalId !== "string")) {
+      return { ok: false, error: "invalid_request" };
+    }
     if (pending.has(accountId)) return { ok: false, error: "busy" };
     pending.add(accountId);
     try {
       const grant = activeGrant(await readGrant(background));
       if (!grant || grant.revision !== revision || !grant.folders.some(f => f.accountId === accountId) ||
           (mail.isAccountActive && !(await mail.isAccountActive(accountId)))) return { ok: false, error: "stale" };
+      if (typeof ruleTag === "string") {
+        const account = parseAccounts(grant.configuration)?.find(a => a.enabled && a.accountId === accountId);
+        if (request.approvalId !== grant.approvalId || !account?.rules.some(rule => rule.enabled && rule.tagKey === ruleTag)) {
+          return { ok: false, error: "stale" };
+        }
+      }
       const prefix = scanPrefix + grant.approvalId + "/";
       const existing = (await scans()).find(job => job.id.startsWith(prefix) && progress(job).accountId === accountId && ["queued", "running", "paused"].includes(job.status));
-      if (existing) return { ok: true, job: progress(existing) };
+      if (existing) {
+        const job = progress(existing);
+        return job.ruleTag === ruleTag ? { ok: true, job } : { ok: false, error: "busy" };
+      }
       context.signal.throwIfAborted();
       const job = await background.submitJob(CLASSIFIER_WORKFLOW_ID, {
-        id: prefix + crypto.randomUUID() + ":" + accountId,
-        params: { approvalId: grant.approvalId, scanAccount: accountId, refs: [] },
+        id: prefix + (ruleTag ? ruleTag + "/" : "") + crypto.randomUUID() + ":" + accountId,
+        params: { approvalId: grant.approvalId, scanAccount: accountId, ...(typeof ruleTag === "string" ? { ruleTag } : {}), refs: [] },
       });
       return { ok: true, job: progress(job) };
     } finally { pending.delete(accountId); }
@@ -163,6 +180,7 @@ export function classificationRequests(deps: Deps): RequestContribution {
   return {
     async handle(request, context) {
       switch (request.type) {
+        case "run-rule":
         case "rescan":
           return asJson(await scan(request, context));
         case "scan-status":

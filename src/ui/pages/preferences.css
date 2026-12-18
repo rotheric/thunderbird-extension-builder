@@ -35,6 +35,10 @@ main:has(#settings) { max-width: 64rem; }
 .classification-state.ok { color: var(--ok); }
 .classifier-settings fieldset > label { display: block; padding-block: .3rem; font-weight: 400; }
 .classifier-settings textarea { display: block; width: 100%; }
+.classifier-settings .run-rule { margin-inline: .4rem; color: var(--accent); }
+.classifier-settings .scan-review { margin-block: 1rem; padding: 1rem; background: var(--bg); border-inline-start: .2rem solid var(--accent); }
+.scan-review p { margin: 0; }
+.scan-review .row { margin-bottom: 0; }
 .classifier-settings > button { margin: 0 .4rem .4rem 0; }
 .preferences .job { border-top: 1px solid var(--border); padding-block: .8rem; }
 .preferences .job progress { display: block; width: 100%; margin-bottom: .75rem; }

@@ -26,7 +26,7 @@ function mount({
   draft = new Map<string, ClassifierAccount>(),
 } = {}) {
   const request = vi.fn(async (type: string, _args?: unknown) => type === "status" ? {
-    ok: true, settings: { accounts: configs, revision: 3, enabled: configs.some(config => config.enabled) }, folders, destination, scans,
+    ok: true, settings: { accounts: configs, revision: 3, approvalId: "current", enabled: configs.some(config => config.enabled) }, folders, destination, scans,
   } : answer(type)) as ReturnType<typeof vi.fn>;
   const enable = vi.fn(async () => ({ enabled: allow }));
   const requestReadAccess = vi.fn(async () => ({ granted: false, message: "Reading mail is blocked." }));
@@ -165,4 +165,58 @@ it("restores nested selections and keeps unavailable folders removable outside b
   view.button("Save classification settings").click();
   await vi.waitFor(() => expect(view.request).toHaveBeenCalledWith("enable",
     expect.objectContaining({ accounts: [work] }), expect.anything()));
+});
+
+it("reviews a new rule, invalidates the review on edit and runs only after a successful save", async () => {
+  const view = mount({ configs: [work], answer: type => type === "enable"
+    ? { ok: true, settings: { enabled: true, revision: 4, approvalId: "fresh" } }
+    : { ok: true, job: { id: "scan", state: "completed", accountId: "work", ruleTag: "tbas_class_receipt", processed: 4, total: 4, skipped: 0 } } });
+  await vi.waitFor(() => expect(view.account("work")).toBeTruthy());
+  view.button("Add rule", view.account("work")).click();
+  const row = view.account("work").querySelectorAll("textarea")[1]!.closest("fieldset")!;
+  view.set(row.querySelector<HTMLInputElement>("input[type=text]")!, "receipt");
+  const prompt = row.querySelector("textarea")!;
+  view.set(prompt, "Match receipts");
+  view.button("Run now", row).click();
+  expect(view.target.textContent).toContain("from /Archive to model at example.test for this rule only");
+  expect(view.target.textContent).toContain("Matching messages get the tag tbas_class_receipt");
+  expect(view.enable).not.toHaveBeenCalled();
+  view.set(prompt, "Match paid receipts");
+  view.button("Save and run").click();
+  expect(view.enable).not.toHaveBeenCalled();
+  view.button("Run now", row).click();
+  view.button("Save and run").click();
+  expect(view.enable).toHaveBeenCalledOnce();
+  await vi.waitFor(() => expect(view.request).toHaveBeenCalledWith("run-rule", {
+    accountId: "work", ruleTag: "tbas_class_receipt", revision: 4, approvalId: "fresh",
+  }, expect.anything()));
+  expect(view.request.mock.calls.map(([type]) => type).slice(0, 3)).toEqual(["status", "enable", "run-rule"]);
+  expect(view.target.textContent).toContain("Rescan completed for Work (tbas_class_receipt)");
+});
+
+it.each([true, false])("does not start a scan after permission denial or a rejected save (permission %s)", async allow => {
+  const view = mount({ configs: [work], allow, answer: () => ({ ok: false, error: "stale" }) });
+  await vi.waitFor(() => expect(view.account("work")).toBeTruthy());
+  view.set(view.account("work").querySelector("textarea")!, "Changed");
+  view.button("Run now").click();
+  view.button("Save and run").click();
+  await vi.waitFor(() => expect(view.target.querySelector("[role=alert]")!.textContent).toContain(allow ? "another tab" : PERMISSION_DENIED_TEXT));
+  expect(view.request.mock.calls.some(([type]) => type === "run-rule")).toBe(false);
+});
+
+it("lets the user back out or run a saved rule without changing the existing approval", async () => {
+  const view = mount({ configs: [work], answer: () => ({ ok: false, error: "busy" }) });
+  await vi.waitFor(() => expect(view.account("work")).toBeTruthy());
+  view.button("Run now").click();
+  view.button("Back").click();
+  expect(document.activeElement).toBe(view.button("Run now"));
+  expect(view.request).toHaveBeenCalledTimes(1);
+  view.button("Run now").click();
+  view.button("Confirm run").click();
+  expect(view.request).toHaveBeenCalledWith("run-rule", {
+    accountId: "work", ruleTag: rule.tagKey, revision: 3, approvalId: "current",
+  }, expect.anything());
+  await vi.waitFor(() => expect(view.target.textContent).toContain("Scan not started."));
+  expect(view.enable).not.toHaveBeenCalled();
+  expect(view.request.mock.calls.some(([type]) => type === "enable")).toBe(false);
 });
