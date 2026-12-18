@@ -145,6 +145,7 @@ export class JobExecution {
    * The jobs in the given statuses, in scheduling order (oldest first, then by id: the order `JobStore.list` gives), read through the store's status
    * index: only those rows are loaded, however many finished jobs the store holds. The scheduler, the wake and the cancel paths never read the history.
    */
+  /** Only the statuses of `FLOW` (paused, queued, running) are read: any other status asked for is ignored, so read `failed` or `done` from the store. */
   async listIn(statuses: readonly JobStatus[]): Promise<JobRecord[]> {
     // Read one status after the other in the order a job moves through them (paused -> queued -> running), so a job that moves on between two reads is
     // seen in the one it left or the one it entered, never in neither. A job seen twice counts once (its latest record).
